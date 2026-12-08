@@ -5,6 +5,8 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     chunkSizeWarningLimit: 2000,
+    // Vite inlines a small SVG as URL-encoded text, but the Phaser loader decodes every data: URL as base64 and fails
+    assetsInlineLimit: (filePath) => (filePath.endsWith('.svg') ? false : undefined),
   },
   server: {
     proxy: {

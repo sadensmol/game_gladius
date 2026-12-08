@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { LOGO } from '../assets';
+import { FIGHTER, LOGO } from '../assets';
 import { TitleScene } from './title';
 
 vi.mock('phaser', () => ({
@@ -13,15 +13,19 @@ const CANVAS_WIDTH = 1280;
 const CANVAS_HEIGHT = 720;
 const LOGO_KEY = 'gladius-logo';
 const LOGO_URL = '/src/assets/images/gladius-logo.png';
+const FIGHTER_KEY = 'bjj-fighter';
 const TITLE = 'GLADIUS';
 const SUBTITLE = 'BJJ training and teaching';
 const BUILD = 'game_gladius sha-abc1234';
 // a rendered line is taller than its font size; 1.2 is the usual line height of a sans-serif font
 const LINE_HEIGHT = 1.2;
+// a monospace glyph is about 0.6 of its font size wide; the same ratio bounds most sans-serif text
+const GLYPH_WIDTH = 0.6;
 
 type LoadedImage = { key: string; url: string };
 type ShownImage = { key: string; x: number; y: number; width: number; height: number };
 type ShownText = { x: number; y: number; text: string; fontSize: number; originX: number; originY: number };
+type Box = { left: number; top: number; right: number; bottom: number };
 
 type FakeScene = { loaded: LoadedImage[]; images: ShownImage[]; texts: ShownText[] };
 
@@ -34,17 +38,22 @@ function startScene(): FakeScene {
       image: (key: string, url: string) => {
         fake.loaded.push({ key, url });
       },
+      svg: (key: string, url: string) => {
+        fake.loaded.push({ key, url });
+      },
     },
     add: {
       image: (x: number, y: number, key: string) => {
         const image: ShownImage = { key, x, y, width: 0, height: 0 };
         fake.images.push(image);
-        return {
+        const handle = {
           setDisplaySize: (width: number, height: number) => {
             image.width = width;
             image.height = height;
+            return handle;
           },
         };
+        return handle;
       },
       text: (x: number, y: number, text: string, style: { fontSize: string }) => {
         const shown: ShownText = { x, y, text, fontSize: Number.parseFloat(style.fontSize), originX: 0, originY: 0 };
@@ -78,6 +87,28 @@ function textNamed(fake: FakeScene, text: string): ShownText {
   return shown;
 }
 
+function imageNamed(fake: FakeScene, key: string): ShownImage {
+  const shown = fake.images.find((i) => i.key === key);
+  expect(shown, `image "${key}" is shown`).toBeDefined();
+  if (shown === undefined) {
+    throw new Error(`image "${key}" is not shown`);
+  }
+  return shown;
+}
+
+function imageBox(i: ShownImage): Box {
+  return { left: i.x - i.width / 2, top: i.y - i.height / 2, right: i.x + i.width / 2, bottom: i.y + i.height / 2 };
+}
+
+function textBox(t: ShownText): Box {
+  const width = t.text.length * t.fontSize * GLYPH_WIDTH;
+  return { left: t.x - t.originX * width, top: textTop(t), right: t.x + (1 - t.originX) * width, bottom: textBottom(t) };
+}
+
+function overlaps(a: Box, b: Box): boolean {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
 function textTop(t: ShownText): number {
   return t.y - t.originY * t.fontSize * LINE_HEIGHT;
 }
@@ -98,27 +129,25 @@ describe('TitleScene', () => {
   it('loads the logo by its shared name before it draws', () => {
     const fake = startScene();
 
-    expect(fake.loaded).toEqual([{ key: LOGO_KEY, url: LOGO_URL }]);
+    expect(fake.loaded.filter((l) => l.key === LOGO_KEY)).toEqual([{ key: LOGO_KEY, url: LOGO_URL }]);
     expect(LOGO.url).toBe(LOGO_URL);
   });
 
   it('shows the logo square, centred horizontally and fully on the canvas', () => {
     const fake = startScene();
 
-    expect(fake.images).toHaveLength(1);
-    const logo = fake.images[0];
-    expect(logo?.key).toBe(LOGO_KEY);
-    expect(logo?.x).toBe(CANVAS_WIDTH / 2);
-    expect(logo?.width).toBeGreaterThan(0);
-    expect(logo?.height).toBe(logo?.width);
-    expect((logo?.y ?? 0) - (logo?.height ?? 0) / 2).toBeGreaterThanOrEqual(0);
-    expect((logo?.y ?? 0) + (logo?.height ?? 0) / 2).toBeLessThanOrEqual(CANVAS_HEIGHT);
+    expect(fake.images.filter((i) => i.key === LOGO_KEY)).toHaveLength(1);
+    const logo = imageNamed(fake, LOGO_KEY);
+    expect(logo.x).toBe(CANVAS_WIDTH / 2);
+    expect(logo.width).toBeGreaterThan(0);
+    expect(logo.height).toBe(logo.width);
+    expect(logo.y - logo.height / 2).toBeGreaterThanOrEqual(0);
+    expect(logo.y + logo.height / 2).toBeLessThanOrEqual(CANVAS_HEIGHT);
   });
 
   it('shows the title and then the subtitle centred below the logo, with no overlap', () => {
     const fake = startScene();
-    const logo = fake.images[0];
-    const logoBottom = (logo?.y ?? 0) + (logo?.height ?? 0) / 2;
+    const logoBottom = imageBox(imageNamed(fake, LOGO_KEY)).bottom;
 
     const title = textNamed(fake, TITLE);
     const subtitle = textNamed(fake, SUBTITLE);
@@ -143,5 +172,54 @@ describe('TitleScene', () => {
     expect(version.originY).toBe(1);
     expect(version.x).toBeGreaterThan(CANVAS_WIDTH - 50);
     expect(version.y).toBeGreaterThan(CANVAS_HEIGHT - 50);
+  });
+
+  it('loads the fighter by its shared name before it draws', () => {
+    const fake = startScene();
+
+    expect(FIGHTER.key).toBe(FIGHTER_KEY);
+    expect(fake.loaded).toContainEqual({ key: FIGHTER_KEY, url: FIGHTER.url });
+  });
+
+  it('shows the fighter centred horizontally below the logo and under the subtitle', () => {
+    const fake = startScene();
+
+    const fighter = imageNamed(fake, FIGHTER_KEY);
+    const fighterBox = imageBox(fighter);
+    expect(fighter.x).toBe(CANVAS_WIDTH / 2);
+    expect(fighter.width).toBeGreaterThan(0);
+    expect(fighter.height).toBeGreaterThan(0);
+    expect(fighterBox.top).toBeGreaterThan(imageBox(imageNamed(fake, LOGO_KEY)).bottom);
+    expect(fighterBox.top).toBeGreaterThan(textBottom(textNamed(fake, SUBTITLE)));
+  });
+
+  it('shows the fighter fully on the canvas, overlapping no logo, title, subtitle or version', async () => {
+    const fake = startScene();
+    await vi.waitFor(() => {
+      expect(fake.texts.some((t) => t.text === BUILD)).toBe(true);
+    });
+
+    const fighterBox = imageBox(imageNamed(fake, FIGHTER_KEY));
+    expect(fighterBox.left).toBeGreaterThanOrEqual(0);
+    expect(fighterBox.top).toBeGreaterThanOrEqual(0);
+    expect(fighterBox.right).toBeLessThanOrEqual(CANVAS_WIDTH);
+    expect(fighterBox.bottom).toBeLessThanOrEqual(CANVAS_HEIGHT);
+    expect(overlaps(fighterBox, imageBox(imageNamed(fake, LOGO_KEY))), 'fighter overlaps the logo').toBe(false);
+    for (const text of [TITLE, SUBTITLE, BUILD]) {
+      expect(overlaps(fighterBox, textBox(textNamed(fake, text))), `fighter overlaps "${text}"`).toBe(false);
+    }
+  });
+
+  it('keeps the logo, title, subtitle and version at their places and sizes while it shows the fighter', async () => {
+    const fake = startScene();
+    await vi.waitFor(() => {
+      expect(fake.texts.some((t) => t.text === BUILD)).toBe(true);
+    });
+
+    expect(fake.images.map((i) => i.key)).toContain(FIGHTER_KEY);
+    expect(imageNamed(fake, LOGO_KEY)).toEqual({ key: LOGO_KEY, x: 640, y: 210, width: 340, height: 340 });
+    expect(textNamed(fake, TITLE)).toMatchObject({ x: 640, y: 440, fontSize: 64, originX: 0.5, originY: 0.5 });
+    expect(textNamed(fake, SUBTITLE)).toMatchObject({ x: 640, y: 500, fontSize: 24, originX: 0.5, originY: 0.5 });
+    expect(textNamed(fake, BUILD)).toMatchObject({ x: 1268, y: 708, fontSize: 12, originX: 1, originY: 1 });
   });
 });
