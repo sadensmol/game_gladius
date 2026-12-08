@@ -3,7 +3,8 @@
 Gladius is a browser game for learning Brazilian jiu-jitsu: training and teaching. It is
 a single page with sprites, text, sound and music.
 
-- `web/`: the game, TypeScript on [Phaser](https://phaser.io), built with Vite.
+- `web/`: the game, TypeScript on [Phaser](https://phaser.io), built with Vite. Images live
+  in `web/src/assets/images/`; screens load them by their shared key from `web/src/assets.ts`.
 - `cmd/`, `internal/`: a Go server. It serves the built game and answers `/version`
   and `/healthz`. The game files are embedded in the binary.
 
