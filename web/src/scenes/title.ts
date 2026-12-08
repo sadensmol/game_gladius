@@ -77,11 +77,20 @@ export class TitleScene extends Phaser.Scene {
 
     const onResize = (gameSize: Phaser.Structs.Size): void => layOut(items, gameSize.width, gameSize.height);
     this.scale.on('resize', onResize);
-    this.events.once('shutdown', () => this.scale.off('resize', onResize));
+    let shutDown = false;
+    this.events.once('shutdown', () => {
+      shutDown = true;
+      this.scale.off('resize', onResize);
+    });
 
     items.fighter.setInteractive().once('pointerdown', () => this.greet(items.fighter));
 
-    void fetchVersion(fetch).then((version) => items.version.setText(version));
+    // shutdown destroys the version text, and the reply can come after the greeting opened the next screen
+    void fetchVersion(fetch).then((version) => {
+      if (!shutDown) {
+        items.version.setText(version);
+      }
+    });
   }
 
   private greet(fighter: Phaser.GameObjects.Image): void {
