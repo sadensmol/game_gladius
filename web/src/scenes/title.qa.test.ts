@@ -4,6 +4,7 @@ import { FIGHTER, LOGO } from '../assets';
 import { TitleScene } from './title';
 
 vi.mock('phaser', () => ({
+  Scale: { Events: { RESIZE: 'resize' } },
   Scene: class {
     constructor(_config: unknown) {}
   },
@@ -33,7 +34,8 @@ function startScene(): FakeScene {
   const fake: FakeScene = { loaded: [], images: [], texts: [] };
   const scene = new TitleScene();
   Object.assign(scene, {
-    scale: { width: CANVAS_WIDTH, height: CANVAS_HEIGHT },
+    scale: { width: CANVAS_WIDTH, height: CANVAS_HEIGHT, on: () => undefined, off: () => undefined },
+    events: { on: () => undefined, once: () => undefined, off: () => undefined },
     load: {
       image: (key: string, url: string) => {
         fake.loaded.push({ key, url });
@@ -52,6 +54,11 @@ function startScene(): FakeScene {
             image.height = height;
             return handle;
           },
+          setPosition: (x: number, y?: number) => {
+            image.x = x;
+            image.y = y ?? x;
+            return handle;
+          },
         };
         return handle;
       },
@@ -66,6 +73,15 @@ function startScene(): FakeScene {
           },
           setText: (value: string) => {
             shown.text = value;
+            return handle;
+          },
+          setPosition: (newX: number, newY?: number) => {
+            shown.x = newX;
+            shown.y = newY ?? newX;
+            return handle;
+          },
+          setFontSize: (size: string | number) => {
+            shown.fontSize = typeof size === 'number' ? size : Number.parseFloat(size);
             return handle;
           },
         };
