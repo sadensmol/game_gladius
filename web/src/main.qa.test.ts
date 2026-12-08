@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import indexHtml from '../index.html?raw';
+import { TitleScene } from './scenes/title';
+import { TrainingScene } from './scenes/training';
 
 type GameConfig = {
   parent?: unknown;
   backgroundColor?: unknown;
   scale?: { mode?: unknown; parent?: unknown };
+  scene?: unknown;
 };
 
 const started = vi.hoisted(() => ({ configs: [] as unknown[] }));
@@ -111,6 +114,16 @@ describe('game entry', () => {
     const config = await startedConfig();
 
     expect(rgbOf(config.backgroundColor), `game background ${String(config.backgroundColor)}`).toEqual(WHITE);
+  });
+
+  it('registers the title screen first, so it starts the game, and the training screen after it', async () => {
+    const config = await startedConfig();
+
+    expect(Array.isArray(config.scene), 'the game gets a list of screens').toBe(true);
+    const scenes: unknown[] = Array.isArray(config.scene) ? config.scene : [];
+    expect(scenes, 'screens of the game').toHaveLength(2);
+    expect(scenes[0], 'first screen').toBe(TitleScene);
+    expect(scenes[1], 'second screen').toBe(TrainingScene);
   });
 
   it('gives the page a white background behind the game', () => {

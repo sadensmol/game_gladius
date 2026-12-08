@@ -5,6 +5,9 @@ import { TitleScene } from './title';
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
+  Input: { Events: { POINTER_DOWN: 'pointerdown', POINTER_UP: 'pointerup', GAMEOBJECT_DOWN: 'gameobjectdown', GAMEOBJECT_UP: 'gameobjectup' } },
+  Scenes: { Events: { SHUTDOWN: 'shutdown' } },
+  Sound: { Events: { COMPLETE: 'complete' } },
   Scene: class {
     constructor(_config: unknown) {}
   },
@@ -30,10 +33,22 @@ type Box = { left: number; top: number; right: number; bottom: number };
 
 type FakeScene = { loaded: LoadedImage[]; images: ShownImage[]; texts: ShownText[] };
 
+// the greeting on a tap is tested in title-tap.qa.test.ts; here the tap, sound and timer parts only have to exist
+const idleTimer = { remove: () => undefined, destroy: () => undefined };
+const idleSound = { play: () => true, stop: () => true, destroy: () => undefined, on: () => idleSound, once: () => idleSound, off: () => idleSound };
+const idleScenePlugins = {
+  input: { on: () => undefined, once: () => undefined, off: () => undefined, setDefaultCursor: () => undefined },
+  sound: { mute: false, locked: false, play: () => true, add: () => idleSound, on: () => undefined, once: () => undefined, off: () => undefined },
+  cache: { audio: { exists: () => true, has: () => true, get: () => ({}) } },
+  time: { now: 0, addEvent: () => idleTimer, delayedCall: () => idleTimer, removeEvent: () => undefined, removeAllEvents: () => undefined },
+  scene: { start: () => undefined },
+};
+
 function startScene(): FakeScene {
   const fake: FakeScene = { loaded: [], images: [], texts: [] };
   const scene = new TitleScene();
   Object.assign(scene, {
+    ...idleScenePlugins,
     scale: { width: CANVAS_WIDTH, height: CANVAS_HEIGHT, on: () => undefined, off: () => undefined },
     events: { on: () => undefined, once: () => undefined, off: () => undefined },
     load: {
@@ -43,6 +58,7 @@ function startScene(): FakeScene {
       svg: (key: string, url: string) => {
         fake.loaded.push({ key, url });
       },
+      audio: () => undefined,
     },
     add: {
       image: (x: number, y: number, key: string) => {
@@ -59,6 +75,12 @@ function startScene(): FakeScene {
             image.y = y ?? x;
             return handle;
           },
+          setInteractive: () => handle,
+          disableInteractive: () => handle,
+          setTexture: () => handle,
+          on: () => handle,
+          once: () => handle,
+          off: () => handle,
         };
         return handle;
       },
@@ -84,6 +106,11 @@ function startScene(): FakeScene {
             shown.fontSize = typeof size === 'number' ? size : Number.parseFloat(size);
             return handle;
           },
+          setInteractive: () => handle,
+          disableInteractive: () => handle,
+          on: () => handle,
+          once: () => handle,
+          off: () => handle,
         };
         return handle;
       },
