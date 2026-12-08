@@ -1,0 +1,13 @@
+.git
+.scratch
+.claude
+deploy
+bin
+web/node_modules
+web/dist
+.env
+**/.env
+*.env
+**/*.env
+secrets
+**/secrets

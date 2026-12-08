@@ -1,0 +1,54 @@
+# Gladius
+
+Gladius is a browser game for learning Brazilian jiu-jitsu: training and teaching. It is
+a single page with sprites, text, sound and music.
+
+- `web/`: the game, TypeScript on [Phaser](https://phaser.io), built with Vite.
+- `cmd/`, `internal/`: a Go server. It serves the built game and answers `/version`
+  and `/healthz`. The game files are embedded in the binary.
+
+This is the project skeleton. It runs, shows a title screen, and deploys. The game itself
+comes as issues in the Linear project `game_gladius`.
+
+## Run and test
+
+Needs Go and Node.js.
+
+- `make test` runs the frontend type check and tests, then the Go tests. `make lint` runs
+  `go vet`.
+- `make run-local` builds the game and starts the server on `:8080`. Open
+  `http://localhost:8080`. `curl localhost:8080/version` prints `game_gladius <version>`.
+- `make run-web` starts the Vite dev server with hot reload. It sends `/version` to the Go
+  server on `:8080`.
+- `make test-start` builds and starts the server on `127.0.0.1:8120` in the background;
+  `make test-stop` stops it. The autopilot **Test** button runs them and opens the game
+  through a cloudflared tunnel.
+- `make build` builds `bin/game_gladius`. `make image` builds the `linux/arm64` image.
+
+Settings come from the environment:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `GLADIUS_HTTP_ADDR` | `:8080` | Address of the game, version and health endpoints |
+
+## Deploy
+
+1. CI (`.github/workflows/ci.yml`) tests every push. On `main` it builds the image
+   `ghcr.io/sadensmol/game_gladius:latest` and `:sha-<short sha>`.
+2. The board runs `deploy/compose.yaml` from `~/game_gladius`. Its `updater` container
+   pulls `:latest` every 5 minutes and restarts `game_gladius` when the image changes.
+   Write a tag into `~/game_gladius/image.tag` to pin the board to it.
+3. `make deploy-ci` copies the deploy files to the board and starts the stack. It reads
+   the board as `<user>@<host>` from `~/.config/game_gladius/board-host`. The board must
+   be logged in to `ghcr.io` with a token that has `read:packages`.
+4. The board publishes the game on port `18120`. A merge is live when
+   `curl http://<board>:18120/version` prints `game_gladius sha-<short sha>`.
+
+## Secrets
+
+Secrets never go into git. They stay on the board only:
+
+- `~/game_gladius/.env` (mode 600), read by compose. See `deploy/.env.example` for the keys.
+- `~/game_gladius/secrets/` (mode 700, files mode 600), mounted read-only at `/secrets`.
+
+Check key names only, never values: `cut -d= -f1 ~/game_gladius/.env`.

@@ -1,0 +1,13 @@
+.env
+*.env
+!deploy/.env.example
+!deploy/settings.env
+secrets*
+.claude/settings.local.json
+.scratch/
+bin/
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
+.test.pid
+.test.log
