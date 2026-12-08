@@ -1,7 +1,8 @@
 import * as Phaser from 'phaser';
 
-import { FIGHTER, LOGO } from '../assets';
+import { FIGHTER, FIGHTER_BACK_ARM_UP, FIGHTER_FRONT_ARM_UP, LOGO, TRAINER_WELCOME } from '../assets';
 import { fetchVersion } from '../version';
+import { TRAINING_SCENE_KEY } from './training';
 
 const LOGO_TOP = 40;
 const LOGO_SIZE = 340;
@@ -18,6 +19,8 @@ const MAX_SCALE = 2;
 const NARROW_WINDOW_WIDTH = 800;
 const VERSION_STRIP = 30;
 const VERSION_MARGIN = 12;
+const ARM_SWAP_MS = 200;
+const SWITCH_PAUSE_MS = 300;
 
 type TitleItems = {
   readonly logo: Phaser.GameObjects.Image;
@@ -49,8 +52,13 @@ export class TitleScene extends Phaser.Scene {
 
   preload(): void {
     this.load.image(LOGO.key, LOGO.url);
-    // rasterised at its largest shown size, so it stays sharp when the column scales up to fit the window
-    this.load.svg(FIGHTER.key, FIGHTER.url, { width: MAX_SCALE * FIGHTER_SIZE, height: MAX_SCALE * FIGHTER_SIZE });
+    // rasterised at its largest shown size, so it stays sharp when the column scales up to fit the window;
+    // the poses share that size, so a pose change keeps the fighter's displayed size
+    const fighterRaster = { width: MAX_SCALE * FIGHTER_SIZE, height: MAX_SCALE * FIGHTER_SIZE };
+    this.load.svg(FIGHTER.key, FIGHTER.url, fighterRaster);
+    this.load.svg(FIGHTER_FRONT_ARM_UP.key, FIGHTER_FRONT_ARM_UP.url, fighterRaster);
+    this.load.svg(FIGHTER_BACK_ARM_UP.key, FIGHTER_BACK_ARM_UP.url, fighterRaster);
+    this.load.audio(TRAINER_WELCOME.key, TRAINER_WELCOME.url);
   }
 
   create(): void {
@@ -71,6 +79,27 @@ export class TitleScene extends Phaser.Scene {
     this.scale.on('resize', onResize);
     this.events.once('shutdown', () => this.scale.off('resize', onResize));
 
+    items.fighter.setInteractive().once('pointerdown', () => this.greet(items.fighter));
+
     void fetchVersion(fetch).then((version) => items.version.setText(version));
+  }
+
+  private greet(fighter: Phaser.GameObjects.Image): void {
+    let frontArmUp = true;
+    fighter.setTexture(FIGHTER_FRONT_ARM_UP.key);
+    this.time.addEvent({
+      delay: ARM_SWAP_MS,
+      loop: true,
+      callback: () => {
+        frontArmUp = !frontArmUp;
+        fighter.setTexture(frontArmUp ? FIGHTER_FRONT_ARM_UP.key : FIGHTER_BACK_ARM_UP.key);
+      },
+    });
+    // timed by the known phrase length, so a muted, locked or failed sound still opens the next screen
+    this.time.delayedCall(TRAINER_WELCOME.durationMs + SWITCH_PAUSE_MS, () => this.scene.start(TRAINING_SCENE_KEY));
+    // Phaser throws when the sound is missing from the cache, e.g. after a failed download or decode
+    if (this.cache.audio.exists(TRAINER_WELCOME.key)) {
+      this.sound.play(TRAINER_WELCOME.key);
+    }
   }
 }

@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 
-export const TRAINING_SCENE_KEY = '';
+export const TRAINING_SCENE_KEY = 'training';
 
 export class TrainingScene extends Phaser.Scene {
   constructor() {
