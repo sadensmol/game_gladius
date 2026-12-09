@@ -7,6 +7,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - Gladius is a browser game for learning Brazilian jiu-jitsu, training and teaching: one page with sprites, text, sound and music.
 - The player makes a character first: girl or boy, name, age 3–50, belt, floor 1–5, pet and its name, kimono color. Rules: [docs/character.md](docs/character.md).
 - The game remembers every answer of the character setup screen on this device, in the browser. On a later launch the setup screen opens with the saved answers filled in.
+- The picture of the chosen character on the setup screen follows the answers: it wears the chosen kimono color and belt and shows the age — a beard and grey hair for a man, no braids and grey hair for a woman, a smaller body for a younger child. Rules: [docs/character.md](docs/character.md).
 
 ## Flow
 
