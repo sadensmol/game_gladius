@@ -117,14 +117,14 @@ describe('game entry', () => {
     expect(rgbOf(config.backgroundColor), `game background ${String(config.backgroundColor)}`).toEqual(WHITE);
   });
 
-  it('registers the character setup screen first, so it starts the game, then the title screen, then the training screen', async () => {
+  it('registers the intro screen first, so it starts the game, then the character setup screen, then the training screen', async () => {
     const config = await startedConfig();
 
     expect(Array.isArray(config.scene), 'the game gets a list of screens').toBe(true);
     const scenes: unknown[] = Array.isArray(config.scene) ? config.scene : [];
     expect(scenes, 'screens of the game').toHaveLength(3);
-    expect(scenes[0], 'first screen').toBe(CharacterSetupScene);
-    expect(scenes[1], 'second screen').toBe(TitleScene);
+    expect(scenes[0], 'first screen').toBe(TitleScene);
+    expect(scenes[1], 'second screen').toBe(CharacterSetupScene);
     expect(scenes[2], 'third screen').toBe(TrainingScene);
   });
 

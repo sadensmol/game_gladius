@@ -18,7 +18,7 @@ vi.mock('phaser', () => ({
 const WINDOW_WIDTH = 720;
 const WINDOW_HEIGHT = 1280;
 const REGISTRY_KEY = 'character';
-const TITLE_KEY = 'title';
+const TRAINING_KEY = 'training';
 const NAME = 'Аня';
 const PET_NAME = 'Мурка';
 const AGE = 7;
@@ -381,7 +381,7 @@ describe('CharacterSetupScene "Готово"', () => {
     vi.unstubAllGlobals();
   });
 
-  it('keeps the answered character in the game registry and opens the title screen', () => {
+  it('keeps the answered character in the game registry and opens the training screen', () => {
     const screen = startScreen();
     answerEveryRowExceptKimono(screen);
     screen.tapImage(KIMONO.key, blueTint());
@@ -398,7 +398,29 @@ describe('CharacterSetupScene "Готово"', () => {
       petName: PET_NAME,
       kimono: 'blue',
     });
-    expect(screen.starts).toEqual([TITLE_KEY]);
+    expect(screen.starts).toEqual([TRAINING_KEY]);
+  });
+
+  it('refuses "Готово" while the chosen pet has no name, then opens the training screen once the pet name is typed', () => {
+    const screen = startScreen();
+    screen.tapImage(GIRL.key);
+    screen.type(NAME_LABEL, NAME);
+    screen.tapAge(AGE);
+    screen.tapImage(BELT_WHITE.key);
+    screen.tapFloor(3);
+    screen.tapImage(PET_CAT.key);
+    screen.tapImage(KIMONO.key, blueTint());
+
+    screen.tapText(READY);
+
+    expect(screen.registry.has(REGISTRY_KEY), 'no character is kept without the pet name').toBe(false);
+    expect(screen.starts, 'the screen does not change without the pet name').toEqual([]);
+
+    screen.type(PET_NAME_LABEL, PET_NAME);
+    screen.tapText(READY);
+
+    expect(screen.registry.get(REGISTRY_KEY)).toMatchObject({ pet: 'cat', petName: PET_NAME });
+    expect(screen.starts, 'screen changes').toEqual([TRAINING_KEY]);
   });
 
   it('keeps nothing and stays on the screen while one row has no answer', () => {

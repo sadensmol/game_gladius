@@ -11,7 +11,7 @@ vi.mock('phaser', () => ({
 }));
 
 const FIGHTER_KEY = 'bjj-fighter';
-const TRAINING_KEY = 'training';
+const CHARACTER_SETUP_KEY = 'character-setup';
 const BUILD = 'game_gladius sha-abc1234';
 const SWITCH_GRACE_MS = 1000;
 const FRAME_MS = 10;
@@ -145,7 +145,7 @@ describe('TitleScene late version reply', () => {
     vi.unstubAllGlobals();
   });
 
-  it('writes no version text after the greeting opened the training screen', async () => {
+  it('writes no version text after the greeting opened the character setup screen', async () => {
     let answer: (response: Response) => void = () => undefined;
     const fetched = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)));
     vi.stubGlobal('fetch', fetched);
@@ -153,7 +153,7 @@ describe('TitleScene late version reply', () => {
 
     fake.tapFighter();
     fake.advance(TRAINER_WELCOME.durationMs + SWITCH_GRACE_MS);
-    expect(fake.starts).toEqual([TRAINING_KEY]);
+    expect(fake.starts).toEqual([CHARACTER_SETUP_KEY]);
     expect(fetched).toHaveBeenCalledTimes(1);
 
     answer(new Response(`${BUILD}\n`));
