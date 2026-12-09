@@ -10,21 +10,32 @@ export type KimonoColor = 'white' | 'blue' | 'light-blue' | 'black' | 'grey' | '
 
 export type Kimono = 'none' | KimonoColor;
 
-export const AGE_MIN: number = 0;
+export const AGE_MIN: number = 3;
 
-export const AGE_MAX: number = 0;
+export const AGE_MAX: number = 50;
 
-export const NAME_MAX_LENGTH: number = 0;
+export const NAME_MAX_LENGTH: number = 20;
 
-export const GENDERS: readonly Gender[] = [];
+export const GENDERS: readonly Gender[] = ['girl', 'boy'];
 
-export const BELTS: readonly Belt[] = [];
+export const BELTS: readonly Belt[] = ['white', 'grey-white', 'none'];
 
-export const FLOORS: readonly Floor[] = [];
+export const FLOORS: readonly Floor[] = [1, 2, 3, 4, 5];
 
-export const PETS: readonly Pet[] = [];
+export const PETS: readonly Pet[] = ['cat', 'dog', 'rabbit', 'none'];
 
-export const KIMONO_COLORS: readonly { readonly key: KimonoColor; readonly hex: number }[] = [];
+export const KIMONO_COLORS: readonly { readonly key: KimonoColor; readonly hex: number }[] = [
+  { key: 'white', hex: 0xffffff },
+  { key: 'blue', hex: 0x1f4fb4 },
+  { key: 'light-blue', hex: 0x7ec8f0 },
+  { key: 'black', hex: 0x2a2a2a },
+  { key: 'grey', hex: 0x9a9a9a },
+  { key: 'yellow', hex: 0xf2d43a },
+  { key: 'orange', hex: 0xf28c28 },
+  { key: 'red', hex: 0xd8342c },
+  { key: 'green', hex: 0x2e9a4a },
+  { key: 'pink', hex: 0xf08cc8 },
+];
 
 export type CharacterDraft = {
   readonly gender?: Gender;
@@ -46,6 +57,27 @@ export type Character = {
   readonly kimono: Kimono;
 } & ({ readonly pet: 'none' } | { readonly pet: Exclude<Pet, 'none'>; readonly petName: string });
 
-export function completeCharacter(_draft: CharacterDraft): Character | undefined {
-  return undefined;
+function typedName(name: string | undefined): string | undefined {
+  const trimmed = name?.trim() ?? '';
+  return trimmed.length > 0 && trimmed.length <= NAME_MAX_LENGTH ? trimmed : undefined;
+}
+
+export function completeCharacter(draft: CharacterDraft): Character | undefined {
+  const { gender, age, belt, floor, pet, kimono } = draft;
+  const name = typedName(draft.name);
+  if (gender === undefined || name === undefined || belt === undefined || pet === undefined || kimono === undefined) {
+    return undefined;
+  }
+  if (age === undefined || !Number.isInteger(age) || age < AGE_MIN || age > AGE_MAX) {
+    return undefined;
+  }
+  if (floor === undefined || !FLOORS.includes(floor)) {
+    return undefined;
+  }
+  const answers = { gender, name, age, belt, floor, kimono };
+  if (pet === 'none') {
+    return { ...answers, pet };
+  }
+  const petName = typedName(draft.petName);
+  return petName === undefined ? undefined : { ...answers, pet, petName };
 }

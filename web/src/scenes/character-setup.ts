@@ -1,15 +1,334 @@
 import * as Phaser from 'phaser';
 
-export const CHARACTER_SETUP_SCENE_KEY = '';
+import { BELT_GREY_WHITE, BELT_WHITE, BOY, GIRL, KIMONO, PET_CAT, PET_DOG, PET_RABBIT } from '../assets';
+import {
+  AGE_MAX,
+  AGE_MIN,
+  type Belt,
+  type CharacterDraft,
+  completeCharacter,
+  FLOORS,
+  type Floor,
+  type Gender,
+  KIMONO_COLORS,
+  type Kimono,
+  NAME_MAX_LENGTH,
+  type Pet,
+} from '../character';
+import { TITLE_SCENE_KEY } from './title';
 
-export const CHARACTER_REGISTRY_KEY = '';
+export const CHARACTER_SETUP_SCENE_KEY = 'character-setup';
+
+export const CHARACTER_REGISTRY_KEY = 'character';
+
+// a portrait column laid out like the owner's drawing; it scales as a whole to fit the window
+const COLUMN_WIDTH = 720;
+const COLUMN_HEIGHT = 1280;
+const MAX_SCALE = 1.5;
+// pictures are rasterised at twice their column size, so they stay sharp when the column scales up
+const RASTER_SCALE = 2;
+const BLACK = '#000000';
+const BLACK_COLOR = 0x000000;
+const WHITE_COLOR = 0xffffff;
+const LABEL_FONT_SIZE = 26;
+const NONE_MARK = 'Ø';
+const NONE_FONT_SIZE = 40;
+const FRAME_WIDTH = 6;
+const NONE_BORDER_WIDTH = 3;
+const PICTURE_FILL = 0.85;
+const DISABLED_ALPHA = 0.35;
+
+const PERSON_SIZE = 250;
+const PET_SIZE = 100;
+const NONE_SIZE = 80;
+const BELT_WIDTH = 160;
+const BELT_HEIGHT = 60;
+const FLOOR_WIDTH = 150;
+const FLOOR_HEIGHT = 50;
+const FLOOR_PITCH = 56;
+const FLOOR_ONE_Y = 776;
+const KIMONO_SIZE = 48;
+const KIMONO_PITCH = 54;
+const KIMONO_COLUMNS = 4;
+const KIMONO_LEFT = 527;
+const KIMONO_TOP = 900;
+
+const NAME_INPUT_X = 200;
+const NAME_INPUT_Y = 390;
+const PET_NAME_INPUT_Y = 1190;
+const INPUT_WIDTH = 320;
+const INPUT_HEIGHT = 56;
+const INPUT_FONT_SIZE = 28;
+
+const AGE_TRACK_X = 545;
+const AGE_TRACK_Y = 400;
+const AGE_TRACK_WIDTH = 270;
+const AGE_TRACK_HEIGHT = 44;
+const AGE_LINE_HEIGHT = 6;
+const AGE_KNOB_RADIUS = 16;
+
+const READY_X = 560;
+const READY_Y = 1190;
+const READY_WIDTH = 240;
+const READY_HEIGHT = 90;
+const READY_FONT_SIZE = 32;
+
+type Choice<T> = {
+  readonly value: T;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  // no picture → the choice is the "no …" box with Ø, as in the drawing
+  readonly picture?: string;
+  readonly tint?: number;
+  readonly caption?: string;
+};
+
+type NameInput = { readonly element: Phaser.GameObjects.DOMElement; readonly field: HTMLInputElement };
+
+type PlacedInput = { readonly element: Phaser.GameObjects.DOMElement; readonly x: number; readonly y: number };
 
 export class CharacterSetupScene extends Phaser.Scene {
   constructor() {
     super(CHARACTER_SETUP_SCENE_KEY);
   }
 
-  preload(): void {}
+  preload(): void {
+    for (const [asset, width, height] of [
+      [GIRL, PERSON_SIZE, PERSON_SIZE],
+      [BOY, PERSON_SIZE, PERSON_SIZE],
+      [PET_CAT, PET_SIZE, PET_SIZE],
+      [PET_DOG, PET_SIZE, PET_SIZE],
+      [PET_RABBIT, PET_SIZE, PET_SIZE],
+      [BELT_WHITE, BELT_WIDTH, BELT_HEIGHT],
+      [BELT_GREY_WHITE, BELT_WIDTH, BELT_HEIGHT],
+      [KIMONO, KIMONO_SIZE, KIMONO_SIZE],
+    ] as const) {
+      this.load.svg(asset.key, asset.url, { width: RASTER_SCALE * width, height: RASTER_SCALE * height });
+    }
+  }
 
-  create(): void {}
+  create(): void {
+    let draft: CharacterDraft = {};
+    const column = this.add.container(0, 0);
+    const label = (x: number, y: number, text: string): void => {
+      column.add(this.add.text(x, y, text, { fontFamily: 'sans-serif', fontSize: `${LABEL_FONT_SIZE}px`, color: BLACK }));
+    };
+
+    const ready = [
+      this.add.rectangle(READY_X, READY_Y, READY_WIDTH, READY_HEIGHT, WHITE_COLOR).setStrokeStyle(NONE_BORDER_WIDTH, BLACK_COLOR),
+      this.add
+        .text(READY_X, READY_Y, 'Готово', { fontFamily: 'sans-serif', fontSize: `${READY_FONT_SIZE}px`, color: BLACK })
+        .setOrigin(0.5),
+    ] as const;
+    const update = (change: CharacterDraft): void => {
+      draft = { ...draft, ...change };
+      const alpha = completeCharacter(draft) === undefined ? DISABLED_ALPHA : 1;
+      for (const part of ready) {
+        part.setAlpha(alpha);
+      }
+    };
+
+    this.addChoiceRow<Gender>(
+      column,
+      [
+        { value: 'girl', x: 190, y: 150, width: PERSON_SIZE, height: PERSON_SIZE, picture: GIRL.key },
+        { value: 'boy', x: 530, y: 150, width: PERSON_SIZE, height: PERSON_SIZE, picture: BOY.key },
+      ],
+      (gender) => update({ gender }),
+    );
+
+    label(40, 310, 'Как зовут?');
+    const nameInput = this.addNameInput((name) => update({ name }));
+
+    label(400, 310, 'Сколько лет?');
+    this.addAgePicker(column, (age) => update({ age }));
+
+    label(40, 490, 'Какой пояс?');
+    this.addChoiceRow<Belt>(
+      column,
+      [
+        { value: 'none', x: 80, y: 620, width: NONE_SIZE, height: NONE_SIZE },
+        { value: 'white', x: 220, y: 620, width: BELT_WIDTH, height: BELT_HEIGHT, picture: BELT_WHITE.key },
+        { value: 'grey-white', x: 400, y: 620, width: BELT_WIDTH, height: BELT_HEIGHT, picture: BELT_GREY_WHITE.key },
+      ],
+      (belt) => update({ belt }),
+    );
+
+    label(520, 490, 'Какой этаж?');
+    this.addChoiceRow<Floor>(
+      column,
+      FLOORS.map((floor) => ({
+        value: floor,
+        x: 615,
+        y: FLOOR_ONE_Y - (floor - 1) * FLOOR_PITCH,
+        width: FLOOR_WIDTH,
+        height: FLOOR_HEIGHT,
+        caption: String(floor),
+      })),
+      (floor) => update({ floor }),
+    );
+
+    label(40, 830, 'Какое животное?');
+    const petNameLabel = this.add.text(40, 1110, 'Как зовут питомца?', {
+      fontFamily: 'sans-serif',
+      fontSize: `${LABEL_FONT_SIZE}px`,
+      color: BLACK,
+    });
+    column.add(petNameLabel);
+    const petNameInput = this.addNameInput((petName) => update({ petName }));
+    const showPetName = (pet: Pet): void => {
+      const shown = pet !== 'none';
+      petNameLabel.setVisible(shown);
+      petNameInput.element.setVisible(shown);
+      if (!shown) {
+        petNameInput.field.value = '';
+      }
+    };
+    showPetName('none');
+    this.addChoiceRow<Pet>(
+      column,
+      [
+        { value: 'cat', x: 90, y: 950, width: PET_SIZE, height: PET_SIZE, picture: PET_CAT.key },
+        { value: 'dog', x: 205, y: 950, width: PET_SIZE, height: PET_SIZE, picture: PET_DOG.key },
+        { value: 'rabbit', x: 320, y: 950, width: PET_SIZE, height: PET_SIZE, picture: PET_RABBIT.key },
+        { value: 'none', x: 430, y: 950, width: NONE_SIZE, height: NONE_SIZE },
+      ],
+      (pet) => {
+        showPetName(pet);
+        update(pet === 'none' ? { pet, petName: undefined } : { pet });
+      },
+    );
+
+    label(500, 830, 'Какое кимоно?');
+    const kimonos: readonly { readonly value: Kimono; readonly tint?: number }[] = [
+      { value: 'none' },
+      ...KIMONO_COLORS.map((color) => ({ value: color.key, tint: color.hex })),
+    ];
+    this.addChoiceRow<Kimono>(
+      column,
+      kimonos.map(({ value, tint }, i) => ({
+        value,
+        x: KIMONO_LEFT + (i % KIMONO_COLUMNS) * KIMONO_PITCH,
+        y: KIMONO_TOP + Math.floor(i / KIMONO_COLUMNS) * KIMONO_PITCH,
+        width: KIMONO_SIZE,
+        height: KIMONO_SIZE,
+        picture: tint === undefined ? undefined : KIMONO.key,
+        tint,
+      })),
+      (kimono) => update({ kimono }),
+    );
+
+    column.add([...ready]);
+    ready[0].setInteractive().on('pointerdown', () => {
+      const character = completeCharacter(draft);
+      if (character !== undefined) {
+        this.registry.set(CHARACTER_REGISTRY_KEY, character);
+        this.scene.start(TITLE_SCENE_KEY);
+      }
+    });
+    update({});
+
+    const inputs: readonly PlacedInput[] = [
+      { element: nameInput.element, x: NAME_INPUT_X, y: NAME_INPUT_Y },
+      { element: petNameInput.element, x: NAME_INPUT_X, y: PET_NAME_INPUT_Y },
+    ];
+    const layOut = (width: number, height: number): void => {
+      const scale = Math.min(width / COLUMN_WIDTH, height / COLUMN_HEIGHT, MAX_SCALE);
+      const left = (width - COLUMN_WIDTH * scale) / 2;
+      const top = (height - COLUMN_HEIGHT * scale) / 2;
+      column.setPosition(left, top).setScale(scale);
+      for (const input of inputs) {
+        input.element.setPosition(left + scale * input.x, top + scale * input.y).setScale(scale);
+      }
+    };
+    layOut(this.scale.width, this.scale.height);
+
+    const onResize = (gameSize: Phaser.Structs.Size): void => layOut(gameSize.width, gameSize.height);
+    this.scale.on('resize', onResize);
+    this.events.once('shutdown', () => this.scale.off('resize', onResize));
+  }
+
+  private addChoiceRow<T>(column: Phaser.GameObjects.Container, choices: readonly Choice<T>[], onPick: (value: T) => void): void {
+    const frames: { readonly value: T; readonly frame: Phaser.GameObjects.Rectangle }[] = [];
+    for (const choice of choices) {
+      const { x, y, width, height, picture } = choice;
+      const hit = this.add.rectangle(x, y, width, height, WHITE_COLOR);
+      column.add(hit);
+      if (picture !== undefined) {
+        const image = this.add.image(x, y, picture).setDisplaySize(width * PICTURE_FILL, height * PICTURE_FILL);
+        if (choice.tint !== undefined) {
+          image.setTint(choice.tint);
+        }
+        column.add(image);
+      } else {
+        hit.setStrokeStyle(NONE_BORDER_WIDTH, BLACK_COLOR);
+        const mark = choice.caption ?? NONE_MARK;
+        const fontSize = choice.caption === undefined ? NONE_FONT_SIZE : LABEL_FONT_SIZE;
+        column.add(this.add.text(x, y, mark, { fontFamily: 'sans-serif', fontSize: `${fontSize}px`, color: BLACK }).setOrigin(0.5));
+      }
+      const frame = this.add.rectangle(x, y, width + FRAME_WIDTH, height + FRAME_WIDTH).setStrokeStyle(FRAME_WIDTH, BLACK_COLOR).setVisible(false);
+      column.add(frame);
+      frames.push({ value: choice.value, frame });
+      hit.setInteractive().on('pointerdown', () => {
+        for (const other of frames) {
+          other.frame.setVisible(other.value === choice.value);
+        }
+        onPick(choice.value);
+      });
+    }
+  }
+
+  private addAgePicker(column: Phaser.GameObjects.Container, onPick: (age: number) => void): void {
+    const trackLeft = AGE_TRACK_X - AGE_TRACK_WIDTH / 2;
+    const textStyle = { fontFamily: 'sans-serif', fontSize: `${LABEL_FONT_SIZE}px`, color: BLACK };
+    const shownAge = this.add.text(COLUMN_WIDTH - 30, 310, '?', textStyle).setOrigin(1, 0);
+    const track = this.add.rectangle(AGE_TRACK_X, AGE_TRACK_Y, AGE_TRACK_WIDTH, AGE_TRACK_HEIGHT, WHITE_COLOR);
+    const knob = this.add.circle(trackLeft, AGE_TRACK_Y, AGE_KNOB_RADIUS, BLACK_COLOR).setVisible(false);
+    column.add([
+      track,
+      this.add.rectangle(AGE_TRACK_X, AGE_TRACK_Y, AGE_TRACK_WIDTH, AGE_LINE_HEIGHT, BLACK_COLOR),
+      knob,
+      shownAge,
+      this.add.text(trackLeft, AGE_TRACK_Y + AGE_TRACK_HEIGHT / 2, String(AGE_MIN), textStyle).setOrigin(0.5, 0),
+      this.add.text(trackLeft + AGE_TRACK_WIDTH, AGE_TRACK_Y + AGE_TRACK_HEIGHT / 2, String(AGE_MAX), textStyle).setOrigin(0.5, 0),
+    ]);
+    const pick = (localX: number): void => {
+      const share = Phaser.Math.Clamp(localX / AGE_TRACK_WIDTH, 0, 1);
+      const age = Math.round(AGE_MIN + share * (AGE_MAX - AGE_MIN));
+      shownAge.setText(String(age));
+      knob.setPosition(trackLeft + ((age - AGE_MIN) / (AGE_MAX - AGE_MIN)) * AGE_TRACK_WIDTH, AGE_TRACK_Y).setVisible(true);
+      onPick(age);
+    };
+    track
+      .setInteractive()
+      .on('pointerdown', (_pointer: Phaser.Input.Pointer, localX: number) => pick(localX))
+      .on('pointermove', (pointer: Phaser.Input.Pointer, localX: number) => {
+        if (pointer.isDown) {
+          pick(localX);
+        }
+      });
+  }
+
+  private addNameInput(onInput: (value: string) => void): NameInput {
+    const field = document.createElement('input');
+    field.type = 'text';
+    field.maxLength = NAME_MAX_LENGTH;
+    field.autocomplete = 'off';
+    // the font size stays above 16 px, so a phone does not zoom the page when the field gets focus
+    field.style.cssText = [
+      `width: ${INPUT_WIDTH}px`,
+      `height: ${INPUT_HEIGHT}px`,
+      `font-size: ${INPUT_FONT_SIZE}px`,
+      'font-family: sans-serif',
+      'box-sizing: border-box',
+      'padding: 0 10px',
+      `border: ${NONE_BORDER_WIDTH}px solid ${BLACK}`,
+      `color: ${BLACK}`,
+      'background: #ffffff',
+    ].join(';');
+    field.addEventListener('input', () => onInput(field.value));
+    return { element: this.add.dom(0, 0, field), field };
+  }
 }
