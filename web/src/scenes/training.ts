@@ -16,17 +16,16 @@ export type RoomLayout = {
 
 type RoomPart = Exclude<keyof RoomLayout, 'room'>;
 
-// the room is drawn in these units and scaled as a whole, so it keeps its 4:3 shape on any window
 const ROOM_WIDTH = 800;
 const ROOM_HEIGHT = 600;
 // rasterised at twice the room size, so the pictures stay sharp when the room scales up
 const RASTER_SCALE = 2;
+// the table and the bed stand on this line of the room height
+const FURNITURE_FLOOR_LINE = 550;
 
-const ROOM_BOXES: Readonly<Record<keyof RoomLayout, Box>> = {
-  room: { x: 0, y: 0, width: ROOM_WIDTH, height: ROOM_HEIGHT },
+const ROOM_BOXES: Readonly<Record<RoomPart, Box>> = {
   wallpaper: { x: 0, y: 0, width: ROOM_WIDTH, height: 420 },
   floor: { x: 0, y: 420, width: ROOM_WIDTH, height: 180 },
-  // the table and the bed stand on the same floor line, y 550
   bedsideTable: { x: 24, y: 430, width: 110, height: 120 },
   bed: { x: 140, y: 370, width: 360, height: 180 },
 };
@@ -40,16 +39,27 @@ const ROOM_PICTURES: readonly { readonly part: RoomPart; readonly asset: { reado
 ];
 
 export function roomLayout(width: number, height: number): RoomLayout {
+  const wallHeight = (height * ROOM_BOXES.floor.y) / ROOM_HEIGHT;
+  // wallpaper and floor scale evenly to cover their part of the window; what does not fit is cut at the edge or hidden under the floor
+  const cover = (box: Box, top: number, partHeight: number): Box => {
+    const scale = Math.max(width / box.width, partHeight / box.height);
+    return { x: 0, y: top, width: scale * box.width, height: scale * box.height };
+  };
+  // the furniture fits the window, so the table and the bed are never cut off
   const scale = Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);
-  const left = (width - ROOM_WIDTH * scale) / 2;
-  const top = (height - ROOM_HEIGHT * scale) / 2;
-  const place = (box: Box): Box => ({ x: left + scale * box.x, y: top + scale * box.y, width: scale * box.width, height: scale * box.height });
+  const floorLine = (height * FURNITURE_FLOOR_LINE) / ROOM_HEIGHT;
+  const stand = (box: Box): Box => ({
+    x: scale * box.x,
+    y: floorLine - scale * box.height,
+    width: scale * box.width,
+    height: scale * box.height,
+  });
   return {
-    room: place(ROOM_BOXES.room),
-    wallpaper: place(ROOM_BOXES.wallpaper),
-    floor: place(ROOM_BOXES.floor),
-    bedsideTable: place(ROOM_BOXES.bedsideTable),
-    bed: place(ROOM_BOXES.bed),
+    room: { x: 0, y: 0, width, height },
+    wallpaper: cover(ROOM_BOXES.wallpaper, 0, wallHeight),
+    floor: cover(ROOM_BOXES.floor, wallHeight, height - wallHeight),
+    bedsideTable: stand(ROOM_BOXES.bedsideTable),
+    bed: stand(ROOM_BOXES.bed),
   };
 }
 
