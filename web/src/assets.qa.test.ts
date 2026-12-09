@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import { FIGHTER, FIGHTER_BACK_ARM_UP, FIGHTER_FRONT_ARM_UP, LOGO, TRAINER_WELCOME } from './assets';
+import {
+  BELT_GREY_WHITE,
+  BELT_WHITE,
+  BOY,
+  FIGHTER,
+  FIGHTER_BACK_ARM_UP,
+  FIGHTER_FRONT_ARM_UP,
+  GIRL,
+  KIMONO,
+  LOGO,
+  PET_CAT,
+  PET_DOG,
+  PET_RABBIT,
+  TRAINER_WELCOME,
+} from './assets';
 
 const LOGO_KEY = 'gladius-logo';
 const ATTACHMENT_SIZE = 605136;
@@ -364,5 +378,65 @@ describe('TRAINER_WELCOME', () => {
     expect(lengthMs).toBeGreaterThanOrEqual(PHRASE_MIN_MS);
     expect(lengthMs).toBeLessThanOrEqual(PHRASE_MAX_MS);
     expect(wav.peak, 'peak sample of the recording').toBeGreaterThanOrEqual(SPEECH_PEAK_MIN);
+  });
+});
+
+type ImageAsset = { readonly key: string; readonly url: string };
+
+const ALL_ASSETS: readonly ImageAsset[] = [
+  LOGO,
+  FIGHTER,
+  FIGHTER_FRONT_ARM_UP,
+  FIGHTER_BACK_ARM_UP,
+  TRAINER_WELCOME,
+  GIRL,
+  BOY,
+  PET_CAT,
+  PET_DOG,
+  PET_RABBIT,
+  BELT_WHITE,
+  BELT_GREY_WHITE,
+  KIMONO,
+];
+
+function expectOwnSelfContainedSvgs(assets: readonly (readonly [string, ImageAsset])[]): void {
+  const texts: string[] = [];
+  for (const [name, asset] of assets) {
+    expect(asset.key, `${name} has a shared name`).not.toBe('');
+    expect(ALL_ASSETS.filter((a) => a.key === asset.key), `${name} has a shared name no other asset uses`).toHaveLength(1);
+    const svg = imageSvgText(asset.url, name);
+    expect(svg.trimStart(), `${name} is an SVG`).toMatch(/^(<\?xml[^>]*\?>\s*)?<svg[\s>]/);
+    expect(svg, `${name} is a whole SVG`).toMatch(/<\/svg>\s*$/);
+    expectSelfContained(svg);
+    texts.push(svg);
+  }
+  expect(new Set(texts).size, 'each picture is its own drawing').toBe(assets.length);
+}
+
+describe('character setup pictures', () => {
+  it('draw a girl and a boy as two own self-contained SVGs (AC2)', () => {
+    expectOwnSelfContainedSvgs([
+      ['GIRL', GIRL],
+      ['BOY', BOY],
+    ]);
+  });
+
+  it('draw a white belt and a grey-white belt as two own self-contained SVGs (AC5)', () => {
+    expectOwnSelfContainedSvgs([
+      ['BELT_WHITE', BELT_WHITE],
+      ['BELT_GREY_WHITE', BELT_GREY_WHITE],
+    ]);
+  });
+
+  it('draw a cat, a dog and a rabbit as three own self-contained SVGs (AC7)', () => {
+    expectOwnSelfContainedSvgs([
+      ['PET_CAT', PET_CAT],
+      ['PET_DOG', PET_DOG],
+      ['PET_RABBIT', PET_RABBIT],
+    ]);
+  });
+
+  it('draw the kimono as its own self-contained SVG (AC8)', () => {
+    expectOwnSelfContainedSvgs([['KIMONO', KIMONO]]);
   });
 });
