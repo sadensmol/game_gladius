@@ -1,0 +1,477 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  BELT_GREY_WHITE,
+  BELT_WHITE,
+  BOY,
+  BOY_BEARD,
+  BOY_GI,
+  BOY_HAIR,
+  BOY_NO_GI,
+  GIRL,
+  GIRL_BRAIDS,
+  GIRL_GI,
+  GIRL_HAIR,
+  GIRL_NO_GI,
+  KIMONO,
+  WORN_BELT_GREY_WHITE,
+  WORN_BELT_WHITE,
+} from '../assets';
+import { CharacterSetupScene } from './character-setup';
+
+vi.mock('phaser', () => ({
+  Scale: { Events: { RESIZE: 'resize' } },
+  Input: { Events: { POINTER_DOWN: 'pointerdown', POINTER_UP: 'pointerup', GAMEOBJECT_DOWN: 'gameobjectdown', GAMEOBJECT_UP: 'gameobjectup' } },
+  Scenes: { Events: { SHUTDOWN: 'shutdown' } },
+  Math: { Clamp: (value: number, min: number, max: number) => Math.min(Math.max(value, min), max) },
+  Scene: class {
+    constructor(_config: unknown) {}
+  },
+}));
+
+// at the size of the design column the screen is drawn at scale 1, so a tap lands at the column point it names
+const WINDOW_WIDTH = 720;
+const WINDOW_HEIGHT = 1280;
+const AGE_MARK_MIN = '3';
+const AGE_MARK_MAX = '50';
+const NONE_MARK = 'Ø';
+const BELT_Y = 620;
+const KIMONO_TOP_Y = 900;
+// the person boxes of row 1 stand at x 190 and x 530; the middle between them splits the row
+const ROW_MIDDLE_X = 360;
+const PERSON_HALF_SIZE = 125;
+// a person box is 250 px; its picture fills 85 % of it, so a full-height person is 212.5 px tall and stands on y 150 + 106.25
+const FULL_HEIGHT = 212.5;
+const FEET_Y = 256.25;
+const YOUNGEST_HEIGHT = 0.6 * FULL_HEIGHT;
+const WHITE = 0xffffff;
+const BLUE = 0x1f4fb4;
+const BOY_HAIR_COLOR = 0x3b2a1e;
+const GREY_HAIR = 0xb8b8b8;
+const CHILD = 10;
+const ADULT = 30;
+const YOUNGEST = 3;
+const GROWN = 18;
+const OLDEST = 50;
+
+type Handler = (...args: unknown[]) => unknown;
+type Shown = {
+  kind: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  originY: number;
+  texture?: string;
+  tint?: number;
+  text: string;
+  visible: boolean;
+  destroyed: boolean;
+  interactive: boolean;
+  handlers: { event: string; fn: Handler }[];
+};
+type Person = 'girl' | 'boy';
+type FakeScreen = {
+  tapImage: (texture: string, tint?: number) => void;
+  tapText: (text: string, near: { y: number }) => void;
+  tapAge: (age: number) => void;
+  // the shown layer of this picture on the given person, or undefined when the person does not show it
+  layer: (person: Person, texture: string) => Shown | undefined;
+  // every shown picture of the person: the body and its layers
+  pictures: (person: Person) => Shown[];
+};
+
+class DeviceStorage {
+  readonly items = new Map<string, string>();
+
+  get length(): number {
+    return this.items.size;
+  }
+
+  key(index: number): string | null {
+    return [...this.items.keys()][index] ?? null;
+  }
+
+  getItem(key: string): string | null {
+    return this.items.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string): void {
+    this.items.set(key, String(value));
+  }
+
+  removeItem(key: string): void {
+    this.items.delete(key);
+  }
+
+  clear(): void {
+    this.items.clear();
+  }
+}
+
+function inputElement(): Record<string, unknown> {
+  return { value: '', style: { cssText: '' }, addEventListener: () => undefined };
+}
+
+function openScreen(): FakeScreen {
+  const shown: Shown[] = [];
+
+  const track = (kind: string, init: Partial<Shown>): Record<string, unknown> => {
+    const item: Shown = {
+      kind,
+      x: 0,
+      y: 0,
+      width: 0,
+      height: 0,
+      originY: 0.5,
+      text: '',
+      visible: true,
+      destroyed: false,
+      interactive: false,
+      handlers: [],
+      ...init,
+    };
+    shown.push(item);
+    const self: Record<string, unknown> = new Proxy(
+      {},
+      {
+        get: (_target, property) => {
+          switch (property) {
+            case 'x':
+            case 'y':
+            case 'width':
+            case 'height':
+            case 'visible':
+              return item[property];
+            case 'displayWidth':
+              return item.width;
+            case 'displayHeight':
+              return item.height;
+            case 'originY':
+              return item.originY;
+            case 'text':
+              return item.text;
+            case 'setInteractive':
+              return () => {
+                item.interactive = true;
+                return self;
+              };
+            case 'on':
+              return (event: string, fn: Handler) => {
+                item.handlers.push({ event, fn });
+                return self;
+              };
+            case 'setVisible':
+              return (visible: boolean) => {
+                item.visible = visible;
+                return self;
+              };
+            case 'setDisplaySize':
+              return (width: number, height: number) => {
+                item.width = width;
+                item.height = height;
+                return self;
+              };
+            case 'setOrigin':
+              return (x: number, y?: number) => {
+                item.originY = y ?? x;
+                return self;
+              };
+            case 'setTint':
+              return (tint: number) => {
+                item.tint = tint;
+                return self;
+              };
+            case 'clearTint':
+              return () => {
+                item.tint = undefined;
+                return self;
+              };
+            case 'setText':
+              return (text: string) => {
+                item.text = text;
+                return self;
+              };
+            case 'setPosition':
+              return (x: number, y?: number) => {
+                item.x = x;
+                item.y = y ?? x;
+                return self;
+              };
+            case 'destroy':
+              return () => {
+                item.destroyed = true;
+              };
+            default:
+              return () => self;
+          }
+        },
+      },
+    );
+    return self;
+  };
+
+  const container = {
+    add: () => container,
+    setPosition: () => container,
+    setScale: () => container,
+  };
+  const add = {
+    container: () => container,
+    rectangle: (x: number, y: number, width: number, height: number) => track('rectangle', { x, y, width, height }),
+    circle: (x: number, y: number, radius: number) => track('circle', { x, y, width: 2 * radius, height: 2 * radius }),
+    image: (x: number, y: number, texture: string) => track('image', { x, y, texture }),
+    text: (x: number, y: number, text: string) => track('text', { x, y, text }),
+    dom: () => {
+      const self = { setVisible: () => self, setPosition: () => self, setScale: () => self };
+      return self;
+    },
+  };
+
+  const evented = { on: () => undefined, once: () => undefined, off: () => undefined };
+  const scene = new CharacterSetupScene();
+  Object.assign(scene, {
+    add,
+    load: { svg: () => undefined, image: () => undefined },
+    scale: { width: WINDOW_WIDTH, height: WINDOW_HEIGHT, ...evented },
+    events: evented,
+    registry: { set: () => undefined, get: () => undefined },
+    scene: { start: () => undefined },
+  });
+  scene.preload();
+  scene.create();
+
+  const one = (items: Shown[], what: string): Shown => {
+    const [item] = items;
+    expect(item, what).toBeDefined();
+    if (item === undefined) {
+      throw new Error(`the screen does not show ${what}`);
+    }
+    return item;
+  };
+  const isShown = (s: Shown): boolean => s.visible && !s.destroyed;
+  const texts = (text: string): Shown[] => shown.filter((s) => s.kind === 'text' && s.text === text);
+  const ofPerson = (person: Person, s: Shown): boolean => (person === 'girl' ? s.x < ROW_MIDDLE_X : s.x > ROW_MIDDLE_X);
+  const personRowImages = (person: Person): Shown[] => {
+    const body = one(
+      shown.filter((s) => s.kind === 'image' && s.texture === (person === 'girl' ? GIRL.key : BOY.key)),
+      `the ${person}`,
+    );
+    return shown.filter((s) => s.kind === 'image' && isShown(s) && Math.abs(s.y - body.y) <= PERSON_HALF_SIZE && ofPerson(person, s));
+  };
+
+  const tapAt = (x: number, y: number): void => {
+    const hits = shown.filter((s) => s.interactive && isShown(s) && Math.abs(x - s.x) <= s.width / 2 && Math.abs(y - s.y) <= s.height / 2);
+    const top = hits[hits.length - 1];
+    expect(top, `something answers a tap at (${x}, ${y})`).toBeDefined();
+    for (const handler of top?.handlers.filter((h) => h.event === 'pointerdown') ?? []) {
+      handler.fn({ isDown: true }, x - (top?.x ?? 0) + (top?.width ?? 0) / 2, y - (top?.y ?? 0) + (top?.height ?? 0) / 2);
+    }
+  };
+
+  // the marks 3 and 50 stand on one line under the age picker; the shown age can read 3 or 50 too, on another line
+  const ageMark = (mark: string): Shown => {
+    const max = one(
+      texts(AGE_MARK_MAX).filter((t) => texts(AGE_MARK_MIN).some((m) => m.y === t.y)),
+      'the age mark 50',
+    );
+    return mark === AGE_MARK_MAX ? max : one(texts(mark).filter((t) => t.y === max.y), `the age mark ${mark}`);
+  };
+
+  return {
+    tapImage: (texture, tint) => {
+      const target = one(
+        shown.filter((s) => s.kind === 'image' && s.texture === texture && (tint === undefined || s.tint === tint)),
+        `the picture ${texture}`,
+      );
+      tapAt(target.x, target.y);
+    },
+    tapText: (text, near) => {
+      const target = one(
+        texts(text).sort((a, b) => Math.abs(a.y - near.y) - Math.abs(b.y - near.y)),
+        `the text ${text}`,
+      );
+      tapAt(target.x, target.y);
+    },
+    tapAge: (age) => {
+      const min = ageMark(AGE_MARK_MIN);
+      const max = ageMark(AGE_MARK_MAX);
+      const control = one(
+        shown.filter((s) => s.interactive && s.x - s.width / 2 <= min.x && s.x + s.width / 2 >= max.x),
+        'the age picker',
+      );
+      tapAt(min.x + ((max.x - min.x) * (age - 3)) / (50 - 3), control.y);
+    },
+    layer: (person, texture) => personRowImages(person).find((s) => s.texture === texture),
+    pictures: (person) => personRowImages(person),
+  };
+}
+
+function shownLayer(screen: FakeScreen, person: Person, texture: string): Shown {
+  const layer = screen.layer(person, texture);
+  expect(layer, `the ${person} shows ${texture}`).toBeDefined();
+  if (layer === undefined) {
+    throw new Error(`the ${person} does not show ${texture}`);
+  }
+  return layer;
+}
+
+function feetY(picture: Shown): number {
+  return picture.y + (1 - picture.originY) * picture.height;
+}
+
+describe('CharacterSetupScene look of the chosen person', () => {
+  beforeEach(() => {
+    vi.stubGlobal('document', { createElement: () => inputElement() });
+    vi.stubGlobal('localStorage', new DeviceStorage());
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('dresses the chosen girl in a kimono of the tapped color', () => {
+    const screen = openScreen();
+    screen.tapImage(GIRL.key);
+    screen.tapImage(KIMONO.key, BLUE);
+
+    expect(shownLayer(screen, 'girl', GIRL_GI.key).tint, 'kimono color').toBe(BLUE);
+    expect(screen.layer('girl', GIRL_NO_GI.key), 'no rash guard').toBeUndefined();
+  });
+
+  it('shows a rash guard and shorts instead of a kimono on "no kimono"', () => {
+    const screen = openScreen();
+    screen.tapImage(BOY.key);
+    screen.tapText(NONE_MARK, { y: KIMONO_TOP_Y });
+
+    expect(screen.layer('boy', BOY_NO_GI.key), 'rash guard and shorts').toBeDefined();
+    expect(screen.layer('boy', BOY_GI.key), 'no kimono').toBeUndefined();
+  });
+
+  it('puts the tapped grey-white belt on the waist of the chosen boy', () => {
+    const screen = openScreen();
+    screen.tapImage(BOY.key);
+    screen.tapImage(BELT_GREY_WHITE.key);
+
+    expect(screen.layer('boy', WORN_BELT_GREY_WHITE.key), 'grey-white belt worn').toBeDefined();
+    expect(screen.layer('boy', WORN_BELT_WHITE.key), 'no white belt').toBeUndefined();
+  });
+
+  it('takes the worn belt off on "no belt"', () => {
+    const screen = openScreen();
+    screen.tapImage(GIRL.key);
+    screen.tapImage(BELT_WHITE.key);
+    expect(screen.layer('girl', WORN_BELT_WHITE.key), 'white belt worn after its tap').toBeDefined();
+
+    screen.tapText(NONE_MARK, { y: BELT_Y });
+
+    expect(screen.layer('girl', WORN_BELT_WHITE.key), 'no white belt').toBeUndefined();
+    expect(screen.layer('girl', WORN_BELT_GREY_WHITE.key), 'no grey-white belt').toBeUndefined();
+  });
+
+  it('gives the chosen boy a beard as a grown man and none as a child', () => {
+    const screen = openScreen();
+    screen.tapImage(BOY.key);
+    screen.tapAge(ADULT);
+    expect(screen.layer('boy', BOY_BEARD.key), 'beard at 30').toBeDefined();
+
+    screen.tapAge(CHILD);
+
+    expect(screen.layer('boy', BOY_BEARD.key), 'no beard at 10').toBeUndefined();
+  });
+
+  it('gives the chosen girl braids as a child and none as a grown woman', () => {
+    const screen = openScreen();
+    screen.tapImage(GIRL.key);
+    screen.tapAge(CHILD);
+    expect(screen.layer('girl', GIRL_BRAIDS.key), 'braids at 10').toBeDefined();
+
+    screen.tapAge(ADULT);
+
+    expect(screen.layer('girl', GIRL_BRAIDS.key), 'no braids at 30').toBeUndefined();
+  });
+
+  it('colors the hair and the beard of a 50-year-old man fully grey', () => {
+    const screen = openScreen();
+    screen.tapImage(BOY.key);
+    screen.tapAge(OLDEST);
+
+    expect(shownLayer(screen, 'boy', BOY_HAIR.key).tint, 'hair').toBe(GREY_HAIR);
+    expect(shownLayer(screen, 'boy', BOY_BEARD.key).tint, 'beard').toBe(GREY_HAIR);
+  });
+
+  it('draws a 3-year-old at 60 % of the full height with the feet on the same line', () => {
+    const screen = openScreen();
+    screen.tapImage(GIRL.key);
+    screen.tapAge(YOUNGEST);
+
+    const pictures = screen.pictures('girl');
+    expect(pictures.length, 'the body and at least one layer').toBeGreaterThan(1);
+    for (const picture of pictures) {
+      expect(picture.height, `height of ${picture.texture}`).toBeCloseTo(YOUNGEST_HEIGHT, 3);
+      expect(picture.width, `width of ${picture.texture}`).toBeCloseTo(YOUNGEST_HEIGHT, 3);
+      expect(feetY(picture), `feet of ${picture.texture}`).toBeCloseTo(FEET_Y, 3);
+    }
+  });
+
+  it('grows the chosen child back to the full height at 18', () => {
+    const screen = openScreen();
+    screen.tapImage(BOY.key);
+    screen.tapAge(YOUNGEST);
+    expect(shownLayer(screen, 'boy', BOY.key).height, 'small at 3').toBeCloseTo(YOUNGEST_HEIGHT, 3);
+
+    screen.tapAge(GROWN);
+
+    for (const picture of screen.pictures('boy')) {
+      expect(picture.height, `height of ${picture.texture}`).toBeCloseTo(FULL_HEIGHT, 3);
+      expect(feetY(picture), `feet of ${picture.texture}`).toBeCloseTo(FEET_Y, 3);
+    }
+  });
+
+  it('keeps today\'s look on the person who is not chosen', () => {
+    const screen = openScreen();
+    screen.tapImage(GIRL.key);
+    screen.tapImage(KIMONO.key, BLUE);
+    screen.tapImage(BELT_GREY_WHITE.key);
+    screen.tapAge(OLDEST);
+
+    expect(shownLayer(screen, 'boy', BOY_GI.key).tint ?? WHITE, 'white kimono').toBe(WHITE);
+    expect(shownLayer(screen, 'boy', BOY_HAIR.key).tint, 'own hair color').toBe(BOY_HAIR_COLOR);
+    expect(screen.layer('boy', BOY_BEARD.key), 'no beard').toBeUndefined();
+    expect(screen.layer('boy', WORN_BELT_GREY_WHITE.key), 'no grey-white belt').toBeUndefined();
+    expect(screen.layer('boy', WORN_BELT_WHITE.key), 'no white belt').toBeUndefined();
+    for (const picture of screen.pictures('boy')) {
+      expect(picture.height, `full height of ${picture.texture}`).toBeCloseTo(FULL_HEIGHT, 3);
+    }
+  });
+
+  it('moves the look to the other person on a switch of gender', () => {
+    const screen = openScreen();
+    screen.tapImage(GIRL.key);
+    screen.tapImage(KIMONO.key, BLUE);
+    expect(shownLayer(screen, 'girl', GIRL_GI.key).tint, 'girl in blue first').toBe(BLUE);
+
+    screen.tapImage(BOY.key);
+
+    expect(shownLayer(screen, 'boy', BOY_GI.key).tint, 'boy in blue').toBe(BLUE);
+    expect(shownLayer(screen, 'girl', GIRL_GI.key).tint ?? WHITE, 'girl back in white').toBe(WHITE);
+  });
+
+  it('shows the same look of the saved answers when the screen opens again', () => {
+    const first = openScreen();
+    first.tapImage(GIRL.key);
+    first.tapImage(KIMONO.key, BLUE);
+    first.tapImage(BELT_WHITE.key);
+    first.tapAge(OLDEST);
+
+    const screen = openScreen();
+
+    expect(shownLayer(screen, 'girl', GIRL_GI.key).tint, 'blue kimono').toBe(BLUE);
+    expect(screen.layer('girl', WORN_BELT_WHITE.key), 'white belt worn').toBeDefined();
+    expect(shownLayer(screen, 'girl', GIRL_HAIR.key).tint, 'grey hair').toBe(GREY_HAIR);
+    expect(screen.layer('girl', GIRL_BRAIDS.key), 'no braids').toBeUndefined();
+    expect(shownLayer(screen, 'boy', BOY_GI.key).tint ?? WHITE, 'the boy keeps the white kimono').toBe(WHITE);
+  });
+});

@@ -21,3 +21,20 @@ Rules:
 - The pet name field shows only while a pet is selected. Choosing "no pet" hides it and clears it.
 - "Готово" works only when every row is answered. It keeps the character in the game's memory for later screens.
 - Every answer is saved on this device as soon as it is given. When the screen opens again, also after a reload, it shows the saved answers. A saved answer that does not fit these rules is dropped, and its row stays empty.
+
+## Picture
+
+The picture of the chosen person in row 1 follows the answers. The other person keeps the
+plain picture: a white kimono, no belt, full height, own hair, and braids for the girl.
+
+- Kimono: the person wears a kimono of the chosen color. "No kimono" shows a dark rash guard
+  and shorts. With no kimono answer the kimono is white.
+- Belt: the white or the grey-white belt is worn on the waist, also over the rash guard.
+  "No belt" and no belt answer show no belt.
+- Grown-up from age 18: the girl has no braids, the boy has a beard. Below 18 the girl wears
+  braids and the boy has no beard.
+- Grey hair: hair and beard keep their own color up to age 30, turn grey step by step after
+  it, and are fully grey at 50.
+- Height: a 3-year-old is 60 % of the full height. The person grows evenly to the full
+  height at 18 and stays at it. The feet stay on the same line. With no age answer the
+  person is full height.

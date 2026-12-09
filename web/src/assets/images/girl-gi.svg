@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <path d="M178 250 L170 360" fill="none" stroke="#BDBDBD" stroke-width="46" stroke-linecap="round"/>
+  <path d="M222 250 L230 360" fill="none" stroke="#BDBDBD" stroke-width="46" stroke-linecap="round"/>
+  <path d="M178 250 L170 360" fill="none" stroke="#F4F4F4" stroke-width="38" stroke-linecap="round"/>
+  <path d="M222 250 L230 360" fill="none" stroke="#F4F4F4" stroke-width="38" stroke-linecap="round"/>
+  <path d="M150 150 L118 214 L113 250" fill="none" stroke="#BDBDBD" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M250 150 L282 214 L287 250" fill="none" stroke="#BDBDBD" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M150 150 L118 214 L113 250" fill="none" stroke="#F4F4F4" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M250 150 L282 214 L287 250" fill="none" stroke="#F4F4F4" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M148 140 Q200 126 252 140 L258 268 L142 268 Z" fill="#F4F4F4" stroke="#BDBDBD" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M182 136 L200 200 L218 136" fill="none" stroke="#9E9E9E" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M200 200 L200 266" fill="none" stroke="#BDBDBD" stroke-width="4"/>
+</svg>

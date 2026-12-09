@@ -1,6 +1,25 @@
 import * as Phaser from 'phaser';
 
-import { BELT_GREY_WHITE, BELT_WHITE, BOY, GIRL, KIMONO, PET_CAT, PET_DOG, PET_RABBIT } from '../assets';
+import {
+  BELT_GREY_WHITE,
+  BELT_WHITE,
+  BOY,
+  BOY_BEARD,
+  BOY_GI,
+  BOY_HAIR,
+  BOY_NO_GI,
+  GIRL,
+  GIRL_BRAIDS,
+  GIRL_GI,
+  GIRL_HAIR,
+  GIRL_NO_GI,
+  KIMONO,
+  PET_CAT,
+  PET_DOG,
+  PET_RABBIT,
+  WORN_BELT_GREY_WHITE,
+  WORN_BELT_WHITE,
+} from '../assets';
 import {
   AGE_MAX,
   AGE_MIN,
@@ -10,11 +29,13 @@ import {
   FLOORS,
   type Floor,
   type Gender,
+  GENDERS,
   KIMONO_COLORS,
   type Kimono,
   NAME_MAX_LENGTH,
   type Pet,
 } from '../character';
+import { characterLook, type CharacterLook } from '../character-look';
 import { loadCharacterDraft, saveCharacterDraft } from '../character-memory';
 import { TRAINING_SCENE_KEY } from './training';
 
@@ -86,6 +107,25 @@ type Choice<T> = {
   readonly caption?: string;
 };
 
+type ChoiceRow<T> = {
+  readonly mark: (value: T | undefined) => void;
+  readonly pictures: ReadonlyMap<T, Phaser.GameObjects.Image>;
+};
+
+// every layer is drawn in the 400×400 frame of the body, so all layers of a person share its position and size
+type PersonLayers = {
+  readonly gi: string;
+  readonly noGi: string;
+  readonly hair: string;
+  readonly braids?: string;
+  readonly beard?: string;
+};
+
+const PERSON_LAYERS: Readonly<Record<Gender, PersonLayers>> = {
+  girl: { gi: GIRL_GI.key, noGi: GIRL_NO_GI.key, hair: GIRL_HAIR.key, braids: GIRL_BRAIDS.key },
+  boy: { gi: BOY_GI.key, noGi: BOY_NO_GI.key, hair: BOY_HAIR.key, beard: BOY_BEARD.key },
+};
+
 type NameInput = { readonly element: Phaser.GameObjects.DOMElement; readonly field: HTMLInputElement };
 
 type PlacedInput = { readonly element: Phaser.GameObjects.DOMElement; readonly x: number; readonly y: number };
@@ -98,7 +138,17 @@ export class CharacterSetupScene extends Phaser.Scene {
   preload(): void {
     for (const [asset, width, height] of [
       [GIRL, PERSON_SIZE, PERSON_SIZE],
+      [GIRL_GI, PERSON_SIZE, PERSON_SIZE],
+      [GIRL_NO_GI, PERSON_SIZE, PERSON_SIZE],
+      [GIRL_HAIR, PERSON_SIZE, PERSON_SIZE],
+      [GIRL_BRAIDS, PERSON_SIZE, PERSON_SIZE],
       [BOY, PERSON_SIZE, PERSON_SIZE],
+      [BOY_GI, PERSON_SIZE, PERSON_SIZE],
+      [BOY_NO_GI, PERSON_SIZE, PERSON_SIZE],
+      [BOY_HAIR, PERSON_SIZE, PERSON_SIZE],
+      [BOY_BEARD, PERSON_SIZE, PERSON_SIZE],
+      [WORN_BELT_WHITE, PERSON_SIZE, PERSON_SIZE],
+      [WORN_BELT_GREY_WHITE, PERSON_SIZE, PERSON_SIZE],
       [PET_CAT, PET_SIZE, PET_SIZE],
       [PET_DOG, PET_SIZE, PET_SIZE],
       [PET_RABBIT, PET_SIZE, PET_SIZE],
@@ -130,9 +180,12 @@ export class CharacterSetupScene extends Phaser.Scene {
       for (const part of ready) {
         part.setAlpha(alpha);
       }
+      for (const person of persons) {
+        person.draw(characterLook(person.gender, draft.gender === person.gender ? draft : {}));
+      }
     };
 
-    const markGender = this.addChoiceRow<Gender>(
+    const genderRow = this.addChoiceRow<Gender>(
       column,
       [
         { value: 'girl', x: 190, y: 150, width: PERSON_SIZE, height: PERSON_SIZE, picture: GIRL.key },
@@ -140,7 +193,11 @@ export class CharacterSetupScene extends Phaser.Scene {
       ],
       (gender) => update({ gender }),
     );
-    markGender(draft.gender);
+    genderRow.mark(draft.gender);
+    const persons = GENDERS.flatMap((gender) => {
+      const body = genderRow.pictures.get(gender);
+      return body === undefined ? [] : [{ gender, draw: this.addPersonLayers(column, body, PERSON_LAYERS[gender]) }];
+    });
 
     label(40, 310, 'Как зовут?');
     const nameInput = this.addNameInput(draft.name, (name) => update({ name }));
@@ -149,7 +206,7 @@ export class CharacterSetupScene extends Phaser.Scene {
     this.addAgePicker(column, draft.age, (age) => update({ age }));
 
     label(40, 490, 'Какой пояс?');
-    const markBelt = this.addChoiceRow<Belt>(
+    const beltRow = this.addChoiceRow<Belt>(
       column,
       [
         { value: 'none', x: 80, y: 620, width: NONE_SIZE, height: NONE_SIZE },
@@ -158,10 +215,10 @@ export class CharacterSetupScene extends Phaser.Scene {
       ],
       (belt) => update({ belt }),
     );
-    markBelt(draft.belt);
+    beltRow.mark(draft.belt);
 
     label(520, 490, 'Какой этаж?');
-    const markFloor = this.addChoiceRow<Floor>(
+    const floorRow = this.addChoiceRow<Floor>(
       column,
       FLOORS.map((floor) => ({
         value: floor,
@@ -173,7 +230,7 @@ export class CharacterSetupScene extends Phaser.Scene {
       })),
       (floor) => update({ floor }),
     );
-    markFloor(draft.floor);
+    floorRow.mark(draft.floor);
 
     label(40, 830, 'Какое животное?');
     const petNameLabel = this.add.text(40, 1110, 'Как зовут питомца?', {
@@ -192,7 +249,7 @@ export class CharacterSetupScene extends Phaser.Scene {
       }
     };
     showPetName(draft.pet ?? 'none');
-    const markPet = this.addChoiceRow<Pet>(
+    const petRow = this.addChoiceRow<Pet>(
       column,
       [
         { value: 'cat', x: 90, y: 950, width: PET_SIZE, height: PET_SIZE, picture: PET_CAT.key },
@@ -205,14 +262,14 @@ export class CharacterSetupScene extends Phaser.Scene {
         update(pet === 'none' ? { pet, petName: undefined } : { pet });
       },
     );
-    markPet(draft.pet);
+    petRow.mark(draft.pet);
 
     label(500, 830, 'Какое кимоно?');
     const kimonos: readonly { readonly value: Kimono; readonly tint?: number }[] = [
       { value: 'none' },
       ...KIMONO_COLORS.map((color) => ({ value: color.key, tint: color.hex })),
     ];
-    const markKimono = this.addChoiceRow<Kimono>(
+    const kimonoRow = this.addChoiceRow<Kimono>(
       column,
       kimonos.map(({ value, tint }, i) => ({
         value,
@@ -225,7 +282,7 @@ export class CharacterSetupScene extends Phaser.Scene {
       })),
       (kimono) => update({ kimono }),
     );
-    markKimono(draft.kimono);
+    kimonoRow.mark(draft.kimono);
 
     column.add([...ready]);
     ready[0].setInteractive().on('pointerdown', () => {
@@ -261,8 +318,9 @@ export class CharacterSetupScene extends Phaser.Scene {
     column: Phaser.GameObjects.Container,
     choices: readonly Choice<T>[],
     onPick: (value: T) => void,
-  ): (value: T | undefined) => void {
+  ): ChoiceRow<T> {
     const frames: { readonly value: T; readonly frame: Phaser.GameObjects.Rectangle }[] = [];
+    const pictures = new Map<T, Phaser.GameObjects.Image>();
     const mark = (value: T | undefined): void => {
       for (const other of frames) {
         other.frame.setVisible(other.value === value);
@@ -278,6 +336,7 @@ export class CharacterSetupScene extends Phaser.Scene {
           image.setTint(choice.tint);
         }
         column.add(image);
+        pictures.set(choice.value, image);
       } else {
         hit.setStrokeStyle(NONE_BORDER_WIDTH, BLACK_COLOR);
         const mark = choice.caption ?? NONE_MARK;
@@ -292,7 +351,41 @@ export class CharacterSetupScene extends Phaser.Scene {
         onPick(choice.value);
       });
     }
-    return mark;
+    return { mark, pictures };
+  }
+
+  private addPersonLayers(
+    column: Phaser.GameObjects.Container,
+    body: Phaser.GameObjects.Image,
+    layers: PersonLayers,
+  ): (look: CharacterLook) => void {
+    const layer = (key: string): Phaser.GameObjects.Image => {
+      const image = this.add.image(body.x, body.y, key);
+      column.add(image);
+      return image;
+    };
+    const gi = layer(layers.gi);
+    const noGi = layer(layers.noGi);
+    const beltWhite = layer(WORN_BELT_WHITE.key);
+    const beltGreyWhite = layer(WORN_BELT_GREY_WHITE.key);
+    const hair = layer(layers.hair);
+    const braids = layers.braids === undefined ? undefined : layer(layers.braids);
+    const beard = layers.beard === undefined ? undefined : layer(layers.beard);
+    const all = [body, gi, noGi, beltWhite, beltGreyWhite, hair, ...(braids === undefined ? [] : [braids]), ...(beard === undefined ? [] : [beard])];
+    return (look) => {
+      gi.setVisible(look.outfit !== 'none').setTint(KIMONO_COLORS.find((color) => color.key === look.outfit)?.hex ?? WHITE_COLOR);
+      noGi.setVisible(look.outfit === 'none');
+      beltWhite.setVisible(look.belt === 'white');
+      beltGreyWhite.setVisible(look.belt === 'grey-white');
+      hair.setTint(look.hairColor);
+      braids?.setVisible(look.braids);
+      beard?.setVisible(look.beard).setTint(look.hairColor);
+      // a shorter person keeps the feet on the ground line: the origin moves up, the position stays at the box center
+      const size = PERSON_SIZE * PICTURE_FILL * look.heightShare;
+      for (const image of all) {
+        image.setDisplaySize(size, size).setOrigin(0.5, 1 - 1 / (2 * look.heightShare));
+      }
+    };
   }
 
   private addAgePicker(column: Phaser.GameObjects.Container, savedAge: number | undefined, onPick: (age: number) => void): void {
