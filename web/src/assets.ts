@@ -18,7 +18,23 @@ export const FIGHTER_BACK_ARM_UP: { readonly key: string; readonly url: string }
   url: bjjFighterBackArmUpUrl,
 };
 
-export const TRAINER_WELCOME: { readonly key: string; readonly url: string; readonly durationMs: number } = {
+export const GIRL: { readonly key: string; readonly url: string } = { key: '', url: '' };
+
+export const BOY: { readonly key: string; readonly url: string } = { key: '', url: '' };
+
+export const PET_CAT: { readonly key: string; readonly url: string } = { key: '', url: '' };
+
+export const PET_DOG: { readonly key: string; readonly url: string } = { key: '', url: '' };
+
+export const PET_RABBIT: { readonly key: string; readonly url: string } = { key: '', url: '' };
+
+export const BELT_WHITE: { readonly key: string; readonly url: string } = { key: '', url: '' };
+
+export const BELT_GREY_WHITE: { readonly key: string; readonly url: string } = { key: '', url: '' };
+
+export const KIMONO: { readonly key: string; readonly url: string } = { key: '', url: '' };
+
+export const TRAINER_WELCOME:{ readonly key: string; readonly url: string; readonly durationMs: number } = {
   key: 'trainer-welcome',
   url: trainerWelcomeUrl,
   durationMs: 3518,
