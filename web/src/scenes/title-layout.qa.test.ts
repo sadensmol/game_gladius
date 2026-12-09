@@ -15,7 +15,9 @@ vi.mock('phaser', () => ({
 const LOGO_KEY = 'gladius-logo';
 const FIGHTER_KEY = 'bjj-fighter';
 const TITLE = 'GLADIUS';
-const SUBTITLE = 'BJJ training and teaching';
+// the subtitle and the language buttons as a first launch shows them, in Georgian
+const SUBTITLE = 'BJJ ვარჯიში და სწავლება';
+const LANGUAGE_NAMES = ['ქართული', 'Русский', 'Українська', 'English'];
 const BUILD = 'game_gladius sha-abc1234';
 const WHITE = '#ffffff';
 const MIN_CONTRAST = 4.5;
@@ -26,7 +28,14 @@ const FIGHTER_BASE_SIZE = 180;
 const TITLE_BASE_FONT = 64;
 const SUBTITLE_BASE_FONT = 24;
 const COLUMN_WIDTH = 400;
-const COLUMN_HEIGHT = 720;
+// the row of language buttons sits on top of the column and moves every other item down
+const LANGUAGE_ROW_HEIGHT = 56;
+const COLUMN_HEIGHT = 720 + LANGUAGE_ROW_HEIGHT;
+const LOGO_TOP = LANGUAGE_ROW_HEIGHT + 40;
+const TITLE_Y = LOGO_TOP + 340 + 60;
+const SUBTITLE_Y = LOGO_TOP + 340 + 120;
+const FIGHTER_TOP = LANGUAGE_ROW_HEIGHT + 525;
+const SHOWN_TEXTS = 3 + LANGUAGE_NAMES.length;
 const MAX_SCALE = 2;
 const NARROW_WINDOW_WIDTH = 800;
 const VERSION_STRIP = 30;
@@ -88,6 +97,14 @@ function fontSizeOf(size: string | number): number {
   return typeof size === 'number' ? size : Number.parseFloat(size);
 }
 
+// any method this test does not check returns the same object, so a chain of calls goes on
+function withFallback<T extends object>(handle: T): T {
+  const self: T = new Proxy(handle, {
+    get: (target, property) => (property in target || property === 'then' ? Reflect.get(target, property) : () => self),
+  });
+  return self;
+}
+
 function startScene(size: WindowSize): FakeScene {
   const listeners: ResizeListener[] = [];
   const scale = {
@@ -121,79 +138,89 @@ function startScene(size: WindowSize): FakeScene {
     scale,
     events: { on: () => undefined, once: () => undefined, off: () => undefined },
     load: { image: () => undefined, svg: () => undefined, audio: () => undefined },
-    add: {
-      image: (x: number, y: number, key: string) => {
-        const image: ShownImage = { key, x, y, width: 0, height: 0 };
-        fake.images.push(image);
-        const handle = {
-          setDisplaySize: (width: number, height: number) => {
-            image.width = width;
-            image.height = height;
-            return handle;
-          },
-          setPosition: (newX: number, newY?: number) => {
-            image.x = newX;
-            image.y = newY ?? newX;
-            return handle;
-          },
-          setOrigin: () => handle,
-          setInteractive: () => handle,
-          disableInteractive: () => handle,
-          setTexture: () => handle,
-          on: () => handle,
-          once: () => handle,
-          off: () => handle,
-        };
-        return handle;
+    add: new Proxy(
+      {
+        image: (x: number, y: number, key: string) => {
+          const image: ShownImage = { key, x, y, width: 0, height: 0 };
+          fake.images.push(image);
+          const handle = {
+            setDisplaySize: (width: number, height: number) => {
+              image.width = width;
+              image.height = height;
+              return handle;
+            },
+            setPosition: (newX: number, newY?: number) => {
+              image.x = newX;
+              image.y = newY ?? newX;
+              return handle;
+            },
+            setOrigin: () => handle,
+            setInteractive: () => handle,
+            disableInteractive: () => handle,
+            setTexture: () => handle,
+            on: () => handle,
+            once: () => handle,
+            off: () => handle,
+          };
+          return withFallback(handle);
+        },
+        text: (x: number, y: number, text: string, style: TextStyle) => {
+          const shown: ShownText = {
+            x,
+            y,
+            text,
+            fontSize: fontSizeOf(style.fontSize ?? 0),
+            originX: 0,
+            originY: 0,
+            color: style.color ?? '',
+          };
+          fake.texts.push(shown);
+          const handle = {
+            setOrigin: (originX: number, originY?: number) => {
+              shown.originX = originX;
+              shown.originY = originY ?? originX;
+              return handle;
+            },
+            setText: (value: string) => {
+              shown.text = value;
+              return handle;
+            },
+            setPosition: (newX: number, newY?: number) => {
+              shown.x = newX;
+              shown.y = newY ?? newX;
+              return handle;
+            },
+            setFontSize: (value: string | number) => {
+              shown.fontSize = fontSizeOf(value);
+              return handle;
+            },
+            setColor: (value: string) => {
+              shown.color = value;
+              return handle;
+            },
+            setStyle: (value: TextStyle) => {
+              shown.fontSize = value.fontSize === undefined ? shown.fontSize : fontSizeOf(value.fontSize);
+              shown.color = value.color ?? shown.color;
+              return handle;
+            },
+            setInteractive: () => handle,
+            disableInteractive: () => handle,
+            on: () => handle,
+            once: () => handle,
+            off: () => handle,
+            get width(): number {
+              return shown.text.length * shown.fontSize * GLYPH_WIDTH;
+            },
+            get height(): number {
+              return shown.fontSize * LINE_HEIGHT;
+            },
+          };
+          return withFallback(handle);
+        },
       },
-      text: (x: number, y: number, text: string, style: TextStyle) => {
-        const shown: ShownText = {
-          x,
-          y,
-          text,
-          fontSize: fontSizeOf(style.fontSize ?? 0),
-          originX: 0,
-          originY: 0,
-          color: style.color ?? '',
-        };
-        fake.texts.push(shown);
-        const handle = {
-          setOrigin: (originX: number, originY?: number) => {
-            shown.originX = originX;
-            shown.originY = originY ?? originX;
-            return handle;
-          },
-          setText: (value: string) => {
-            shown.text = value;
-            return handle;
-          },
-          setPosition: (newX: number, newY?: number) => {
-            shown.x = newX;
-            shown.y = newY ?? newX;
-            return handle;
-          },
-          setFontSize: (value: string | number) => {
-            shown.fontSize = fontSizeOf(value);
-            return handle;
-          },
-          setColor: (value: string) => {
-            shown.color = value;
-            return handle;
-          },
-          setStyle: (value: TextStyle) => {
-            shown.fontSize = value.fontSize === undefined ? shown.fontSize : fontSizeOf(value.fontSize);
-            shown.color = value.color ?? shown.color;
-            return handle;
-          },
-          setInteractive: () => handle,
-          disableInteractive: () => handle,
-          on: () => handle,
-          once: () => handle,
-          off: () => handle,
-        };
-        return handle;
-      },
-    },
+      // the language buttons draw boxes and frames that this test does not check
+      { get: (target, property) => (property in target ? Reflect.get(target, property) : () => withFallback({})) },
+    ),
   });
   scene.preload();
   scene.create();
@@ -262,6 +289,7 @@ function expectColumnFits(fake: FakeScene, size: WindowSize): void {
     ['subtitle', textBox(subtitle)],
     ['fighter', imageBox(fighter)],
     ['version', textBox(version)],
+    ...LANGUAGE_NAMES.map((name): [string, Box] => [`language button ${name}`, textBox(textNamed(fake, name))]),
   ];
   for (const [name, box] of boxes) {
     expect(box.left, `${at}: ${name} left edge inside the window`).toBeGreaterThanOrEqual(0);
@@ -273,6 +301,9 @@ function expectColumnFits(fake: FakeScene, size: WindowSize): void {
     for (const [nameB, boxB] of boxes.slice(i + 1)) {
       expect(overlaps(boxA, boxB), `${at}: ${nameA} overlaps ${nameB}`).toBe(false);
     }
+  }
+  for (const name of LANGUAGE_NAMES) {
+    expect(textBox(textNamed(fake, name)).bottom, `${at}: language button ${name} is above the logo`).toBeLessThanOrEqual(imageBox(logo).top);
   }
   const columnOrder = boxes.slice(0, 4);
   for (const [i, [name, box]] of columnOrder.slice(1).entries()) {
@@ -428,7 +459,7 @@ describe('TitleScene layout', () => {
       { timeout: RESIZE_TIMEOUT_MS },
     );
     expect(fake.images).toHaveLength(2);
-    expect(fake.texts).toHaveLength(3);
+    expect(fake.texts).toHaveLength(SHOWN_TEXTS);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -450,7 +481,7 @@ describe('TitleScene layout', () => {
       );
     }
     expect(fake.images).toHaveLength(2);
-    expect(fake.texts).toHaveLength(3);
+    expect(fake.texts).toHaveLength(SHOWN_TEXTS);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -461,10 +492,29 @@ describe('TitleScene layout', () => {
 
     await vi.waitFor(
       () => {
-        expect(imageNamed(fake, LOGO_KEY)).toEqual({ key: LOGO_KEY, x: 640, y: 210, width: 340, height: 340 });
-        expect(textNamed(fake, TITLE)).toMatchObject({ x: 640, y: 440, fontSize: 64, originX: 0.5, originY: 0.5 });
-        expect(textNamed(fake, SUBTITLE)).toMatchObject({ x: 640, y: 500, fontSize: 24, originX: 0.5, originY: 0.5 });
-        expect(imageNamed(fake, FIGHTER_KEY)).toEqual({ key: FIGHTER_KEY, x: 640, y: 615, width: 180, height: 180 });
+        const k = expectedColumnScale({ width: 1280, height: 720 });
+        const logo = imageNamed(fake, LOGO_KEY);
+        expect({ key: logo.key, x: logo.x, width: logo.width, height: logo.height }).toEqual({
+          key: LOGO_KEY,
+          x: 640,
+          width: LOGO_BASE_SIZE * k,
+          height: LOGO_BASE_SIZE * k,
+        });
+        expect(logo.y).toBeCloseTo(k * (LOGO_TOP + LOGO_BASE_SIZE / 2), 5);
+        expect(textNamed(fake, TITLE)).toMatchObject({ x: 640, originX: 0.5, originY: 0.5 });
+        expect(textNamed(fake, TITLE).y).toBeCloseTo(k * TITLE_Y, 5);
+        expect(textNamed(fake, TITLE).fontSize).toBeCloseTo(TITLE_BASE_FONT * k, 5);
+        expect(textNamed(fake, SUBTITLE)).toMatchObject({ x: 640, originX: 0.5, originY: 0.5 });
+        expect(textNamed(fake, SUBTITLE).y).toBeCloseTo(k * SUBTITLE_Y, 5);
+        expect(textNamed(fake, SUBTITLE).fontSize).toBeCloseTo(SUBTITLE_BASE_FONT * k, 5);
+        const fighter = imageNamed(fake, FIGHTER_KEY);
+        expect({ key: fighter.key, x: fighter.x, width: fighter.width, height: fighter.height }).toEqual({
+          key: FIGHTER_KEY,
+          x: 640,
+          width: FIGHTER_BASE_SIZE * k,
+          height: FIGHTER_BASE_SIZE * k,
+        });
+        expect(fighter.y).toBeCloseTo(k * (FIGHTER_TOP + FIGHTER_BASE_SIZE / 2), 5);
         expect(textNamed(fake, BUILD)).toMatchObject({ x: 1268, y: 708, fontSize: 12, originX: 1, originY: 1 });
       },
       { timeout: RESIZE_TIMEOUT_MS },

@@ -20,7 +20,11 @@ import petDogUrl from './assets/images/pet-dog.svg';
 import petRabbitUrl from './assets/images/pet-rabbit.svg';
 import wornBeltGreyWhiteUrl from './assets/images/worn-belt-grey-white.svg';
 import wornBeltWhiteUrl from './assets/images/worn-belt-white.svg';
-import trainerWelcomeUrl from './assets/sounds/trainer-welcome.wav';
+import trainerWelcomeEnUrl from './assets/sounds/trainer-welcome-en.wav';
+import trainerWelcomeKaUrl from './assets/sounds/trainer-welcome-ka.wav';
+import trainerWelcomeRuUrl from './assets/sounds/trainer-welcome-ru.wav';
+import trainerWelcomeUkUrl from './assets/sounds/trainer-welcome-uk.wav';
+import type { Language } from './language';
 
 export const LOGO: { readonly key: string; readonly url: string } = { key: 'gladius-logo', url: gladiusLogoUrl };
 
@@ -72,8 +76,9 @@ export const BELT_GREY_WHITE: { readonly key: string; readonly url: string } = {
 
 export const KIMONO: { readonly key: string; readonly url: string } = { key: 'kimono', url: kimonoUrl };
 
-export const TRAINER_WELCOME: { readonly key: string; readonly url: string; readonly durationMs: number } = {
-  key: 'trainer-welcome',
-  url: trainerWelcomeUrl,
-  durationMs: 3518,
+export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; readonly url: string; readonly durationMs: number }>> = {
+  ka: { key: 'trainer-welcome-ka', url: trainerWelcomeKaUrl, durationMs: 4401 },
+  ru: { key: 'trainer-welcome-ru', url: trainerWelcomeRuUrl, durationMs: 3518 },
+  uk: { key: 'trainer-welcome-uk', url: trainerWelcomeUkUrl, durationMs: 3913 },
+  en: { key: 'trainer-welcome-en', url: trainerWelcomeEnUrl, durationMs: 2996 },
 };

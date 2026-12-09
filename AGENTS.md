@@ -11,7 +11,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 
 ## Flow
 
-- The game opens on the intro screen with the logo and the fighter. A tap on the fighter greets the player and opens the character setup screen. "Готово" opens the training screen.
+- The game opens on the intro screen with the language buttons, the logo and the fighter. A tap on the fighter greets the player and opens the character setup screen. "Готово" opens the training screen.
 - The intro screen is always the first screen of the game. A new screen never goes in front of it and never replaces it.
 
 ## Style
@@ -22,5 +22,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 
 ## Language
 
-- The trainer speaks Russian.
-- The character setup screen speaks Russian.
+- The player chooses the game language on the intro screen: Georgian, Russian, Ukrainian or English. Georgian is the default.
+- The game remembers the chosen language on this device and uses it on every screen.
+- Every text of every screen and the trainer's speech exist in all four languages; a new text comes in all four. Texts and rules: [docs/language.md](docs/language.md).
+- The trainer speaks the chosen language.

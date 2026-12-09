@@ -30,10 +30,11 @@ const AGE_MARK_MIN = '3';
 const AGE_MARK_MAX = '50';
 const NO_AGE = '?';
 const NONE_MARK = 'Ø';
-const NAME_LABEL = 'Как зовут?';
-const AGE_LABEL = 'Сколько лет?';
-const PET_NAME_LABEL = 'Как зовут питомца?';
-const READY = 'Готово';
+// the screen speaks Georgian on a first launch
+const NAME_LABEL = 'რა გქვია?';
+const AGE_LABEL = 'რამდენი წლის ხარ?';
+const PET_NAME_LABEL = 'რა ჰქვია შენს ცხოველს?';
+const READY = 'მზადაა';
 const BELT_Y = 620;
 const KIMONO_TOP_Y = 900;
 const PLACE_TOLERANCE = 0.5;
@@ -398,7 +399,7 @@ describe('CharacterSetupScene saved answers', () => {
     vi.restoreAllMocks();
   });
 
-  it('shows every answer of an earlier opening when the screen opens again, without a tap on "Готово"', () => {
+  it('shows every answer of an earlier opening when the screen opens again, without a tap on the ready button', () => {
     answerEveryRow(openScreen());
 
     const screen = openScreen();
@@ -433,7 +434,7 @@ describe('CharacterSetupScene saved answers', () => {
     expect(screen.shownAge(), 'no age').toBe(NO_AGE);
     expect(screen.fieldShown(PET_NAME_LABEL), 'no pet name field').toBe(false);
     screen.tapText(READY);
-    expect(screen.starts, '"Готово" does not work with unanswered rows').toEqual([]);
+    expect(screen.starts, 'the ready button does not work with unanswered rows').toEqual([]);
   });
 
   it('forgets the saved pet name when "no pet" is chosen after a named pet', () => {
@@ -451,7 +452,7 @@ describe('CharacterSetupScene saved answers', () => {
     expect(screen.field(PET_NAME_LABEL).value, 'the pet name field is empty after a new tap on the cat').toBe('');
   });
 
-  it('lets "Готово" work at once on a screen opened with every row saved, keeping the same character', () => {
+  it('lets the ready button work at once on a screen opened with every row saved, keeping the same character', () => {
     answerEveryRow(openScreen());
 
     const screen = openScreen();
@@ -576,7 +577,7 @@ describe('CharacterSetupScene saved answers', () => {
     expect(first.frameCount(), 'no row marked').toBe(0);
     first.tapImage(BOY.key);
     first.tapText(READY);
-    expect(first.starts, '"Готово" does not work with unanswered rows').toEqual([]);
+    expect(first.starts, 'the ready button does not work with unanswered rows').toEqual([]);
 
     const readable = new DeviceStorage();
     for (const [key, value] of blocked.items) {

@@ -1,8 +1,12 @@
 import * as Phaser from 'phaser';
 
+import { loadLanguage } from './language';
 import { CharacterSetupScene } from './scenes/character-setup';
 import { TitleScene } from './scenes/title';
 import { TrainingScene } from './scenes/training';
+import { showPageLanguage } from './texts';
+
+showPageLanguage(loadLanguage());
 
 new Phaser.Game({
   type: Phaser.AUTO,

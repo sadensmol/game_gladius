@@ -37,6 +37,8 @@ import {
 } from '../character';
 import { characterLook, type CharacterLook } from '../character-look';
 import { loadCharacterDraft, saveCharacterDraft } from '../character-memory';
+import { loadLanguage } from '../language';
+import { fitTextWidth, TEXTS } from '../texts';
 import { TRAINING_SCENE_KEY } from './training';
 
 export const CHARACTER_SETUP_SCENE_KEY = 'character-setup';
@@ -94,6 +96,16 @@ const READY_Y = 1190;
 const READY_WIDTH = 240;
 const READY_HEIGHT = 90;
 const READY_FONT_SIZE = 32;
+const READY_TEXT_WIDTH = 220;
+
+// the widest place each question may take before it reaches the next item of its row or the column edge
+const NAME_QUESTION_WIDTH = 340;
+const AGE_QUESTION_WIDTH = 240;
+const BELT_QUESTION_WIDTH = 460;
+const FLOOR_QUESTION_WIDTH = 190;
+const PET_QUESTION_WIDTH = 440;
+const KIMONO_QUESTION_WIDTH = 210;
+const PET_NAME_QUESTION_WIDTH = 640;
 
 type Choice<T> = {
   readonly value: T;
@@ -162,17 +174,22 @@ export class CharacterSetupScene extends Phaser.Scene {
 
   create(): void {
     let draft: CharacterDraft = loadCharacterDraft();
+    const texts = TEXTS[loadLanguage()];
     const column = this.add.container(0, 0);
-    const label = (x: number, y: number, text: string): void => {
-      column.add(this.add.text(x, y, text, { fontFamily: 'sans-serif', fontSize: `${LABEL_FONT_SIZE}px`, color: BLACK }));
+    const label = (x: number, y: number, text: string, maxWidth: number): Phaser.GameObjects.Text => {
+      const shown = this.add.text(x, y, text, { fontFamily: 'sans-serif', fontSize: `${LABEL_FONT_SIZE}px`, color: BLACK });
+      fitTextWidth(shown, LABEL_FONT_SIZE, maxWidth);
+      column.add(shown);
+      return shown;
     };
 
     const ready = [
       this.add.rectangle(READY_X, READY_Y, READY_WIDTH, READY_HEIGHT, WHITE_COLOR).setStrokeStyle(NONE_BORDER_WIDTH, BLACK_COLOR),
       this.add
-        .text(READY_X, READY_Y, 'Готово', { fontFamily: 'sans-serif', fontSize: `${READY_FONT_SIZE}px`, color: BLACK })
+        .text(READY_X, READY_Y, texts.ready, { fontFamily: 'sans-serif', fontSize: `${READY_FONT_SIZE}px`, color: BLACK })
         .setOrigin(0.5),
     ] as const;
+    fitTextWidth(ready[1], READY_FONT_SIZE, READY_TEXT_WIDTH);
     const update = (change: CharacterDraft): void => {
       draft = { ...draft, ...change };
       saveCharacterDraft(draft);
@@ -199,13 +216,13 @@ export class CharacterSetupScene extends Phaser.Scene {
       return body === undefined ? [] : [{ gender, draw: this.addPersonLayers(column, body, PERSON_LAYERS[gender]) }];
     });
 
-    label(40, 310, 'Как зовут?');
+    label(40, 310, texts.nameQuestion, NAME_QUESTION_WIDTH);
     const nameInput = this.addNameInput(draft.name, (name) => update({ name }));
 
-    label(400, 310, 'Сколько лет?');
+    label(400, 310, texts.ageQuestion, AGE_QUESTION_WIDTH);
     this.addAgePicker(column, draft.age, (age) => update({ age }));
 
-    label(40, 490, 'Какой пояс?');
+    label(40, 490, texts.beltQuestion, BELT_QUESTION_WIDTH);
     const beltRow = this.addChoiceRow<Belt>(
       column,
       [
@@ -217,7 +234,7 @@ export class CharacterSetupScene extends Phaser.Scene {
     );
     beltRow.mark(draft.belt);
 
-    label(520, 490, 'Какой этаж?');
+    label(520, 490, texts.floorQuestion, FLOOR_QUESTION_WIDTH);
     const floorRow = this.addChoiceRow<Floor>(
       column,
       FLOORS.map((floor) => ({
@@ -232,13 +249,8 @@ export class CharacterSetupScene extends Phaser.Scene {
     );
     floorRow.mark(draft.floor);
 
-    label(40, 830, 'Какое животное?');
-    const petNameLabel = this.add.text(40, 1110, 'Как зовут питомца?', {
-      fontFamily: 'sans-serif',
-      fontSize: `${LABEL_FONT_SIZE}px`,
-      color: BLACK,
-    });
-    column.add(petNameLabel);
+    label(40, 830, texts.petQuestion, PET_QUESTION_WIDTH);
+    const petNameLabel = label(40, 1110, texts.petNameQuestion, PET_NAME_QUESTION_WIDTH);
     const petNameInput = this.addNameInput(draft.petName, (petName) => update({ petName }));
     const showPetName = (pet: Pet): void => {
       const shown = pet !== 'none';
@@ -264,7 +276,7 @@ export class CharacterSetupScene extends Phaser.Scene {
     );
     petRow.mark(draft.pet);
 
-    label(500, 830, 'Какое кимоно?');
+    label(500, 830, texts.kimonoQuestion, KIMONO_QUESTION_WIDTH);
     const kimonos: readonly { readonly value: Kimono; readonly tint?: number }[] = [
       { value: 'none' },
       ...KIMONO_COLORS.map((color) => ({ value: color.key, tint: color.hex })),

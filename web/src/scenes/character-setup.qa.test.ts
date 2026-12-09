@@ -25,9 +25,10 @@ const AGE = 7;
 const AGE_MARK_MIN = '3';
 const AGE_MARK_MAX = '50';
 const NONE_MARK = 'Ø';
-const NAME_LABEL = 'Как зовут?';
-const PET_NAME_LABEL = 'Как зовут питомца?';
-const READY = 'Готово';
+// the screen speaks Georgian on a first launch
+const NAME_LABEL = 'რა გქვია?';
+const PET_NAME_LABEL = 'რა ჰქვია შენს ცხოველს?';
+const READY = 'მზადაა';
 const COLUMN_WIDTH = 720;
 const COLUMN_HEIGHT = 1280;
 const PLACE_TOLERANCE = 0.5;
@@ -372,7 +373,7 @@ function answerEveryRowExceptKimono(screen: FakeScreen): void {
   screen.type(PET_NAME_LABEL, PET_NAME);
 }
 
-describe('CharacterSetupScene "Готово"', () => {
+describe('CharacterSetupScene the ready button', () => {
   beforeEach(() => {
     vi.stubGlobal('document', { createElement: () => inputElement() });
   });
@@ -401,7 +402,7 @@ describe('CharacterSetupScene "Готово"', () => {
     expect(screen.starts).toEqual([TRAINING_KEY]);
   });
 
-  it('refuses "Готово" while the chosen pet has no name, then opens the training screen once the pet name is typed', () => {
+  it('refuses the ready button while the chosen pet has no name, then opens the training screen once the pet name is typed', () => {
     const screen = startScreen();
     screen.tapImage(GIRL.key);
     screen.type(NAME_LABEL, NAME);
