@@ -4,6 +4,8 @@ import { FIGHTER, FIGHTER_BACK_ARM_UP, FIGHTER_FRONT_ARM_UP, LOGO, TRAINER_WELCO
 import { fetchVersion } from '../version';
 import { TRAINING_SCENE_KEY } from './training';
 
+export const TITLE_SCENE_KEY = 'title';
+
 const LOGO_TOP = 40;
 const LOGO_SIZE = 340;
 const TITLE_GAP = 60;
@@ -47,7 +49,7 @@ function layOut(items: TitleItems, width: number, height: number): void {
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
-    super('title');
+    super(TITLE_SCENE_KEY);
   }
 
   preload(): void {
