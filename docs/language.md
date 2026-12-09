@@ -1,0 +1,40 @@
+# Language
+
+The game speaks Georgian, Russian, Ukrainian or English.
+
+## Rules
+
+- The intro screen shows four language buttons in one row above the logo: ქართული, Русский, Українська, English. Each name is written in its own language.
+- The chosen language has a black frame. On a first launch Georgian is chosen.
+- A tap on a button chooses that language at once: the intro texts and the browser tab title change, and the choice is saved on this device.
+- After a tap on the fighter, the language buttons do nothing until the next screen opens. The greeting speaks the language that was chosen at the tap.
+- Every screen opens in the saved language. A saved value that is not one of the four languages gives Georgian.
+- A text that is too wide for its place gets a smaller font. The layout does not move.
+- The name "GLADIUS", the "Ø" mark, the numbers and the version text are the same in every language.
+
+## Texts
+
+| Text | Georgian | Russian | Ukrainian | English |
+|---|---|---|---|---|
+| Language name | ქართული | Русский | Українська | English |
+| Intro subtitle | BJJ ვარჯიში და სწავლება | Тренировки и обучение BJJ | Тренування та навчання BJJ | BJJ training and teaching |
+| Browser tab title | Gladius — BJJ ვარჯიში | Gladius — тренировки BJJ | Gladius — тренування BJJ | Gladius — BJJ training |
+| Name question | რა გქვია? | Как зовут? | Як звати? | What is your name? |
+| Age question | რამდენი წლის ხარ? | Сколько лет? | Скільки років? | How old are you? |
+| Belt question | რომელი ქამარი? | Какой пояс? | Який пояс? | Which belt? |
+| Floor question | რომელი სართული? | Какой этаж? | Який поверх? | Which floor? |
+| Pet question | რომელი ცხოველი? | Какое животное? | Яка тварина? | Which pet? |
+| Kimono question | რომელი კიმონო? | Какое кимоно? | Яке кімоно? | Which kimono? |
+| Pet name question | რა ჰქვია შენს ცხოველს? | Как зовут питомца? | Як звати улюбленця? | What is your pet's name? |
+| Ready button | მზადაა | Готово | Готово | Done |
+
+## Trainer's greeting
+
+A tap on the fighter plays a recording of the greeting in the chosen language.
+
+| Language | Phrase | Voice |
+|---|---|---|
+| Georgian | კეთილი იყოს თქვენი მობრძანება გლადიუსში! მე თქვენი მწვრთნელი ვარ. | piper `ka_GE-natia-medium` (a woman's voice; the only Georgian piper voice) |
+| Russian | Добро пожаловать в Гладиус! Я ваш тренер. | piper `ru_RU-denis-medium` |
+| Ukrainian | Ласкаво просимо до Гладіуса! Я ваш тренер. | piper `uk_UA-oleksa-high` |
+| English | Welcome to Gladius! I am your trainer. | piper `en_US-joe-medium` |
