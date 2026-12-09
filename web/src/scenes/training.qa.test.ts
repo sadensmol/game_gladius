@@ -18,6 +18,9 @@ vi.mock('phaser', () => ({
 const TRAINING_KEY = 'training';
 const ROOM_WIDTH = 800;
 const ROOM_HEIGHT = 600;
+const WALL_HEIGHT = 420;
+const FLOOR_HEIGHT = 180;
+const FLOOR_LINE = 550;
 const RASTER_SCALE = 2;
 const TOLERANCE = 0.5;
 
@@ -27,6 +30,9 @@ type RoomPiece = { readonly name: string; readonly asset: { readonly key: string
 
 const LANDSCAPE_DESKTOP: WindowSize = { width: 1280, height: 720 };
 const PORTRAIT_PHONE: WindowSize = { width: 720, height: 1280 };
+const FULL_HD: WindowSize = { width: 1920, height: 1080 };
+const VERY_WIDE: WindowSize = { width: 3840, height: 480 };
+const VERY_TALL: WindowSize = { width: 320, height: 2160 };
 
 const ROOM_PIECES: readonly RoomPiece[] = [
   { name: 'wallpaper', asset: ROOM_WALLPAPER, box: { x: 0, y: 0, width: 800, height: 420 } },
@@ -223,11 +229,24 @@ function runLifecycle(fake: FakeScene): void {
   }
 }
 
-function expectedBox(box: LogicalBox, window: WindowSize): LogicalBox {
-  const scale = Math.min(window.width / ROOM_WIDTH, window.height / ROOM_HEIGHT);
-  const left = (window.width - ROOM_WIDTH * scale) / 2;
-  const top = (window.height - ROOM_HEIGHT * scale) / 2;
-  return { x: left + box.x * scale, y: top + box.y * scale, width: box.width * scale, height: box.height * scale };
+function expectedBox(piece: RoomPiece, window: WindowSize): LogicalBox {
+  const wallBottom = (window.height * WALL_HEIGHT) / ROOM_HEIGHT;
+  if (piece.asset === ROOM_WALLPAPER) {
+    const cover = Math.max(window.width / ROOM_WIDTH, wallBottom / WALL_HEIGHT);
+    return { x: 0, y: 0, width: ROOM_WIDTH * cover, height: WALL_HEIGHT * cover };
+  }
+  if (piece.asset === ROOM_FLOOR) {
+    const cover = Math.max(window.width / ROOM_WIDTH, (window.height - wallBottom) / FLOOR_HEIGHT);
+    return { x: 0, y: wallBottom, width: ROOM_WIDTH * cover, height: FLOOR_HEIGHT * cover };
+  }
+  const fit = Math.min(window.width / ROOM_WIDTH, window.height / ROOM_HEIGHT);
+  const floorLine = (window.height * FLOOR_LINE) / ROOM_HEIGHT;
+  return {
+    x: piece.box.x * fit,
+    y: floorLine - piece.box.height * fit,
+    width: piece.box.width * fit,
+    height: piece.box.height * fit,
+  };
 }
 
 function shownBox(image: ShownImage): LogicalBox {
@@ -247,7 +266,7 @@ function expectRoomShownFor(fake: FakeScene, window: WindowSize): void {
   ROOM_PIECES.forEach((piece, index) => {
     const image = fake.images[index];
     const shown = image === undefined ? undefined : shownBox(image);
-    const expected = expectedBox(piece.box, window);
+    const expected = expectedBox(piece, window);
     const label = `${piece.name} in ${window.width}x${window.height}`;
     for (const side of ['x', 'y', 'width', 'height'] as const) {
       const actual = shown?.[side] ?? Number.NaN;
@@ -298,7 +317,7 @@ describe('TrainingScene', () => {
     }
   });
 
-  it('places the wallpaper, floor, bedside table and bed back to front at the boxes of the room, centred in the window (AC5)', () => {
+  it('places the wallpaper, floor, bedside table and bed back to front over the whole window, with no white stripe (AC8)', () => {
     const fake = startScene(LANDSCAPE_DESKTOP);
 
     runLifecycle(fake);
@@ -306,13 +325,44 @@ describe('TrainingScene', () => {
     expectRoomShownFor(fake, LANDSCAPE_DESKTOP);
   });
 
-  it('moves the room pictures to the new boxes when the window turns from landscape to portrait (AC5)', () => {
+  it('moves the room pictures to cover the new window when the window turns from landscape to portrait (AC12)', () => {
     const fake = startScene(LANDSCAPE_DESKTOP);
     runLifecycle(fake);
 
     fake.resize(PORTRAIT_PHONE);
 
     expectRoomShownFor(fake, PORTRAIT_PHONE);
+  });
+
+  it('follows each of several resizes in a row to very wide, very tall and back to landscape (AC12)', () => {
+    const fake = startScene(LANDSCAPE_DESKTOP);
+    runLifecycle(fake);
+
+    for (const window of [VERY_WIDE, VERY_TALL, FULL_HD]) {
+      fake.resize(window);
+
+      expectRoomShownFor(fake, window);
+    }
+  });
+
+  it('shows only the four room pictures over the whole window, with no text, no button and no way to another screen (AC13)', () => {
+    const fake = startScene(FULL_HD);
+
+    runLifecycle(fake);
+
+    expectRoomShownFor(fake, FULL_HD);
+    expect(
+      fake.otherCalls.filter((call) => /^(add|make)\.(text|bitmapText|dom)/.test(call)),
+      'text added to the screen',
+    ).toEqual([]);
+    expect(
+      fake.otherCalls.filter((call) => /^scene\.(start|launch|switch|run|restart)/.test(call)),
+      'other screens opened',
+    ).toEqual([]);
+    expect(
+      fake.images.filter((image) => image.interactive),
+      'pictures that react to a tap',
+    ).toEqual([]);
   });
 
   it('stops following the window size once the screen shuts down (AC5)', () => {

@@ -17,11 +17,11 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 
 - The game opens on the intro screen with the language buttons, the logo and the fighter. A tap on the fighter greets the player and opens the character setup screen. "Готово" opens the training screen.
 - The intro screen is always the first screen of the game. A new screen never goes in front of it and never replaces it.
-- The training screen shows the player's room: pink wallpaper, a wooden floor, a bedside table in the bottom-left corner and a bed next to it.
+- The training screen shows the player's room over the whole window, with no white stripes at the edges: pink wallpaper, a wooden floor, a bedside table in the bottom-left corner and a bed next to it.
 
 ## Style
 
-- The game fills the whole browser window, on a white background with black text.
+- The game fills the whole browser window, on a white background with black text. The room of the training screen covers the whole window instead.
 - Pictures are flat vector drawings in the style of the title fighter. New characters and animals use the same style.
 - The title fighter wears an orange kimono.
 
