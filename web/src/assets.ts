@@ -3,13 +3,23 @@ import beltWhiteUrl from './assets/images/belt-white.svg';
 import bjjFighterBackArmUpUrl from './assets/images/bjj-fighter-back-arm-up.svg';
 import bjjFighterFrontArmUpUrl from './assets/images/bjj-fighter-front-arm-up.svg';
 import bjjFighterUrl from './assets/images/bjj-fighter.svg';
+import boyBeardUrl from './assets/images/boy-beard.svg';
+import boyGiUrl from './assets/images/boy-gi.svg';
+import boyHairUrl from './assets/images/boy-hair.svg';
+import boyNoGiUrl from './assets/images/boy-no-gi.svg';
 import boyUrl from './assets/images/boy.svg';
+import girlBraidsUrl from './assets/images/girl-braids.svg';
+import girlGiUrl from './assets/images/girl-gi.svg';
+import girlHairUrl from './assets/images/girl-hair.svg';
+import girlNoGiUrl from './assets/images/girl-no-gi.svg';
 import girlUrl from './assets/images/girl.svg';
 import gladiusLogoUrl from './assets/images/gladius-logo.png';
 import kimonoUrl from './assets/images/kimono.svg';
 import petCatUrl from './assets/images/pet-cat.svg';
 import petDogUrl from './assets/images/pet-dog.svg';
 import petRabbitUrl from './assets/images/pet-rabbit.svg';
+import wornBeltGreyWhiteUrl from './assets/images/worn-belt-grey-white.svg';
+import wornBeltWhiteUrl from './assets/images/worn-belt-white.svg';
 import trainerWelcomeUrl from './assets/sounds/trainer-welcome.wav';
 
 export const LOGO: { readonly key: string; readonly url: string } = { key: 'gladius-logo', url: gladiusLogoUrl };
@@ -29,6 +39,26 @@ export const FIGHTER_BACK_ARM_UP: { readonly key: string; readonly url: string }
 export const GIRL: { readonly key: string; readonly url: string } = { key: 'girl', url: girlUrl };
 
 export const BOY: { readonly key: string; readonly url: string } = { key: 'boy', url: boyUrl };
+
+export const GIRL_GI: { readonly key: string; readonly url: string } = { key: 'girl-gi', url: girlGiUrl };
+
+export const GIRL_NO_GI: { readonly key: string; readonly url: string } = { key: 'girl-no-gi', url: girlNoGiUrl };
+
+export const GIRL_HAIR: { readonly key: string; readonly url: string } = { key: 'girl-hair', url: girlHairUrl };
+
+export const GIRL_BRAIDS: { readonly key: string; readonly url: string } = { key: 'girl-braids', url: girlBraidsUrl };
+
+export const BOY_GI: { readonly key: string; readonly url: string } = { key: 'boy-gi', url: boyGiUrl };
+
+export const BOY_NO_GI: { readonly key: string; readonly url: string } = { key: 'boy-no-gi', url: boyNoGiUrl };
+
+export const BOY_HAIR: { readonly key: string; readonly url: string } = { key: 'boy-hair', url: boyHairUrl };
+
+export const BOY_BEARD: { readonly key: string; readonly url: string } = { key: 'boy-beard', url: boyBeardUrl };
+
+export const WORN_BELT_WHITE: { readonly key: string; readonly url: string } = { key: 'worn-belt-white', url: wornBeltWhiteUrl };
+
+export const WORN_BELT_GREY_WHITE: { readonly key: string; readonly url: string } = { key: 'worn-belt-grey-white', url: wornBeltGreyWhiteUrl };
 
 export const PET_CAT: { readonly key: string; readonly url: string } = { key: 'pet-cat', url: petCatUrl };
 
