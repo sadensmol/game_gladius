@@ -8,25 +8,28 @@ vi.mock('phaser', () => ({
   },
 }));
 
-const ROOM_WIDTH = 800;
-const ROOM_HEIGHT = 600;
 const WALL_SHARE = 420 / 600;
-const CORNER_SHARE = 0.05;
-const TOLERANCE = 0.5;
+const WALLPAPER_SHAPE = 800 / 420;
+const FLOOR_SHAPE = 800 / 180;
+const BEDSIDE_TABLE_SHAPE = 110 / 120;
+const BED_SHAPE = 360 / 180;
+const EDGE_SHARE = 0.05;
+const PRECISION = 1e-6;
+const SHAPE_DIGITS = 6;
 
 type WindowSize = { readonly width: number; readonly height: number };
 
-const LANDSCAPE_IPAD: WindowSize = { width: 1024, height: 768 };
+const SAFARI_LANDSCAPE_IPAD: WindowSize = { width: 1180, height: 740 };
+const FULL_HD: WindowSize = { width: 1920, height: 1080 };
+const PORTRAIT_PHONE: WindowSize = { width: 720, height: 1280 };
 
-const WINDOWS: readonly WindowSize[] = [
-  LANDSCAPE_IPAD,
-  { width: 720, height: 1280 },
+const WINDOW_SHAPES: readonly WindowSize[] = [
+  { width: 1024, height: 768 },
+  SAFARI_LANDSCAPE_IPAD,
   { width: 768, height: 1024 },
-  { width: 1920, height: 1080 },
+  PORTRAIT_PHONE,
+  FULL_HD,
   { width: 320, height: 240 },
-];
-
-const EXTREME_WINDOWS: readonly WindowSize[] = [
   { width: 320, height: 2160 },
   { width: 3840, height: 480 },
   { width: 3840, height: 2160 },
@@ -41,122 +44,121 @@ function bottom(box: Box): number {
   return box.y + box.height;
 }
 
-function expectNear(actual: number, expected: number, what: string): void {
-  expect(Math.abs(actual - expected), `${what}: ${actual} against ${expected}`).toBeLessThanOrEqual(TOLERANCE);
+function labelOf(window: WindowSize): string {
+  return `${window.width}x${window.height}`;
 }
 
-function expectRoomFitsAndIsCentred(window: WindowSize): void {
-  const { room } = roomLayout(window.width, window.height);
-  const label = `${window.width}x${window.height}`;
-  const scale = Math.min(window.width / ROOM_WIDTH, window.height / ROOM_HEIGHT);
+function expectNoWhiteStripe(window: WindowSize): void {
+  const { room, wallpaper, floor } = roomLayout(window.width, window.height);
+  const label = labelOf(window);
 
-  expect(room.width, `${label}: room width`).toBeGreaterThan(0);
-  expect(room.height, `${label}: room height`).toBeGreaterThan(0);
-  expect(room.width * 3, `${label}: the room is 4:3`).toBeCloseTo(room.height * 4, 3);
-  expectNear(room.width, ROOM_WIDTH * scale, `${label}: the room is as large as the window allows`);
-  expect(room.x, `${label}: room left inside the window`).toBeGreaterThanOrEqual(-TOLERANCE);
-  expect(room.y, `${label}: room top inside the window`).toBeGreaterThanOrEqual(-TOLERANCE);
-  expect(right(room), `${label}: room right inside the window`).toBeLessThanOrEqual(window.width + TOLERANCE);
-  expect(bottom(room), `${label}: room bottom inside the window`).toBeLessThanOrEqual(window.height + TOLERANCE);
-  expectNear(room.x, window.width - right(room), `${label}: left and right white margins`);
-  expectNear(room.y, window.height - bottom(room), `${label}: top and bottom white margins`);
+  expect(room, `${label}: the room is the whole window`).toEqual({ x: 0, y: 0, width: window.width, height: window.height });
+  expect(wallpaper.x, `${label}: no stripe at the left of the wallpaper`).toBeLessThanOrEqual(PRECISION);
+  expect(wallpaper.y, `${label}: no stripe at the top`).toBeLessThanOrEqual(PRECISION);
+  expect(right(wallpaper), `${label}: no stripe at the right of the wallpaper`).toBeGreaterThanOrEqual(window.width - PRECISION);
+  expect(bottom(wallpaper), `${label}: no stripe between the wallpaper and the floor`).toBeGreaterThanOrEqual(floor.y - PRECISION);
+  expect(floor.x, `${label}: no stripe at the left of the floor`).toBeLessThanOrEqual(PRECISION);
+  expect(right(floor), `${label}: no stripe at the right of the floor`).toBeGreaterThanOrEqual(window.width - PRECISION);
+  expect(bottom(floor), `${label}: no stripe at the bottom`).toBeGreaterThanOrEqual(window.height - PRECISION);
 }
 
-function expectTableAtLeftWallOnFloor(window: WindowSize): void {
-  const { room, floor, bedsideTable } = roomLayout(window.width, window.height);
-  const label = `${window.width}x${window.height}`;
+function expectWallpaperOverFloor(window: WindowSize): void {
+  const { wallpaper, floor } = roomLayout(window.width, window.height);
+  const label = labelOf(window);
+  const wallBottom = WALL_SHARE * window.height;
 
-  expect(bedsideTable.width, `${label}: table width`).toBeGreaterThan(0);
-  expect(bedsideTable.height, `${label}: table height`).toBeGreaterThan(0);
-  expect(bedsideTable.x, `${label}: the table is inside the left wall`).toBeGreaterThanOrEqual(room.x - TOLERANCE);
-  expect(bedsideTable.x - room.x, `${label}: the table stands at the left wall`).toBeLessThanOrEqual(CORNER_SHARE * room.width + TOLERANCE);
+  expect(floor.y, `${label}: the floor starts at 70 % of the window height`).toBeCloseTo(wallBottom, SHAPE_DIGITS);
+  expect(wallpaper.x, `${label}: the wallpaper starts at the left edge`).toBeLessThanOrEqual(PRECISION);
+  expect(right(wallpaper), `${label}: the wallpaper reaches the right edge`).toBeGreaterThanOrEqual(window.width - PRECISION);
+  expect(wallpaper.y, `${label}: the wallpaper starts at the top edge`).toBeLessThanOrEqual(PRECISION);
+  expect(bottom(wallpaper), `${label}: the wallpaper reaches the floor`).toBeGreaterThanOrEqual(wallBottom - PRECISION);
+  expect(floor.x, `${label}: the floor starts at the left edge`).toBeLessThanOrEqual(PRECISION);
+  expect(right(floor), `${label}: the floor reaches the right edge`).toBeGreaterThanOrEqual(window.width - PRECISION);
+  expect(bottom(floor), `${label}: the floor reaches the bottom edge`).toBeGreaterThanOrEqual(window.height - PRECISION);
+}
+
+function expectCoverInOwnShape(part: string, box: Box, area: Box, shape: number, label: string): void {
+  expect(box.width / box.height, `${label}: the ${part} keeps its shape`).toBeCloseTo(shape, SHAPE_DIGITS);
+  expect(box.x, `${label}: the ${part} covers the left of its part`).toBeLessThanOrEqual(area.x + PRECISION);
+  expect(box.y, `${label}: the ${part} covers the top of its part`).toBeLessThanOrEqual(area.y + PRECISION);
+  expect(right(box), `${label}: the ${part} covers the right of its part`).toBeGreaterThanOrEqual(right(area) - PRECISION);
+  expect(bottom(box), `${label}: the ${part} covers the bottom of its part`).toBeGreaterThanOrEqual(bottom(area) - PRECISION);
+  const fitsWidth = Math.abs(box.width - area.width) <= PRECISION * Math.max(1, area.width);
+  const fitsHeight = Math.abs(box.height - area.height) <= PRECISION * Math.max(1, area.height);
+  expect(fitsWidth || fitsHeight, `${label}: the ${part} is scaled no more than it needs to cover its part`).toBe(true);
+}
+
+function expectWallpaperAndFloorKeepShape(window: WindowSize): void {
+  const { wallpaper, floor } = roomLayout(window.width, window.height);
+  const label = labelOf(window);
+  const wallBottom = WALL_SHARE * window.height;
+
+  expectCoverInOwnShape('wallpaper', wallpaper, { x: 0, y: 0, width: window.width, height: wallBottom }, WALLPAPER_SHAPE, label);
+  expectCoverInOwnShape('floor', floor, { x: 0, y: wallBottom, width: window.width, height: window.height - wallBottom }, FLOOR_SHAPE, label);
+}
+
+function expectWholeInWindow(part: string, box: Box, window: WindowSize, label: string): void {
+  expect(box.width, `${label}: ${part} width`).toBeGreaterThan(0);
+  expect(box.height, `${label}: ${part} height`).toBeGreaterThan(0);
+  expect(box.x, `${label}: the ${part} is not cut at the left`).toBeGreaterThanOrEqual(-PRECISION);
+  expect(box.y, `${label}: the ${part} is not cut at the top`).toBeGreaterThanOrEqual(-PRECISION);
+  expect(right(box), `${label}: the ${part} is not cut at the right`).toBeLessThanOrEqual(window.width + PRECISION);
+  expect(bottom(box), `${label}: the ${part} is not cut at the bottom`).toBeLessThanOrEqual(window.height + PRECISION);
+}
+
+function expectFurnitureAtLeftOnFloor(window: WindowSize): void {
+  const { floor, bedsideTable, bed } = roomLayout(window.width, window.height);
+  const label = labelOf(window);
+
+  expectWholeInWindow('bedside table', bedsideTable, window, label);
+  expectWholeInWindow('bed', bed, window, label);
+  expect(bedsideTable.width / bedsideTable.height, `${label}: the bedside table keeps its shape`).toBeCloseTo(BEDSIDE_TABLE_SHAPE, SHAPE_DIGITS);
+  expect(bed.width / bed.height, `${label}: the bed keeps its shape`).toBeCloseTo(BED_SHAPE, SHAPE_DIGITS);
+  expect(bedsideTable.x, `${label}: the bedside table stands at the left edge of the window`).toBeLessThanOrEqual(EDGE_SHARE * window.width);
+  expect(bed.x, `${label}: the bed is right of the table, not over it`).toBeGreaterThanOrEqual(right(bedsideTable) - PRECISION);
+  expect(bed.x - right(bedsideTable), `${label}: the bed is right next to the table`).toBeLessThanOrEqual(EDGE_SHARE * window.width);
+  expect(bottom(bed), `${label}: the bed and the table stand on one floor line`).toBeCloseTo(bottom(bedsideTable), SHAPE_DIGITS);
   expect(bottom(bedsideTable), `${label}: the table feet are on the floor`).toBeGreaterThan(floor.y);
-  expect(bottom(bedsideTable), `${label}: the table feet are inside the room`).toBeLessThanOrEqual(bottom(room) + TOLERANCE);
-  expect(right(bedsideTable), `${label}: the table is in the left half of the room`).toBeLessThan(room.x + room.width / 2);
-}
-
-function expectBedNextToTable(window: WindowSize): void {
-  const { room, floor, bedsideTable, bed } = roomLayout(window.width, window.height);
-  const label = `${window.width}x${window.height}`;
-
-  expect(bed.width, `${label}: bed width`).toBeGreaterThan(0);
-  expect(bed.height, `${label}: bed height`).toBeGreaterThan(0);
-  expect(bed.x, `${label}: the bed is right of the table, not over it`).toBeGreaterThanOrEqual(right(bedsideTable) - TOLERANCE);
-  expect(bed.x - right(bedsideTable), `${label}: the bed is right next to the table`).toBeLessThanOrEqual(CORNER_SHARE * room.width + TOLERANCE);
-  expectNear(bottom(bed), bottom(bedsideTable), `${label}: the bed and the table stand on the same floor line`);
-  expect(bottom(bed), `${label}: the bed feet are on the floor`).toBeGreaterThan(floor.y);
-  expect(right(bed), `${label}: the bed is inside the right wall`).toBeLessThanOrEqual(right(room) + TOLERANCE);
 }
 
 describe('roomLayout', () => {
-  it('fills a landscape iPad window with the whole 4:3 room (AC5)', () => {
-    const { room } = roomLayout(LANDSCAPE_IPAD.width, LANDSCAPE_IPAD.height);
-
-    expectNear(room.x, 0, 'room left');
-    expectNear(room.y, 0, 'room top');
-    expectNear(room.width, LANDSCAPE_IPAD.width, 'room width');
-    expectNear(room.height, LANDSCAPE_IPAD.height, 'room height');
+  it('covers the whole landscape iPad window in Safari with the room, with no white stripe (AC8)', () => {
+    expectNoWhiteStripe(SAFARI_LANDSCAPE_IPAD);
   });
 
-  it('keeps the room 4:3, inside the window and centred for phone, tablet, desktop and tiny windows (AC5)', () => {
-    for (const window of WINDOWS) {
-      expectRoomFitsAndIsCentred(window);
+  it('leaves no white stripe in landscape, portrait, very wide, very tall, 4K and 1-pixel windows (AC8)', () => {
+    for (const window of WINDOW_SHAPES) {
+      expectNoWhiteStripe(window);
     }
   });
 
-  it('keeps the room 4:3, inside the window and centred for very tall, very wide, 4K and 1-pixel windows (AC5)', () => {
-    for (const window of EXTREME_WINDOWS) {
-      expectRoomFitsAndIsCentred(window);
+  it('lays the wallpaper over the upper 70 % and the floor below it, both from the left edge to the right edge (AC9)', () => {
+    expectWallpaperOverFloor(FULL_HD);
+  });
+
+  it('lays the wallpaper and the floor edge to edge in landscape, portrait, very wide, very tall, 4K and 1-pixel windows (AC9)', () => {
+    for (const window of WINDOW_SHAPES) {
+      expectWallpaperOverFloor(window);
     }
   });
 
-  it('covers the upper part of the room wall to wall with the wallpaper (AC1)', () => {
-    for (const window of WINDOWS) {
-      const { room, wallpaper } = roomLayout(window.width, window.height);
-      const label = `${window.width}x${window.height}`;
+  it('keeps the wallpaper 800:420 and the floor 800:180 while each covers its part of a portrait window (AC10)', () => {
+    expectWallpaperAndFloorKeepShape(PORTRAIT_PHONE);
+  });
 
-      expect(wallpaper.height, `${label}: wallpaper height`).toBeGreaterThan(0);
-      expectNear(wallpaper.x, room.x, `${label}: wallpaper left`);
-      expectNear(wallpaper.y, room.y, `${label}: wallpaper top`);
-      expectNear(wallpaper.width, room.width, `${label}: wallpaper width`);
-      expectNear(wallpaper.height, WALL_SHARE * room.height, `${label}: wallpaper height`);
+  it('keeps the wallpaper and the floor in shape in landscape, portrait, very wide, very tall, 4K and 1-pixel windows (AC10)', () => {
+    for (const window of WINDOW_SHAPES) {
+      expectWallpaperAndFloorKeepShape(window);
     }
   });
 
-  it('lays the floor across the full room width below the wallpaper down to the room bottom (AC2)', () => {
-    for (const window of WINDOWS) {
-      const { room, wallpaper, floor } = roomLayout(window.width, window.height);
-      const label = `${window.width}x${window.height}`;
-
-      expect(floor.height, `${label}: floor height`).toBeGreaterThan(0);
-      expectNear(floor.x, room.x, `${label}: floor left`);
-      expectNear(floor.width, room.width, `${label}: floor width`);
-      expectNear(floor.y, bottom(wallpaper), `${label}: the floor starts where the wallpaper ends`);
-      expectNear(bottom(floor), bottom(room), `${label}: the floor reaches the room bottom`);
-    }
+  it('stands the whole bedside table at the left edge and the whole bed right next to it on one floor line (AC11)', () => {
+    expectFurnitureAtLeftOnFloor(FULL_HD);
   });
 
-  it('stands the bedside table on the floor at the left wall (AC3)', () => {
-    for (const window of WINDOWS) {
-      expectTableAtLeftWallOnFloor(window);
-    }
-  });
-
-  it('keeps the bedside table on the floor at the left wall in very tall, very wide, 4K and 1-pixel windows (AC3)', () => {
-    for (const window of EXTREME_WINDOWS) {
-      expectTableAtLeftWallOnFloor(window);
-    }
-  });
-
-  it('stands the bed on the floor right next to the bedside table, to its right (AC4)', () => {
-    for (const window of WINDOWS) {
-      expectBedNextToTable(window);
-    }
-  });
-
-  it('keeps the bed next to the bedside table in very tall, very wide, 4K and 1-pixel windows (AC4)', () => {
-    for (const window of EXTREME_WINDOWS) {
-      expectBedNextToTable(window);
+  it('keeps the bedside table and the bed whole, in shape and at the left edge in landscape, portrait, very wide, very tall, 4K and 1-pixel windows (AC11)', () => {
+    for (const window of WINDOW_SHAPES) {
+      expectFurnitureAtLeftOnFloor(window);
     }
   });
 });
