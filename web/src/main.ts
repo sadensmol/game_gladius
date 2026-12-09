@@ -11,5 +11,5 @@ new Phaser.Game({
   scale: { mode: Phaser.Scale.RESIZE },
   // the name fields are HTML inputs, so a phone opens its keyboard for them
   dom: { createContainer: true },
-  scene: [CharacterSetupScene, TitleScene, TrainingScene],
+  scene: [TitleScene, CharacterSetupScene, TrainingScene],
 });

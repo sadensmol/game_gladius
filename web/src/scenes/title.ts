@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 
 import { FIGHTER, FIGHTER_BACK_ARM_UP, FIGHTER_FRONT_ARM_UP, LOGO, TRAINER_WELCOME } from '../assets';
 import { fetchVersion } from '../version';
-import { TRAINING_SCENE_KEY } from './training';
+import { CHARACTER_SETUP_SCENE_KEY } from './character-setup';
 
 export const TITLE_SCENE_KEY = 'title';
 
@@ -107,7 +107,7 @@ export class TitleScene extends Phaser.Scene {
       },
     });
     // timed by the known phrase length, so a muted, locked or failed sound still opens the next screen
-    this.time.delayedCall(TRAINER_WELCOME.durationMs + SWITCH_PAUSE_MS, () => this.scene.start(TRAINING_SCENE_KEY));
+    this.time.delayedCall(TRAINER_WELCOME.durationMs + SWITCH_PAUSE_MS, () => this.scene.start(CHARACTER_SETUP_SCENE_KEY));
     // Phaser throws when the sound is missing from the cache, e.g. after a failed download or decode
     if (this.cache.audio.exists(TRAINER_WELCOME.key)) {
       this.sound.play(TRAINER_WELCOME.key);
