@@ -31,6 +31,9 @@ const IDLE_MS = 60_000;
 // an SVG loaded without a raster size keeps the size of its 400x400 viewBox
 const SVG_NATIVE_SIZE = 400;
 const BITMAP_NATIVE_SIZE = 1000;
+// the stored length of the English phrase that the Russian one replaces
+const ENGLISH_PHRASE_MS = 2079;
+const WAV_DATA_URL_SEPARATOR = ';base64,';
 
 type SoundMode = 'working' | 'muted' | 'locked' | 'failed';
 type TapTarget = 'fighter' | 'logo' | 'title' | 'subtitle' | 'version' | 'background';
@@ -441,6 +444,31 @@ function startScene(mode: SoundMode): FakeScene {
   };
 }
 
+async function recordedPhraseMs(): Promise<number> {
+  const module: unknown = await import(/* @vite-ignore */ `${TRAINER_WELCOME.url}?inline`);
+  if (typeof module !== 'object' || module === null || !('default' in module) || typeof module.default !== 'string') {
+    throw new Error('the welcome sound does not load as an inline asset');
+  }
+  const dataUrl = module.default;
+  const bytes = Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(WAV_DATA_URL_SEPARATOR) + WAV_DATA_URL_SEPARATOR.length)), (char) =>
+    char.charCodeAt(0),
+  );
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const tag = (offset: number): string => String.fromCharCode(...bytes.subarray(offset, offset + 4));
+  let bytesPerSecond = 0;
+  for (let offset = 12; offset + 8 <= bytes.length; ) {
+    const size = view.getUint32(offset + 4, true);
+    if (tag(offset) === 'fmt ') {
+      bytesPerSecond = view.getUint32(offset + 16, true);
+    }
+    if (tag(offset) === 'data' && bytesPerSecond > 0) {
+      return (Math.min(size, bytes.length - offset - 8) * 1000) / bytesPerSecond;
+    }
+    offset += 8 + size + (size % 2);
+  }
+  throw new Error('the welcome sound has no fmt chunk followed by a data chunk');
+}
+
 function shownPoses(calls: readonly TextureChange[], until: number): string[] {
   const poses: string[] = [];
   let current = FIGHTER_KEY;
@@ -459,7 +487,7 @@ function expectArmsMoveInTurns(fake: FakeScene, tappedAt: number): void {
   for (const pose of poses) {
     expect([FRONT_ARM_UP_KEY, BACK_ARM_UP_KEY], 'every pose is one of the two arm poses').toContain(pose);
   }
-  expect(poses, 'both arms go up').toEqual(expect.arrayContaining([FRONT_ARM_UP_KEY, BACK_ARM_UP_KEY]));
+  expect(poses, 'both arm poses are shown').toEqual(expect.arrayContaining([FRONT_ARM_UP_KEY, BACK_ARM_UP_KEY]));
 }
 
 function expectOneSwitchAfterPhrase(fake: FakeScene, tappedAt: number): void {
@@ -560,6 +588,27 @@ describe('TitleScene greeting', () => {
 
     expectOneSwitchAfterPhrase(fake, tappedAt);
   });
+
+  for (const mode of ['working', 'muted'] as const) {
+    it(`keeps the title screen until the longer Russian phrase has played, then opens the training screen within a second, sound ${mode}`, async () => {
+      const phraseMs = await recordedPhraseMs();
+      expect(phraseMs, 'the recorded phrase is longer than the English one').toBeGreaterThan(ENGLISH_PHRASE_MS);
+      const fake = startScene(mode);
+
+      fake.tap('fighter');
+      const tappedAt = fake.now();
+      fake.advance(Math.ceil(phraseMs) - 1);
+
+      expect(fake.starts, 'no change of screen while the phrase plays').toEqual([]);
+
+      fake.advance(SWITCH_GRACE_MS + 1);
+
+      expect(fake.starts.map((s) => s.key), 'screen changes').toEqual([TRAINING_KEY]);
+      expect(fake.starts[0]?.at ?? Number.NaN, 'the screen changes within a second of the phrase end').toBeLessThanOrEqual(
+        tappedAt + phraseMs + SWITCH_GRACE_MS,
+      );
+    });
+  }
 
   for (const mode of ['muted', 'locked', 'failed'] as const) {
     it(`moves the arms and opens the training screen on time when the sound is ${mode}`, () => {

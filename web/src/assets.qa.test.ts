@@ -19,11 +19,16 @@ const WAV_DATA_URL_SEPARATOR = ';base64,';
 const WAV_PCM_FORMAT = 1;
 const WAV_BITS_PER_SAMPLE = 16;
 const DURATION_TOLERANCE_MS = 50;
-// "Welcome to Gladius! I am your trainer." takes about 2.4 s at a normal speaking rate
+// "Добро пожаловать в Гладиус! Я ваш тренер." takes about 3 to 4 s at a normal speaking rate
 const PHRASE_MIN_MS = 1500;
 const PHRASE_MAX_MS = 6000;
 // a 16-bit recording of speech peaks far above this; a silent or near-silent file stays below it
 const SPEECH_PEAK_MIN = 3000;
+const ENGLISH_WELCOME_SHA256 = '41633e996f47c97d4a636a7f33ba17412536705ad50b5bd93cfc6761eb3c3fe2';
+const SKIN_FILLS = ['#d9a47a', '#e0b48a'];
+// the fighter's body frame is the frame of his head; in it the belt ends at y 252 and the gi's chest ends at x 260
+const BELT_BOTTOM_Y = 252;
+const CHEST_FRONT_X = 260;
 
 function isInlineAsset(module: unknown): module is { default: string } {
   return typeof module === 'object' && module !== null && 'default' in module && typeof module.default === 'string';
@@ -109,6 +114,97 @@ async function welcomeWav(): Promise<WavInfo> {
   expect(separator, 'the welcome sound data URL is base64').toBeGreaterThan(0);
   const bytes = Uint8Array.from(atob(module.default.slice(separator + WAV_DATA_URL_SEPARATOR.length)), (char) => char.charCodeAt(0));
   return wavInfo(bytes);
+}
+
+type Matrix = readonly [number, number, number, number, number, number];
+type Point = { x: number; y: number };
+type SkinCircle = { centre: Point; r: number; transform: Matrix };
+type Hands = { back: Point; front: Point; chinY: number };
+
+const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
+
+function multiply(m: Matrix, n: Matrix): Matrix {
+  return [
+    m[0] * n[0] + m[2] * n[1],
+    m[1] * n[0] + m[3] * n[1],
+    m[0] * n[2] + m[2] * n[3],
+    m[1] * n[2] + m[3] * n[3],
+    m[0] * n[4] + m[2] * n[5] + m[4],
+    m[1] * n[4] + m[3] * n[5] + m[5],
+  ];
+}
+
+function invert(m: Matrix): Matrix {
+  const det = m[0] * m[3] - m[1] * m[2];
+  return [m[3] / det, -m[1] / det, -m[2] / det, m[0] / det, (m[2] * m[5] - m[3] * m[4]) / det, (m[1] * m[4] - m[0] * m[5]) / det];
+}
+
+function apply(m: Matrix, p: Point): Point {
+  return { x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] };
+}
+
+function parseTransform(text: string | undefined): Matrix {
+  let result = IDENTITY;
+  for (const [, name, rawArgs] of (text ?? '').matchAll(/(\w+)\s*\(([^)]*)\)/g)) {
+    const a = (rawArgs ?? '').trim().split(/[\s,]+/).map(Number);
+    let step: Matrix | undefined;
+    if (name === 'translate') {
+      step = [1, 0, 0, 1, a[0] ?? 0, a[1] ?? 0];
+    } else if (name === 'scale') {
+      step = [a[0] ?? 1, 0, 0, a[1] ?? a[0] ?? 1, 0, 0];
+    } else if (name === 'rotate') {
+      const rad = ((a[0] ?? 0) * Math.PI) / 180;
+      const [cx, cy] = [a[1] ?? 0, a[2] ?? 0];
+      step = multiply(multiply([1, 0, 0, 1, cx, cy], [Math.cos(rad), Math.sin(rad), -Math.sin(rad), Math.cos(rad), 0, 0]), [1, 0, 0, 1, -cx, -cy]);
+    } else if (name === 'matrix' && a.length === 6) {
+      step = [a[0] ?? 1, a[1] ?? 0, a[2] ?? 0, a[3] ?? 1, a[4] ?? 0, a[5] ?? 0];
+    }
+    expect(step, `supported SVG transform ${name ?? ''}(${rawArgs ?? ''})`).toBeDefined();
+    result = multiply(result, step ?? IDENTITY);
+  }
+  return result;
+}
+
+function attribute(tag: string, name: string): string | undefined {
+  return new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`).exec(tag)?.[1];
+}
+
+function skinCircles(svg: string): SkinCircle[] {
+  const stack: Matrix[] = [IDENTITY];
+  const circles: SkinCircle[] = [];
+  for (const [tag, closing, name, , selfClosing] of svg.matchAll(/<(\/?)(g|circle)\b([^>]*?)(\/?)>/g)) {
+    const current = stack[stack.length - 1] ?? IDENTITY;
+    if (closing === '/') {
+      stack.pop();
+      continue;
+    }
+    const own = multiply(current, parseTransform(attribute(tag, 'transform')));
+    if (name === 'g') {
+      if (selfClosing !== '/') {
+        stack.push(own);
+      }
+      continue;
+    }
+    if (SKIN_FILLS.includes((attribute(tag, 'fill') ?? '').toLowerCase())) {
+      circles.push({ centre: { x: Number(attribute(tag, 'cx') ?? 0), y: Number(attribute(tag, 'cy') ?? 0) }, r: Number(attribute(tag, 'r') ?? 0), transform: own });
+    }
+  }
+  return circles;
+}
+
+// the head is the largest skin circle; the hands are the other two, the back hand drawn first, behind the body
+function hands(svg: string, name: string): Hands {
+  const circles = skinCircles(svg);
+  const head = circles.reduce<SkinCircle | undefined>((big, c) => (big === undefined || c.r > big.r ? c : big), undefined);
+  const others = circles.filter((c) => c !== head);
+  expect(others.length, `${name} has a head and two hands`).toBe(2);
+  const [back, front] = others;
+  if (head === undefined || back === undefined || front === undefined) {
+    throw new Error(`${name} has no head and two hands`);
+  }
+  const toBody = invert(head.transform);
+  const inBody = (c: SkinCircle): Point => apply(toBody, apply(c.transform, c.centre));
+  return { back: inBody(back), front: inBody(front), chinY: head.centre.y + head.r };
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -205,6 +301,33 @@ describe('FIGHTER arm poses', () => {
     }
     expect(front, 'the two poses differ').not.toBe(back);
   });
+
+  it('keep every hand in front of the chest, between the chin and the belt', () => {
+    for (const [name, url] of [
+      ['front arm pose', FIGHTER_FRONT_ARM_UP.url],
+      ['back arm pose', FIGHTER_BACK_ARM_UP.url],
+    ] as const) {
+      const pose = hands(imageSvgText(url, name), name);
+
+      for (const [side, hand] of [
+        ['back hand', pose.back],
+        ['front hand', pose.front],
+      ] as const) {
+        const at = `${name}, ${side} at (${hand.x.toFixed(0)}, ${hand.y.toFixed(0)})`;
+        expect(hand.y, `${at}: below the chin at y ${pose.chinY}, not above the head`).toBeGreaterThanOrEqual(pose.chinY);
+        expect(hand.y, `${at}: above the bottom of the belt`).toBeLessThanOrEqual(BELT_BOTTOM_Y);
+        expect(hand.x, `${at}: in front of the chest`).toBeGreaterThan(CHEST_FRONT_X);
+      }
+    }
+  });
+
+  it('swap which arm reaches forward: the front arm in the front arm pose, the back arm in the back arm pose', () => {
+    const frontPose = hands(imageSvgText(FIGHTER_FRONT_ARM_UP.url, 'FIGHTER_FRONT_ARM_UP'), 'front arm pose');
+    const backPose = hands(imageSvgText(FIGHTER_BACK_ARM_UP.url, 'FIGHTER_BACK_ARM_UP'), 'back arm pose');
+
+    expect(frontPose.front.x, 'front arm pose: the front hand is further forward than the back hand').toBeGreaterThan(frontPose.back.x);
+    expect(backPose.back.x, 'back arm pose: the back hand is further forward than the front hand').toBeGreaterThan(backPose.front.x);
+  });
 });
 
 describe('TRAINER_WELCOME', () => {
@@ -221,6 +344,17 @@ describe('TRAINER_WELCOME', () => {
     expect(Math.abs(TRAINER_WELCOME.durationMs - lengthMs), `durationMs ${TRAINER_WELCOME.durationMs}, WAV ${lengthMs.toFixed(1)} ms`).toBeLessThanOrEqual(
       DURATION_TOLERANCE_MS,
     );
+  });
+
+  it('is a new recording, not the English phrase', async () => {
+    const module: unknown = await import(/* @vite-ignore */ `${TRAINER_WELCOME.url}?inline`);
+    if (!isInlineAsset(module)) {
+      throw new Error('the welcome sound does not load as an inline asset');
+    }
+    const base64 = module.default.slice(module.default.indexOf(WAV_DATA_URL_SEPARATOR) + WAV_DATA_URL_SEPARATOR.length);
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+
+    expect(await sha256Hex(bytes)).not.toBe(ENGLISH_WELCOME_SHA256);
   });
 
   it('holds a spoken phrase: between 1.5 and 6 seconds long and not silent', async () => {
