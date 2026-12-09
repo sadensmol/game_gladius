@@ -9,6 +9,10 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The game remembers every answer of the character setup screen on this device, in the browser. On a later launch the setup screen opens with the saved answers filled in.
 - The picture of the chosen character on the setup screen follows the answers: it wears the chosen kimono color and belt and shows the age — a beard and grey hair for a man, no braids and grey hair for a woman, a smaller body for a younger child. Rules: [docs/character.md](docs/character.md).
 
+## Platform
+
+- The game works in Safari on iPad, and its sounds play there on the first tap.
+
 ## Flow
 
 - The game opens on the intro screen with the language buttons, the logo and the fighter. A tap on the fighter greets the player and opens the character setup screen. "Готово" opens the training screen.

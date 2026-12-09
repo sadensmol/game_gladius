@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 
 import { FIGHTER, FIGHTER_BACK_ARM_UP, FIGHTER_FRONT_ARM_UP, LOGO, TRAINER_WELCOME } from '../assets';
+import { wakeAudio } from '../audio';
 import { type Language, LANGUAGES, loadLanguage, saveLanguage } from '../language';
 import { fitTextWidth, showPageLanguage, TEXTS } from '../texts';
 import { fetchVersion } from '../version';
@@ -185,6 +186,10 @@ export class TitleScene extends Phaser.Scene {
     this.time.delayedCall(welcome.durationMs + SWITCH_PAUSE_MS, () => this.scene.start(CHARACTER_SETUP_SCENE_KEY));
     // Phaser throws when the sound is missing from the cache, e.g. after a failed download or decode
     if (this.cache.audio.exists(welcome.key)) {
+      // the phrase starts on the touch, before iOS lets audio start, and plays once the finger lift wakes it
+      if ('context' in this.sound) {
+        wakeAudio(this.sound.context, document);
+      }
       this.sound.play(welcome.key);
     }
   }
