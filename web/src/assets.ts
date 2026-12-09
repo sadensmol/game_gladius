@@ -21,5 +21,5 @@ export const FIGHTER_BACK_ARM_UP: { readonly key: string; readonly url: string }
 export const TRAINER_WELCOME: { readonly key: string; readonly url: string; readonly durationMs: number } = {
   key: 'trainer-welcome',
   url: trainerWelcomeUrl,
-  durationMs: 2079,
+  durationMs: 3518,
 };
