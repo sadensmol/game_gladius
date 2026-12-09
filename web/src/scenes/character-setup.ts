@@ -15,6 +15,7 @@ import {
   NAME_MAX_LENGTH,
   type Pet,
 } from '../character';
+import { loadCharacterDraft, saveCharacterDraft } from '../character-memory';
 import { TRAINING_SCENE_KEY } from './training';
 
 export const CHARACTER_SETUP_SCENE_KEY = 'character-setup';
@@ -110,7 +111,7 @@ export class CharacterSetupScene extends Phaser.Scene {
   }
 
   create(): void {
-    let draft: CharacterDraft = {};
+    let draft: CharacterDraft = loadCharacterDraft();
     const column = this.add.container(0, 0);
     const label = (x: number, y: number, text: string): void => {
       column.add(this.add.text(x, y, text, { fontFamily: 'sans-serif', fontSize: `${LABEL_FONT_SIZE}px`, color: BLACK }));
@@ -124,13 +125,14 @@ export class CharacterSetupScene extends Phaser.Scene {
     ] as const;
     const update = (change: CharacterDraft): void => {
       draft = { ...draft, ...change };
+      saveCharacterDraft(draft);
       const alpha = completeCharacter(draft) === undefined ? DISABLED_ALPHA : 1;
       for (const part of ready) {
         part.setAlpha(alpha);
       }
     };
 
-    this.addChoiceRow<Gender>(
+    const markGender = this.addChoiceRow<Gender>(
       column,
       [
         { value: 'girl', x: 190, y: 150, width: PERSON_SIZE, height: PERSON_SIZE, picture: GIRL.key },
@@ -138,15 +140,16 @@ export class CharacterSetupScene extends Phaser.Scene {
       ],
       (gender) => update({ gender }),
     );
+    markGender(draft.gender);
 
     label(40, 310, 'Как зовут?');
-    const nameInput = this.addNameInput((name) => update({ name }));
+    const nameInput = this.addNameInput(draft.name, (name) => update({ name }));
 
     label(400, 310, 'Сколько лет?');
-    this.addAgePicker(column, (age) => update({ age }));
+    this.addAgePicker(column, draft.age, (age) => update({ age }));
 
     label(40, 490, 'Какой пояс?');
-    this.addChoiceRow<Belt>(
+    const markBelt = this.addChoiceRow<Belt>(
       column,
       [
         { value: 'none', x: 80, y: 620, width: NONE_SIZE, height: NONE_SIZE },
@@ -155,9 +158,10 @@ export class CharacterSetupScene extends Phaser.Scene {
       ],
       (belt) => update({ belt }),
     );
+    markBelt(draft.belt);
 
     label(520, 490, 'Какой этаж?');
-    this.addChoiceRow<Floor>(
+    const markFloor = this.addChoiceRow<Floor>(
       column,
       FLOORS.map((floor) => ({
         value: floor,
@@ -169,6 +173,7 @@ export class CharacterSetupScene extends Phaser.Scene {
       })),
       (floor) => update({ floor }),
     );
+    markFloor(draft.floor);
 
     label(40, 830, 'Какое животное?');
     const petNameLabel = this.add.text(40, 1110, 'Как зовут питомца?', {
@@ -177,7 +182,7 @@ export class CharacterSetupScene extends Phaser.Scene {
       color: BLACK,
     });
     column.add(petNameLabel);
-    const petNameInput = this.addNameInput((petName) => update({ petName }));
+    const petNameInput = this.addNameInput(draft.petName, (petName) => update({ petName }));
     const showPetName = (pet: Pet): void => {
       const shown = pet !== 'none';
       petNameLabel.setVisible(shown);
@@ -186,8 +191,8 @@ export class CharacterSetupScene extends Phaser.Scene {
         petNameInput.field.value = '';
       }
     };
-    showPetName('none');
-    this.addChoiceRow<Pet>(
+    showPetName(draft.pet ?? 'none');
+    const markPet = this.addChoiceRow<Pet>(
       column,
       [
         { value: 'cat', x: 90, y: 950, width: PET_SIZE, height: PET_SIZE, picture: PET_CAT.key },
@@ -200,13 +205,14 @@ export class CharacterSetupScene extends Phaser.Scene {
         update(pet === 'none' ? { pet, petName: undefined } : { pet });
       },
     );
+    markPet(draft.pet);
 
     label(500, 830, 'Какое кимоно?');
     const kimonos: readonly { readonly value: Kimono; readonly tint?: number }[] = [
       { value: 'none' },
       ...KIMONO_COLORS.map((color) => ({ value: color.key, tint: color.hex })),
     ];
-    this.addChoiceRow<Kimono>(
+    const markKimono = this.addChoiceRow<Kimono>(
       column,
       kimonos.map(({ value, tint }, i) => ({
         value,
@@ -219,6 +225,7 @@ export class CharacterSetupScene extends Phaser.Scene {
       })),
       (kimono) => update({ kimono }),
     );
+    markKimono(draft.kimono);
 
     column.add([...ready]);
     ready[0].setInteractive().on('pointerdown', () => {
@@ -250,8 +257,17 @@ export class CharacterSetupScene extends Phaser.Scene {
     this.events.once('shutdown', () => this.scale.off('resize', onResize));
   }
 
-  private addChoiceRow<T>(column: Phaser.GameObjects.Container, choices: readonly Choice<T>[], onPick: (value: T) => void): void {
+  private addChoiceRow<T>(
+    column: Phaser.GameObjects.Container,
+    choices: readonly Choice<T>[],
+    onPick: (value: T) => void,
+  ): (value: T | undefined) => void {
     const frames: { readonly value: T; readonly frame: Phaser.GameObjects.Rectangle }[] = [];
+    const mark = (value: T | undefined): void => {
+      for (const other of frames) {
+        other.frame.setVisible(other.value === value);
+      }
+    };
     for (const choice of choices) {
       const { x, y, width, height, picture } = choice;
       const hit = this.add.rectangle(x, y, width, height, WHITE_COLOR);
@@ -272,15 +288,14 @@ export class CharacterSetupScene extends Phaser.Scene {
       column.add(frame);
       frames.push({ value: choice.value, frame });
       hit.setInteractive().on('pointerdown', () => {
-        for (const other of frames) {
-          other.frame.setVisible(other.value === choice.value);
-        }
+        mark(choice.value);
         onPick(choice.value);
       });
     }
+    return mark;
   }
 
-  private addAgePicker(column: Phaser.GameObjects.Container, onPick: (age: number) => void): void {
+  private addAgePicker(column: Phaser.GameObjects.Container, savedAge: number | undefined, onPick: (age: number) => void): void {
     const trackLeft = AGE_TRACK_X - AGE_TRACK_WIDTH / 2;
     const textStyle = { fontFamily: 'sans-serif', fontSize: `${LABEL_FONT_SIZE}px`, color: BLACK };
     const shownAge = this.add.text(COLUMN_WIDTH - 30, 310, '?', textStyle).setOrigin(1, 0);
@@ -294,11 +309,17 @@ export class CharacterSetupScene extends Phaser.Scene {
       this.add.text(trackLeft, AGE_TRACK_Y + AGE_TRACK_HEIGHT / 2, String(AGE_MIN), textStyle).setOrigin(0.5, 0),
       this.add.text(trackLeft + AGE_TRACK_WIDTH, AGE_TRACK_Y + AGE_TRACK_HEIGHT / 2, String(AGE_MAX), textStyle).setOrigin(0.5, 0),
     ]);
+    const show = (age: number): void => {
+      shownAge.setText(String(age));
+      knob.setPosition(trackLeft + ((age - AGE_MIN) / (AGE_MAX - AGE_MIN)) * AGE_TRACK_WIDTH, AGE_TRACK_Y).setVisible(true);
+    };
+    if (savedAge !== undefined) {
+      show(savedAge);
+    }
     const pick = (localX: number): void => {
       const share = Phaser.Math.Clamp(localX / AGE_TRACK_WIDTH, 0, 1);
       const age = Math.round(AGE_MIN + share * (AGE_MAX - AGE_MIN));
-      shownAge.setText(String(age));
-      knob.setPosition(trackLeft + ((age - AGE_MIN) / (AGE_MAX - AGE_MIN)) * AGE_TRACK_WIDTH, AGE_TRACK_Y).setVisible(true);
+      show(age);
       onPick(age);
     };
     track
@@ -311,10 +332,11 @@ export class CharacterSetupScene extends Phaser.Scene {
       });
   }
 
-  private addNameInput(onInput: (value: string) => void): NameInput {
+  private addNameInput(savedValue: string | undefined, onInput: (value: string) => void): NameInput {
     const field = document.createElement('input');
     field.type = 'text';
     field.maxLength = NAME_MAX_LENGTH;
+    field.value = savedValue ?? '';
     field.autocomplete = 'off';
     // the font size stays above 16 px, so a phone does not zoom the page when the field gets focus
     field.style.cssText = [
