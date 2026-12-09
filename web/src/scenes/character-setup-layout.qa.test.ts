@@ -28,7 +28,8 @@ vi.mock('phaser', () => ({
 
 const DESKTOP = { width: 1280, height: 720 };
 const PHONE = { width: 390, height: 844 };
-const ROW_LABELS = ['Как зовут?', 'Сколько лет?', 'Какой пояс?', 'Какой этаж?', 'Какое животное?', 'Какое кимоно?'];
+// the screen speaks Georgian on a first launch
+const ROW_LABELS = ['რა გქვია?', 'რამდენი წლის ხარ?', 'რომელი ქამარი?', 'რომელი სართული?', 'რომელი ცხოველი?', 'რომელი კიმონო?'];
 const BLACK: readonly [number, number, number] = [0, 0, 0];
 const RESIZE = 'resize';
 const SHUTDOWN = 'shutdown';
@@ -242,7 +243,7 @@ describe('CharacterSetupScene texts and layout (AC11)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shows the row labels in Russian in black, and no text with Latin letters', () => {
+  it('shows the row labels in Georgian, the language of a first launch, in black, and no text with Latin letters', () => {
     const fake = startScene(DESKTOP);
 
     expect(fake.errors, 'the screen draws without an error').toEqual([]);

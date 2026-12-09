@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import indexHtml from '../index.html?raw';
 import { CharacterSetupScene } from './scenes/character-setup';
@@ -12,7 +12,7 @@ type GameConfig = {
   scene?: unknown;
 };
 
-const started = vi.hoisted(() => ({ configs: [] as unknown[] }));
+const started = vi.hoisted(() => ({ configs: [] as unknown[], pages: [] as { lang: unknown; title: unknown }[] }));
 
 vi.mock('phaser', () => ({
   AUTO: 'phaser-auto',
@@ -33,6 +33,12 @@ vi.mock('phaser', () => ({
   Game: class {
     constructor(config: unknown) {
       started.configs.push(config);
+      const page: unknown = Reflect.get(globalThis, 'document');
+      const root: unknown = typeof page === 'object' && page !== null ? Reflect.get(page, 'documentElement') : undefined;
+      started.pages.push({
+        lang: typeof root === 'object' && root !== null ? Reflect.get(root, 'lang') : undefined,
+        title: typeof page === 'object' && page !== null ? Reflect.get(page, 'title') : undefined,
+      });
     }
   },
   Scene: class {
@@ -43,6 +49,47 @@ vi.mock('phaser', () => ({
 const RESIZE_MODE = 'scale-resize';
 const GAME_PARENT_ID = 'game';
 const WHITE: readonly [number, number, number] = [255, 255, 255];
+const LANGUAGE_KEY = 'gladius.language';
+// index.html starts as an English page
+const PAGE_BEFORE = { lang: 'en', title: 'Gladius — BJJ training' };
+const UKRAINIAN_PAGE = { lang: 'uk', title: 'Gladius — тренування BJJ' };
+
+type Page = { documentElement: { lang: string }; title: string };
+
+function stubPage(): Page {
+  const page: Page = { documentElement: { lang: PAGE_BEFORE.lang }, title: PAGE_BEFORE.title };
+  vi.stubGlobal('document', page);
+  return page;
+}
+
+// a Map-backed Storage, as strict as the browser's: absent keys read as null, values are kept as strings
+class DeviceStorage {
+  readonly items = new Map<string, string>();
+
+  get length(): number {
+    return this.items.size;
+  }
+
+  key(index: number): string | null {
+    return [...this.items.keys()][index] ?? null;
+  }
+
+  getItem(key: string): string | null {
+    return this.items.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string): void {
+    this.items.set(key, String(value));
+  }
+
+  removeItem(key: string): void {
+    this.items.delete(key);
+  }
+
+  clear(): void {
+    this.items.clear();
+  }
+}
 
 async function startedConfig(): Promise<GameConfig> {
   await import('./main');
@@ -100,6 +147,14 @@ function pageBackground(selector: string): string | undefined {
 }
 
 describe('game entry', () => {
+  beforeEach(() => {
+    stubPage();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('starts the game in a mode where the canvas follows the window size, inside the full-window page element', async () => {
     const config = await startedConfig();
 
@@ -133,5 +188,25 @@ describe('game entry', () => {
       const background = pageBackground(selector);
       expect(rgbOf(background), `${selector} background ${String(background)}`).toEqual(WHITE);
     }
+  });
+});
+
+describe('game entry in the chosen language', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('sets the page language mark and the tab title of the saved language before the game starts', async () => {
+    const storage = new DeviceStorage();
+    storage.setItem(LANGUAGE_KEY, 'uk');
+    vi.stubGlobal('localStorage', storage);
+    const page = stubPage();
+    vi.resetModules();
+    const before = started.pages.length;
+
+    await import('./main');
+
+    expect(started.pages.slice(before), 'the page when the game starts').toEqual([UKRAINIAN_PAGE]);
+    expect({ lang: page.documentElement.lang, title: page.title }).toEqual(UKRAINIAN_PAGE);
   });
 });

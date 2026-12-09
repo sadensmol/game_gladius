@@ -28,12 +28,13 @@ const ORANGE_LIGHTNESS_MIN = 0.3;
 const ORANGE_LIGHTNESS_MAX = 0.75;
 const FRONT_ARM_UP_KEY = 'bjj-fighter-front-arm-up';
 const BACK_ARM_UP_KEY = 'bjj-fighter-back-arm-up';
-const WELCOME_KEY = 'trainer-welcome';
+const WELCOME_CODES = ['ka', 'ru', 'uk', 'en'] as const;
 const WAV_DATA_URL_SEPARATOR = ';base64,';
 const WAV_PCM_FORMAT = 1;
 const WAV_BITS_PER_SAMPLE = 16;
+const WAV_MONO = 1;
 const DURATION_TOLERANCE_MS = 50;
-// "Добро пожаловать в Гладиус! Я ваш тренер." takes about 3 to 4 s at a normal speaking rate
+// "Добро пожаловать в Гладиус! Я ваш тренер." and its three translations take about 3 to 4 s at a normal speaking rate
 const PHRASE_MIN_MS = 1500;
 const PHRASE_MAX_MS = 6000;
 // a 16-bit recording of speech peaks far above this; a silent or near-silent file stays below it
@@ -117,17 +118,22 @@ function wavInfo(bytes: Uint8Array): WavInfo {
   throw new Error('the WAV has no fmt chunk followed by a data chunk');
 }
 
-async function welcomeWav(): Promise<WavInfo> {
-  expect(TRAINER_WELCOME.url).toMatch(/^\/src\/assets\/sounds\/.+\.wav$/);
-  const module: unknown = await import(/* @vite-ignore */ `${TRAINER_WELCOME.url}?inline`);
+type WelcomeCode = (typeof WELCOME_CODES)[number];
+
+async function welcomeBytes(code: WelcomeCode): Promise<Uint8Array<ArrayBuffer>> {
+  expect(TRAINER_WELCOME[code].url, `the ${code} welcome sound is a WAV of the game sounds`).toMatch(/^\/src\/assets\/sounds\/.+\.wav$/);
+  const module: unknown = await import(/* @vite-ignore */ `${TRAINER_WELCOME[code].url}?inline`);
   if (!isInlineAsset(module)) {
-    throw new Error('the welcome sound does not load as an inline asset');
+    throw new Error(`the ${code} welcome sound does not load as an inline asset`);
   }
   const separator = module.default.indexOf(WAV_DATA_URL_SEPARATOR);
-  expect(module.default.startsWith('data:audio/'), 'the welcome sound is an audio data URL').toBe(true);
-  expect(separator, 'the welcome sound data URL is base64').toBeGreaterThan(0);
-  const bytes = Uint8Array.from(atob(module.default.slice(separator + WAV_DATA_URL_SEPARATOR.length)), (char) => char.charCodeAt(0));
-  return wavInfo(bytes);
+  expect(module.default.startsWith('data:audio/'), `the ${code} welcome sound is an audio data URL`).toBe(true);
+  expect(separator, `the ${code} welcome sound data URL is base64`).toBeGreaterThan(0);
+  return Uint8Array.from(atob(module.default.slice(separator + WAV_DATA_URL_SEPARATOR.length)), (char) => char.charCodeAt(0));
+}
+
+async function welcomeWav(code: WelcomeCode): Promise<WavInfo> {
+  return wavInfo(await welcomeBytes(code));
 }
 
 type Matrix = readonly [number, number, number, number, number, number];
@@ -345,39 +351,42 @@ describe('FIGHTER arm poses', () => {
 });
 
 describe('TRAINER_WELCOME', () => {
-  it('has the shared name trainer-welcome', () => {
-    expect(TRAINER_WELCOME.key).toBe(WELCOME_KEY);
-  });
+  for (const code of WELCOME_CODES) {
+    it(`${code}: has the shared name trainer-welcome-${code}`, () => {
+      expect(TRAINER_WELCOME[code].key).toBe(`trainer-welcome-${code}`);
+    });
 
-  it('points at a 16-bit PCM WAV in the game sounds whose length is durationMs within 50 ms', async () => {
-    const wav = await welcomeWav();
+    it(`${code}: points at a 16-bit mono PCM WAV in the game sounds whose length is durationMs within 50 ms`, async () => {
+      const wav = await welcomeWav(code);
 
-    expect(wav.format, 'PCM').toBe(WAV_PCM_FORMAT);
-    expect(wav.bitsPerSample).toBe(WAV_BITS_PER_SAMPLE);
-    const lengthMs = (wav.frames * 1000) / wav.sampleRate;
-    expect(Math.abs(TRAINER_WELCOME.durationMs - lengthMs), `durationMs ${TRAINER_WELCOME.durationMs}, WAV ${lengthMs.toFixed(1)} ms`).toBeLessThanOrEqual(
-      DURATION_TOLERANCE_MS,
-    );
-  });
+      expect(wav.format, 'PCM').toBe(WAV_PCM_FORMAT);
+      expect(wav.bitsPerSample).toBe(WAV_BITS_PER_SAMPLE);
+      expect(wav.channels, 'mono').toBe(WAV_MONO);
+      const lengthMs = (wav.frames * 1000) / wav.sampleRate;
+      expect(
+        Math.abs(TRAINER_WELCOME[code].durationMs - lengthMs),
+        `durationMs ${TRAINER_WELCOME[code].durationMs}, WAV ${lengthMs.toFixed(1)} ms`,
+      ).toBeLessThanOrEqual(DURATION_TOLERANCE_MS);
+    });
 
-  it('is a new recording, not the English phrase', async () => {
-    const module: unknown = await import(/* @vite-ignore */ `${TRAINER_WELCOME.url}?inline`);
-    if (!isInlineAsset(module)) {
-      throw new Error('the welcome sound does not load as an inline asset');
+    it(`${code}: holds a spoken phrase: between 1.5 and 6 seconds long and not silent`, async () => {
+      const wav = await welcomeWav(code);
+      const lengthMs = (wav.frames * 1000) / wav.sampleRate;
+
+      expect(lengthMs).toBeGreaterThanOrEqual(PHRASE_MIN_MS);
+      expect(lengthMs).toBeLessThanOrEqual(PHRASE_MAX_MS);
+      expect(wav.peak, 'peak sample of the recording').toBeGreaterThanOrEqual(SPEECH_PEAK_MIN);
+    });
+  }
+
+  it('holds four own recordings, none of them the old English phrase', async () => {
+    const hashes: string[] = [];
+    for (const code of WELCOME_CODES) {
+      hashes.push(await sha256Hex(await welcomeBytes(code)));
     }
-    const base64 = module.default.slice(module.default.indexOf(WAV_DATA_URL_SEPARATOR) + WAV_DATA_URL_SEPARATOR.length);
-    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
 
-    expect(await sha256Hex(bytes)).not.toBe(ENGLISH_WELCOME_SHA256);
-  });
-
-  it('holds a spoken phrase: between 1.5 and 6 seconds long and not silent', async () => {
-    const wav = await welcomeWav();
-    const lengthMs = (wav.frames * 1000) / wav.sampleRate;
-
-    expect(lengthMs).toBeGreaterThanOrEqual(PHRASE_MIN_MS);
-    expect(lengthMs).toBeLessThanOrEqual(PHRASE_MAX_MS);
-    expect(wav.peak, 'peak sample of the recording').toBeGreaterThanOrEqual(SPEECH_PEAK_MIN);
+    expect(new Set(hashes).size, 'four different recordings').toBe(WELCOME_CODES.length);
+    expect(hashes).not.toContain(ENGLISH_WELCOME_SHA256);
   });
 });
 
@@ -388,7 +397,10 @@ const ALL_ASSETS: readonly ImageAsset[] = [
   FIGHTER,
   FIGHTER_FRONT_ARM_UP,
   FIGHTER_BACK_ARM_UP,
-  TRAINER_WELCOME,
+  TRAINER_WELCOME.ka,
+  TRAINER_WELCOME.ru,
+  TRAINER_WELCOME.uk,
+  TRAINER_WELCOME.en,
   GIRL,
   BOY,
   PET_CAT,

@@ -19,12 +19,20 @@ const LOGO_KEY = 'gladius-logo';
 const LOGO_URL = '/src/assets/images/gladius-logo.png';
 const FIGHTER_KEY = 'bjj-fighter';
 const TITLE = 'GLADIUS';
-const SUBTITLE = 'BJJ training and teaching';
+// the subtitle in Georgian, the language of a first launch
+const SUBTITLE = 'BJJ ვარჯიში და სწავლება';
 const BUILD = 'game_gladius sha-abc1234';
 // a rendered line is taller than its font size; 1.2 is the usual line height of a sans-serif font
 const LINE_HEIGHT = 1.2;
 // a monospace glyph is about 0.6 of its font size wide; the same ratio bounds most sans-serif text
 const GLYPH_WIDTH = 0.6;
+// the column of the intro screen: the row of language buttons on top, then the logo, the title, the subtitle and the fighter
+const LANGUAGE_ROW_HEIGHT = 56;
+const COLUMN_HEIGHT = 720 + LANGUAGE_ROW_HEIGHT;
+const LOGO_TOP = LANGUAGE_ROW_HEIGHT + 40;
+const LOGO_SIZE = 340;
+const TITLE_Y = LOGO_TOP + LOGO_SIZE + 60;
+const SUBTITLE_Y = LOGO_TOP + LOGO_SIZE + 120;
 
 type LoadedImage = { key: string; url: string };
 type ShownImage = { key: string; x: number; y: number; width: number; height: number };
@@ -44,6 +52,14 @@ const idleScenePlugins = {
   scene: { start: () => undefined },
 };
 
+// any method this test does not check returns the same object, so a chain of calls goes on
+function withFallback<T extends object>(handle: T): T {
+  const self: T = new Proxy(handle, {
+    get: (target, property) => (property in target || property === 'then' ? Reflect.get(target, property) : () => self),
+  });
+  return self;
+}
+
 function startScene(): FakeScene {
   const fake: FakeScene = { loaded: [], images: [], texts: [] };
   const scene = new TitleScene();
@@ -60,61 +76,71 @@ function startScene(): FakeScene {
       },
       audio: () => undefined,
     },
-    add: {
-      image: (x: number, y: number, key: string) => {
-        const image: ShownImage = { key, x, y, width: 0, height: 0 };
-        fake.images.push(image);
-        const handle = {
-          setDisplaySize: (width: number, height: number) => {
-            image.width = width;
-            image.height = height;
-            return handle;
-          },
-          setPosition: (x: number, y?: number) => {
-            image.x = x;
-            image.y = y ?? x;
-            return handle;
-          },
-          setInteractive: () => handle,
-          disableInteractive: () => handle,
-          setTexture: () => handle,
-          on: () => handle,
-          once: () => handle,
-          off: () => handle,
-        };
-        return handle;
+    add: new Proxy(
+      {
+        image: (x: number, y: number, key: string) => {
+          const image: ShownImage = { key, x, y, width: 0, height: 0 };
+          fake.images.push(image);
+          const handle = {
+            setDisplaySize: (width: number, height: number) => {
+              image.width = width;
+              image.height = height;
+              return handle;
+            },
+            setPosition: (x: number, y?: number) => {
+              image.x = x;
+              image.y = y ?? x;
+              return handle;
+            },
+            setInteractive: () => handle,
+            disableInteractive: () => handle,
+            setTexture: () => handle,
+            on: () => handle,
+            once: () => handle,
+            off: () => handle,
+          };
+          return withFallback(handle);
+        },
+        text: (x: number, y: number, text: string, style: { fontSize: string }) => {
+          const shown: ShownText = { x, y, text, fontSize: Number.parseFloat(style.fontSize), originX: 0, originY: 0 };
+          fake.texts.push(shown);
+          const handle = {
+            setOrigin: (originX: number, originY?: number) => {
+              shown.originX = originX;
+              shown.originY = originY ?? originX;
+              return handle;
+            },
+            setText: (value: string) => {
+              shown.text = value;
+              return handle;
+            },
+            setPosition: (newX: number, newY?: number) => {
+              shown.x = newX;
+              shown.y = newY ?? newX;
+              return handle;
+            },
+            setFontSize: (size: string | number) => {
+              shown.fontSize = typeof size === 'number' ? size : Number.parseFloat(size);
+              return handle;
+            },
+            setInteractive: () => handle,
+            disableInteractive: () => handle,
+            on: () => handle,
+            once: () => handle,
+            off: () => handle,
+            get width(): number {
+              return shown.text.length * shown.fontSize * GLYPH_WIDTH;
+            },
+            get height(): number {
+              return shown.fontSize * LINE_HEIGHT;
+            },
+          };
+          return withFallback(handle);
+        },
       },
-      text: (x: number, y: number, text: string, style: { fontSize: string }) => {
-        const shown: ShownText = { x, y, text, fontSize: Number.parseFloat(style.fontSize), originX: 0, originY: 0 };
-        fake.texts.push(shown);
-        const handle = {
-          setOrigin: (originX: number, originY?: number) => {
-            shown.originX = originX;
-            shown.originY = originY ?? originX;
-            return handle;
-          },
-          setText: (value: string) => {
-            shown.text = value;
-            return handle;
-          },
-          setPosition: (newX: number, newY?: number) => {
-            shown.x = newX;
-            shown.y = newY ?? newX;
-            return handle;
-          },
-          setFontSize: (size: string | number) => {
-            shown.fontSize = typeof size === 'number' ? size : Number.parseFloat(size);
-            return handle;
-          },
-          setInteractive: () => handle,
-          disableInteractive: () => handle,
-          on: () => handle,
-          once: () => handle,
-          off: () => handle,
-        };
-        return handle;
-      },
-    },
+      // the language buttons draw boxes and frames that this test does not check
+      { get: (target, property) => (property in target ? Reflect.get(target, property) : () => withFallback({})) },
+    ),
   });
   scene.preload();
   scene.create();
@@ -260,9 +286,17 @@ describe('TitleScene', () => {
     });
 
     expect(fake.images.map((i) => i.key)).toContain(FIGHTER_KEY);
-    expect(imageNamed(fake, LOGO_KEY)).toEqual({ key: LOGO_KEY, x: 640, y: 210, width: 340, height: 340 });
-    expect(textNamed(fake, TITLE)).toMatchObject({ x: 640, y: 440, fontSize: 64, originX: 0.5, originY: 0.5 });
-    expect(textNamed(fake, SUBTITLE)).toMatchObject({ x: 640, y: 500, fontSize: 24, originX: 0.5, originY: 0.5 });
+    // the column fills the canvas height
+    const scale = CANVAS_HEIGHT / COLUMN_HEIGHT;
+    const logo = imageNamed(fake, LOGO_KEY);
+    expect({ x: logo.x, width: logo.width, height: logo.height }).toEqual({ x: 640, width: LOGO_SIZE * scale, height: LOGO_SIZE * scale });
+    expect(logo.y).toBeCloseTo(scale * (LOGO_TOP + LOGO_SIZE / 2), 5);
+    expect(textNamed(fake, TITLE)).toMatchObject({ x: 640, originX: 0.5, originY: 0.5 });
+    expect(textNamed(fake, TITLE).y).toBeCloseTo(scale * TITLE_Y, 5);
+    expect(textNamed(fake, TITLE).fontSize).toBeCloseTo(64 * scale, 5);
+    expect(textNamed(fake, SUBTITLE)).toMatchObject({ x: 640, originX: 0.5, originY: 0.5 });
+    expect(textNamed(fake, SUBTITLE).y).toBeCloseTo(scale * SUBTITLE_Y, 5);
+    expect(textNamed(fake, SUBTITLE).fontSize).toBeCloseTo(24 * scale, 5);
     expect(textNamed(fake, BUILD)).toMatchObject({ x: 1268, y: 708, fontSize: 12, originX: 1, originY: 1 });
   });
 });

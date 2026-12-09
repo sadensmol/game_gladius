@@ -18,11 +18,14 @@ const CANVAS_HEIGHT = 720;
 const FIGHTER_KEY = 'bjj-fighter';
 const FRONT_ARM_UP_KEY = 'bjj-fighter-front-arm-up';
 const BACK_ARM_UP_KEY = 'bjj-fighter-back-arm-up';
-const WELCOME_KEY = 'trainer-welcome';
+// a first launch speaks Georgian
+const WELCOME_KEY = 'trainer-welcome-ka';
+const WELCOME_KEYS = ['trainer-welcome-ka', 'trainer-welcome-ru', 'trainer-welcome-uk', 'trainer-welcome-en'];
+const WELCOME = TRAINER_WELCOME.ka;
 const CHARACTER_SETUP_KEY = 'character-setup';
 const LOGO_KEY = 'gladius-logo';
 const TITLE = 'GLADIUS';
-const SUBTITLE = 'BJJ training and teaching';
+const SUBTITLE = 'BJJ ვარჯიში და სწავლება';
 const BUILD = 'game_gladius sha-abc1234';
 const FRAME_MS = 10;
 const SWITCH_GRACE_MS = 1000;
@@ -31,8 +34,7 @@ const IDLE_MS = 60_000;
 // an SVG loaded without a raster size keeps the size of its 400x400 viewBox
 const SVG_NATIVE_SIZE = 400;
 const BITMAP_NATIVE_SIZE = 1000;
-// the stored length of the English phrase that the Russian one replaces
-const ENGLISH_PHRASE_MS = 2079;
+const PHRASE_MIN_MS = 1500;
 const WAV_DATA_URL_SEPARATOR = ';base64,';
 
 type SoundMode = 'working' | 'muted' | 'locked' | 'failed';
@@ -102,6 +104,14 @@ function withEvents<T extends object>(target: T): T & Evented {
     },
   });
   return evented;
+}
+
+// any method this test does not check returns the same object, so a chain of calls goes on
+function withFallback<T extends object>(handle: T): T {
+  const self: T = new Proxy(handle, {
+    get: (target, property) => (property in target || property === 'then' ? Reflect.get(target, property) : () => self),
+  });
+  return self;
 }
 
 function startScene(mode: SoundMode): FakeScene {
@@ -225,6 +235,10 @@ function startScene(mode: SoundMode): FakeScene {
   };
 
   const add = {
+    rectangle: (x: number, y: number) => {
+      const { shown } = makeShown(x, y, () => ({ width: 0, height: 0 }));
+      return withFallback(shown);
+    },
     image: (x: number, y: number, key: string) => {
       let texture = key;
       const { shown, setDisplaySize, setScale } = makeShown(x, y, () => nativeSize(texture));
@@ -259,7 +273,7 @@ function startScene(mode: SoundMode): FakeScene {
         },
       });
       shownImages.push({ key, shown, texture: () => texture });
-      return shown;
+      return withFallback(shown);
     },
     text: (x: number, y: number, text: string, style: { fontSize: string }) => {
       let value = text;
@@ -290,7 +304,7 @@ function startScene(mode: SoundMode): FakeScene {
         },
       });
       shownTexts.push({ text: () => value, shown });
-      return shown;
+      return withFallback(shown);
     },
   };
 
@@ -300,7 +314,8 @@ function startScene(mode: SoundMode): FakeScene {
     events,
     input,
     sound,
-    add,
+    // the language buttons may draw with objects that this test does not check
+    add: new Proxy(add, { get: (target, property) => (property in target ? Reflect.get(target, property) : () => withFallback({})) }),
     load: {
       image: (key: string, url: unknown) => {
         loaded.push({ kind: 'image', key, urls: [url], config: undefined });
@@ -445,7 +460,7 @@ function startScene(mode: SoundMode): FakeScene {
 }
 
 async function recordedPhraseMs(): Promise<number> {
-  const module: unknown = await import(/* @vite-ignore */ `${TRAINER_WELCOME.url}?inline`);
+  const module: unknown = await import(/* @vite-ignore */ `${WELCOME.url}?inline`);
   if (typeof module !== 'object' || module === null || !('default' in module) || typeof module.default !== 'string') {
     throw new Error('the welcome sound does not load as an inline asset');
   }
@@ -482,7 +497,7 @@ function shownPoses(calls: readonly TextureChange[], until: number): string[] {
 }
 
 function expectArmsMoveInTurns(fake: FakeScene, tappedAt: number): void {
-  const poses = shownPoses(fake.textureCalls, tappedAt + TRAINER_WELCOME.durationMs);
+  const poses = shownPoses(fake.textureCalls, tappedAt + WELCOME.durationMs);
   expect(poses.length, `pose changes while the phrase plays: ${poses.join(', ')}`).toBeGreaterThanOrEqual(MIN_ARM_SWAPS);
   for (const pose of poses) {
     expect([FRONT_ARM_UP_KEY, BACK_ARM_UP_KEY], 'every pose is one of the two arm poses').toContain(pose);
@@ -493,9 +508,9 @@ function expectArmsMoveInTurns(fake: FakeScene, tappedAt: number): void {
 function expectOneSwitchAfterPhrase(fake: FakeScene, tappedAt: number): void {
   expect(fake.starts.map((s) => s.key), 'screen changes').toEqual([CHARACTER_SETUP_KEY]);
   const switchedAt = fake.starts[0]?.at ?? Number.NaN;
-  expect(switchedAt, 'the screen changes after the phrase ends').toBeGreaterThanOrEqual(tappedAt + TRAINER_WELCOME.durationMs);
+  expect(switchedAt, 'the screen changes after the phrase ends').toBeGreaterThanOrEqual(tappedAt + WELCOME.durationMs);
   expect(switchedAt, 'the screen changes within a second of the phrase end').toBeLessThanOrEqual(
-    tappedAt + TRAINER_WELCOME.durationMs + SWITCH_GRACE_MS,
+    tappedAt + WELCOME.durationMs + SWITCH_GRACE_MS,
   );
 }
 
@@ -508,12 +523,14 @@ describe('TitleScene greeting', () => {
     vi.unstubAllGlobals();
   });
 
-  it('loads the welcome phrase by its shared name before it draws', () => {
+  it('loads the welcome phrases of the four languages by their shared names before it draws', () => {
     const fake = startScene('working');
 
-    expect(fake.loaded.filter((l) => l.kind === 'audio').map((l) => ({ key: l.key, urls: l.urls }))).toEqual([
-      { key: WELCOME_KEY, urls: [TRAINER_WELCOME.url] },
-    ]);
+    const sounds = fake.loaded.filter((l) => l.kind === 'audio').map((l) => ({ key: l.key, urls: l.urls }));
+    expect(sounds).toHaveLength(WELCOME_KEYS.length);
+    expect(sounds).toEqual(
+      expect.arrayContaining(WELCOME_KEYS.map((key) => ({ key, urls: [Object.values(TRAINER_WELCOME).find((sound) => sound.key === key)?.url] }))),
+    );
   });
 
   it('loads both arm poses by their shared names at the raster size of the fighter', () => {
@@ -532,7 +549,7 @@ describe('TitleScene greeting', () => {
     const fake = startScene('working');
 
     fake.tap('fighter');
-    fake.advance(TRAINER_WELCOME.durationMs + SWITCH_GRACE_MS);
+    fake.advance(WELCOME.durationMs + SWITCH_GRACE_MS);
 
     expect(fake.plays).toEqual([WELCOME_KEY]);
     expect(fake.errors).toEqual([]);
@@ -544,7 +561,7 @@ describe('TitleScene greeting', () => {
     fake.advance(IDLE_MS);
 
     fake.tap('fighter');
-    fake.advance(TRAINER_WELCOME.durationMs + SWITCH_GRACE_MS);
+    fake.advance(WELCOME.durationMs + SWITCH_GRACE_MS);
 
     expect(fake.plays).toEqual([WELCOME_KEY]);
   });
@@ -554,7 +571,7 @@ describe('TitleScene greeting', () => {
 
     fake.tap('fighter');
     const tappedAt = fake.now();
-    fake.advance(TRAINER_WELCOME.durationMs);
+    fake.advance(WELCOME.durationMs);
 
     expectArmsMoveInTurns(fake, tappedAt);
   });
@@ -565,9 +582,9 @@ describe('TitleScene greeting', () => {
 
     fake.tap('fighter');
     const tappedAt = fake.now();
-    fake.advance(TRAINER_WELCOME.durationMs);
+    fake.advance(WELCOME.durationMs);
 
-    const during = fake.fighterFrames.filter((f) => f.at < tappedAt + TRAINER_WELCOME.durationMs);
+    const during = fake.fighterFrames.filter((f) => f.at < tappedAt + WELCOME.durationMs);
     expect(new Set(during.map((f) => f.texture)).size, 'the fighter changes pose while the phrase plays').toBeGreaterThan(1);
     for (const frame of during) {
       expect({ x: frame.x, y: frame.y, width: frame.width, height: frame.height }, `fighter at ${frame.at} ms in pose ${frame.texture}`).toEqual({
@@ -584,15 +601,15 @@ describe('TitleScene greeting', () => {
 
     fake.tap('fighter');
     const tappedAt = fake.now();
-    fake.advance(TRAINER_WELCOME.durationMs + SWITCH_GRACE_MS);
+    fake.advance(WELCOME.durationMs + SWITCH_GRACE_MS);
 
     expectOneSwitchAfterPhrase(fake, tappedAt);
   });
 
   for (const mode of ['working', 'muted'] as const) {
-    it(`keeps the title screen until the longer Russian phrase has played, then opens the character setup screen within a second, sound ${mode}`, async () => {
+    it(`keeps the title screen until the recorded Georgian phrase has played, then opens the character setup screen within a second, sound ${mode}`, async () => {
       const phraseMs = await recordedPhraseMs();
-      expect(phraseMs, 'the recorded phrase is longer than the English one').toBeGreaterThan(ENGLISH_PHRASE_MS);
+      expect(phraseMs, 'the recorded phrase is a spoken phrase').toBeGreaterThan(PHRASE_MIN_MS);
       const fake = startScene(mode);
 
       fake.tap('fighter');
@@ -616,7 +633,7 @@ describe('TitleScene greeting', () => {
 
       fake.tap('fighter');
       const tappedAt = fake.now();
-      fake.advance(TRAINER_WELCOME.durationMs + SWITCH_GRACE_MS);
+      fake.advance(WELCOME.durationMs + SWITCH_GRACE_MS);
 
       expectArmsMoveInTurns(fake, tappedAt);
       expectOneSwitchAfterPhrase(fake, tappedAt);
@@ -629,9 +646,9 @@ describe('TitleScene greeting', () => {
     fake.tap('fighter');
     const tappedAt = fake.now();
     fake.tap('fighter');
-    fake.advance(TRAINER_WELCOME.durationMs / 2);
+    fake.advance(WELCOME.durationMs / 2);
     fake.tap('fighter');
-    fake.advance(TRAINER_WELCOME.durationMs - fake.now() + tappedAt);
+    fake.advance(WELCOME.durationMs - fake.now() + tappedAt);
     fake.tap('fighter');
     fake.advance(SWITCH_GRACE_MS);
 
@@ -648,7 +665,7 @@ describe('TitleScene greeting', () => {
     for (const target of ['logo', 'title', 'subtitle', 'version', 'background'] as const) {
       fake.tap(target);
     }
-    fake.advance(TRAINER_WELCOME.durationMs + SWITCH_GRACE_MS);
+    fake.advance(WELCOME.durationMs + SWITCH_GRACE_MS);
 
     expect(fake.plays, 'no phrase after taps elsewhere').toEqual([]);
     expect(fake.textureCalls, 'no arm movement after taps elsewhere').toEqual([]);

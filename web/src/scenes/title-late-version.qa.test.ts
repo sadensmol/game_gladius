@@ -40,7 +40,8 @@ function startScene(): LateVersionScene {
     const state = { destroyed: false };
     destroyables.push(state);
     const self: Record<string, unknown> = {};
-    const chain = () => self;
+    let chained: Record<string, unknown> = self;
+    const chain = () => chained;
     Object.assign(self, {
       setOrigin: chain,
       setPosition: chain,
@@ -54,17 +55,21 @@ function startScene(): LateVersionScene {
         if (event === 'pointerdown' && onText === undefined) {
           fighterDown = fn;
         }
-        return self;
+        return chained;
       },
       setText: (value: string) => {
         if (state.destroyed) {
           writesAfterDestroy.push(value);
         }
         onText?.(value);
-        return self;
+        return chained;
       },
     });
-    return self;
+    // any other method returns the same object, so a chain of calls goes on
+    chained = new Proxy(self, {
+      get: (target, property) => (property in target || property === 'then' ? Reflect.get(target, property) : chain),
+    });
+    return chained;
   };
 
   const addTimer = (delay: number, callback: Handler, loop: boolean) => {
@@ -86,10 +91,14 @@ function startScene(): LateVersionScene {
       },
     },
     load: { image: () => undefined, svg: () => undefined, audio: () => undefined },
-    add: {
-      image: (_x: number, _y: number, key: string) => (key === FIGHTER_KEY ? handle() : handle(() => undefined)),
-      text: () => handle(() => undefined),
-    },
+    add: new Proxy(
+      {
+        image: (_x: number, _y: number, key: string) => (key === FIGHTER_KEY ? handle() : handle(() => undefined)),
+        text: () => handle(() => undefined),
+      },
+      // the language buttons draw boxes and frames that this test does not check
+      { get: (target, property) => (property in target ? Reflect.get(target, property) : () => handle(() => undefined)) },
+    ),
     cache: { audio: { exists: () => true } },
     sound: { play: () => true },
     time: {
@@ -152,7 +161,8 @@ describe('TitleScene late version reply', () => {
     const fake = startScene();
 
     fake.tapFighter();
-    fake.advance(TRAINER_WELCOME.durationMs + SWITCH_GRACE_MS);
+    // a first launch greets in Georgian
+    fake.advance(TRAINER_WELCOME.ka.durationMs + SWITCH_GRACE_MS);
     expect(fake.starts).toEqual([CHARACTER_SETUP_KEY]);
     expect(fetched).toHaveBeenCalledTimes(1);
 

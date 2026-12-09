@@ -31,12 +31,46 @@ const FRAME_MS = 10;
 // longer than any greeting: the phrase and the pause before the next screen
 const WAIT_AFTER_TAP_MS = 10_000;
 const TAP_ROUNDS = 2;
+const FIGHTER_KEY = 'bjj-fighter';
+const LANGUAGE_KEY = 'gladius.language';
+const LANGUAGE_CODES = ['ka', 'ru', 'uk', 'en'];
 
 type Handler = (...args: unknown[]) => unknown;
-type Tappable = { width: number; interactive: boolean; handlers: { event: string; fn: Handler; once: boolean }[] };
+type Tappable = { width: number; key: string; interactive: boolean; handlers: { event: string; fn: Handler; once: boolean }[] };
 type Timer = { at: number; delay: number; loop: boolean; callback: Handler; removed: boolean };
 type TextField = { value: string; fire: (event: string) => void };
 type PlayableScene = { preload?: () => void; create?: () => void };
+// lastKey: the picture to tap only after every other tappable item; openedBy: the picture whose tap opened a screen
+type PlayOrder = { lastKey?: string; openedBy?: string };
+
+// a Map-backed Storage, as strict as the browser's: absent keys read as null, values are kept as strings
+class DeviceStorage {
+  readonly items = new Map<string, string>();
+
+  get length(): number {
+    return this.items.size;
+  }
+
+  key(index: number): string | null {
+    return [...this.items.keys()][index] ?? null;
+  }
+
+  getItem(key: string): string | null {
+    return this.items.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string): void {
+    this.items.set(key, String(value));
+  }
+
+  removeItem(key: string): void {
+    this.items.delete(key);
+  }
+
+  clear(): void {
+    this.items.clear();
+  }
+}
 
 function textField(): TextField & Record<string, unknown> {
   const handlers: { event: string; fn: Handler }[] = [];
@@ -56,14 +90,14 @@ function textField(): TextField & Record<string, unknown> {
 
 // plays a screen like an impatient player: types a name into every field, then taps everything that answers a tap,
 // in the order the screen drew it, and waits after each tap; returns the screens it asked to open
-function playScreen(scene: PlayableScene, fields: readonly TextField[]): string[] {
+function playScreen(scene: PlayableScene, fields: readonly TextField[], order: PlayOrder = {}): string[] {
   const starts: string[] = [];
   const tappables: Tappable[] = [];
   const timers: Timer[] = [];
   let now = 0;
 
-  const gameObject = (width: number): unknown => {
-    const item: Tappable = { width, interactive: false, handlers: [] };
+  const gameObject = (width: number, key = ''): unknown => {
+    const item: Tappable = { width, key, interactive: false, handlers: [] };
     const self: unknown = new Proxy(
       {},
       {
@@ -102,7 +136,7 @@ function playScreen(scene: PlayableScene, fields: readonly TextField[]): string[
       container: () => gameObject(0),
       rectangle: (_x: number, _y: number, width: number) => gameObject(width),
       circle: () => gameObject(0),
-      image: () => gameObject(0),
+      image: (_x: number, _y: number, key: string) => gameObject(0, key),
       text: () => gameObject(0),
       dom: () => gameObject(0),
     },
@@ -139,7 +173,9 @@ function playScreen(scene: PlayableScene, fields: readonly TextField[]): string[
     field.fire('input');
   }
   for (let round = 0; round < TAP_ROUNDS && starts.length === 0; round++) {
-    for (const item of [...tappables]) {
+    const first = tappables.filter((t) => order.lastKey === undefined || t.key !== order.lastKey);
+    const last = tappables.filter((t) => order.lastKey !== undefined && t.key === order.lastKey);
+    for (const item of [...first, ...last]) {
       if (starts.length > 0) {
         break;
       }
@@ -150,9 +186,25 @@ function playScreen(scene: PlayableScene, fields: readonly TextField[]): string[
         handler.fn({ isDown: true }, item.width / 2, 0);
       }
       wait(WAIT_AFTER_TAP_MS);
+      if (starts.length > 0) {
+        order.openedBy = item.key;
+      }
     }
   }
   return starts;
+}
+
+async function registeredScenes(): Promise<{ key: unknown; scene: PlayableScene }[]> {
+  return (await registeredScreens()).map((screen) => {
+    if (typeof screen !== 'function') {
+      throw new Error('a registered screen is not a scene class');
+    }
+    const scene: unknown = Reflect.construct(screen, []);
+    if (typeof scene !== 'object' || scene === null) {
+      throw new Error('a registered screen builds no scene');
+    }
+    return { key: game.sceneKeys.get(scene), scene };
+  });
 }
 
 async function registeredScreens(): Promise<unknown[]> {
@@ -170,12 +222,15 @@ describe('screen flow', () => {
   beforeEach(() => {
     fields = [];
     vi.stubGlobal('document', {
+      documentElement: { lang: 'en' },
+      title: '',
       createElement: () => {
         const field = textField();
         fields.push(field);
         return field;
       },
     });
+    vi.stubGlobal('localStorage', new DeviceStorage());
     vi.stubGlobal('fetch', async () => new Response(`${BUILD}\n`));
   });
 
@@ -217,5 +272,23 @@ describe('screen flow', () => {
 
     expect(keys, 'registered screens').toEqual([INTRO_KEY, CHARACTER_SETUP_KEY, TRAINING_KEY]);
     expect(visited, 'screens a player goes through').toEqual([INTRO_KEY, CHARACTER_SETUP_KEY, TRAINING_KEY]);
+  });
+
+  it('goes intro → character setup → training after the player taps every language button before the fighter, and a language tap opens no screen', async () => {
+    const storage = new DeviceStorage();
+    vi.stubGlobal('localStorage', storage);
+    const screens = await registeredScenes();
+    const [intro, setup, training] = screens;
+    expect(screens.map((s) => s.key), 'registered screens').toEqual([INTRO_KEY, CHARACTER_SETUP_KEY, TRAINING_KEY]);
+
+    const introOrder: PlayOrder = { lastKey: FIGHTER_KEY };
+    const fromIntro = intro === undefined ? [] : playScreen(intro.scene, [], introOrder);
+
+    expect(LANGUAGE_CODES, 'the intro screen saved a tapped language').toContain(storage.getItem(LANGUAGE_KEY));
+    expect(fromIntro, 'the intro screen opens only the character setup screen').toEqual([CHARACTER_SETUP_KEY]);
+    expect(introOrder.openedBy, 'the tap that opened the character setup screen').toBe(FIGHTER_KEY);
+    fields = [];
+    expect(setup === undefined ? [] : playScreen(setup.scene, fields), 'the character setup screen opens the training screen').toEqual([TRAINING_KEY]);
+    expect(training === undefined ? [] : playScreen(training.scene, []), 'the training screen leads nowhere').toEqual([]);
   });
 });
