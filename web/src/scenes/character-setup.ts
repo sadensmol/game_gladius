@@ -15,7 +15,7 @@ import {
   NAME_MAX_LENGTH,
   type Pet,
 } from '../character';
-import { TITLE_SCENE_KEY } from './title';
+import { TRAINING_SCENE_KEY } from './training';
 
 export const CHARACTER_SETUP_SCENE_KEY = 'character-setup';
 
@@ -225,7 +225,7 @@ export class CharacterSetupScene extends Phaser.Scene {
       const character = completeCharacter(draft);
       if (character !== undefined) {
         this.registry.set(CHARACTER_REGISTRY_KEY, character);
-        this.scene.start(TITLE_SCENE_KEY);
+        this.scene.start(TRAINING_SCENE_KEY);
       }
     });
     update({});

@@ -9,8 +9,9 @@ a single page with sprites, text, sound and music.
 - `cmd/`, `internal/`: a Go server. It serves the built game and answers `/version`
   and `/healthz`. The game files are embedded in the binary.
 
-This is the project skeleton. It runs, opens on a character setup screen followed by a title screen, and deploys. The game itself
-comes as issues in the Linear project `game_gladius`.
+This is the project skeleton. It runs, opens on the intro screen with the logo and the fighter,
+then the character setup screen, and deploys. The game itself comes as issues in the Linear
+project `game_gladius`.
 
 ## Run and test
 

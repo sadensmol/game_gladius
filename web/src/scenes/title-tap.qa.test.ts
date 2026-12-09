@@ -19,7 +19,7 @@ const FIGHTER_KEY = 'bjj-fighter';
 const FRONT_ARM_UP_KEY = 'bjj-fighter-front-arm-up';
 const BACK_ARM_UP_KEY = 'bjj-fighter-back-arm-up';
 const WELCOME_KEY = 'trainer-welcome';
-const TRAINING_KEY = 'training';
+const CHARACTER_SETUP_KEY = 'character-setup';
 const LOGO_KEY = 'gladius-logo';
 const TITLE = 'GLADIUS';
 const SUBTITLE = 'BJJ training and teaching';
@@ -491,7 +491,7 @@ function expectArmsMoveInTurns(fake: FakeScene, tappedAt: number): void {
 }
 
 function expectOneSwitchAfterPhrase(fake: FakeScene, tappedAt: number): void {
-  expect(fake.starts.map((s) => s.key), 'screen changes').toEqual([TRAINING_KEY]);
+  expect(fake.starts.map((s) => s.key), 'screen changes').toEqual([CHARACTER_SETUP_KEY]);
   const switchedAt = fake.starts[0]?.at ?? Number.NaN;
   expect(switchedAt, 'the screen changes after the phrase ends').toBeGreaterThanOrEqual(tappedAt + TRAINER_WELCOME.durationMs);
   expect(switchedAt, 'the screen changes within a second of the phrase end').toBeLessThanOrEqual(
@@ -579,7 +579,7 @@ describe('TitleScene greeting', () => {
     }
   });
 
-  it('opens the training screen once, after the phrase ends and within a second of its end', () => {
+  it('opens the character setup screen once, after the phrase ends and within a second of its end', () => {
     const fake = startScene('working');
 
     fake.tap('fighter');
@@ -590,7 +590,7 @@ describe('TitleScene greeting', () => {
   });
 
   for (const mode of ['working', 'muted'] as const) {
-    it(`keeps the title screen until the longer Russian phrase has played, then opens the training screen within a second, sound ${mode}`, async () => {
+    it(`keeps the title screen until the longer Russian phrase has played, then opens the character setup screen within a second, sound ${mode}`, async () => {
       const phraseMs = await recordedPhraseMs();
       expect(phraseMs, 'the recorded phrase is longer than the English one').toBeGreaterThan(ENGLISH_PHRASE_MS);
       const fake = startScene(mode);
@@ -603,7 +603,7 @@ describe('TitleScene greeting', () => {
 
       fake.advance(SWITCH_GRACE_MS + 1);
 
-      expect(fake.starts.map((s) => s.key), 'screen changes').toEqual([TRAINING_KEY]);
+      expect(fake.starts.map((s) => s.key), 'screen changes').toEqual([CHARACTER_SETUP_KEY]);
       expect(fake.starts[0]?.at ?? Number.NaN, 'the screen changes within a second of the phrase end').toBeLessThanOrEqual(
         tappedAt + phraseMs + SWITCH_GRACE_MS,
       );
@@ -611,7 +611,7 @@ describe('TitleScene greeting', () => {
   }
 
   for (const mode of ['muted', 'locked', 'failed'] as const) {
-    it(`moves the arms and opens the training screen on time when the sound is ${mode}`, () => {
+    it(`moves the arms and opens the character setup screen on time when the sound is ${mode}`, () => {
       const fake = startScene(mode);
 
       fake.tap('fighter');

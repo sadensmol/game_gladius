@@ -1,6 +1,7 @@
 # Character
 
-The player makes the character on the character setup screen, the first screen of the game.
+The player makes the character on the character setup screen. It opens after the intro screen
+greets the player, and "Готово" opens the training screen.
 The screen follows the owner's drawing: five rows, top to bottom.
 
 | Row | Field | Label | Options |
