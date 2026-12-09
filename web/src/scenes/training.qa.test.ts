@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { BED, BEDSIDE_TABLE, ROOM_FLOOR, ROOM_WALLPAPER } from '../assets';
 import { TRAINING_SCENE_KEY, TrainingScene } from './training';
 
 const constructed = vi.hoisted(() => ({ configs: [] as unknown[] }));
 
 vi.mock('phaser', () => ({
+  Scale: { Events: { RESIZE: 'resize' } },
+  Scenes: { Events: { SHUTDOWN: 'shutdown' } },
   Scene: class {
     constructor(config: unknown) {
       constructed.configs.push(config);
@@ -13,6 +16,47 @@ vi.mock('phaser', () => ({
 }));
 
 const TRAINING_KEY = 'training';
+const ROOM_WIDTH = 800;
+const ROOM_HEIGHT = 600;
+const RASTER_SCALE = 2;
+const TOLERANCE = 0.5;
+
+type WindowSize = { readonly width: number; readonly height: number };
+type LogicalBox = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+type RoomPiece = { readonly name: string; readonly asset: { readonly key: string; readonly url: string }; readonly box: LogicalBox };
+
+const LANDSCAPE_DESKTOP: WindowSize = { width: 1280, height: 720 };
+const PORTRAIT_PHONE: WindowSize = { width: 720, height: 1280 };
+
+const ROOM_PIECES: readonly RoomPiece[] = [
+  { name: 'wallpaper', asset: ROOM_WALLPAPER, box: { x: 0, y: 0, width: 800, height: 420 } },
+  { name: 'floor', asset: ROOM_FLOOR, box: { x: 0, y: 420, width: 800, height: 180 } },
+  { name: 'bedside table', asset: BEDSIDE_TABLE, box: { x: 24, y: 430, width: 110, height: 120 } },
+  { name: 'bed', asset: BED, box: { x: 140, y: 370, width: 360, height: 180 } },
+];
+
+type ShownImage = {
+  key: string;
+  x: number;
+  y: number;
+  originX: number;
+  originY: number;
+  displayWidth: number;
+  displayHeight: number;
+  interactive: boolean;
+};
+
+type LoadedSvg = { readonly key: string; readonly url: string; readonly config: unknown };
+type Listener = { readonly event: string; readonly handler: (...args: unknown[]) => void; readonly context: unknown };
+
+type FakeScene = {
+  readonly scene: TrainingScene;
+  readonly images: ShownImage[];
+  readonly svgs: LoadedSvg[];
+  readonly otherCalls: string[];
+  readonly resize: (size: WindowSize) => void;
+  readonly shutdown: () => void;
+};
 
 function sceneKeyOf(config: unknown): unknown {
   if (typeof config === 'object' && config !== null && 'key' in config) {
@@ -23,7 +67,7 @@ function sceneKeyOf(config: unknown): unknown {
 
 function recorder(path: string, calls: string[]): unknown {
   return new Proxy(() => undefined, {
-    get: (_target, property) => recorder(`${path}.${String(property)}`, calls),
+    get: (_target, property) => (property === 'then' ? undefined : recorder(`${path}.${String(property)}`, calls)),
     apply: () => {
       calls.push(path);
       return recorder(`${path}()`, calls);
@@ -31,20 +75,255 @@ function recorder(path: string, calls: string[]): unknown {
   });
 }
 
-describe('TrainingScene', () => {
-  it('is the screen named training and draws nothing over the white game background', () => {
-    const calls: string[] = [];
-    constructed.configs.length = 0;
+// any method this test does not check returns the same object, so a chain of calls goes on
+function withFallback<T extends object>(handle: T): T {
+  const self: T = new Proxy(handle, {
+    get: (target, property) => (property in target || property === 'then' ? Reflect.get(target, property) : () => self),
+  });
+  return self;
+}
 
-    const scene = new TrainingScene();
-    Object.assign(scene, { add: recorder('add', calls), make: recorder('make', calls), cameras: recorder('cameras', calls) });
-    const create: unknown = Reflect.get(scene, 'create');
-    if (typeof create === 'function') {
-      create.call(scene);
+function numberOr(value: unknown, fallback: number): number {
+  return typeof value === 'number' ? value : fallback;
+}
+
+function startScene(size: WindowSize): FakeScene {
+  const resizeListeners: Listener[] = [];
+  const sceneListeners: Listener[] = [];
+  const images: ShownImage[] = [];
+  const svgs: LoadedSvg[] = [];
+  const otherCalls: string[] = [];
+
+  const scale = {
+    width: size.width,
+    height: size.height,
+    gameSize: { width: size.width, height: size.height },
+    on: (event: string, handler: (...args: unknown[]) => void, context?: unknown) => {
+      if (event === 'resize') {
+        resizeListeners.push({ event, handler, context });
+      }
+      return scale;
+    },
+    off: (event: string, handler?: (...args: unknown[]) => void) => {
+      for (let i = resizeListeners.length - 1; i >= 0; i -= 1) {
+        if (event === 'resize' && (handler === undefined || resizeListeners[i]?.handler === handler)) {
+          resizeListeners.splice(i, 1);
+        }
+      }
+      return scale;
+    },
+  };
+  Object.assign(scale, { addListener: scale.on, removeListener: scale.off, once: scale.on });
+
+  const events = {
+    on: (event: string, handler: (...args: unknown[]) => void, context?: unknown) => {
+      sceneListeners.push({ event, handler, context });
+      return events;
+    },
+    once: (event: string, handler: (...args: unknown[]) => void, context?: unknown) => {
+      sceneListeners.push({ event, handler, context });
+      return events;
+    },
+    off: () => events,
+  };
+
+  const addImage = (x: number, y: number, key: string): ShownImage => {
+    const handle = {
+      key,
+      x,
+      y,
+      originX: 0.5,
+      originY: 0.5,
+      displayWidth: 0,
+      displayHeight: 0,
+      interactive: false,
+      setOrigin: (originX?: number, originY?: number) => {
+        handle.originX = originX ?? 0.5;
+        handle.originY = originY ?? originX ?? 0.5;
+        return self;
+      },
+      setPosition: (newX?: number, newY?: number) => {
+        handle.x = newX ?? 0;
+        handle.y = newY ?? newX ?? 0;
+        return self;
+      },
+      setDisplaySize: (width: number, height: number) => {
+        handle.displayWidth = width;
+        handle.displayHeight = height;
+        return self;
+      },
+      setInteractive: () => {
+        handle.interactive = true;
+        return self;
+      },
+    };
+    const self = withFallback(handle);
+    images.push(handle);
+    return self;
+  };
+
+  const scene = new TrainingScene();
+  Object.assign(scene, {
+    scale,
+    events,
+    add: new Proxy(
+      { image: addImage },
+      {
+        get: (target, property) =>
+          property in target ? Reflect.get(target, property) : recorder(`add.${String(property)}`, otherCalls),
+      },
+    ),
+    make: recorder('make', otherCalls),
+    load: new Proxy(
+      {
+        svg: (key: string, url: string, config?: unknown) => {
+          svgs.push({ key, url, config });
+        },
+      },
+      {
+        get: (target, property) =>
+          property in target ? Reflect.get(target, property) : recorder(`load.${String(property)}`, otherCalls),
+      },
+    ),
+    scene: recorder('scene', otherCalls),
+    input: recorder('input', otherCalls),
+    cameras: recorder('cameras', []),
+    registry: { get: () => undefined, has: () => false },
+  });
+
+  return {
+    scene,
+    images,
+    svgs,
+    otherCalls,
+    resize: ({ width, height }) => {
+      const previous = { width: scale.width, height: scale.height };
+      scale.width = width;
+      scale.height = height;
+      scale.gameSize = { width, height };
+      for (const listener of [...resizeListeners]) {
+        listener.handler.call(listener.context, { width, height }, { width, height }, { width, height }, previous.width, previous.height);
+      }
+    },
+    shutdown: () => {
+      for (const listener of sceneListeners.filter((l) => l.event === 'shutdown')) {
+        listener.handler.call(listener.context);
+      }
+    },
+  };
+}
+
+function runLifecycle(fake: FakeScene): void {
+  for (const step of ['preload', 'create']) {
+    const method: unknown = Reflect.get(fake.scene, step);
+    expect(typeof method, `TrainingScene.${step} exists`).toBe('function');
+    if (typeof method === 'function') {
+      method.call(fake.scene);
     }
+  }
+}
+
+function expectedBox(box: LogicalBox, window: WindowSize): LogicalBox {
+  const scale = Math.min(window.width / ROOM_WIDTH, window.height / ROOM_HEIGHT);
+  const left = (window.width - ROOM_WIDTH * scale) / 2;
+  const top = (window.height - ROOM_HEIGHT * scale) / 2;
+  return { x: left + box.x * scale, y: top + box.y * scale, width: box.width * scale, height: box.height * scale };
+}
+
+function shownBox(image: ShownImage): LogicalBox {
+  return {
+    x: image.x - image.originX * image.displayWidth,
+    y: image.y - image.originY * image.displayHeight,
+    width: image.displayWidth,
+    height: image.displayHeight,
+  };
+}
+
+function expectRoomShownFor(fake: FakeScene, window: WindowSize): void {
+  expect(
+    fake.images.map((image) => image.key),
+    'room pictures added back to front',
+  ).toEqual(ROOM_PIECES.map((piece) => piece.asset.key));
+  ROOM_PIECES.forEach((piece, index) => {
+    const image = fake.images[index];
+    const shown = image === undefined ? undefined : shownBox(image);
+    const expected = expectedBox(piece.box, window);
+    const label = `${piece.name} in ${window.width}x${window.height}`;
+    for (const side of ['x', 'y', 'width', 'height'] as const) {
+      const actual = shown?.[side] ?? Number.NaN;
+      expect(Math.abs(actual - expected[side]), `${label}: ${side} ${actual} against ${expected[side]}`).toBeLessThanOrEqual(TOLERANCE);
+    }
+  });
+}
+
+describe('TrainingScene', () => {
+  it('is the screen named training, shows the four room pictures, and adds no text, no button and no way to another screen (AC7)', () => {
+    constructed.configs.length = 0;
+    const fake = startScene(LANDSCAPE_DESKTOP);
+
+    runLifecycle(fake);
 
     expect(TRAINING_SCENE_KEY).toBe(TRAINING_KEY);
     expect(constructed.configs.map(sceneKeyOf), 'scene key given to Phaser').toEqual([TRAINING_KEY]);
-    expect(calls, 'drawing calls on create').toEqual([]);
+    expect(fake.images, 'room pictures on the screen').toHaveLength(ROOM_PIECES.length);
+    expect(
+      fake.otherCalls.filter((call) => /^(add|make)\.(text|bitmapText|dom)/.test(call)),
+      'text added to the screen',
+    ).toEqual([]);
+    expect(
+      fake.otherCalls.filter((call) => /^scene\.(start|launch|switch|run|restart)/.test(call)),
+      'other screens opened',
+    ).toEqual([]);
+    expect(
+      fake.images.filter((image) => image.interactive),
+      'pictures that react to a tap',
+    ).toEqual([]);
+  });
+
+  it('loads the wallpaper, floor, bedside table and bed SVGs rasterised at least twice their room size (AC6)', () => {
+    const fake = startScene(LANDSCAPE_DESKTOP);
+
+    runLifecycle(fake);
+
+    for (const piece of ROOM_PIECES) {
+      const loads = fake.svgs.filter((svg) => svg.key === piece.asset.key && svg.url === piece.asset.url);
+      expect(loads, `${piece.name} SVG loaded once under its shared name`).toHaveLength(1);
+      const config: unknown = loads[0]?.config;
+      const raster = typeof config === 'object' && config !== null ? config : {};
+      const rasterScale = numberOr(Reflect.get(raster, 'scale'), 1);
+      const width = numberOr(Reflect.get(raster, 'width'), 0) || rasterScale * piece.box.width;
+      const height = numberOr(Reflect.get(raster, 'height'), 0) || rasterScale * piece.box.height;
+      expect(width, `${piece.name} raster width`).toBeGreaterThanOrEqual(RASTER_SCALE * piece.box.width);
+      expect(height, `${piece.name} raster height`).toBeGreaterThanOrEqual(RASTER_SCALE * piece.box.height);
+    }
+  });
+
+  it('places the wallpaper, floor, bedside table and bed back to front at the boxes of the room, centred in the window (AC5)', () => {
+    const fake = startScene(LANDSCAPE_DESKTOP);
+
+    runLifecycle(fake);
+
+    expectRoomShownFor(fake, LANDSCAPE_DESKTOP);
+  });
+
+  it('moves the room pictures to the new boxes when the window turns from landscape to portrait (AC5)', () => {
+    const fake = startScene(LANDSCAPE_DESKTOP);
+    runLifecycle(fake);
+
+    fake.resize(PORTRAIT_PHONE);
+
+    expectRoomShownFor(fake, PORTRAIT_PHONE);
+  });
+
+  it('stops following the window size once the screen shuts down (AC5)', () => {
+    const fake = startScene(LANDSCAPE_DESKTOP);
+    runLifecycle(fake);
+    expect(fake.images, 'room pictures on the screen').toHaveLength(ROOM_PIECES.length);
+    const before = fake.images.map(shownBox);
+
+    fake.shutdown();
+    fake.resize(PORTRAIT_PHONE);
+
+    expect(fake.images.map(shownBox), 'room pictures after a resize past shutdown').toEqual(before);
   });
 });
