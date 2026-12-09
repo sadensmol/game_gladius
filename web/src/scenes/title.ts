@@ -60,7 +60,7 @@ export class TitleScene extends Phaser.Scene {
     this.load.svg(FIGHTER.key, FIGHTER.url, fighterRaster);
     this.load.svg(FIGHTER_FRONT_ARM_UP.key, FIGHTER_FRONT_ARM_UP.url, fighterRaster);
     this.load.svg(FIGHTER_BACK_ARM_UP.key, FIGHTER_BACK_ARM_UP.url, fighterRaster);
-    this.load.audio(TRAINER_WELCOME.key, TRAINER_WELCOME.url);
+    this.load.audio(TRAINER_WELCOME.ru.key, TRAINER_WELCOME.ru.url);
   }
 
   create(): void {
@@ -107,10 +107,10 @@ export class TitleScene extends Phaser.Scene {
       },
     });
     // timed by the known phrase length, so a muted, locked or failed sound still opens the next screen
-    this.time.delayedCall(TRAINER_WELCOME.durationMs + SWITCH_PAUSE_MS, () => this.scene.start(CHARACTER_SETUP_SCENE_KEY));
+    this.time.delayedCall(TRAINER_WELCOME.ru.durationMs + SWITCH_PAUSE_MS, () => this.scene.start(CHARACTER_SETUP_SCENE_KEY));
     // Phaser throws when the sound is missing from the cache, e.g. after a failed download or decode
-    if (this.cache.audio.exists(TRAINER_WELCOME.key)) {
-      this.sound.play(TRAINER_WELCOME.key);
+    if (this.cache.audio.exists(TRAINER_WELCOME.ru.key)) {
+      this.sound.play(TRAINER_WELCOME.ru.key);
     }
   }
 }

@@ -21,6 +21,7 @@ import petRabbitUrl from './assets/images/pet-rabbit.svg';
 import wornBeltGreyWhiteUrl from './assets/images/worn-belt-grey-white.svg';
 import wornBeltWhiteUrl from './assets/images/worn-belt-white.svg';
 import trainerWelcomeUrl from './assets/sounds/trainer-welcome.wav';
+import type { Language } from './language';
 
 export const LOGO: { readonly key: string; readonly url: string } = { key: 'gladius-logo', url: gladiusLogoUrl };
 
@@ -72,8 +73,11 @@ export const BELT_GREY_WHITE: { readonly key: string; readonly url: string } = {
 
 export const KIMONO: { readonly key: string; readonly url: string } = { key: 'kimono', url: kimonoUrl };
 
-export const TRAINER_WELCOME: { readonly key: string; readonly url: string; readonly durationMs: number } = {
-  key: 'trainer-welcome',
-  url: trainerWelcomeUrl,
-  durationMs: 3518,
+const NO_SOUND = { key: '', url: '', durationMs: 0 };
+
+export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; readonly url: string; readonly durationMs: number }>> = {
+  ka: NO_SOUND,
+  ru: { key: 'trainer-welcome', url: trainerWelcomeUrl, durationMs: 3518 },
+  uk: NO_SOUND,
+  en: NO_SOUND,
 };
