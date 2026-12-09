@@ -76,6 +76,14 @@ export const BELT_GREY_WHITE: { readonly key: string; readonly url: string } = {
 
 export const KIMONO: { readonly key: string; readonly url: string } = { key: 'kimono', url: kimonoUrl };
 
+export const ROOM_WALLPAPER: { readonly key: string; readonly url: string } = { key: '', url: '' };
+
+export const ROOM_FLOOR: { readonly key: string; readonly url: string } = { key: '', url: '' };
+
+export const BEDSIDE_TABLE: { readonly key: string; readonly url: string } = { key: '', url: '' };
+
+export const BED: { readonly key: string; readonly url: string } = { key: '', url: '' };
+
 export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; readonly url: string; readonly durationMs: number }>> = {
   ka: { key: 'trainer-welcome-ka', url: trainerWelcomeKaUrl, durationMs: 4401 },
   ru: { key: 'trainer-welcome-ru', url: trainerWelcomeRuUrl, durationMs: 3518 },
