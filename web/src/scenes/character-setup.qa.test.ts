@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { BELT_WHITE, BOY, GIRL, KIMONO, PET_CAT } from '../assets';
+import { BELT_WHITE, BOY, GIRL, KIMONO, PET_CAT, PET_DOG } from '../assets';
 import { KIMONO_COLORS } from '../character';
 import { CharacterSetupScene } from './character-setup';
 
@@ -28,6 +28,13 @@ const NONE_MARK = 'Ø';
 const NAME_LABEL = 'Как зовут?';
 const PET_NAME_LABEL = 'Как зовут питомца?';
 const READY = 'Готово';
+const COLUMN_WIDTH = 720;
+const COLUMN_HEIGHT = 1280;
+const PLACE_TOLERANCE = 0.5;
+const DESKTOP: WindowSize = { width: 1280, height: 720 };
+const PHONE: WindowSize = { width: 390, height: 844 };
+const PHONE_ROTATED: WindowSize = { width: 844, height: 390 };
+const SMALL_PHONE: WindowSize = { width: 320, height: 568 };
 
 type Handler = (...args: unknown[]) => unknown;
 type Shown = {
@@ -44,6 +51,10 @@ type Shown = {
   handlers: { event: string; fn: Handler }[];
 };
 type Field = { value: string; fire: (event: string) => void };
+type DomShown = { x: number; y: number; scale: number; visible: boolean; field: Field; self: unknown };
+type Column = { x: number; y: number; scale: number; members: Set<unknown> };
+type Placed = { x: number; y: number; scale: number };
+type WindowSize = { width: number; height: number };
 type FakeScreen = {
   registry: Map<string, unknown>;
   starts: string[];
@@ -54,11 +65,19 @@ type FakeScreen = {
   type: (label: string, value: string) => void;
   imageY: (texture: string) => number;
   field: (label: string) => Field;
+  resize: (size: WindowSize) => void;
+  column: () => Placed;
+  fieldsOnScreen: () => Placed[];
+  fieldShown: (label: string) => boolean;
+  labelShown: (label: string) => boolean;
+  shownFrames: (texture: string) => number;
 };
 
-function startScreen(): FakeScreen {
+function startScreen(size: WindowSize = { width: WINDOW_WIDTH, height: WINDOW_HEIGHT }): FakeScreen {
   const shown: Shown[] = [];
-  const domElements: { element: { x: number; y: number; visible: boolean }; field: Field }[] = [];
+  const shownItems = new Map<unknown, Shown>();
+  const domElements: DomShown[] = [];
+  const containers: Column[] = [];
   const registry = new Map<string, unknown>();
   const starts: string[] = [];
 
@@ -118,12 +137,31 @@ function startScreen(): FakeScreen {
         },
       },
     );
+    shownItems.set(self, item);
     return self;
   };
 
   const add = {
-    container: () => {
-      const container = { add: () => container, setPosition: () => container, setScale: () => container };
+    container: (x: number, y: number) => {
+      const state: Column = { x, y, scale: 1, members: new Set() };
+      containers.push(state);
+      const container = {
+        add: (items: unknown) => {
+          for (const member of Array.isArray(items) ? items : [items]) {
+            state.members.add(member);
+          }
+          return container;
+        },
+        setPosition: (newX: number, newY: number) => {
+          state.x = newX;
+          state.y = newY;
+          return container;
+        },
+        setScale: (scale: number) => {
+          state.scale = scale;
+          return container;
+        },
+      };
       return container;
     },
     rectangle: (x: number, y: number, width: number, height: number) => track('rectangle', { x, y, width, height }),
@@ -131,8 +169,8 @@ function startScreen(): FakeScreen {
     image: (x: number, y: number, texture: string) => track('image', { x, y, texture }),
     text: (x: number, y: number, text: string) => track('text', { x, y, text }),
     dom: (x: number, y: number, node: Field) => {
-      const element = { x, y, visible: true };
-      domElements.push({ element, field: node });
+      const element: DomShown = { x, y, scale: 1, visible: true, field: node, self: undefined };
+      domElements.push(element);
       const self = {
         setVisible: (visible: boolean) => {
           element.visible = visible;
@@ -143,8 +181,12 @@ function startScreen(): FakeScreen {
           element.y = newY;
           return self;
         },
-        setScale: () => self,
+        setScale: (scale: number) => {
+          element.scale = scale;
+          return self;
+        },
       };
+      element.self = self;
       return self;
     },
   };
@@ -156,11 +198,13 @@ function startScreen(): FakeScreen {
     off: () => undefined,
   };
 
+  const windowScale = { width: size.width, height: size.height, ...evented };
+
   const scene = new CharacterSetupScene();
   Object.assign(scene, {
     add,
     load: { svg: () => undefined, image: () => undefined },
-    scale: { width: WINDOW_WIDTH, height: WINDOW_HEIGHT, ...evented },
+    scale: windowScale,
     events: evented,
     registry: { set: (key: string, value: unknown) => registry.set(key, value), get: (key: string) => registry.get(key) },
     scene: { start: (key: string) => starts.push(key) },
@@ -195,15 +239,35 @@ function startScreen(): FakeScreen {
       `the picture ${texture}`,
     );
 
-  const fieldUnder = (label: string): Field => {
-    const labelY = one(texts(label), `the label ${label}`).y;
-    const [nearest] = domElements.filter((d) => d.element.y > labelY).sort((a, b) => a.element.y - b.element.y);
+  // the column with the most members holds the screen; a member is drawn at the column position plus scale times its own
+  const column = (): Column => {
+    const [biggest] = [...containers].sort((a, b) => b.members.size - a.members.size);
+    expect(biggest, 'the screen draws its rows in a column').toBeDefined();
+    if (biggest === undefined) {
+      throw new Error('the screen has no column');
+    }
+    return biggest;
+  };
+  const onScreen = (d: DomShown): Placed => {
+    const c = column();
+    return c.members.has(d.self) ? { x: c.x + c.scale * d.x, y: c.y + c.scale * d.y, scale: c.scale * d.scale } : { x: d.x, y: d.y, scale: d.scale };
+  };
+  const labelOnScreenY = (label: string): number => {
+    const c = column();
+    const text = one(texts(label), `the label ${label}`);
+    return c.members.has([...shownItems].find(([, item]) => item === text)?.[0]) ? c.y + c.scale * text.y : text.y;
+  };
+
+  const domUnder = (label: string): DomShown => {
+    const labelY = labelOnScreenY(label);
+    const [nearest] = domElements.filter((d) => onScreen(d).y > labelY).sort((a, b) => onScreen(a).y - onScreen(b).y);
     expect(nearest, `a text field under ${label}`).toBeDefined();
     if (nearest === undefined) {
       throw new Error(`the screen has no text field under ${label}`);
     }
-    return nearest.field;
+    return nearest;
   };
+  const fieldUnder = (label: string): Field => domUnder(label).field;
 
   return {
     registry,
@@ -244,6 +308,33 @@ function startScreen(): FakeScreen {
     },
     imageY: (texture) => image(texture).y,
     field: (label) => fieldUnder(label),
+    resize: (next) => {
+      windowScale.width = next.width;
+      windowScale.height = next.height;
+      for (const listener of listeners.filter((l) => l.event === 'resize')) {
+        listener.fn({ width: next.width, height: next.height });
+      }
+    },
+    column: () => {
+      const { x, y, scale } = column();
+      return { x, y, scale };
+    },
+    fieldsOnScreen: () => domElements.map(onScreen),
+    fieldShown: (label) => domUnder(label).visible,
+    labelShown: (label) => one(texts(label), `the label ${label}`).visible,
+    shownFrames: (texture) => {
+      const picture = image(texture);
+      return shown.filter(
+        (s) =>
+          s.kind === 'rectangle' &&
+          !s.interactive &&
+          s.visible &&
+          s.x === picture.x &&
+          s.y === picture.y &&
+          s.width > picture.width &&
+          s.height > picture.height,
+      ).length;
+    },
   };
 }
 
@@ -344,5 +435,121 @@ describe('CharacterSetupScene "Готово"', () => {
     expect(character).toMatchObject({ pet: 'none', name: NAME });
     expect(typeof character === 'object' && character !== null && 'petName' in character, 'the kept character has no pet name').toBe(false);
     expect(petField.value, 'the pet name field is empty').toBe('');
+  });
+});
+
+function expectColumnFits(screen: FakeScreen, size: WindowSize): void {
+  const { x, y, scale } = screen.column();
+  const width = COLUMN_WIDTH * scale;
+  const height = COLUMN_HEIGHT * scale;
+  const at = `window ${size.width}x${size.height}, column at (${x.toFixed(1)}, ${y.toFixed(1)}) scale ${scale.toFixed(3)}`;
+
+  expect(x, `${at}: left edge inside`).toBeGreaterThanOrEqual(-PLACE_TOLERANCE);
+  expect(y, `${at}: top edge inside`).toBeGreaterThanOrEqual(-PLACE_TOLERANCE);
+  expect(x + width, `${at}: right edge inside`).toBeLessThanOrEqual(size.width + PLACE_TOLERANCE);
+  expect(y + height, `${at}: bottom edge inside`).toBeLessThanOrEqual(size.height + PLACE_TOLERANCE);
+  expect(Math.abs(x - (size.width - x - width)), `${at}: centred across`).toBeLessThanOrEqual(PLACE_TOLERANCE);
+  expect(Math.abs(y - (size.height - y - height)), `${at}: centred up and down`).toBeLessThanOrEqual(PLACE_TOLERANCE);
+  expect(
+    Math.min(Math.abs(width - size.width), Math.abs(height - size.height)),
+    `${at}: the column fills the window across or up and down`,
+  ).toBeLessThanOrEqual(PLACE_TOLERANCE);
+}
+
+function fieldsInColumn(screen: FakeScreen): Placed[] {
+  const { x, y, scale } = screen.column();
+  return screen.fieldsOnScreen().map((field) => ({ x: (field.x - x) / scale, y: (field.y - y) / scale, scale: field.scale / scale }));
+}
+
+function expectFieldsFollowColumn(screen: FakeScreen, size: WindowSize, before: readonly Placed[]): void {
+  const after = fieldsInColumn(screen);
+  expect(after.length, 'both name fields are on the screen').toBe(2);
+  for (const [i, field] of after.entries()) {
+    const at = `window ${size.width}x${size.height}, name field ${i + 1}`;
+    expect(Math.abs(field.x - (before[i]?.x ?? Number.NaN)), `${at}: same place across in the column`).toBeLessThanOrEqual(PLACE_TOLERANCE);
+    expect(Math.abs(field.y - (before[i]?.y ?? Number.NaN)), `${at}: same place up and down in the column`).toBeLessThanOrEqual(PLACE_TOLERANCE);
+    expect(Math.abs(field.scale - 1), `${at}: scaled with the column`).toBeLessThanOrEqual(0.001);
+  }
+  for (const [i, field] of screen.fieldsOnScreen().entries()) {
+    const at = `window ${size.width}x${size.height}, name field ${i + 1} at (${field.x.toFixed(1)}, ${field.y.toFixed(1)})`;
+    expect(field.x >= 0 && field.x <= size.width && field.y >= 0 && field.y <= size.height, `${at}: inside the window`).toBe(true);
+  }
+}
+
+describe('CharacterSetupScene layout in the window', () => {
+  beforeEach(() => {
+    vi.stubGlobal('document', { createElement: () => inputElement() });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('fits the whole column inside the window, centred and as big as the window allows, on phones and a desktop', () => {
+    for (const size of [PHONE, PHONE_ROTATED, SMALL_PHONE, DESKTOP]) {
+      expectColumnFits(startScreen(size), size);
+    }
+  });
+
+  it('lays the column and both name fields out again after a resize to a phone and a rotation', () => {
+    const screen = startScreen(DESKTOP);
+    const fields = fieldsInColumn(screen);
+
+    for (const size of [PHONE, PHONE_ROTATED, DESKTOP]) {
+      screen.resize(size);
+
+      expectColumnFits(screen, size);
+      expectFieldsFollowColumn(screen, size, fields);
+    }
+  });
+});
+
+describe('CharacterSetupScene marks', () => {
+  beforeEach(() => {
+    vi.stubGlobal('document', { createElement: () => inputElement() });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the pet name label and field only while a pet is chosen', () => {
+    const screen = startScreen();
+
+    expect(screen.labelShown(PET_NAME_LABEL), 'label at the start, no pet').toBe(false);
+    expect(screen.fieldShown(PET_NAME_LABEL), 'field at the start, no pet').toBe(false);
+
+    screen.tapImage(PET_CAT.key);
+
+    expect(screen.labelShown(PET_NAME_LABEL), 'label with a cat').toBe(true);
+    expect(screen.fieldShown(PET_NAME_LABEL), 'field with a cat').toBe(true);
+
+    screen.tapText(NONE_MARK, { y: screen.imageY(PET_CAT.key) });
+
+    expect(screen.labelShown(PET_NAME_LABEL), 'label after "no pet"').toBe(false);
+    expect(screen.fieldShown(PET_NAME_LABEL), 'field after "no pet"').toBe(false);
+  });
+
+  it('marks only the last tapped choice of a row', () => {
+    const screen = startScreen();
+
+    expect(screen.shownFrames(GIRL.key) + screen.shownFrames(BOY.key), 'marks in row 1 before a tap').toBe(0);
+
+    screen.tapImage(BOY.key);
+
+    expect(screen.shownFrames(BOY.key), 'mark on the boy after a tap on him').toBe(1);
+    expect(screen.shownFrames(GIRL.key), 'mark on the girl after a tap on the boy').toBe(0);
+
+    screen.tapImage(GIRL.key);
+
+    expect(screen.shownFrames(GIRL.key), 'mark on the girl after a tap on her').toBe(1);
+    expect(screen.shownFrames(BOY.key), 'mark on the boy after a tap on the girl').toBe(0);
+
+    screen.tapImage(PET_CAT.key);
+    screen.tapImage(PET_DOG.key);
+
+    expect(screen.shownFrames(PET_DOG.key), 'mark on the dog').toBe(1);
+    expect(screen.shownFrames(PET_CAT.key), 'mark on the cat after a tap on the dog').toBe(0);
+    expect(screen.shownFrames(GIRL.key), 'the mark of row 1 stays after taps in row 4').toBe(1);
   });
 });
