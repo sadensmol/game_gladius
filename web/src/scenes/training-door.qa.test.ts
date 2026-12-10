@@ -46,6 +46,9 @@ const LONG_WALK_MS = 30_000;
 const LONG_FRAME_MS = 50;
 // the next room opens within this time after the tap on the hand
 const DOOR_TIME_MS = 1_000;
+// from beside a door to in front of it, and then clear of it before the next room opens
+const STEP_IN_MS = 100;
+const WALK_AWAY_MS = 200;
 
 const DOOR_WIDTH = 150;
 const DOOR_HEIGHT = 330;
@@ -709,18 +712,25 @@ describe('the hand button', () => {
   });
 
   it('leads to the room of the door it opened, also when the character walks away meanwhile (TECH-120 AC3)', () => {
-    for (const { end, away, room } of [
-      { end: 'right', away: 'left', room: 'kitchen' },
-      { end: 'left', away: 'right', room: 'bedroom' },
+    for (const { room, from, end, away } of [
+      { room: 'hall', from: 'kitchen', end: 'right', away: 'left' },
+      { room: 'hall', from: 'bedroom', end: 'left', away: 'right' },
+      { room: 'kitchen', from: 'hall', end: 'left', away: 'right' },
     ] as const) {
-      const game = openGame(player(CHILD_AGE), IPAD_LANDSCAPE, { room: 'hall' });
-      walk(game, end);
+      const game = openGame(player(CHILD_AGE), IPAD_LANDSCAPE, { room, from });
+      const label = `the ${end} door of the ${room}`;
+      game.hold(end, STEP_IN_MS);
+      expectHandButton(game, true, `a step in front of ${label}`);
 
       tapHand(game);
-      game.hold(away, DOOR_TIME_MS);
+      game.hold(away, WALK_AWAY_MS);
 
-      expect(roomOf(game), `the room behind the ${end} door`).toBe(room);
-      expect(roomsOpened(game), 'rooms opened').toEqual([room]);
+      expectHandButton(game, false, `away from ${label}`);
+      expect(game.pictures(DOOR_OPEN), `${label}, open`).toHaveLength(1);
+      expect(roomsOpened(game), `${label}: rooms opened before the walk ends`).toEqual([]);
+      game.run(DOOR_TIME_MS);
+      expect(roomOf(game), `the room behind ${label}`).toBe(from);
+      expect(roomsOpened(game), `${label}: rooms opened`).toEqual([from]);
     }
   });
 
