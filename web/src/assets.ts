@@ -1,3 +1,5 @@
+import bedBoyUrl from './assets/images/bed-boy.svg';
+import bedGirlUrl from './assets/images/bed-girl.svg';
 import bedUrl from './assets/images/bed.svg';
 import bedsideTableUrl from './assets/images/bedside-table.svg';
 import beltGreyWhiteUrl from './assets/images/belt-grey-white.svg';
@@ -21,6 +23,7 @@ import petCatUrl from './assets/images/pet-cat.svg';
 import petDogUrl from './assets/images/pet-dog.svg';
 import petRabbitUrl from './assets/images/pet-rabbit.svg';
 import roomFloorUrl from './assets/images/room-floor.svg';
+import roomWallpaperBlueUrl from './assets/images/room-wallpaper-blue.svg';
 import roomWallpaperUrl from './assets/images/room-wallpaper.svg';
 import wornBeltGreyWhiteUrl from './assets/images/worn-belt-grey-white.svg';
 import wornBeltWhiteUrl from './assets/images/worn-belt-white.svg';
@@ -82,11 +85,17 @@ export const KIMONO: { readonly key: string; readonly url: string } = { key: 'ki
 
 export const ROOM_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'room-wallpaper', url: roomWallpaperUrl };
 
+export const ROOM_WALLPAPER_BLUE: { readonly key: string; readonly url: string } = { key: 'room-wallpaper-blue', url: roomWallpaperBlueUrl };
+
 export const ROOM_FLOOR: { readonly key: string; readonly url: string } = { key: 'room-floor', url: roomFloorUrl };
 
 export const BEDSIDE_TABLE: { readonly key: string; readonly url: string } = { key: 'bedside-table', url: bedsideTableUrl };
 
 export const BED: { readonly key: string; readonly url: string } = { key: 'bed', url: bedUrl };
+
+export const BED_BOY: { readonly key: string; readonly url: string } = { key: 'bed-boy', url: bedBoyUrl };
+
+export const BED_GIRL: { readonly key: string; readonly url: string } = { key: 'bed-girl', url: bedGirlUrl };
 
 export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; readonly url: string; readonly durationMs: number }>> = {
   ka: { key: 'trainer-welcome-ka', url: trainerWelcomeKaUrl, durationMs: 4401 },

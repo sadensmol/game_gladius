@@ -1,4 +1,4 @@
-import { AGE_MIN, type Belt, type CharacterDraft, type Gender, type Kimono } from './character';
+import { ADULT_AGE, AGE_MIN, type Belt, type CharacterDraft, type Gender, type Kimono } from './character';
 
 export type CharacterLook = {
   readonly outfit: Kimono;
@@ -9,7 +9,6 @@ export type CharacterLook = {
   readonly heightShare: number;
 };
 
-const ADULT_AGE = 18;
 const GREYING_START_AGE = 30;
 const FULL_GREY_AGE = 50;
 const YOUNGEST_HEIGHT_SHARE = 0.6;

@@ -14,7 +14,11 @@ export const AGE_MIN: number = 3;
 
 export const AGE_MAX: number = 50;
 
+export const ADULT_AGE: number = 18;
+
 export const NAME_MAX_LENGTH: number = 20;
+
+export const CHARACTER_REGISTRY_KEY = 'character';
 
 export const GENDERS: readonly Gender[] = ['girl', 'boy'];
 
