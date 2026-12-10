@@ -59,6 +59,8 @@ const DOOR_TIME_MS = 1_000;
 
 const HAND_RADIUS = 50;
 
+const SHAPES = ['fillCircle', 'fillEllipse', 'fillRoundedRect', 'fillPath', 'lineBetween'];
+
 const CHILD_AGE = 3;
 const ADULT_AGE = 30;
 
@@ -84,8 +86,11 @@ type Shown = {
   // in degrees, clockwise around the origin
   angle: number;
   isCropped: boolean;
+  isFlipped: boolean;
   depth: number;
   alpha: number;
+  // how many shapes a drawing holds
+  shapes: number;
   tint: number | undefined;
   visible: boolean;
   interactive: boolean;
@@ -188,6 +193,9 @@ function gameObject(shown: Shown, textures: ReadonlyMap<string, Texture>, remove
       setAngle: (angle = 0) => set({ angle }),
       setRotation: (radians = 0) => set({ angle: (radians * 180) / Math.PI }),
       setCrop: (x?: number) => set({ isCropped: x !== undefined }),
+      setFlipX: (isFlipped: boolean) => set({ isFlipped }),
+      clear: () => set({ shapes: 0 }),
+      ...Object.fromEntries(SHAPES.map((shape) => [shape, () => set({ shapes: shown.shapes + 1 })])),
       setDepth: (depth = 0) => set({ depth }),
       setAlpha: (alpha = 1) => set({ alpha }),
       setTint: (tint: number) => set({ tint }),
@@ -232,8 +240,10 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
       displayHeight: height,
       angle: 0,
       isCropped: false,
+      isFlipped: false,
       depth: 0,
       alpha: 1,
+      shapes: 0,
       tint: undefined,
       visible: true,
       interactive: false,
@@ -300,7 +310,8 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
   };
   open();
 
-  const visible = (): readonly Shown[] => objects.filter((shown) => shown.visible && shown.alpha > 0).sort((a, b) => a.depth - b.depth);
+  const isSeen = ({ kind, visible: isVisible, alpha, shapes }: Shown): boolean => isVisible && alpha > 0 && (kind !== 'graphics' || shapes > 0);
+  const visible = (): readonly Shown[] => objects.filter(isSeen).sort((a, b) => a.depth - b.depth);
   // as in Phaser, only the top object takes a touch, and a hidden one takes none
   const touched = ({ x, y }: Point): Shown | undefined =>
     visible()
@@ -427,6 +438,7 @@ function poseOf(game: Game): unknown {
     url: game.textureOf(shown)?.url,
     tint: shown.tint,
     isCropped: shown.isCropped,
+    isFlipped: shown.isFlipped,
     corners: [pointOf(shown, 0, 0), pointOf(shown, 1, 1)].map(({ x, y }) => [round(x), round(y)]),
   }));
 }
@@ -480,6 +492,18 @@ function partsOf(game: Game): readonly HandPart[] {
   return game.room() === 'hall' ? HALL_PARTS : BEDROOM_PARTS;
 }
 
+// the moving arms and legs: the drawings in the frame of the character
+function limbsOf(game: Game): readonly Shown[] {
+  const [body] = game.person();
+  return game.shown().filter(({ kind, x, y }) => kind === 'graphics' && body !== undefined && Math.hypot(x - body.x, y - body.y) <= TOLERANCE);
+}
+
+// the icon of the settings button and the hands
+function iconsOf(game: Game): readonly Shown[] {
+  const limbs = limbsOf(game);
+  return game.shown().filter((shown) => shown.kind === 'graphics' && !limbs.includes(shown));
+}
+
 // the things whose hand shows; a hand or a drawing in any other place is named by its place
 function handsOf(game: Game): readonly string[] {
   const { width, height } = game.window();
@@ -488,13 +512,13 @@ function handsOf(game: Game): readonly string[] {
   const buttons = Object.values(buttonLayout(width, height));
   const circles = game.shown().filter((shown) => shown.kind === 'circle' && shown.interactive && !buttons.some((place) => isAt(shown, place)));
   const places = partsOf(game).map((part) => ({ part, place: handPlace(part, width, height) }));
-  const drawings = game
-    .shown()
-    .filter(({ kind, x, y }) => kind === 'graphics' && !buttons.some((place) => Math.hypot(x - place.x, y - place.y) <= TOLERANCE))
+  const icons = iconsOf(game);
+  const drawings = icons
+    .filter(({ x, y }) => !buttons.some((place) => Math.hypot(x - place.x, y - place.y) <= TOLERANCE))
     .filter(({ x, y }) => !circles.some((circle) => Math.hypot(x - circle.x, y - circle.y) <= circle.displayWidth / 2));
   const names = circles.map((circle) => {
     const part = places.find(({ place }) => isAt(circle, place))?.part;
-    const hasDrawing = game.shown().some(({ kind, x, y }) => kind === 'graphics' && Math.hypot(x - circle.x, y - circle.y) <= circle.displayWidth / 2);
+    const hasDrawing = icons.some(({ x, y }) => Math.hypot(x - circle.x, y - circle.y) <= circle.displayWidth / 2);
     return `${part ?? `button at ${circle.x}, ${circle.y}`}${hasDrawing ? '' : ' with no hand'}`;
   });
   return [...names, ...drawings.map(({ x, y }) => `drawing at ${x}, ${y}`)].sort();
@@ -629,6 +653,8 @@ function expectOnSofa(game: Game, sitter: Sitter, label: string): void {
     expect(game.pictures(standing), `${where}: ${standing.key}`).toEqual([]);
   }
 
+  expect(limbsOf(game), `${where}: arms and legs of a walk`).toEqual([]);
+
   const person = game.person();
   for (const shown of person) {
     expect(shown.angle, `${where}: the character is upright`).toBeCloseTo(0, 6);
@@ -659,7 +685,7 @@ function expectPetAtRest(game: Game, picture: Picture, label: string): void {
 function handDrawingOf(game: Game, part: HandPart): Shown | undefined {
   const { width, height } = game.window();
   const { x, y, radius } = handPlace(part, width, height);
-  return game.shown().find((shown) => shown.kind === 'graphics' && Math.hypot(shown.x - x, shown.y - y) <= radius);
+  return iconsOf(game).find((shown) => Math.hypot(shown.x - x, shown.y - y) <= radius);
 }
 
 describe('the hands of the hall', () => {
@@ -668,7 +694,8 @@ describe('the hands of the hall', () => {
       const game = openHall({ ...WOMAN, age }, WIDE);
 
       const onTheLeft = walkAndExpectHands(game, 'left', 30, `age ${age}`);
-      const onTheRight = walkAndExpectHands(game, 'right', 200, `age ${age}`);
+      // enough for a child, which is slow, to walk to the other edge
+      const onTheRight = walkAndExpectHands(game, 'right', 300, `age ${age}`);
 
       expect([...onTheLeft], `age ${age}: things on the way to the left`).toEqual(['leftDoor']);
       expect([...onTheRight].sort(), `age ${age}: things on the way to the right`).toEqual(['door', 'leftDoor', 'pet', 'sofa']);
@@ -745,10 +772,16 @@ describe('a character that sits on the sofa', () => {
     const game = openHall(WOMAN, IPAD_PORTRAIT);
     walk(game, 'right');
     expectHands(game, ['sofa', 'door'], 'before the first tap');
+    expect(limbsOf(game).length, 'arms and legs in the last step of the walk').toBeGreaterThan(0);
     tapHand(game, 'sofa');
+    expectOnSofa(game, WOMAN, 'right after the first tap');
     game.run(FRAME_MS);
     expectOnSofa(game, WOMAN, 'after the first tap');
     const sitting = poseOf(game);
+    const stoodBefore = openAtSofa(WOMAN, IPAD_PORTRAIT);
+    stoodBefore.run(FRAME_MS);
+    tapHand(stoodBefore, 'sofa');
+    expect(sitting, 'the character after a walk, against one that stood').toEqual(poseOf(stoodBefore));
 
     expectHands(game, ['sofa'], 'on the sofa');
     for (const name of ['left', 'right', 'up'] as const) {

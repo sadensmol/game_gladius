@@ -446,10 +446,16 @@ function handButtonOf(game: Game, end: End): Shown | undefined {
     );
 }
 
+// the moving arms and legs are drawings in the frame of the character
+function isLimbs(game: Game, { kind, x, y }: Shown): boolean {
+  const [body] = game.person();
+  return kind === 'graphics' && body !== undefined && Math.hypot(x - body.x, y - body.y) <= TOLERANCE;
+}
+
 function handDrawingOf(game: Game, end: End): Shown | undefined {
   const { width, height } = game.window();
   const { x, y, radius } = handPlace(DOOR_PARTS[end], width, height);
-  return game.shown().find((shown) => shown.kind === 'graphics' && Math.hypot(shown.x - x, shown.y - y) <= radius);
+  return game.shown().find((shown) => shown.kind === 'graphics' && !isLimbs(game, shown) && Math.hypot(shown.x - x, shown.y - y) <= radius);
 }
 
 function expectHandButton(game: Game, end: End, isShown: boolean, label: string): void {
@@ -493,7 +499,7 @@ function expectHandOnDoor(game: Game, end: End, label: string): void {
   expect(order.indexOf(button), `${where}: the hand in front of every picture`).toBeGreaterThan(order.map(({ kind }) => kind).lastIndexOf('image'));
 
   const { settings } = buttonLayout(width, height);
-  const atTopLeft = order.filter((shown) => shown.kind !== 'image' && shown.x < width / 2 && shown.y < height / 2);
+  const atTopLeft = order.filter((shown) => shown.kind !== 'image' && !isLimbs(game, shown) && shown.x < width / 2 && shown.y < height / 2);
   expect(
     atTopLeft.filter((shown) => shown !== button && shown !== drawing && Math.hypot(shown.x - settings.x, shown.y - settings.y) > TOLERANCE),
     `${where}: nothing but the settings button at the top left`,
