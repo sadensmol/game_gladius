@@ -4,7 +4,7 @@ import { BOY, GIRL } from '../assets';
 import type { Character, Gender } from '../character';
 import { TEXTS } from '../texts';
 import { CharacterSetupScene } from './character-setup';
-import { buttonLayout, TrainingScene } from './training';
+import { buttonLayout, type RoomName, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
@@ -15,7 +15,7 @@ vi.mock('phaser', () => ({
 
 const SETUP = 'character-setup';
 const STORAGE_KEY = 'gladius.character';
-const ROOM_PICTURES = 5;
+const BODY_URLS: readonly (string | undefined)[] = [GIRL.url, BOY.url];
 const FRAME_MS = 16;
 const WALK_MS = 480;
 // longer than any jump
@@ -52,11 +52,12 @@ function withFallback<T extends object>(handle: T): T {
 }
 
 // the room of a new game; as in Phaser, one object of a screen serves the whole game, and one screen is open at a time
-function openRoom(gender: Gender, age: number) {
+function openRoom(gender: Gender, age: number, roomName: RoomName = 'bedroom') {
   const character: Character = { gender, name: 'Nika', age, belt: 'white', floor: 1, kimono: 'white', pet: 'none' };
   const registry = new Map<string, unknown>([['character', character]]);
   const training = new TrainingScene();
   const setup = new CharacterSetupScene();
+  const urls = new Map<string, string>();
   let shown: Shown[] = [];
   let now = 1_000;
 
@@ -81,7 +82,7 @@ function openRoom(gender: Gender, age: number) {
       events: withFallback({}),
       input: withFallback({}),
       tweens: withFallback({}),
-      load: withFallback({}),
+      load: withFallback({ svg: (picture: string, url: string) => urls.set(picture, url) }),
       add: {
         image: (x: number, y: number, key: string) => draw('image', x, y, 0, 0, key),
         circle: (x: number, y: number) => draw('circle', x, y),
@@ -96,7 +97,7 @@ function openRoom(gender: Gender, age: number) {
       scene: { start: open },
     });
     scene.preload();
-    scene.create();
+    scene.create({ room: roomName });
   };
   open('training');
 
@@ -135,7 +136,7 @@ function openRoom(gender: Gender, age: number) {
 
   return {
     body: (): { x: number; y: number } => {
-      const body = shown.filter(({ kind }) => kind === 'image')[ROOM_PICTURES];
+      const body = shown.find(({ kind, label }) => kind === 'image' && BODY_URLS.includes(urls.get(label)));
       expect(body, 'the person in the room').toBeDefined();
       return { x: body?.x ?? Number.NaN, y: body?.y ?? Number.NaN };
     },
@@ -157,15 +158,15 @@ function openRoom(gender: Gender, age: number) {
 }
 
 // window pixels walked in the same time
-function walkedWay(room: Game): number {
+function walkedWay(room: Game, side: 'left' | 'right' = 'left'): number {
   const start = room.body().x;
-  room.press('left');
+  room.press(side);
   for (let passed = 0; passed < WALK_MS; passed += FRAME_MS) {
     room.frame();
   }
-  room.lift('left');
+  room.lift(side);
   room.frame();
-  return start - room.body().x;
+  return Math.abs(start - room.body().x);
 }
 
 // window pixels from the floor to the top of the jump
@@ -248,6 +249,28 @@ describe('the player in the training room moves by its age and gender', () => {
 
       expectShare(walkedWay(room), man.way, way, `a ${gender} of ${age} after the change: share of the way of a man`);
       expectShare(jumpTop(room), man.top, top, `a ${gender} of ${age} after the change: share of the jump of a man`);
+    }
+  });
+
+  it('walks and jumps by its age and gender in the hall too (AC4)', () => {
+    const inHall = (gender: Gender, age: number) => {
+      const hall = openRoom(gender, age, 'hall');
+      // it comes in at the left edge
+      expect(hall.body().x, 'left edge of the hall').toBeLessThan(openRoom(gender, age).body().x);
+      return { way: walkedWay(hall, 'right'), top: jumpTop(hall) };
+    };
+    const man = inHall('boy', 30);
+
+    expect(man.way, 'way of a man').toBeGreaterThan(0);
+    for (const { gender, age, way, top } of [
+      { gender: 'girl', age: 30, way: 1.15, top: 0.8 },
+      { gender: 'girl', age: 50, way: 0.2875, top: 0.2 },
+      { gender: 'boy', age: 3, way: 0.5, top: 0.5 },
+    ] as const) {
+      const person = inHall(gender, age);
+
+      expectShare(person.way, man.way, way, `a ${gender} of ${age}: share of the way of a man`);
+      expectShare(person.top, man.top, top, `a ${gender} of ${age}: share of the jump of a man`);
     }
   });
 });

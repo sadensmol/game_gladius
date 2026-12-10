@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { BOY, GIRL } from '../assets';
 import type { Character, Gender } from '../character';
-import { type ButtonName, buttonLayout, TrainingScene } from './training';
+import { type ButtonName, buttonLayout, type RoomName, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
@@ -10,13 +10,16 @@ vi.mock('phaser', () => ({
   Scene: class {},
 }));
 
-const ROOM_PICTURES = 5;
 const FRAME_MS = 16;
+// short enough to follow a foot from frame to frame
+const FINE_FRAME_MS = 4;
 const SHORT_MS = 160;
 // up to about the top of a grown-up's jump
 const JUMP_RISE_MS = 288;
 // longer than any jump and than several steps
 const LONG_MS = 3_000;
+// longer than any jump
+const JUMP_AND_LANDING_MS = 800;
 // longer than any jump and than one step
 const JUMP_AND_STEP_MS = 1_500;
 // longer than a walk through the widest window
@@ -30,6 +33,12 @@ const STANDING_URL: Readonly<Record<Gender, string>> = { girl: GIRL.url, boy: BO
 // in the 400x400 frame of a person the body is 240 wide, and the hair of a woman starts at y 6
 const DRAWN_WIDTH_SHARE = 240 / 400;
 const HAIR_TOP_SHARE = 6 / 400;
+// in the same frame, the middle, the shoulders, and the line on which the soles stand
+const PERSON_FRAME = 400;
+const MIDDLE = 200;
+const SHOULDERS = 154;
+const SOLES = 387;
+const HAND_RADIUS = 13;
 // an elbow or a hand may reach this little over the edge of the window
 const REACH_SHARE = 10 / 400;
 const TOLERANCE = 0.5;
@@ -69,6 +78,7 @@ type Circle = { x: number; y: number; readonly listeners: Listener[] };
 type Command = { readonly method: string; readonly args: readonly unknown[] };
 type Drawing = { x: number; y: number; scaleX: number; scaleY: number; visible: boolean; commands: Command[] };
 type Point = { readonly x: number; readonly y: number };
+type View = 'front' | 'side';
 type Room = ReturnType<typeof openRoom>;
 
 // any method this test does not check returns the same object, so a chain of calls goes on
@@ -104,12 +114,14 @@ function commandPoints({ method, args }: Command): readonly Point[] {
   return [...Array.from({ length: pairs }, (_, i) => ({ x: numbers[2 * i] ?? Number.NaN, y: numbers[2 * i + 1] ?? Number.NaN })), ...args.flatMap(pointsOf)];
 }
 
-function openRoom(gender: Gender, age: number, size: WindowSize = WIDE) {
+function openRoom(gender: Gender, age: number, size: WindowSize = WIDE, roomName: RoomName = 'bedroom') {
   const character: Character = { gender, name: 'Nika', age, belt: 'white', floor: 1, kimono: 'white', pet: 'none' };
   const urls = new Map<string, string>();
   const images: Picture[] = [];
   const circles: Circle[] = [];
   const drawings: Drawing[] = [];
+  // what is drawn before the first button belongs to the person; the icons come after it
+  let limbDrawingCount: number | undefined;
   const scene = new TrainingScene();
   let now = 1_000;
 
@@ -143,6 +155,7 @@ function openRoom(gender: Gender, age: number, size: WindowSize = WIDE) {
   };
   const circle = (): object => {
     const button: Circle = { x: 0, y: 0, listeners: [] };
+    limbDrawingCount ??= drawings.length;
     circles.push(button);
     const self: object = withFallback(
       Object.assign(button, {
@@ -179,7 +192,8 @@ function openRoom(gender: Gender, age: number, size: WindowSize = WIDE) {
     registry: { get: () => character, has: () => true },
   });
   scene.preload();
-  scene.create();
+  scene.create({ room: roomName });
+  const firstPersonPicture = images.findIndex(({ url }) => url === STANDING_URL[gender]);
 
   const frame = (ms: number = FRAME_MS): void => {
     now += ms;
@@ -195,13 +209,7 @@ function openRoom(gender: Gender, age: number, size: WindowSize = WIDE) {
       }
     }
   };
-  // the icon of the settings button is a drawing too, in the middle of its button
-  const limbDrawings = (): readonly Drawing[] => {
-    const { settings } = buttonLayout(size.width, size.height);
-    const limbs = drawings.filter(({ x, y }) => Math.hypot(x - settings.x, y - settings.y) >= 1);
-    expect(drawings.length - limbs.length, 'icons of the settings button').toBe(1);
-    return limbs.filter(({ visible }) => visible);
-  };
+  const limbDrawings = (): readonly Drawing[] => drawings.slice(0, limbDrawingCount).filter(({ visible }) => visible);
   const commands = (): readonly Command[] => limbDrawings().flatMap((drawing) => drawing.commands);
 
   return {
@@ -209,7 +217,7 @@ function openRoom(gender: Gender, age: number, size: WindowSize = WIDE) {
     // what the player sees of the person's pictures, back to front; the body is the first
     pictures: () =>
       images
-        .slice(ROOM_PICTURES)
+        .slice(firstPersonPicture)
         .filter(({ visible }) => visible)
         .map(({ url, x, y, displayWidth, displayHeight, tint, flipX }) => ({ url, x, y, displayWidth, displayHeight, tint, flipX })),
     strokes: () => commands().filter(({ method }) => !NO_POINTS.test(method)),
@@ -218,6 +226,16 @@ function openRoom(gender: Gender, age: number, size: WindowSize = WIDE) {
     limbPoints: (): readonly Point[] =>
       limbDrawings().flatMap((drawing) =>
         drawing.commands.flatMap(commandPoints).map(({ x, y }) => ({ x: drawing.x + drawing.scaleX * x, y: drawing.y + drawing.scaleY * y })),
+      ),
+    // every drawn ellipse or circle of the person, in the order of drawing: what is behind comes first
+    rounds: (method: 'fillEllipse' | 'fillCircle') =>
+      limbDrawings().flatMap((drawing) =>
+        drawing.commands
+          .filter((command) => command.method === method)
+          .map(({ args }) => {
+            const [x = Number.NaN, y = Number.NaN, size = Number.NaN, height = size] = args.filter((arg) => typeof arg === 'number');
+            return { x: drawing.x + drawing.scaleX * x, y: drawing.y + drawing.scaleY * y, size, height: drawing.scaleY * height };
+          }),
       ),
     press: (name: ButtonName): void => fire(name, 'pointerdown'),
     lift: (name: ButtonName): void => fire(name, 'pointerup'),
@@ -243,12 +261,50 @@ function lookOf(room: Room) {
   return room.pictures().map(({ url, tint, flipX, displayWidth, displayHeight }) => ({ url, tint, flipX, displayWidth, displayHeight }));
 }
 
-function expectMovingFigure(room: Room, gender: Gender, label: string): void {
-  const { url } = bodyOf(room);
-  expect(url, `${label}: another body than the standing one`).not.toBe(STANDING_URL[gender]);
-  expect(url, `${label}: a loaded picture`).not.toBe('');
+function expectMovingFigure(room: Room, gender: Gender, view: View, label: string): void {
+  const expected = IMAGE_SVG_URLS[`../assets/images/${gender}-moving-${view}.svg`];
+  expect(expected, `${label}: a picture of a moving ${gender}, ${view}`).toBeDefined();
+  expect(bodyOf(room).url, `${label}: body of a moving ${gender}, ${view}`).toBe(expected);
   expect(room.strokes().length, `${label}: drawn arms and legs`).toBeGreaterThan(0);
   expect(room.limbPoints().length, `${label}: joints of the arms and legs`).toBeGreaterThan(0);
+}
+
+// the middle of each hand and foot: in a walk the far one first, facing the player the one on the right of the window first
+function limbsOf(room: Room, label: string) {
+  const { x: left, y: top, displayWidth } = bodyOf(room);
+  const unit = displayWidth / PERSON_FRAME;
+  // in the frame of the person's pictures
+  const inFrame = ({ x, y }: Point): Point => ({ x: (x - left) / unit, y: (y - top) / unit });
+  const [shadow, ...feet] = room.rounds('fillEllipse').map(({ x, y, height }) => ({ x, y, sole: y + height / 2 }));
+  const hands = room.rounds('fillCircle').filter(({ size }) => size === HAND_RADIUS);
+  const [firstFoot, secondFoot] = feet;
+  const [firstHand, secondHand] = hands;
+  expect([feet.length, hands.length], `${label}: two feet besides the shadow, and two hands`).toEqual([2, 2]);
+  if (shadow === undefined || firstFoot === undefined || secondFoot === undefined || firstHand === undefined || secondHand === undefined) {
+    throw new Error(`${label}: no arms and legs`);
+  }
+  return {
+    shadow,
+    // in window pixels
+    soles: [firstFoot, secondFoot].map(({ x, sole }) => ({ x, y: sole })),
+    feet: [inFrame({ x: firstFoot.x, y: firstFoot.sole }), inFrame({ x: secondFoot.x, y: secondFoot.sole })] as const,
+    hands: [inFrame(firstHand), inFrame(secondHand)] as const,
+  };
+}
+
+// the line in the window on which the soles of a standing person are
+function floorLine(room: Room): number {
+  const { y, displayHeight } = bodyOf(room);
+  return y + (SOLES / PERSON_FRAME) * displayHeight;
+}
+
+function byX(points: readonly Point[]): readonly Point[] {
+  return [...points].sort((one, other) => one.x - other.x);
+}
+
+// how far the feet move against the body between two frames, in units of the person's frame
+function footMove(before: readonly Point[], after: readonly Point[]): number {
+  return Math.max(...after.map(({ x, y }, i) => Math.hypot(x - (before[i]?.x ?? Number.NaN), y - (before[i]?.y ?? Number.NaN))));
 }
 
 function expectStandingFigure(room: Room, look: ReturnType<typeof lookOf>, label: string): void {
@@ -309,7 +365,7 @@ describe('the moving player in the training room', () => {
     const spreads: number[] = [];
     for (let passed = 0; passed < LONG_MS; passed += FRAME_MS) {
       room.frame();
-      expectMovingFigure(room, 'boy', 'in a walk');
+      expectMovingFigure(room, 'boy', 'side', 'in a walk');
       spreads.push(limbSpread(room));
     }
 
@@ -331,7 +387,7 @@ describe('the moving player in the training room', () => {
         room.press(name);
         room.frame();
 
-        expectMovingFigure(room, gender, `${gender}, ${name}`);
+        expectMovingFigure(room, gender, 'side', `${gender}, ${name}`);
         expect(new Set(room.pictures().map((picture) => picture.flipX)), `${gender}, ${name}: every picture turned`).toEqual(new Set([flipX]));
         sides.push(bodyOf(room).url);
         room.lift(name);
@@ -347,7 +403,7 @@ describe('the moving player in the training room', () => {
     const standing = lookOf(room);
     room.press('left');
     room.run(SHORT_MS);
-    expectMovingFigure(room, 'girl', 'in the walk');
+    expectMovingFigure(room, 'girl', 'side', 'in the walk');
 
     room.press('right');
     room.frame();
@@ -360,13 +416,13 @@ describe('the moving player in the training room', () => {
     const standing = lookOf(room);
     room.press('left');
     room.run(SHORT_MS);
-    expectMovingFigure(room, 'girl', 'in the walk');
+    expectMovingFigure(room, 'girl', 'side', 'in the walk');
     const walkingJoint = highestJoint(room);
     const side = bodyOf(room).url;
 
     room.press('up');
     room.run(JUMP_RISE_MS);
-    expectMovingFigure(room, 'girl', 'in a jump of a walk');
+    expectMovingFigure(room, 'girl', 'side', 'in a jump of a walk');
     expect(bodyOf(room).url, 'turned in the air').toBe(side);
     expect(highestJoint(room), 'hands in a jump of a walk').toBeLessThan(walkingJoint - 0.05);
     room.lift('left');
@@ -375,7 +431,7 @@ describe('the moving player in the training room', () => {
 
     room.press('up');
     room.run(JUMP_RISE_MS);
-    expectMovingFigure(room, 'girl', 'in a jump on the spot');
+    expectMovingFigure(room, 'girl', 'front', 'in a jump on the spot');
     expect(bodyOf(room).url, 'it faces the player').not.toBe(side);
     expect(highestJoint(room), 'hands in a jump on the spot').toBeLessThan(walkingJoint - 0.05);
     room.run(LONG_MS);
@@ -396,7 +452,7 @@ describe('the moving player in the training room', () => {
           room.press(move);
           room.run(SHORT_MS);
 
-          expectMovingFigure(room, gender, label);
+          expectMovingFigure(room, gender, move === 'up' ? 'front' : 'side', label);
           expect(isWhite(svgText(bodyOf(room).url)), `${label}: white T-shirt`).toBe(true);
           expect(room.colours().some(isBlue), `${label}: blue trousers`).toBe(true);
           expect(
@@ -427,7 +483,7 @@ describe('the moving player in the training room', () => {
             const room = openRoom(gender, age, size);
             room.press(name);
             room.frame(LONG_WALK_MS);
-            expectMovingFigure(room, gender, label);
+            expectMovingFigure(room, gender, 'side', label);
             for (const jump of ['in a walk', 'on the spot']) {
               room.press('up');
               for (let passed = 0; passed < JUMP_AND_STEP_MS; passed += 2 * FRAME_MS) {
@@ -438,6 +494,165 @@ describe('the moving player in the training room', () => {
             }
           }
         }
+      }
+    }
+  });
+
+  it('puts one foot before the other in turns, with each hand against the foot of its side, next to its body, in both rooms (AC1)', () => {
+    for (const roomName of ['bedroom', 'hall'] as const) {
+      for (const [gender, age] of [
+        ['boy', YOUNGEST_AGE],
+        ['girl', ADULT_AGE],
+        ['girl', OLDEST_AGE],
+      ] as const) {
+        const walks = ([1, -1] as const).map((direction) => {
+          const label = `${gender} of ${age}, walk ${direction} in the ${roomName}`;
+          const room = openRoom(gender, age, WIDE, roomName);
+          const floor = floorLine(room);
+          room.press(direction === 1 ? 'right' : 'left');
+          room.frame();
+          expectMovingFigure(room, gender, 'side', label);
+          const frames = Array.from({ length: LONG_MS / FRAME_MS }, () => {
+            room.frame();
+            return limbsOf(room, label);
+          });
+
+          for (const { soles, feet, hands } of frames) {
+            expect(Math.max(...soles.map(({ y }) => y)), `${label}: the lower foot is on the floor`).toBeCloseTo(floor, 1);
+            for (const { x, y } of feet) {
+              expect(Math.abs(x - MIDDLE), `${label}: a foot is under the body`).toBeLessThan(100);
+              expect(y, `${label}: a foot is at the end of a leg`).toBeGreaterThan(SOLES - 60);
+            }
+            for (const { x, y } of hands) {
+              expect(Math.abs(x - MIDDLE), `${label}: a hand is beside the body`).toBeLessThan(110);
+              expect(y, `${label}: a hand hangs`).toBeGreaterThan(SHOULDERS + 60);
+            }
+          }
+          const leads = frames.map(({ feet: [far, near], hands: [farHand, nearHand] }) => ({
+            foot: direction * (near.x - far.x),
+            hand: direction * (nearHand.x - farHand.x),
+          }));
+          const longest = Math.max(...leads.map(({ foot }) => foot));
+          expect(longest, `${label}: the near foot in front`).toBeGreaterThan(30);
+          expect(Math.min(...leads.map(({ foot }) => foot)), `${label}: then the far foot in front`).toBeLessThan(-30);
+          for (const { foot, hand } of leads.filter((lead) => Math.abs(lead.foot) > 0.8 * longest)) {
+            expect(Math.sign(hand), `${label}: the hand of the front foot is behind`).toBe(-Math.sign(foot));
+          }
+          return frames;
+        });
+
+        const [right = [], left = []] = walks;
+        right.forEach(({ feet, hands }, i) => {
+          for (const [own, other] of [
+            [feet, left[i]?.feet],
+            [hands, left[i]?.hands],
+          ] as const) {
+            const mirrored = byX((other ?? []).map(({ x, y }) => ({ x: 2 * MIDDLE - x, y })));
+            byX(own).forEach(({ x, y }, k) => {
+              expect(mirrored[k]?.x, `${gender} of ${age} in the ${roomName}: a walk to the left is the mirror of one to the right`).toBeCloseTo(x, 3);
+              expect(mirrored[k]?.y, `${gender} of ${age} in the ${roomName}: at the same height`).toBeCloseTo(y, 3);
+            });
+          }
+        });
+      }
+    }
+  });
+
+  it('keeps the foot on the floor in its place while the body moves over it (AC1)', () => {
+    for (const [gender, age] of [
+      ['boy', YOUNGEST_AGE],
+      ['boy', ADULT_AGE],
+      ['girl', OLDEST_AGE],
+    ] as const) {
+      const label = `${gender} of ${age}`;
+      const room = openRoom(gender, age);
+      const floor = floorLine(room);
+      room.press('left');
+      room.frame(FINE_FRAME_MS);
+      expectMovingFigure(room, gender, 'side', label);
+      const start = bodyOf(room).x;
+      // a sole this near to the floor looks as if it stands on it
+      const height = 0.005 * bodyOf(room).displayHeight;
+      const steps = Array.from({ length: 500 }, () => {
+        room.frame(FINE_FRAME_MS);
+        return limbsOf(room, label).soles;
+      });
+
+      expect(start - bodyOf(room).x, `${label}: it walked`).toBeGreaterThan(100);
+      const planted = steps.slice(1).filter((soles, i) =>
+        soles.some(({ x, y }, foot) => Math.abs(y - floor) < height && Math.abs(x - (steps[i]?.[foot]?.x ?? Number.NaN)) < 0.05),
+      );
+      // only the frames in which the feet change places have no resting foot
+      expect(planted.length / (steps.length - 1), `${label}: share of the frames with a resting foot`).toBeGreaterThan(0.95);
+    }
+  });
+
+  it('bends its legs and lifts its hands at the top of a jump on the spot, over its shadow on the floor (AC3)', () => {
+    for (const gender of GENDERS) {
+      for (const age of [YOUNGEST_AGE, ADULT_AGE, OLDEST_AGE]) {
+        const label = `${gender} of ${age}`;
+        const room = openRoom(gender, age);
+        const floor = floorLine(room);
+        room.press('up');
+        room.frame();
+        expectMovingFigure(room, gender, 'front', label);
+        let top = { y: bodyOf(room).y, limbs: limbsOf(room, label) };
+        // the last picture before the landing is the standing one
+        for (room.frame(); room.strokes().length > 0; room.frame()) {
+          const limbs = limbsOf(room, label);
+          expect(Math.abs(limbs.shadow.y - floor), `${label}: the shadow stays on the floor`).toBeLessThan(0.02 * bodyOf(room).displayHeight);
+          if (bodyOf(room).y < top.y) {
+            top = { y: bodyOf(room).y, limbs };
+          }
+        }
+
+        const [rightOfWindow, leftOfWindow] = top.limbs.feet;
+        for (const { x, y } of top.limbs.feet) {
+          expect(y, `${label}: a bent leg is shorter`).toBeLessThan(SOLES - 5);
+          expect(Math.abs(x - MIDDLE), `${label}: a foot is under the body`).toBeLessThan(100);
+        }
+        expect(rightOfWindow.x - leftOfWindow.x, `${label}: the feet are apart`).toBeGreaterThan(30);
+        for (const { x, y } of top.limbs.hands) {
+          expect(y, `${label}: a hand is over the shoulders`).toBeLessThan(SHOULDERS);
+          expect(Math.abs(x - MIDDLE), `${label}: a hand is beside the body`).toBeLessThan(130);
+        }
+      }
+    }
+  });
+
+  it('moves its legs without a snap into a jump of a walk and out of it, over its shadow on the floor (AC3)', () => {
+    for (const [gender, age] of [
+      ['boy', YOUNGEST_AGE],
+      ['boy', ADULT_AGE],
+      ['girl', OLDEST_AGE],
+    ] as const) {
+      // at different moments of a step
+      for (let walkedMs = 60; walkedMs <= 600; walkedMs += 60) {
+        const label = `${gender} of ${age}, jump after ${walkedMs} ms`;
+        const room = openRoom(gender, age);
+        const floor = floorLine(room);
+        room.press('right');
+        for (let passed = 0; passed < walkedMs; passed += FINE_FRAME_MS) {
+          room.frame(FINE_FRAME_MS);
+        }
+        expectMovingFigure(room, gender, 'side', label);
+        let before = limbsOf(room, label).feet;
+        let largest = 0;
+        let shadowMove = 0;
+        let lowestSole = 0;
+        room.press('up');
+        for (let passed = 0; passed < JUMP_AND_LANDING_MS; passed += FINE_FRAME_MS) {
+          room.frame(FINE_FRAME_MS);
+          const { feet, shadow, soles } = limbsOf(room, label);
+          largest = Math.max(largest, footMove(before, feet));
+          before = feet;
+          shadowMove = Math.max(shadowMove, Math.abs(shadow.y - floor));
+          lowestSole = Math.max(lowestSole, ...soles.map(({ y }) => y));
+        }
+
+        expect(shadowMove, `${label}: the shadow stays on the floor`).toBeLessThan(0.02 * bodyOf(room).displayHeight);
+        expect(lowestSole, `${label}: no foot under the floor`).toBeLessThan(floor + TOLERANCE);
+        expect(largest, `${label}: the largest move of a foot in one frame`).toBeLessThan(4);
       }
     }
   });

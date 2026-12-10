@@ -38,8 +38,8 @@ const TOLERANCE = 0.5;
 const FRAME_MS = 16;
 const FINGER = { id: 1, pointerId: 11 };
 
-// longer than a walk through the widest window, in frames that keep the test fast
-const LONG_WALK_MS = 30_000;
+// longer than the walk of a child, which is slow, through the widest window, in frames that keep the test fast
+const LONG_WALK_MS = 40_000;
 const LONG_FRAME_MS = 50;
 // the next room opens within this time after the tap on the hand
 const DOOR_TIME_MS = 1_000;
