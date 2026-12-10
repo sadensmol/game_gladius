@@ -40,3 +40,11 @@ plain picture: a white kimono, no belt, full height, own hair, and braids for th
 - Height: a 3-year-old is 60 % of the full height. The person grows evenly to the full
   height at 18 and stays at it. The feet stay on the same line. With no age answer the
   person is full height.
+
+## Room
+
+The room of the training screen follows the gender and the age.
+
+- Walls: light blue for a boy, pink for a girl, at any age.
+- Bed: below 18 a boy's bed (blue bedding with stars) or a girl's bed (lilac bedding with
+  hearts). From age 18 an adult's bed with two pillows, the same for a man and a woman.

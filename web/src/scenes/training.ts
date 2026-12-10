@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 
-import { BED, BEDSIDE_TABLE, ROOM_FLOOR, ROOM_WALLPAPER } from '../assets';
+import { BED, BED_BOY, BED_GIRL, BEDSIDE_TABLE, ROOM_FLOOR, ROOM_WALLPAPER, ROOM_WALLPAPER_BLUE } from '../assets';
+import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender } from '../character';
 
 export const TRAINING_SCENE_KEY = 'training';
 
@@ -16,6 +17,8 @@ export type RoomLayout = {
 
 type RoomPart = Exclude<keyof RoomLayout, 'room'>;
 
+type Picture = { readonly key: string; readonly url: string };
+
 const ROOM_WIDTH = 800;
 const ROOM_HEIGHT = 600;
 // rasterised at twice the room size, so the pictures stay sharp when the room scales up
@@ -30,13 +33,19 @@ const ROOM_BOXES: Readonly<Record<RoomPart, Box>> = {
   bed: { x: 140, y: 370, width: 360, height: 180 },
 };
 
+const WALLPAPERS: Readonly<Record<Gender, Picture>> = { girl: ROOM_WALLPAPER, boy: ROOM_WALLPAPER_BLUE };
+
+const CHILD_BEDS: Readonly<Record<Gender, Picture>> = { girl: BED_GIRL, boy: BED_BOY };
+
 // back to front: the furniture stands in front of the wall and the floor
-const ROOM_PICTURES: readonly { readonly part: RoomPart; readonly asset: { readonly key: string; readonly url: string } }[] = [
-  { part: 'wallpaper', asset: ROOM_WALLPAPER },
-  { part: 'floor', asset: ROOM_FLOOR },
-  { part: 'bedsideTable', asset: BEDSIDE_TABLE },
-  { part: 'bed', asset: BED },
-];
+function roomPictures(character: Character | undefined): readonly { readonly part: RoomPart; readonly asset: Picture }[] {
+  return [
+    { part: 'wallpaper', asset: character === undefined ? ROOM_WALLPAPER : WALLPAPERS[character.gender] },
+    { part: 'floor', asset: ROOM_FLOOR },
+    { part: 'bedsideTable', asset: BEDSIDE_TABLE },
+    { part: 'bed', asset: character === undefined || character.age >= ADULT_AGE ? BED : CHILD_BEDS[character.gender] },
+  ];
+}
 
 export function roomLayout(width: number, height: number): RoomLayout {
   const wallHeight = (height * ROOM_BOXES.floor.y) / ROOM_HEIGHT;
@@ -69,14 +78,17 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   preload(): void {
-    for (const { part, asset } of ROOM_PICTURES) {
+    for (const { part, asset } of roomPictures(this.registry.get(CHARACTER_REGISTRY_KEY))) {
       const box = ROOM_BOXES[part];
       this.load.svg(asset.key, asset.url, { width: RASTER_SCALE * box.width, height: RASTER_SCALE * box.height });
     }
   }
 
   create(): void {
-    const pictures = ROOM_PICTURES.map(({ part, asset }) => ({ part, image: this.add.image(0, 0, asset.key).setOrigin(0) }));
+    const pictures = roomPictures(this.registry.get(CHARACTER_REGISTRY_KEY)).map(({ part, asset }) => ({
+      part,
+      image: this.add.image(0, 0, asset.key).setOrigin(0),
+    }));
     const layOut = (width: number, height: number): void => {
       const layout = roomLayout(width, height);
       for (const { part, image } of pictures) {

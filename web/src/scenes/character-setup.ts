@@ -24,6 +24,7 @@ import {
   AGE_MAX,
   AGE_MIN,
   type Belt,
+  CHARACTER_REGISTRY_KEY,
   type CharacterDraft,
   completeCharacter,
   FLOORS,
@@ -42,8 +43,6 @@ import { fitTextWidth, TEXTS } from '../texts';
 import { TRAINING_SCENE_KEY } from './training';
 
 export const CHARACTER_SETUP_SCENE_KEY = 'character-setup';
-
-export const CHARACTER_REGISTRY_KEY = 'character';
 
 // a portrait column laid out like the owner's drawing; it scales as a whole to fit the window
 const COLUMN_WIDTH = 720;
