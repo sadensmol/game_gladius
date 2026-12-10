@@ -145,6 +145,12 @@ export const PET_CAT_SITTING: { readonly key: string; readonly url: string } = {
 
 export const PET_DOG_SITTING: { readonly key: string; readonly url: string } = { key: 'pet-dog-sitting', url: petDogSittingUrl };
 
+export const KITCHEN_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'kitchen-wallpaper', url: '' };
+
+export const KITCHEN_FLOOR: { readonly key: string; readonly url: string } = { key: 'kitchen-floor', url: '' };
+
+export const KITCHEN_FURNITURE: { readonly key: string; readonly url: string } = { key: 'kitchen-furniture', url: '' };
+
 export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; readonly url: string; readonly durationMs: number }>> = {
   ka: { key: 'trainer-welcome-ka', url: trainerWelcomeKaUrl, durationMs: 4401 },
   ru: { key: 'trainer-welcome-ru', url: trainerWelcomeRuUrl, durationMs: 3518 },

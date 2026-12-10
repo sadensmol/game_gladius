@@ -42,7 +42,7 @@ export { TRAINING_SCENE_KEY };
 
 export type { Box };
 
-export type RoomName = 'bedroom' | 'hall';
+export type RoomName = 'bedroom' | 'hall' | 'kitchen';
 
 export type RoomLayout = {
   readonly room: Box;
@@ -174,6 +174,8 @@ function roomPictures(room: RoomName, character: Character | undefined): readonl
         size: HALL_SIZES[part],
         place: (width, height) => hallLayout(width, height)[part],
       }));
+    case 'kitchen':
+      return [];
   }
 }
 
@@ -286,7 +288,7 @@ export class TrainingScene extends Phaser.Scene {
     this.load.svg(DOOR_OPEN.key, DOOR_OPEN.url, { width: RASTER_SCALE * DOOR_BOX.width, height: RASTER_SCALE * DOOR_BOX.height });
   }
 
-  create({ room = 'bedroom' }: { readonly room?: RoomName } = {}): void {
+  create({ room = 'bedroom' }: { readonly room?: RoomName; readonly from?: RoomName } = {}): void {
     const character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
     const pictures = roomPictures(room, character).map(({ part, asset, place }) => ({
       part,

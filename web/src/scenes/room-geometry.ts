@@ -35,3 +35,7 @@ export function doorBox(width: number, height: number): Box {
     height: scale * DOOR_BOX.height,
   };
 }
+
+export function leftDoorBox(_width: number, _height: number): Box {
+  return { x: 0, y: 0, width: 0, height: 0 };
+}
