@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { clockStripHeight } from './clock-place';
 import { TitleScene } from './title';
 
 vi.mock('phaser', () => ({
@@ -269,8 +270,16 @@ function sizeName({ width, height }: WindowSize): string {
   return `${width}x${height}`;
 }
 
+// the strip at the top of the window that belongs to the clock
+function clockStrip(size: WindowSize): number {
+  const strip = clockStripHeight(size.width, size.height);
+  expect(strip, `${sizeName(size)}: place for the clock`).toBeGreaterThan(0);
+  return strip;
+}
+
 function expectColumnFits(fake: FakeScene, size: WindowSize): void {
   const at = sizeName(size);
+  const strip = clockStrip(size);
   const logo = imageNamed(fake, LOGO_KEY);
   const fighter = imageNamed(fake, FIGHTER_KEY);
   const title = textNamed(fake, TITLE);
@@ -293,7 +302,7 @@ function expectColumnFits(fake: FakeScene, size: WindowSize): void {
   ];
   for (const [name, box] of boxes) {
     expect(box.left, `${at}: ${name} left edge inside the window`).toBeGreaterThanOrEqual(0);
-    expect(box.top, `${at}: ${name} top edge inside the window`).toBeGreaterThanOrEqual(0);
+    expect(box.top, `${at}: ${name} top edge below the clock`).toBeGreaterThanOrEqual(strip);
     expect(box.right, `${at}: ${name} right edge inside the window`).toBeLessThanOrEqual(size.width);
     expect(box.bottom, `${at}: ${name} bottom edge inside the window`).toBeLessThanOrEqual(size.height);
   }
@@ -312,8 +321,9 @@ function expectColumnFits(fake: FakeScene, size: WindowSize): void {
   }
 }
 
-function expectedColumnScale({ width, height }: WindowSize): number {
-  const usableHeight = width < NARROW_WINDOW_WIDTH ? height - VERSION_STRIP : height;
+function expectedColumnScale(size: WindowSize): number {
+  const { width, height } = size;
+  const usableHeight = height - clockStrip(size) - (width < NARROW_WINDOW_WIDTH ? VERSION_STRIP : 0);
   return Math.min(width / COLUMN_WIDTH, usableHeight / COLUMN_HEIGHT, MAX_SCALE);
 }
 
@@ -493,28 +503,23 @@ describe('TitleScene layout', () => {
     await vi.waitFor(
       () => {
         const k = expectedColumnScale({ width: 1280, height: 720 });
+        const top = clockStrip({ width: 1280, height: 720 });
         const logo = imageNamed(fake, LOGO_KEY);
-        expect({ key: logo.key, x: logo.x, width: logo.width, height: logo.height }).toEqual({
-          key: LOGO_KEY,
-          x: 640,
-          width: LOGO_BASE_SIZE * k,
-          height: LOGO_BASE_SIZE * k,
-        });
-        expect(logo.y).toBeCloseTo(k * (LOGO_TOP + LOGO_BASE_SIZE / 2), 5);
+        expect(logo).toMatchObject({ key: LOGO_KEY, x: 640 });
+        expect(logo.width).toBeCloseTo(LOGO_BASE_SIZE * k, 5);
+        expect(logo.height).toBeCloseTo(LOGO_BASE_SIZE * k, 5);
+        expect(logo.y).toBeCloseTo(top + k * (LOGO_TOP + LOGO_BASE_SIZE / 2), 5);
         expect(textNamed(fake, TITLE)).toMatchObject({ x: 640, originX: 0.5, originY: 0.5 });
-        expect(textNamed(fake, TITLE).y).toBeCloseTo(k * TITLE_Y, 5);
+        expect(textNamed(fake, TITLE).y).toBeCloseTo(top + k * TITLE_Y, 5);
         expect(textNamed(fake, TITLE).fontSize).toBeCloseTo(TITLE_BASE_FONT * k, 5);
         expect(textNamed(fake, SUBTITLE)).toMatchObject({ x: 640, originX: 0.5, originY: 0.5 });
-        expect(textNamed(fake, SUBTITLE).y).toBeCloseTo(k * SUBTITLE_Y, 5);
+        expect(textNamed(fake, SUBTITLE).y).toBeCloseTo(top + k * SUBTITLE_Y, 5);
         expect(textNamed(fake, SUBTITLE).fontSize).toBeCloseTo(SUBTITLE_BASE_FONT * k, 5);
         const fighter = imageNamed(fake, FIGHTER_KEY);
-        expect({ key: fighter.key, x: fighter.x, width: fighter.width, height: fighter.height }).toEqual({
-          key: FIGHTER_KEY,
-          x: 640,
-          width: FIGHTER_BASE_SIZE * k,
-          height: FIGHTER_BASE_SIZE * k,
-        });
-        expect(fighter.y).toBeCloseTo(k * (FIGHTER_TOP + FIGHTER_BASE_SIZE / 2), 5);
+        expect(fighter).toMatchObject({ key: FIGHTER_KEY, x: 640 });
+        expect(fighter.width).toBeCloseTo(FIGHTER_BASE_SIZE * k, 5);
+        expect(fighter.height).toBeCloseTo(FIGHTER_BASE_SIZE * k, 5);
+        expect(fighter.y).toBeCloseTo(top + k * (FIGHTER_TOP + FIGHTER_BASE_SIZE / 2), 5);
         expect(textNamed(fake, BUILD)).toMatchObject({ x: 1268, y: 708, fontSize: 12, originX: 1, originY: 1 });
       },
       { timeout: RESIZE_TIMEOUT_MS },
