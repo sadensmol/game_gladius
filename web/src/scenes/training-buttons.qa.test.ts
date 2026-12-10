@@ -39,6 +39,7 @@ const WIDE: WindowSize = { width: 2400, height: 800 };
 const EVERY_WINDOW = [IPAD_LANDSCAPE, IPAD_PORTRAIT, LANDSCAPE_DESKTOP, VERY_WIDE, VERY_TALL, WIDE];
 
 const BUTTONS: readonly ButtonName[] = ['left', 'right', 'up'];
+const SETTINGS_BUTTONS = 1;
 const WALKS = [
   { name: 'left', sign: -1 },
   { name: 'right', sign: 1 },

@@ -36,8 +36,9 @@ import {
   WALLPAPER_BOX,
   wallpaperAndFloor,
 } from './room-geometry';
+import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
 
-export const TRAINING_SCENE_KEY = 'training';
+export { TRAINING_SCENE_KEY };
 
 export type { Box };
 
@@ -55,12 +56,14 @@ export type RoomLayout = {
 
 export type ButtonName = 'left' | 'right' | 'up';
 
+type RoomButtonName = ButtonName | 'settings';
+
 // the centre and the radius of a round button, in window pixels
 export type ButtonPlace = { readonly x: number; readonly y: number; readonly radius: number };
 
 type RoomPart = Exclude<keyof RoomLayout, 'room'>;
 
-type Button = { readonly circle: Phaser.GameObjects.Arc; readonly arrow: Phaser.GameObjects.Triangle };
+type Button = { readonly circle: Phaser.GameObjects.Arc; readonly icon: Phaser.GameObjects.Triangle | Phaser.GameObjects.Graphics };
 
 type Picture = { readonly key: string; readonly url: string };
 
@@ -117,7 +120,22 @@ const HAND_FINGERS: readonly (readonly [number, number])[] = [
   [1.6, -28],
   [11, -20],
 ];
-const BUTTON_NAMES: readonly ButtonName[] = ['left', 'right', 'up'];
+const BUTTON_NAMES: readonly RoomButtonName[] = ['left', 'right', 'up', 'settings'];
+
+// the person of the settings icon, from the middle of its button
+const ICON_PERSON_X = -6;
+const ICON_HEAD_Y = -17;
+const ICON_HEAD_RADIUS = 13;
+const ICON_SHOULDERS_Y = 22;
+const ICON_SHOULDERS_RADIUS = 23;
+// the gear at the shoulder of the person, on a white disc that keeps the two apart
+const GEAR_X = 17;
+const GEAR_Y = 15;
+const GEAR_DISC_RADIUS = 17;
+const GEAR_RADIUS = 10;
+const GEAR_TOOTH_RADIUS = 14;
+const GEAR_HOLE_RADIUS = 4;
+const GEAR_TEETH = 8;
 
 const WALLPAPERS: Readonly<Record<Gender, Picture>> = { girl: ROOM_WALLPAPER, boy: ROOM_WALLPAPER_BLUE };
 
@@ -230,13 +248,15 @@ export function roomLayout(width: number, height: number): RoomLayout {
   };
 }
 
-export function buttonLayout(width: number, height: number): Readonly<Record<ButtonName, ButtonPlace>> {
+export function buttonLayout(width: number, height: number): Readonly<Record<RoomButtonName, ButtonPlace>> {
   const scale = roomScale(width, height);
-  const place = (x: number): ButtonPlace => ({ x, y: height - BUTTON_INSET * scale, radius: BUTTON_RADIUS * scale });
+  const inset = BUTTON_INSET * scale;
+  const place = (x: number, y = height - inset): ButtonPlace => ({ x, y, radius: BUTTON_RADIUS * scale });
   return {
-    left: place(BUTTON_INSET * scale),
+    left: place(inset),
     right: place((BUTTON_INSET + BUTTON_PITCH) * scale),
-    up: place(width - BUTTON_INSET * scale),
+    up: place(width - inset),
+    settings: place(inset, inset),
   };
 }
 
@@ -295,6 +315,10 @@ export class TrainingScene extends Phaser.Scene {
       pictures.find(({ part }) => part === 'door')?.image.setTexture(DOOR_OPEN.key);
     });
     for (const { name, circle } of buttons) {
+      if (name === 'settings') {
+        circle.on('pointerdown', () => this.scene.start(CHARACTER_SETUP_SCENE_KEY));
+        continue;
+      }
       if (name === 'up') {
         circle.on('pointerdown', () => {
           motion = startJump(motion);
@@ -332,10 +356,10 @@ export class TrainingScene extends Phaser.Scene {
       }
       placePerson(width, height);
       const places = buttonLayout(width, height);
-      for (const { name, circle, arrow } of buttons) {
+      for (const { name, circle, icon } of buttons) {
         const { x, y, radius } = places[name];
         circle.setPosition(x, y).setDisplaySize(2 * radius, 2 * radius);
-        arrow.setPosition(x, y).setScale(radius / BUTTON_RADIUS);
+        icon.setPosition(x, y).setScale(radius / BUTTON_RADIUS);
       }
       const { x, y, radius } = handButtonPlace(width, height);
       hand?.circle.setPosition(x, y).setDisplaySize(2 * radius, 2 * radius);
@@ -368,12 +392,35 @@ export class TrainingScene extends Phaser.Scene {
     this.onFrame(delta);
   }
 
-  private addButton(name: ButtonName): Button {
+  private addButton(name: RoomButtonName): Button {
     const circle = this.addRoundButton();
-    const arrow = this.add
-      .triangle(0, 0, 0, ARROW_HEIGHT, ARROW_WIDTH / 2, 0, ARROW_WIDTH, ARROW_HEIGHT, BLACK_COLOR)
-      .setAngle(ARROW_ANGLES[name]);
-    return { circle, arrow };
+    const icon =
+      name === 'settings'
+        ? this.addSettingsIcon()
+        : this.add
+            .triangle(0, 0, 0, ARROW_HEIGHT, ARROW_WIDTH / 2, 0, ARROW_WIDTH, ARROW_HEIGHT, BLACK_COLOR)
+            .setAngle(ARROW_ANGLES[name]);
+    return { circle, icon };
+  }
+
+  private addSettingsIcon(): Phaser.GameObjects.Graphics {
+    const icon = this.add
+      .graphics()
+      .fillStyle(BLACK_COLOR)
+      .fillCircle(ICON_PERSON_X, ICON_HEAD_Y, ICON_HEAD_RADIUS)
+      .slice(ICON_PERSON_X, ICON_SHOULDERS_Y, ICON_SHOULDERS_RADIUS, Math.PI, 2 * Math.PI)
+      .fillPath()
+      .fillStyle(WHITE_COLOR)
+      .fillCircle(GEAR_X, GEAR_Y, GEAR_DISC_RADIUS)
+      .fillStyle(BLACK_COLOR)
+      .beginPath();
+    // every tooth has four corners: up, across the tip, down and across the gap to the next tooth
+    for (let corner = 0; corner < 4 * GEAR_TEETH; corner += 1) {
+      const radius = corner % 4 < 2 ? GEAR_TOOTH_RADIUS : GEAR_RADIUS;
+      const angle = (2 * Math.PI * corner) / (4 * GEAR_TEETH);
+      icon.lineTo(GEAR_X + radius * Math.cos(angle), GEAR_Y + radius * Math.sin(angle));
+    }
+    return icon.closePath().fillPath().fillStyle(WHITE_COLOR).fillCircle(GEAR_X, GEAR_Y, GEAR_HOLE_RADIUS);
   }
 
   private addHandButton(): { readonly circle: Phaser.GameObjects.Arc; readonly drawing: Phaser.GameObjects.Graphics } {

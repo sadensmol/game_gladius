@@ -5,7 +5,7 @@ import { wakeAudio } from '../audio';
 import { type Language, LANGUAGES, loadLanguage, saveLanguage } from '../language';
 import { fitTextWidth, showPageLanguage, TEXTS } from '../texts';
 import { fetchVersion } from '../version';
-import { CHARACTER_SETUP_SCENE_KEY } from './character-setup';
+import { CHARACTER_SETUP_SCENE_KEY } from './scene-keys';
 
 export const TITLE_SCENE_KEY = 'title';
 

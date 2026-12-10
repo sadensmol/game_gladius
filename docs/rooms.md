@@ -6,8 +6,8 @@ player's room. Its walls, furniture and character are in [character.md](characte
 ## Doors
 
 - Every room has a door at the right end of the wall, behind the furniture and the character.
-- The hand button: a round button with a hand and no text, at the top left, one button place right of the
-  corner. It shows only while the character is in front of the door.
+- The hand button: a round button with a hand and no text, at the top left, right of the button of the
+  character settings in the corner. It shows only while the character is in front of the door.
 - A tap on the hand opens the door, and half a second later the next room opens. More taps change nothing.
 - The door of the player's room leads to the hall. The door of the hall leads back to the player's room
   until the kitchen exists.
