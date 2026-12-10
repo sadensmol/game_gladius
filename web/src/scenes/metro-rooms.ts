@@ -1,10 +1,14 @@
 import {
+  CITY_WALLPAPER,
+  CLUB_DOOR,
   HOUSE_DOOR,
+  MCDONALDS,
   METRO_ENTRANCE,
   METRO_FLOOR,
   METRO_STAIRS,
   METRO_WALLPAPER,
   PASSAGE_ARCH,
+  STREET_CORNER,
   STREET_FLOOR,
   STREET_WALLPAPER,
   TRAIN,
@@ -19,7 +23,7 @@ import type { Texts } from '../texts';
 import { clockPlace, clockStripHeight } from './clock-place';
 import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, leftDoorBox, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallpaperAndFloor } from './room-geometry';
 
-// the street, the platforms, the passage between the two lines and the trains
+// the streets, the platforms, the passage between the two lines and the trains
 export const METRO_ROOMS = [
   'street',
   'varketili',
@@ -35,7 +39,7 @@ export const METRO_ROOMS = [
 
 export type MetroRoomName = (typeof METRO_ROOMS)[number];
 
-export type MetroPart = 'wallpaper' | 'floor' | 'train' | 'trainDoor' | 'leftDoor' | 'door';
+export type MetroPart = 'wallpaper' | 'floor' | 'train' | 'trainDoor' | 'restaurant' | 'leftDoor' | 'door';
 
 type Picture = { readonly key: string; readonly url: string };
 
@@ -50,6 +54,7 @@ export const METRO_SIZES: Readonly<Record<MetroPart, Size>> = {
   floor: FLOOR_BOX,
   train: { width: 800, height: 310 },
   trainDoor: { width: 170, height: 280 },
+  restaurant: { width: 400, height: 280 },
   leftDoor: DOOR_BOX,
   door: DOOR_BOX,
 };
@@ -86,6 +91,11 @@ export function metroPictures(room: MetroRoomName): readonly PlacedPicture[] {
     { part: 'train', asset: TRAIN },
     { part: 'trainDoor', asset: TRAIN_DOORS_OPEN },
   ];
+  const city: readonly PlacedPicture[] = [
+    { part: 'wallpaper', asset: CITY_WALLPAPER },
+    { part: 'floor', asset: STREET_FLOOR },
+    { part: 'door', asset: STREET_CORNER },
+  ];
   switch (room) {
     case 'street':
       return [
@@ -103,10 +113,11 @@ export function metroPictures(room: MetroRoomName): readonly PlacedPicture[] {
     case 'stationSquare2':
       return [...platform, ...train, { part: 'leftDoor', asset: PASSAGE_ARCH }];
     case 'technicalUniversity':
-      return platform;
+      return [...platform, { part: 'door', asset: METRO_STAIRS }];
     case 'universityStreet':
+      return [...city, { part: 'leftDoor', asset: METRO_ENTRANCE }];
     case 'clubStreet':
-      return [];
+      return [...city, { part: 'restaurant', asset: MCDONALDS }, { part: 'leftDoor', asset: CLUB_DOOR }];
     case 'firstTrain':
     case 'secondTrain':
       return [
@@ -138,6 +149,7 @@ export function metroLayout(width: number, height: number): Readonly<Record<Metr
     ...wallpaperAndFloor(width, height),
     train: inMiddle(METRO_SIZES.train, width, height),
     trainDoor: trainDoorBox(width, height),
+    restaurant: inMiddle(METRO_SIZES.restaurant, width, height),
     leftDoor: leftDoorBox(width, height),
     door: doorBox(width, height),
   };

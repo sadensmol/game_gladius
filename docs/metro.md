@@ -1,12 +1,13 @@
 # Street and metro
 
-The way from the house to the Technical University station. Each place is one room of the training screen, with the
+The way from the house by metro to the jiu-jitsu club. Each place is one room of the training screen, with the
 character, the buttons, the hand and the carried thing of [rooms.md](rooms.md).
 
 ## Places
 
-A left door leads one place back, a right door one place on. A train goes one way only, and no train goes back: the
-settings button and "Готово" lead home, to the player's room.
+A left door leads one place back, a right door one place on. On the second street to the club it is the other way
+round: the character comes out at the right end and walks to the left. A train goes one way only, and no
+train goes back: the settings button and "Готово" lead home, to the player's room.
 
 The character wears the kimono in all these places, because the door out of the flat opens only in it:
 [rooms.md](rooms.md), *Wardrobe*. After the settings button and "Готово" the kimono is back in the wardrobe, so the
@@ -19,7 +20,9 @@ character puts it on again before it goes out.
 | Station Square, first platform | – | the passage | – |
 | passage | to the first platform | to the second platform | – |
 | Station Square, second platform | to the passage | – | the second train |
-| Technical University | – | – | – |
+| Technical University | – | the stairs up, to the first street to the club | – |
+| first street to the club | the metro entrance, to Technical University | the corner, to the second street | – |
+| second street to the club | the club door | the corner, to the first street | – |
 
 ## Trains
 
@@ -42,6 +45,13 @@ character puts it on again before it goes out.
 - The doors stay closed at every station but the last one. There they open, the hand shows on them, and the train waits
   until the player gets off.
 - The character boards and gets off in front of the doors, in the middle of the window.
+
+## The club
+
+- A McDonald's with its yellow arches stands in the middle of the second street, between the corner and the club.
+- The club is for now a simple blue door in a brick house. The hand shows on it like on every door. A tap opens it, and
+  it stays open until the character leaves the street. There is no room behind it yet.
+- The streets have no words.
 
 ## Place of the clock
 

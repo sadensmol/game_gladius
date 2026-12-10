@@ -29,6 +29,9 @@ import boyNoGiUrl from './assets/images/boy-no-gi.svg';
 import boySittingUrl from './assets/images/boy-sitting.svg';
 import boyStubbleUrl from './assets/images/boy-stubble.svg';
 import boyUrl from './assets/images/boy.svg';
+import cityWallpaperUrl from './assets/images/city-wallpaper.svg';
+import clubDoorOpenUrl from './assets/images/club-door-open.svg';
+import clubDoorUrl from './assets/images/club-door.svg';
 import corridorWallpaperUrl from './assets/images/corridor-wallpaper.svg';
 import doorOpenUrl from './assets/images/door-open.svg';
 import doorUrl from './assets/images/door.svg';
@@ -64,6 +67,7 @@ import liftDoorsOpenUrl from './assets/images/lift-doors-open.svg';
 import liftFloorUrl from './assets/images/lift-floor.svg';
 import liftLandingUrl from './assets/images/lift-landing.svg';
 import liftWallpaperUrl from './assets/images/lift-wallpaper.svg';
+import mcdonaldsUrl from './assets/images/mcdonalds.svg';
 import metroEntranceUrl from './assets/images/metro-entrance.svg';
 import metroFloorUrl from './assets/images/metro-floor.svg';
 import metroStairsUrl from './assets/images/metro-stairs.svg';
@@ -80,6 +84,7 @@ import roomFloorUrl from './assets/images/room-floor.svg';
 import roomWallpaperBlueUrl from './assets/images/room-wallpaper-blue.svg';
 import roomWallpaperUrl from './assets/images/room-wallpaper.svg';
 import sofaUrl from './assets/images/sofa.svg';
+import streetCornerUrl from './assets/images/street-corner.svg';
 import streetFloorUrl from './assets/images/street-floor.svg';
 import streetWallpaperUrl from './assets/images/street-wallpaper.svg';
 import toiletDoorUrl from './assets/images/toilet-door.svg';
@@ -330,6 +335,16 @@ export const TRAIN_WALLPAPER: { readonly key: string; readonly url: string } = {
 
 export const TRAIN_FLOOR: { readonly key: string; readonly url: string } = { key: 'train-floor', url: trainFloorUrl };
 
+export const CITY_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'city-wallpaper', url: cityWallpaperUrl };
+
+export const STREET_CORNER: { readonly key: string; readonly url: string } = { key: 'street-corner', url: streetCornerUrl };
+
+export const MCDONALDS: { readonly key: string; readonly url: string } = { key: 'mcdonalds', url: mcdonaldsUrl };
+
+export const CLUB_DOOR: { readonly key: string; readonly url: string } = { key: 'club-door', url: clubDoorUrl };
+
+export const CLUB_DOOR_OPEN: { readonly key: string; readonly url: string } = { key: 'club-door-open', url: clubDoorOpenUrl };
+
 export const WARDROBE: { readonly key: string; readonly url: string } = { key: 'wardrobe', url: wardrobeUrl };
 
 export const WARDROBE_OPEN: { readonly key: string; readonly url: string } = { key: 'wardrobe-open', url: wardrobeOpenUrl };
@@ -340,13 +355,3 @@ export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; 
   uk: { key: 'trainer-welcome-uk', url: trainerWelcomeUkUrl, durationMs: 3913 },
   en: { key: 'trainer-welcome-en', url: trainerWelcomeEnUrl, durationMs: 2996 },
 };
-
-export const CITY_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'city-wallpaper', url: '' };
-
-export const STREET_CORNER: { readonly key: string; readonly url: string } = { key: 'street-corner', url: '' };
-
-export const MCDONALDS: { readonly key: string; readonly url: string } = { key: 'mcdonalds', url: '' };
-
-export const CLUB_DOOR: { readonly key: string; readonly url: string } = { key: 'club-door', url: '' };
-
-export const CLUB_DOOR_OPEN: { readonly key: string; readonly url: string } = { key: 'club-door-open', url: '' };
