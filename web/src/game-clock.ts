@@ -42,6 +42,10 @@ export class GameClock {
     this.passedMs += realMs;
   }
 
+  fallAsleep(): void {}
+
+  wakeUp(): void {}
+
   // always the next calendar day, also after midnight
   sleepUntilMorning(): void {
     this.passedMs = (Math.floor(this.passedMs / DAY_MS) + 1) * DAY_MS + MORNING_MS;
