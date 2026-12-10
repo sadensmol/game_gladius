@@ -466,6 +466,13 @@ function expectInPlace(game: Game, item: ItemPart, label: string): Point {
   return middle;
 }
 
+// where the picture of a thing is, as a share of its cabinet
+function shareOfCabinet(game: Game, item: 'plate' | 'mug', label: string): ThingBox {
+  const { x, y, width, height } = boxOf(only(game, ITEM_PICTURES[item], label));
+  const box = holderBoxOf(game, item);
+  return { x: (x - box.x) / box.width, y: (y - box.y) / box.height, width: width / box.width, height: height / box.height };
+}
+
 function expectNotShown(game: Game, item: ItemPart, label: string): void {
   expect(game.pictures(ITEM_PICTURES[item]), `${label}: the ${item}`).toEqual([]);
 }
@@ -754,6 +761,36 @@ describe("the hands of the player's room and the kitchen", () => {
   it('are whole and clear of each other and of the buttons in every other window shape (AC7)', () => {
     for (const size of [IPAD_PORTRAIT, LANDSCAPE_DESKTOP, WIDE, VERY_WIDE, VERY_TALL]) {
       expectHandPlaces(size);
+    }
+  });
+
+  it('stay on the open cabinets and their things each time the window turns (AC7)', () => {
+    const game = openKitchen();
+    goToCabinets(game);
+    tapHand(game, 'wallCabinet');
+    tapHand(game, 'baseCabinet');
+    tapHand(game, 'plate');
+    const mug = shareOfCabinet(game, 'mug', 'before a turn');
+
+    // in each of these windows the character is still in front of the cabinets
+    for (const size of [IPAD_PORTRAIT, LANDSCAPE_DESKTOP, VERY_TALL, IPAD_LANDSCAPE]) {
+      game.resize(size);
+
+      const label = `${size.width}x${size.height}`;
+      expectCabinet(game, 'wallCabinet', true, label);
+      expectCabinet(game, 'baseCabinet', true, label);
+      expectInPlace(game, 'mug', label);
+      const turned = shareOfCabinet(game, 'mug', label);
+      for (const side of ['x', 'y', 'width', 'height'] as const) {
+        expect(turned[side], `${label}: ${side} of the mug in the cabinet`).toBeCloseTo(mug[side], 3);
+      }
+      const parts = ['wallCabinet', 'plate', 'baseCabinet', 'mug'] as const;
+      expectHands(game, KITCHEN_PARTS, parts, label);
+      for (const part of parts) {
+        const { x, y } = handPlace(part, size.width, size.height);
+        const icons = game.shown().filter((shown) => shown.kind === 'graphics' && Math.hypot(shown.x - x, shown.y - y) <= TOLERANCE);
+        expect(icons, `${label}: the drawing of the hand of the ${part}`).toHaveLength(1);
+      }
     }
   });
 });
