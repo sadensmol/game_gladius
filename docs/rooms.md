@@ -28,7 +28,7 @@ the character is in front of that thing. In front of two things, both hands show
 | Thing | Tap | Next tap |
 |---|---|---|
 | door, left or right | opens, and leads to its room | – |
-| bed | the character lies in it, with its head on the pillow and the blanket over it, and wakes up at 8:00 the next day: [clock.md](clock.md), *Bed* | the character stands where it stood before |
+| bed | the character lies in it, with its head on the pillow and the blanket over it, and sleeps until 8:00 the next day: [clock.md](clock.md), *Bed* | the character stands where it stood before |
 | bedside table | opens, and stays open until the player leaves the room | closes |
 | sofa | the character sits on its left seat, beside the pet | the character stands where it stood before |
 | pet | strokes it for about a second: the pet moves, and hearts rise | strokes it again |

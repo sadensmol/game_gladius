@@ -24,6 +24,8 @@ that time yet.
 
 ## Bed
 
-When the character lies down in the bed, the night passes: it is 8:00 of the next day at once, also when
-it lies down after midnight. The character stays in the bed until the next tap on the hand. Getting up
-does not change the time.
+- When the character lies down in the bed, it sleeps until 8:00 of the next day, also when it lies down
+  after midnight. The clock is seen running fast: a whole day takes four seconds.
+- After 8:00 the time runs as usual again. The character stays in the bed until the next tap on the hand.
+- When the character gets up or the player opens the settings before the night ends, it is 8:00 of the next day
+  at once.

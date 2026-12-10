@@ -539,11 +539,13 @@ export class TrainingScene extends Phaser.Scene {
       const depth = rest === undefined && strokedMs === undefined ? 0 : BEHIND_PET_DEPTH;
       person?.setDepth(depth);
     };
+    const gameClock = (): GameClock | undefined => this.registry.get(GAME_CLOCK_KEY);
     const toggleRest = (part: RestPart): void => {
       rest = rest === undefined ? part : undefined;
       if (rest === 'bed') {
-        const clock: GameClock | undefined = this.registry.get(GAME_CLOCK_KEY);
-        clock?.sleepUntilMorning();
+        gameClock()?.fallAsleep();
+      } else if (part === 'bed') {
+        gameClock()?.wakeUp();
       }
       // a jump ends, and the person gets up where it stood
       motion = { ...AT_REST, offset: motion.offset };
@@ -700,7 +702,12 @@ export class TrainingScene extends Phaser.Scene {
 
     const onResize = (gameSize: Phaser.Structs.Size): void => layOut(gameSize.width, gameSize.height);
     this.scale.on('resize', onResize);
-    this.events.once('shutdown', () => this.scale.off('resize', onResize));
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', onResize);
+      if (rest === 'bed') {
+        gameClock()?.wakeUp();
+      }
+    });
   }
 
   override update(_time: number, delta: number): void {

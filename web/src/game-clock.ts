@@ -14,6 +14,8 @@ const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
 const MORNING_MS = 8 * HOUR_MS;
+// asleep, a real second is six hours
+const NIGHT_SPEED = 360;
 
 const TRAININGS: Readonly<Partial<Record<Weekday, ClockTime>>> = {
   tuesday: { hour: 10, minute: 0 },
@@ -24,6 +26,8 @@ const TRAININGS: Readonly<Partial<Record<Weekday, ClockTime>>> = {
 export class GameClock {
   // since the midnight before the first Monday
   private passedMs = MORNING_MS;
+  // when the night ends; undefined while the character is awake
+  private wakeUpMs: number | undefined;
 
   weekday(): Weekday {
     return WEEKDAYS[Math.floor(this.passedMs / DAY_MS) % WEEKDAYS.length] ?? 'monday';
@@ -39,15 +43,24 @@ export class GameClock {
   }
 
   run(realMs: number): void {
-    this.passedMs += realMs;
+    if (this.wakeUpMs === undefined) {
+      this.passedMs += realMs;
+      return;
+    }
+    this.passedMs += NIGHT_SPEED * realMs;
+    if (this.passedMs >= this.wakeUpMs) {
+      this.wakeUp();
+    }
   }
 
-  fallAsleep(): void {}
+  // until the morning of the next calendar day, also after midnight
+  fallAsleep(): void {
+    this.wakeUpMs = (Math.floor(this.passedMs / DAY_MS) + 1) * DAY_MS + MORNING_MS;
+  }
 
-  wakeUp(): void {}
-
-  // always the next calendar day, also after midnight
-  sleepUntilMorning(): void {
-    this.passedMs = (Math.floor(this.passedMs / DAY_MS) + 1) * DAY_MS + MORNING_MS;
+  // the night always ends in the morning, however early the player ends it
+  wakeUp(): void {
+    this.passedMs = this.wakeUpMs ?? this.passedMs;
+    this.wakeUpMs = undefined;
   }
 }
