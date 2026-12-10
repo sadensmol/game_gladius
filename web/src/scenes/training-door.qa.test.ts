@@ -9,6 +9,9 @@ import {
   DOOR_OPEN,
   EMBLEM,
   HALL_WALLPAPER,
+  KITCHEN_FLOOR,
+  KITCHEN_FURNITURE,
+  KITCHEN_WALLPAPER,
   PET_CAT,
   PET_CAT_SITTING,
   PET_DOG,
@@ -43,10 +46,16 @@ const LONG_WALK_MS = 30_000;
 const LONG_FRAME_MS = 50;
 // the next room opens within this time after the tap on the hand
 const DOOR_TIME_MS = 1_000;
+// from beside a door to in front of it, and then clear of it before the next room opens
+const STEP_IN_MS = 100;
+const WALK_AWAY_MS = 200;
 
 const DOOR_WIDTH = 150;
 const DOOR_HEIGHT = 330;
 const DOOR_GAP = 10;
+// between a door and the character that came through it
+const BESIDE_DOOR_GAP = 10;
+const PERSON_FLOOR_LINE = 580;
 // the settings button takes the round place in the corner, up to this far from both edges of the window
 const CORNER_SIZE = 120;
 
@@ -58,7 +67,9 @@ type Point = { readonly x: number; readonly y: number };
 type Box = { readonly left: number; readonly top: number; readonly width: number; readonly height: number };
 type Picture = { readonly key: string; readonly url: string };
 type Texture = { readonly url: string; readonly width: number; readonly height: number };
-type RoomData = { readonly room?: RoomName };
+type RoomData = { readonly room?: RoomName; readonly from?: RoomName };
+// the end of the wall where a door stands
+type End = 'left' | 'right';
 type Handler = (...args: unknown[]) => void;
 type Listener = { readonly event: string; readonly handler: Handler; readonly context: unknown };
 
@@ -105,13 +116,24 @@ const VERY_TALL: WindowSize = { width: 320, height: 2160 };
 const WIDE: WindowSize = { width: 2400, height: 800 };
 const EVERY_WINDOW = [IPAD_LANDSCAPE, IPAD_PORTRAIT, FOUR_TO_THREE, LANDSCAPE_DESKTOP, VERY_WIDE, VERY_TALL, WIDE];
 
-const ROOMS: readonly RoomName[] = ['bedroom', 'hall'];
+const ENDS_WITH_DOOR: Readonly<Record<RoomName, readonly End[]>> = { bedroom: ['right'], hall: ['left', 'right'], kitchen: ['left'] };
+
+// from the player's room to the kitchen and back: the door the character takes, and where it comes out
+const TRIP: readonly { readonly takes: End; readonly room: RoomName; readonly comesOut: End }[] = [
+  { takes: 'right', room: 'hall', comesOut: 'left' },
+  { takes: 'right', room: 'kitchen', comesOut: 'left' },
+  { takes: 'left', room: 'hall', comesOut: 'right' },
+  { takes: 'left', room: 'bedroom', comesOut: 'right' },
+];
 
 const ROOM_URLS: ReadonlySet<string> = new Set(
   [
     ROOM_WALLPAPER,
     ROOM_WALLPAPER_BLUE,
     HALL_WALLPAPER,
+    KITCHEN_WALLPAPER,
+    KITCHEN_FLOOR,
+    KITCHEN_FURNITURE,
     ROOM_FLOOR,
     BEDSIDE_TABLE,
     BED,
@@ -338,37 +360,60 @@ function expectNear(actual: number, expected: number, label: string): void {
   expect(Math.abs(actual - expected), `${label}: ${actual} against ${expected}`).toBeLessThanOrEqual(TOLERANCE);
 }
 
-function doorOf(game: Game, label: string): Shown {
-  const doors = [...game.pictures(DOOR), ...game.pictures(DOOR_OPEN)];
+function doorAt(game: Game, end: End, label: string): Shown {
+  const { width, height } = game.window();
+  const doors = [...game.pictures(DOOR), ...game.pictures(DOOR_OPEN)].filter((shown) => {
+    const { left, width: doorWidth } = boxOf(shown);
+    return left + doorWidth / 2 < width / 2 === (end === 'left');
+  });
   const [door] = doors;
-  expect(doors, `${label}: one door`).toHaveLength(1);
+  expect(doors, `${label} in ${width}x${height}: one door on the ${end}`).toHaveLength(1);
   if (door === undefined) {
-    throw new Error(`${label}: no door`);
+    throw new Error(`${label}: no door on the ${end}`);
   }
   return door;
 }
 
-function expectDoorInPlace(game: Game, label: string): void {
+function expectDoorsInPlace(game: Game, room: RoomName, label: string): void {
   const { width, height } = game.window();
   const where = `${label} in ${width}x${height}`;
-  const door = doorOf(game, where);
-  const box = boxOf(door);
   const scale = scaleOf({ width, height });
-
-  expectNear(box.width, DOOR_WIDTH * scale, `${where}: width of the door`);
-  expectNear(box.height, DOOR_HEIGHT * scale, `${where}: height of the door`);
-  expectNear(box.left + box.width, width - DOOR_GAP * scale, `${where}: right edge of the door`);
-  expectNear(box.top + box.height, (height * FLOOR_TOP) / ROOM_HEIGHT, `${where}: the door stands where the floor starts`);
-  expect(box.top, `${where}: top of the door`).toBeGreaterThanOrEqual(0);
+  expect(roomOf(game), `${where}: the room`).toBe(room);
+  expect([...game.pictures(DOOR), ...game.pictures(DOOR_OPEN)], `${where}: doors`).toHaveLength(ENDS_WITH_DOOR[room].length);
 
   const order = game.shown();
-  const behind = [...game.pictures(ROOM_WALLPAPER), ...game.pictures(HALL_WALLPAPER), ...game.pictures(ROOM_FLOOR)];
-  const inFront = [...game.pictures(BED), ...game.pictures(SOFA), ...game.person()];
+  const behind = [ROOM_WALLPAPER, HALL_WALLPAPER, KITCHEN_WALLPAPER, ROOM_FLOOR, KITCHEN_FLOOR].flatMap(game.pictures);
+  const inFront = [...[BED, SOFA, KITCHEN_FURNITURE].flatMap(game.pictures), ...game.person()];
   expect(behind, `${where}: walls and floor`).toHaveLength(2);
-  expect(order.indexOf(door), `${where}: the door in front of the walls and the floor`).toBeGreaterThan(Math.max(...behind.map((shown) => order.indexOf(shown))));
-  expect(order.indexOf(door), `${where}: the door behind the furniture and the character`).toBeLessThan(
-    Math.min(...inFront.map((shown) => order.indexOf(shown))),
-  );
+  for (const end of ENDS_WITH_DOOR[room]) {
+    const door = doorAt(game, end, label);
+    const box = boxOf(door);
+    const left = end === 'left' ? DOOR_GAP * scale : width - (DOOR_GAP + DOOR_WIDTH) * scale;
+
+    expectNear(box.width, DOOR_WIDTH * scale, `${where}: width of the ${end} door`);
+    expectNear(box.height, DOOR_HEIGHT * scale, `${where}: height of the ${end} door`);
+    expectNear(box.left, left, `${where}: left edge of the ${end} door`);
+    expectNear(box.top + box.height, (height * FLOOR_TOP) / ROOM_HEIGHT, `${where}: the ${end} door stands where the floor starts`);
+    expect(box.top, `${where}: top of the ${end} door`).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf(door), `${where}: the ${end} door in front of the walls and the floor`).toBeGreaterThan(
+      Math.max(...behind.map((shown) => order.indexOf(shown))),
+    );
+    expect(order.indexOf(door), `${where}: the ${end} door behind the furniture and the character`).toBeLessThan(
+      Math.min(...inFront.map((shown) => order.indexOf(shown))),
+    );
+  }
+}
+
+function expectDoorsInEveryWindow(room: RoomName): void {
+  for (const size of EVERY_WINDOW) {
+    expectDoorsInPlace(openGame(player(), size, { room }), room, room);
+  }
+  const game = openGame(player(), IPAD_LANDSCAPE, { room });
+  for (const size of [IPAD_PORTRAIT, VERY_WIDE, VERY_TALL, IPAD_LANDSCAPE]) {
+    game.resize(size);
+
+    expectDoorsInPlace(game, room, `${room} after a resize`);
+  }
 }
 
 function handButtonOf(game: Game): Shown | undefined {
@@ -395,31 +440,68 @@ function tapHand(game: Game): void {
   game.tap(handButtonPlace(width, height));
 }
 
-function roomOf(game: Game): RoomName {
-  return game.pictures(HALL_WALLPAPER).length > 0 ? 'hall' : 'bedroom';
+function roomOf(game: Game): RoomName | undefined {
+  const wallpapers = { bedroom: ROOM_WALLPAPER, hall: HALL_WALLPAPER, kitchen: KITCHEN_WALLPAPER } as const;
+  return (['bedroom', 'hall', 'kitchen'] as const).find((room) => game.pictures(wallpapers[room]).length > 0);
+}
+
+function roomsOpened(game: Game): readonly (RoomName | undefined)[] {
+  return game.restarts.map((data) => data?.room);
 }
 
 function walk(game: Game, name: 'left' | 'right'): void {
   game.hold(name, LONG_WALK_MS, LONG_FRAME_MS);
 }
 
+function goThrough(game: Game, end: End, label: string): void {
+  walk(game, end);
+  expectHandButton(game, true, `${label}, at the ${end} door`);
+  tapHand(game);
+  game.run(DOOR_TIME_MS);
+}
+
+function expectBesideDoor(game: Game, end: End, label: string): void {
+  const { width, height } = game.window();
+  const where = `${label} in ${width}x${height}`;
+  const door = boxOf(doorAt(game, end, label));
+  const { left, right, feet } = personOf(game);
+  const gap = end === 'left' ? left - (door.left + door.width) : door.left - right;
+  expectNear(gap, BESIDE_DOOR_GAP * scaleOf({ width, height }), `${where}: from the ${end} door to the character`);
+  expect(left, `${where}: left edge of the character`).toBeGreaterThanOrEqual(-TOLERANCE);
+  expect(right, `${where}: right edge of the character`).toBeLessThanOrEqual(width + TOLERANCE);
+  expectNear(feet, (height * PERSON_FLOOR_LINE) / ROOM_HEIGHT, `${where}: feet of the character`);
+  expectHandButton(game, false, `${label}, beside the ${end} door`);
+}
+
+function expectTrip(game: Game, label: string): void {
+  for (const { takes, room, comesOut } of TRIP) {
+    const where = `${label}, the ${room} behind the ${takes} door`;
+    goThrough(game, takes, where);
+    expect(roomOf(game), where).toBe(room);
+    expectBesideDoor(game, comesOut, where);
+  }
+  expect(roomsOpened(game), `${label}: rooms opened`).toEqual(TRIP.map(({ room }) => room));
+}
+
 describe('the door of a room', () => {
   it("stands whole at the right end of the wall of the player's room, behind the character (AC1)", () => {
-    expectDoorInPlace(openGame(player(), IPAD_LANDSCAPE), 'room');
+    expectDoorsInPlace(openGame(player(), IPAD_LANDSCAPE), 'bedroom', 'room');
   });
 
-  it('stands there in every window shape and after each of several resizes, in both rooms (AC1, AC8)', () => {
-    for (const room of ROOMS) {
-      for (const size of EVERY_WINDOW) {
-        expectDoorInPlace(openGame(player(), size, { room }), room);
-      }
-      const game = openGame(player(), IPAD_LANDSCAPE, { room });
-      for (const size of [IPAD_PORTRAIT, VERY_WIDE, VERY_TALL, IPAD_LANDSCAPE]) {
-        game.resize(size);
+  it("stands there in every window shape and after each of several resizes, in the player's room (AC1)", () => {
+    expectDoorsInEveryWindow('bedroom');
+  });
 
-        expectDoorInPlace(game, `${room} after a resize`);
-      }
-    }
+  it('stands at each end of the wall of the hall, behind the sofa and the character (TECH-120 AC1)', () => {
+    expectDoorsInPlace(openGame(player(), IPAD_LANDSCAPE, { room: 'hall' }), 'hall', 'hall');
+  });
+
+  it('stands at both ends of the hall in every window shape and after each of several resizes (TECH-120 AC1)', () => {
+    expectDoorsInEveryWindow('hall');
+  });
+
+  it('stands only at the left end of the kitchen, in every window shape and after each of several resizes (TECH-120 AC5)', () => {
+    expectDoorsInEveryWindow('kitchen');
   });
 });
 
@@ -450,7 +532,7 @@ describe('the hand button', () => {
   it('shows in each step of a walk while any part of the character is in front of the door, for a child and a grown-up (AC2)', () => {
     for (const age of [CHILD_AGE, ADULT_AGE]) {
       const game = openGame(player(age), WIDE);
-      const { left: doorLeft } = boxOf(doorOf(game, `age ${age}`));
+      const { left: doorLeft } = boxOf(doorAt(game, 'right', `age ${age}`));
       let stepsAtDoor = 0;
 
       for (let step = 0; step < 400; step += 1) {
@@ -526,12 +608,12 @@ describe('the hand button', () => {
 
     expect(game.pictures(DOOR_OPEN), 'an open door right after the tap').toHaveLength(1);
     expect(game.pictures(DOOR), 'no closed door after the tap').toEqual([]);
-    expectDoorInPlace(game, 'the open door');
+    expectDoorsInPlace(game, 'bedroom', 'the open door');
     expect(roomOf(game), 'the room while the door opens').toBe('bedroom');
     game.run(DOOR_TIME_MS);
     expect(roomOf(game), 'the room after a second').toBe('hall');
-    expect(game.restarts, 'rooms opened').toEqual([{ room: 'hall' }]);
-    expect(game.pictures(DOOR), 'a closed door in the hall').toHaveLength(1);
+    expect(roomsOpened(game), 'rooms opened').toEqual(['hall']);
+    expect(game.pictures(DOOR_OPEN), 'an open door in the hall').toEqual([]);
   });
 
   it('opens the hall once after several taps, and the player stays there (AC4)', () => {
@@ -544,7 +626,7 @@ describe('the hand button', () => {
     }
     game.run(5 * DOOR_TIME_MS);
 
-    expect(game.restarts, 'rooms opened').toEqual([{ room: 'hall' }]);
+    expect(roomsOpened(game), 'rooms opened').toEqual(['hall']);
     expect(roomOf(game), 'the room at the end').toBe('hall');
   });
 
@@ -567,25 +649,147 @@ describe('the hand button', () => {
     game.run(DOOR_TIME_MS);
 
     expect(roomOf(game), 'the room after the slow frame').toBe('hall');
-    expect(game.restarts, 'rooms opened').toEqual([{ room: 'hall' }]);
+    expect(roomsOpened(game), 'rooms opened').toEqual(['hall']);
   });
 
-  it("leads from the door of the hall back to the player's room, and then to the hall again (AC8)", () => {
+  it("opens the left door of the hall, and the player's room within a second (TECH-120 AC2)", () => {
     const game = openGame(player(), IPAD_LANDSCAPE, { room: 'hall' });
-    expect(roomOf(game), 'the first room').toBe('hall');
 
-    walk(game, 'right');
-    expectHandButton(game, true, 'at the door of the hall');
+    walk(game, 'left');
+    expectHandButton(game, true, 'at the left door of the hall');
     tapHand(game);
     game.run(FRAME_MS);
-    expect(game.pictures(DOOR_OPEN), 'the open door of the hall').toHaveLength(1);
-    game.run(DOOR_TIME_MS);
-    expect(roomOf(game), 'the room behind the door of the hall').toBe('bedroom');
 
+    expect(game.pictures(DOOR_OPEN), 'the open door').toEqual([doorAt(game, 'left', 'the hall')]);
+    expect(game.pictures(DOOR), 'the closed door').toEqual([doorAt(game, 'right', 'the hall')]);
+    game.run(DOOR_TIME_MS);
+    expect(roomOf(game), 'the room behind the left door').toBe('bedroom');
+    expect(roomsOpened(game), 'rooms opened').toEqual(['bedroom']);
+  });
+
+  it('shows in the hall at each of the two doors and takes no tap between them, for a child and a grown-up (TECH-120 AC2)', () => {
+    for (const age of [CHILD_AGE, ADULT_AGE]) {
+      const game = openGame(player(age), WIDE, { room: 'hall' });
+      const leftDoor = boxOf(doorAt(game, 'left', `age ${age}`));
+      const rightDoor = boxOf(doorAt(game, 'right', `age ${age}`));
+      const steps = { atLeft: 0, between: 0, atRight: 0 };
+      walk(game, 'left');
+
+      for (let step = 0; step < 200; step += 1) {
+        game.hold('right', LONG_FRAME_MS, LONG_FRAME_MS);
+        const { left, right } = personOf(game);
+        const fromLeftDoor = left - (leftDoor.left + leftDoor.width);
+        const fromRightDoor = rightDoor.left - right;
+        if (Math.min(Math.abs(fromLeftDoor), Math.abs(fromRightDoor)) <= TOLERANCE) {
+          continue;
+        }
+        const place = fromLeftDoor < 0 ? 'atLeft' : fromRightDoor < 0 ? 'atRight' : 'between';
+        steps[place] += 1;
+        expectHandButton(game, place !== 'between', `age ${age}, character from ${left} to ${right}`);
+        if (place === 'between') {
+          tapHand(game);
+        }
+      }
+
+      expect(Math.min(...Object.values(steps)), `age ${age}: steps at each place`).toBeGreaterThan(0);
+      expect(roomsOpened(game), `age ${age}: rooms opened`).toEqual([]);
+    }
+  });
+
+  it('opens the right door of the hall, and the kitchen within a second (TECH-120 AC3)', () => {
+    const game = openGame(player(), IPAD_LANDSCAPE, { room: 'hall' });
+
+    walk(game, 'right');
+    expectHandButton(game, true, 'at the right door of the hall');
+    tapHand(game);
+    game.run(FRAME_MS);
+
+    expect(game.pictures(DOOR_OPEN), 'the open door').toEqual([doorAt(game, 'right', 'the hall')]);
+    expect(game.pictures(DOOR), 'the closed door').toEqual([doorAt(game, 'left', 'the hall')]);
+    game.run(DOOR_TIME_MS);
+    expect(roomOf(game), 'the room behind the right door').toBe('kitchen');
+    expect(roomsOpened(game), 'rooms opened').toEqual(['kitchen']);
+  });
+
+  it('leads to the room of the door it opened, also when the character walks away meanwhile (TECH-120 AC3)', () => {
+    for (const { room, from, end, away } of [
+      { room: 'hall', from: 'kitchen', end: 'right', away: 'left' },
+      { room: 'hall', from: 'bedroom', end: 'left', away: 'right' },
+      { room: 'kitchen', from: 'hall', end: 'left', away: 'right' },
+    ] as const) {
+      const game = openGame(player(CHILD_AGE), IPAD_LANDSCAPE, { room, from });
+      const label = `the ${end} door of the ${room}`;
+      game.hold(end, STEP_IN_MS);
+      expectHandButton(game, true, `a step in front of ${label}`);
+
+      tapHand(game);
+      game.hold(away, WALK_AWAY_MS);
+
+      expectHandButton(game, false, `away from ${label}`);
+      expect(game.pictures(DOOR_OPEN), `${label}, open`).toHaveLength(1);
+      expect(roomsOpened(game), `${label}: rooms opened before the walk ends`).toEqual([]);
+      game.run(DOOR_TIME_MS);
+      expect(roomOf(game), `the room behind ${label}`).toBe(from);
+      expect(roomsOpened(game), `${label}: rooms opened`).toEqual([from]);
+    }
+  });
+
+  it('opens the door of the kitchen, and the hall within a second (TECH-120 AC5)', () => {
+    const game = openGame(player(), IPAD_LANDSCAPE, { room: 'kitchen' });
+    expect(roomOf(game), 'the first room').toBe('kitchen');
+
+    walk(game, 'left');
+    expectHandButton(game, true, 'at the door of the kitchen');
+    tapHand(game);
+    game.run(FRAME_MS);
+
+    expect(game.pictures(DOOR_OPEN), 'the open door').toHaveLength(1);
+    expect(game.pictures(DOOR), 'a closed door').toEqual([]);
+    game.run(DOOR_TIME_MS);
+    expect(roomOf(game), 'the room behind the door of the kitchen').toBe('hall');
+    expect(roomsOpened(game), 'rooms opened').toEqual(['hall']);
+  });
+
+  it('takes no tap at the right end of the kitchen, where no door is (TECH-120 AC5)', () => {
+    const game = openGame(player(), IPAD_LANDSCAPE, { room: 'kitchen' });
+
+    walk(game, 'right');
+    expectHandButton(game, false, 'at the right end of the kitchen');
     tapHand(game);
     game.run(DOOR_TIME_MS);
-    expect(roomOf(game), 'the room behind the door of the room').toBe('hall');
-    expect(game.restarts, 'rooms opened').toEqual([{ room: 'bedroom' }, { room: 'hall' }]);
+
+    expect(roomOf(game), 'the room after the tap').toBe('kitchen');
+    expect(roomsOpened(game), 'rooms opened').toEqual([]);
+  });
+
+  it('leaves the character beside the door it came through, on the way to the kitchen and back (TECH-120 AC7)', () => {
+    expectTrip(openGame(player(), IPAD_LANDSCAPE), 'a grown-up');
+  });
+
+  it('leaves a child and a grown-up beside the door in every window shape (TECH-120 AC7)', () => {
+    for (const size of EVERY_WINDOW) {
+      for (const age of [CHILD_AGE, ADULT_AGE]) {
+        expectTrip(openGame(player(age), size), `age ${age}`);
+      }
+    }
+  });
+
+  it('opens the kitchen once after several taps at the right door of the hall, and the player stays there (TECH-120 AC7)', () => {
+    const game = openGame(player(), IPAD_LANDSCAPE, { room: 'hall' });
+    walk(game, 'right');
+
+    for (let tap = 0; tap < 4; tap += 1) {
+      tapHand(game);
+      tapHand(game);
+      game.run(100);
+    }
+    for (let tap = 0; tap < 20; tap += 1) {
+      game.run(100);
+      tapHand(game);
+    }
+
+    expect(roomsOpened(game), 'rooms opened').toEqual(['kitchen']);
+    expect(roomOf(game), 'the room at the end').toBe('kitchen');
   });
 
   it('is hidden when the character comes into the hall and shows at its door, for a child and a grown-up in every window shape (AC8)', () => {
@@ -593,7 +797,7 @@ describe('the hand button', () => {
       for (const age of [CHILD_AGE, ADULT_AGE]) {
         const game = openGame(player(age), size, { room: 'hall' });
 
-        expectHandButton(game, false, `age ${age}, at the left edge of the hall`);
+        expectHandButton(game, false, `age ${age}, at the start in the hall`);
         walk(game, 'right');
         expectHandButton(game, true, `age ${age}, at the door of the hall`);
       }
