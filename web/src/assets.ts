@@ -51,6 +51,8 @@ import gladiusEmblemUrl from './assets/images/gladius-emblem.svg';
 import gladiusLogoUrl from './assets/images/gladius-logo.png';
 import hallWallpaperUrl from './assets/images/hall-wallpaper.svg';
 import heartUrl from './assets/images/heart.svg';
+import houseDoorOpenUrl from './assets/images/house-door-open.svg';
+import houseDoorUrl from './assets/images/house-door.svg';
 import kimonoUrl from './assets/images/kimono.svg';
 import kitchenBaseCabinetOpenUrl from './assets/images/kitchen-base-cabinet-open.svg';
 import kitchenFloorUrl from './assets/images/kitchen-floor.svg';
@@ -62,7 +64,12 @@ import liftDoorsOpenUrl from './assets/images/lift-doors-open.svg';
 import liftFloorUrl from './assets/images/lift-floor.svg';
 import liftLandingUrl from './assets/images/lift-landing.svg';
 import liftWallpaperUrl from './assets/images/lift-wallpaper.svg';
+import metroEntranceUrl from './assets/images/metro-entrance.svg';
+import metroFloorUrl from './assets/images/metro-floor.svg';
+import metroStairsUrl from './assets/images/metro-stairs.svg';
+import metroWallpaperUrl from './assets/images/metro-wallpaper.svg';
 import mugUrl from './assets/images/mug.svg';
+import passageArchUrl from './assets/images/passage-arch.svg';
 import petCatSittingUrl from './assets/images/pet-cat-sitting.svg';
 import petCatUrl from './assets/images/pet-cat.svg';
 import petDogSittingUrl from './assets/images/pet-dog-sitting.svg';
@@ -73,11 +80,18 @@ import roomFloorUrl from './assets/images/room-floor.svg';
 import roomWallpaperBlueUrl from './assets/images/room-wallpaper-blue.svg';
 import roomWallpaperUrl from './assets/images/room-wallpaper.svg';
 import sofaUrl from './assets/images/sofa.svg';
+import streetFloorUrl from './assets/images/street-floor.svg';
+import streetWallpaperUrl from './assets/images/street-wallpaper.svg';
 import toiletDoorUrl from './assets/images/toilet-door.svg';
 import toiletDoorOpenUrl from './assets/images/toilet-door-open.svg';
 import toiletFloorUrl from './assets/images/toilet-floor.svg';
 import toiletFurnitureUrl from './assets/images/toilet-furniture.svg';
 import toiletWallpaperUrl from './assets/images/toilet-wallpaper.svg';
+import trainDoorsOpenUrl from './assets/images/train-doors-open.svg';
+import trainDoorsUrl from './assets/images/train-doors.svg';
+import trainFloorUrl from './assets/images/train-floor.svg';
+import trainWallpaperUrl from './assets/images/train-wallpaper.svg';
+import trainUrl from './assets/images/train.svg';
 import wardrobeUrl from './assets/images/wardrobe.svg';
 import wardrobeOpenUrl from './assets/images/wardrobe-open.svg';
 import wornBeltGreyWhiteUrl from './assets/images/worn-belt-grey-white.svg';
@@ -287,6 +301,34 @@ export const TOILET_WALLPAPER: { readonly key: string; readonly url: string } = 
 export const TOILET_FLOOR: { readonly key: string; readonly url: string } = { key: 'toilet-floor', url: toiletFloorUrl };
 
 export const TOILET_FURNITURE: { readonly key: string; readonly url: string } = { key: 'toilet-furniture', url: toiletFurnitureUrl };
+
+export const HOUSE_DOOR: { readonly key: string; readonly url: string } = { key: 'house-door', url: houseDoorUrl };
+
+export const HOUSE_DOOR_OPEN: { readonly key: string; readonly url: string } = { key: 'house-door-open', url: houseDoorOpenUrl };
+
+export const STREET_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'street-wallpaper', url: streetWallpaperUrl };
+
+export const STREET_FLOOR: { readonly key: string; readonly url: string } = { key: 'street-floor', url: streetFloorUrl };
+
+export const METRO_ENTRANCE: { readonly key: string; readonly url: string } = { key: 'metro-entrance', url: metroEntranceUrl };
+
+export const METRO_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'metro-wallpaper', url: metroWallpaperUrl };
+
+export const METRO_FLOOR: { readonly key: string; readonly url: string } = { key: 'metro-floor', url: metroFloorUrl };
+
+export const METRO_STAIRS: { readonly key: string; readonly url: string } = { key: 'metro-stairs', url: metroStairsUrl };
+
+export const PASSAGE_ARCH: { readonly key: string; readonly url: string } = { key: 'passage-arch', url: passageArchUrl };
+
+export const TRAIN: { readonly key: string; readonly url: string } = { key: 'train', url: trainUrl };
+
+export const TRAIN_DOORS: { readonly key: string; readonly url: string } = { key: 'train-doors', url: trainDoorsUrl };
+
+export const TRAIN_DOORS_OPEN: { readonly key: string; readonly url: string } = { key: 'train-doors-open', url: trainDoorsOpenUrl };
+
+export const TRAIN_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'train-wallpaper', url: trainWallpaperUrl };
+
+export const TRAIN_FLOOR: { readonly key: string; readonly url: string } = { key: 'train-floor', url: trainFloorUrl };
 
 export const WARDROBE: { readonly key: string; readonly url: string } = { key: 'wardrobe', url: wardrobeUrl };
 

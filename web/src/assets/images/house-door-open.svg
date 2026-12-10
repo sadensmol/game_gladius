@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="330" viewBox="0 0 150 330">
+  <rect x="0" y="40" width="150" height="290" rx="3" fill="#5C6B73"/>
+  <rect x="4" y="18" width="142" height="12" rx="3" fill="#8A4B3A"/>
+  <polygon points="0,30 150,30 144,42 6,42" fill="#A5573F"/>
+  <rect x="60" y="2" width="30" height="20" rx="3" fill="#F6EBD2"/>
+  <rect x="64" y="6" width="22" height="12" rx="2" fill="#F2C063"/>
+  <rect x="10" y="52" width="130" height="278" fill="#F0DDB4"/>
+  <polygon points="10,330 140,330 116,286 34,286" fill="#A89468"/>
+  <polygon points="10,52 34,66 34,286 10,330" fill="#E3CB97"/>
+  <polygon points="140,52 116,66 116,286 140,330" fill="#E3CB97"/>
+  <rect x="50" y="74" width="50" height="9" rx="4" fill="#FFF9E6"/>
+  <polygon points="10,52 40,64 40,318 10,330" fill="#3B8069"/>
+  <polygon points="15,74 35,80 35,186 15,190" fill="#A9D3DF"/>
+  <polygon points="15,214 35,212 35,296 15,304" fill="#45907A"/>
+  <polygon points="140,52 110,64 110,318 140,330" fill="#3B8069"/>
+  <polygon points="135,74 115,80 115,186 135,190" fill="#A9D3DF"/>
+  <polygon points="135,214 115,212 115,296 135,304" fill="#45907A"/>
+  <rect x="36" y="190" width="4" height="30" rx="2" fill="#E0B84C"/>
+  <rect x="110" y="190" width="4" height="30" rx="2" fill="#E0B84C"/>
+</svg>

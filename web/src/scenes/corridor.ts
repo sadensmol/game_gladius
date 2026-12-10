@@ -1,4 +1,4 @@
-import { CORRIDOR_WALLPAPER, DOOR, KITCHEN_FLOOR, LIFT_DOORS, LIFT_FLOOR, LIFT_WALLPAPER } from '../assets';
+import { CORRIDOR_WALLPAPER, DOOR, HOUSE_DOOR, KITCHEN_FLOOR, LIFT_DOORS, LIFT_FLOOR, LIFT_WALLPAPER } from '../assets';
 import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, leftDoorBox, roomScale, type Size, WALLPAPER_BOX, wallpaperAndFloor } from './room-geometry';
 
 // the rooms with a lift: the corridor of the player's floor, the cabin and the ground floor
@@ -39,7 +39,7 @@ export function corridorPictures(room: LiftRoomName): readonly PlacedPicture[] {
     case 'lift':
       return [{ part: 'wallpaper', asset: LIFT_WALLPAPER }, { part: 'floor', asset: LIFT_FLOOR }, lift];
     case 'ground':
-      return [{ part: 'wallpaper', asset: CORRIDOR_WALLPAPER }, { part: 'floor', asset: KITCHEN_FLOOR }, lift];
+      return [{ part: 'wallpaper', asset: CORRIDOR_WALLPAPER }, { part: 'floor', asset: KITCHEN_FLOOR }, { part: 'leftDoor', asset: HOUSE_DOOR }, lift];
   }
 }
 

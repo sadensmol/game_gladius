@@ -35,6 +35,8 @@ import {
   GIRL_MOVING_SIDE,
   GIRL_SITTING,
   HEART,
+  HOUSE_DOOR,
+  HOUSE_DOOR_OPEN,
   LIFT_DOORS,
   LIFT_DOORS_OPEN,
   LIFT_LANDING,
@@ -43,6 +45,8 @@ import {
   ROOM_WALLPAPER_BLUE,
   TOILET_DOOR,
   TOILET_DOOR_OPEN,
+  TRAIN_DOORS,
+  TRAIN_DOORS_OPEN,
   WARDROBE,
   WARDROBE_OPEN,
 } from '../assets';
@@ -50,6 +54,8 @@ import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender, KIMONO_
 import { type AgeDetail, characterLook } from '../character-look';
 import { DETAIL_PICTURES } from '../character-pictures';
 import { GAME_CLOCK_KEY, type GameClock } from '../game-clock';
+import { loadLanguage } from '../language';
+import { trainAt, trainRide } from '../metro';
 import {
   AT_REST,
   heightAboveFloor,
@@ -67,11 +73,28 @@ import {
   stepLift,
   type WalkLimits,
 } from '../person-motion';
+import { fitTextWidth, TEXTS } from '../texts';
 import { clockStripHeight } from './clock-place';
 import { CORRIDOR_SIZES, corridorLayout, type CorridorPart, corridorPictures, type LiftRoomName, signPlace } from './corridor';
 import { HALL_SIZES, hallLayout, type HallPart, hallPictures } from './hall';
 import { KITCHEN_SIZES, kitchenLayout, type KitchenPart, kitchenPictures } from './kitchen';
 import { GROUND_FLOOR, LANDING_SIZE, landings, type LiftRide, liftRide, type LiftTrip } from './lift';
+import {
+  isMetroRoom,
+  isTrain,
+  METRO_ROOMS,
+  METRO_SIZES,
+  metroLayout,
+  type MetroMoment,
+  type MetroPart,
+  metroPictures,
+  type MetroRoomName,
+  metroSign,
+  metroSignPlace,
+  trainDoorBox,
+  trainShift,
+  TUNNEL_LIGHT,
+} from './metro-rooms';
 import { carriedPoint, drawLimbs } from './person-limbs';
 import { NECK, type RestPart, type RestPlace, restPlace } from './person-rest';
 import { petStroke, STROKE_MS } from './pet-stroke';
@@ -99,7 +122,7 @@ export { TRAINING_SCENE_KEY };
 
 export type { Box };
 
-export type RoomName = 'bedroom' | 'hall' | 'kitchen' | 'toilet' | LiftRoomName;
+export type RoomName = 'bedroom' | 'hall' | 'kitchen' | 'toilet' | LiftRoomName | MetroRoomName;
 
 export type RoomLayout = {
   readonly room: Box;
@@ -114,9 +137,9 @@ export type RoomLayout = {
 
 export type ButtonName = 'left' | 'right' | 'up';
 
-export type HandPart = DoorPart | 'bedsideTable' | 'bed' | 'sofa' | 'pet';
+export type HandPart = RoomDoorPart | 'bedsideTable' | 'bed' | 'sofa' | 'pet';
 
-type HandName = HandPart | HolderPart | StoredPart;
+type HandName = HandPart | DoorPart | HolderPart | StoredPart;
 
 type RoomButtonName = ButtonName | 'settings';
 
@@ -125,9 +148,11 @@ export type ButtonPlace = { readonly x: number; readonly y: number; readonly rad
 
 type RoomPart = Exclude<keyof RoomLayout, 'room'>;
 
-type PicturePart = RoomPart | HallPart | KitchenPart | CorridorPart | ToiletPart;
+type PicturePart = RoomPart | HallPart | KitchenPart | CorridorPart | ToiletPart | MetroPart;
 
-type DoorPart = 'door' | 'leftDoor' | 'toiletDoor';
+type RoomDoorPart = 'door' | 'leftDoor' | 'toiletDoor';
+
+type DoorPart = RoomDoorPart | 'trainDoor';
 
 // a door that needs the kimono opens only while the character wears it
 type RoomDoor = { readonly part: DoorPart; readonly leadsTo: RoomName; readonly needsKimono?: boolean };
@@ -152,6 +177,12 @@ type OpenHolder = {
 // the number of the floor over the doors of the lift, and the floors that pass behind their windows
 type RoomLift = { readonly show: (ride: LiftRide, width: number, height: number) => void };
 
+// the name of the station, the time of the next train
+type RoomSign = { readonly show: (words: string, width: number, height: number) => void };
+
+// the dark behind the windows of a train, and the lights in it
+type RoomTunnel = { readonly show: (rideMs: number, width: number, height: number) => void };
+
 type RoomPicture = {
   readonly part: PicturePart;
   readonly asset: Picture;
@@ -169,6 +200,8 @@ const DEPTHS: Readonly<Record<PicturePart, number>> = {
   door: -3,
   leftDoor: -3,
   toiletDoor: -3,
+  train: -3,
+  trainDoor: -3,
   bedsideTable: -2,
   bed: -2,
   emblem: -2,
@@ -177,12 +210,24 @@ const DEPTHS: Readonly<Record<PicturePart, number>> = {
   wardrobe: -2,
   pet: 0,
 };
+const SIGN_DEPTH = -2;
+// behind the windows of a train
+const TUNNEL_DEPTH = -5;
 // a person between the furniture and the pet, and the blanket
 const BEHIND_PET_DEPTH = -1;
 // in front of a thing that the character takes later
 const BUTTON_DEPTH = 1;
 
-const ROOMS: readonly RoomName[] = ['bedroom', 'hall', 'kitchen', 'toilet', 'corridor', 'lift', 'ground'];
+const ROOMS: readonly RoomName[] = [
+  'bedroom',
+  'hall',
+  'kitchen',
+  'toilet',
+  'corridor',
+  'lift',
+  'ground',
+  ...METRO_ROOMS,
+];
 
 // the left door leads one room back, the right door one room on
 const DOORS: Readonly<Record<RoomName, readonly RoomDoor[]>> = {
@@ -208,13 +253,37 @@ const DOORS: Readonly<Record<RoomName, readonly RoomDoor[]>> = {
     { part: 'door', leadsTo: 'corridor' },
     { part: 'door', leadsTo: 'ground' },
   ],
-  ground: [{ part: 'door', leadsTo: 'lift' }],
+  ground: [
+    { part: 'leftDoor', leadsTo: 'street' },
+    { part: 'door', leadsTo: 'lift' },
+  ],
+  street: [
+    { part: 'leftDoor', leadsTo: 'ground' },
+    { part: 'door', leadsTo: 'varketili' },
+  ],
+  varketili: [
+    { part: 'leftDoor', leadsTo: 'street' },
+    { part: 'trainDoor', leadsTo: 'firstTrain' },
+  ],
+  firstTrain: [{ part: 'trainDoor', leadsTo: 'stationSquare' }],
+  stationSquare: [{ part: 'door', leadsTo: 'passage' }],
+  passage: [
+    { part: 'leftDoor', leadsTo: 'stationSquare' },
+    { part: 'door', leadsTo: 'stationSquare2' },
+  ],
+  stationSquare2: [
+    { part: 'leftDoor', leadsTo: 'passage' },
+    { part: 'trainDoor', leadsTo: 'secondTrain' },
+  ],
+  secondTrain: [{ part: 'trainDoor', leadsTo: 'technicalUniversity' }],
+  technicalUniversity: [],
 };
 
 const DOOR_PLACES: Readonly<Record<DoorPart, (width: number, height: number) => Box>> = {
   door: doorBox,
   leftDoor: leftDoorBox,
   toiletDoor: toiletDoorBox,
+  trainDoor: trainDoorBox,
 };
 
 // by the key of the closed door
@@ -222,6 +291,8 @@ const OPEN_DOORS: ReadonlyMap<string, Picture> = new Map([
   [DOOR.key, DOOR_OPEN],
   [TOILET_DOOR.key, TOILET_DOOR_OPEN],
   [LIFT_DOORS.key, LIFT_DOORS_OPEN],
+  [HOUSE_DOOR.key, HOUSE_DOOR_OPEN],
+  [TRAIN_DOORS.key, TRAIN_DOORS_OPEN],
 ]);
 
 const OPENING_FURNITURE: ReadonlyMap<HolderPart, { readonly closed: Picture; readonly open: Picture }> = new Map([
@@ -270,6 +341,7 @@ const HAND_SHARES: Readonly<Record<HandName, { readonly x: number; readonly y: n
   door: { x: 0.5, y: 0.5 },
   leftDoor: { x: 0.5, y: 0.5 },
   toiletDoor: { x: 0.5, y: 0.5 },
+  trainDoor: { x: 0.5, y: 0.5 },
   bedsideTable: { x: 0.2, y: 0.15 },
   gi: { x: 0.82, y: 0.15 },
   bed: { x: 0.6, y: 0.62 },
@@ -284,6 +356,9 @@ const HAND_SHARES: Readonly<Record<HandName, { readonly x: number; readonly y: n
 };
 const SIGN_FONT_SIZE = 36;
 const SIGN_COLOR = '#f2c063';
+const METRO_SIGN_STYLE = { fontFamily: 'sans-serif', fontStyle: 'bold', color: '#ffffff', backgroundColor: '#2f4a6b', padding: { x: 10, y: 4 } };
+const TUNNEL_COLOR = 0x1d2530;
+const TUNNEL_LIGHT_COLOR = 0xf2c063;
 const HEART_SIZE = 40;
 // where each heart starts: right of the middle of the pet, and above its ears
 const HEART_STARTS: readonly (readonly [number, number])[] = [
@@ -428,6 +503,15 @@ function roomPictures(room: RoomName, character: Character | undefined): readonl
     case 'lift':
     case 'ground':
       return placedPictures(corridorPictures(room), CORRIDOR_SIZES, corridorLayout);
+    case 'street':
+    case 'varketili':
+    case 'firstTrain':
+    case 'stationSquare':
+    case 'passage':
+    case 'stationSquare2':
+    case 'secondTrain':
+    case 'technicalUniversity':
+      return placedPictures(metroPictures(room), METRO_SIZES, metroLayout);
   }
 }
 
@@ -545,6 +629,25 @@ function offsetBesideDoor(width: number, height: number, heightShare: number, pa
   return (left - drawn.x) / scale;
 }
 
+// in front of the doors of a train, in the middle of the window
+function offsetAtTrain(width: number, height: number, heightShare: number): number {
+  const drawn = drawnPerson(width, height, heightShare);
+  return ((width - drawn.width) / 2 - drawn.x) / roomScale(width, height);
+}
+
+// from where a person comes into a room
+function startOffset(width: number, height: number, { heightShare, room, from }: RoomData & { readonly heightShare: number; readonly room: RoomName }): number {
+  if (roomScale(width, height) === 0) {
+    return 0;
+  }
+  if (isTrain(room) || isTrain(from)) {
+    return offsetAtTrain(width, height, heightShare);
+  }
+  // "Готово" names no room the character comes from, and then the player's room has no door to come out of
+  const entry = DOORS[room].find(({ part, leadsTo }) => (from === undefined ? part === 'leftDoor' : leadsTo === from));
+  return entry === undefined ? 0 : offsetBesideDoor(width, height, heightShare, entry.part);
+}
+
 export function roomLayout(width: number, height: number): RoomLayout {
   // the furniture fits the window, so the table and the bed are never cut off
   const scale = roomScale(width, height);
@@ -588,7 +691,7 @@ export function buttonLayout(width: number, height: number): Readonly<Record<Roo
   };
 }
 
-function isHandPart(part: PicturePart): part is HandPart | 'wardrobe' {
+function isHandPart(part: PicturePart): part is Extract<PicturePart, HandName> {
   return part in HAND_SHARES;
 }
 
@@ -605,6 +708,7 @@ function handPartBox(part: HandName, width: number, height: number): Box {
     case 'door':
     case 'leftDoor':
     case 'toiletDoor':
+    case 'trainDoor':
       return DOOR_PLACES[part](width, height);
     case 'bedsideTable':
     case 'bed':
@@ -654,6 +758,7 @@ export class TrainingScene extends Phaser.Scene {
     loadAt(DOOR_OPEN, DOOR_BOX);
     loadAt(TOILET_DOOR_OPEN, TOILET_DOOR_BOX);
     loadAt(LIFT_DOORS_OPEN, DOOR_BOX);
+    loadAt(HOUSE_DOOR_OPEN, DOOR_BOX);
     loadAt(WARDROBE_OPEN, TOILET_SIZES.wardrobe);
     loadAt(LIFT_LANDING, LANDING_SIZE);
     loadAt(BEDSIDE_TABLE_OPEN, ROOM_BOXES.bedsideTable);
@@ -689,13 +794,9 @@ export class TrainingScene extends Phaser.Scene {
       ? [...pictures.map(({ part }) => part).filter(isHandPart), ...(room === 'kitchen' ? CABINET_PARTS : [])]
       : [];
     const hands: readonly Hand[] = handParts.map((part) => ({ part, ...this.addHandButton() }));
+    const language = loadLanguage();
     const held = { left: new Set<Phaser.Input.Pointer>(), right: new Set<Phaser.Input.Pointer>() };
-    const { width: startWidth, height: startHeight } = this.scale;
-    // "Готово" names no room the character comes from, and then the player's room has no door to come out of
-    const entry = DOORS[room].find(({ part, leadsTo }) => (from === undefined ? part === 'leftDoor' : leadsTo === from));
-    const start =
-      entry !== undefined && roomScale(startWidth, startHeight) > 0 ? offsetBesideDoor(startWidth, startHeight, heightShare, entry.part) : 0;
-    let motion: PersonMotion = { ...AT_REST, offset: start };
+    let motion: PersonMotion = { ...AT_REST, offset: startOffset(this.scale.width, this.scale.height, { heightShare, room, from }) };
     // undefined while the person stands
     let rest: RestPart | undefined;
     // only while the person lies in the bed
@@ -708,6 +809,10 @@ export class TrainingScene extends Phaser.Scene {
     let hearts: readonly Phaser.GameObjects.Image[] = [];
     const trip = character === undefined ? undefined : liftTrip(room, from, character.floor);
     const lift = trip === undefined ? undefined : this.addLift(trip);
+    const tunnel = isTrain(room) ? this.addTunnel() : undefined;
+    let metroMoment: MetroMoment = { rideMs: 0, dayMs: undefined };
+    let hasOpenTrain = false;
+    let sign: RoomSign | undefined;
     let rideMs = 0;
     // the door after the tap on it, and the time since then
     let opened: { readonly door: RoomDoor; readonly ms: number } | undefined;
@@ -716,6 +821,9 @@ export class TrainingScene extends Phaser.Scene {
     const isHandShown = (part: HandName): boolean => {
       if (rest !== undefined) {
         return part === rest;
+      }
+      if (part === 'trainDoor' && !hasOpenTrain) {
+        return false;
       }
       const { width, height } = this.scale;
       return isInFrontOf(part, { width, height, heightShare, offset: motion.offset });
@@ -801,6 +909,7 @@ export class TrainingScene extends Phaser.Scene {
       door: () => openDoor(doorOf('door')),
       leftDoor: () => openDoor(doorOf('leftDoor')),
       toiletDoor: () => openDoor(doorOf('toiletDoor')),
+      trainDoor: () => openDoor(doorOf('trainDoor')),
       bed: () => toggleRest('bed'),
       sofa: () => toggleRest('sofa'),
       bedsideTable: () => toggleHolder('bedsideTable'),
@@ -891,11 +1000,43 @@ export class TrainingScene extends Phaser.Scene {
       }
       return ride;
     };
+    const placeMetro = (width: number, height: number): void => {
+      if (!isMetroRoom(room)) {
+        return;
+      }
+      // a train waits for the character that goes through its doors
+      if (opened?.door.part !== 'trainDoor') {
+        metroMoment = { rideMs, dayMs: gameClock()?.dayMs() };
+      }
+      const { dayMs } = metroMoment;
+      const doors = imageOf('trainDoor');
+      if (isTrain(room)) {
+        hasOpenTrain = trainRide(rideMs, room).arrived;
+        if (hasOpenTrain) {
+          doors?.setTexture(TRAIN_DOORS_OPEN.key);
+        }
+      } else if (doors !== undefined) {
+        const train = dayMs === undefined ? undefined : trainAt(dayMs);
+        hasOpenTrain = train?.state === 'standing';
+        doors.setVisible(hasOpenTrain);
+        const box = metroLayout(width, height).train;
+        imageOf('train')
+          ?.setVisible(train !== undefined && train.state !== 'away')
+          .setPosition(train === undefined ? box.x : box.x + trainShift(train, width, height), box.y);
+      }
+      tunnel?.show(rideMs, width, height);
+      const words = metroSign(room, metroMoment, TEXTS[language]);
+      if (words !== undefined) {
+        sign ??= this.addMetroSign();
+        sign.show(words, width, height);
+      }
+    };
     const layOut = (width: number, height: number): void => {
       for (const { image, place } of pictures) {
         const box = place(width, height);
         image.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
       }
+      placeMetro(width, height);
       for (const [part, { cabinet }] of openHolders) {
         const box = handPartBox(part, width, height);
         cabinet?.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
@@ -936,6 +1077,10 @@ export class TrainingScene extends Phaser.Scene {
       if (rest === undefined) {
         motion = moveOn(motion, { direction, deltaMs, gait: person.gait });
       }
+      if (isTrain(room) && !trainRide(rideMs, room).arrived) {
+        rideMs += deltaMs;
+      }
+      placeMetro(this.scale.width, this.scale.height);
       placePerson(this.scale.width, this.scale.height);
       if (strokedMs !== undefined) {
         strokedMs += deltaMs;
@@ -1005,6 +1150,52 @@ export class TrainingScene extends Phaser.Scene {
           .setDisplaySize(box.width, box.height)
           .setCrop(0, RASTER_SCALE * LANDING_SIZE.height * cropTop, RASTER_SCALE * LANDING_SIZE.width, RASTER_SCALE * LANDING_SIZE.height * cropHeight);
       });
+    };
+    return { show };
+  }
+
+  private addMetroSign(): RoomSign {
+    const sign = this.add.text(0, 0, '', METRO_SIGN_STYLE).setOrigin(0.5, 0).setDepth(SIGN_DEPTH);
+    let shown = '';
+
+    const show = (words: string, width: number, height: number): void => {
+      // each change draws the text again
+      const wanted = `${words} ${width}x${height}`;
+      if (wanted === shown) {
+        return;
+      }
+      shown = wanted;
+      const { x, y, fontSize, maxWidth } = metroSignPlace(width, height);
+      sign.setText(words).setPosition(x, y);
+      fitTextWidth(sign, fontSize, maxWidth);
+    };
+    return { show };
+  }
+
+  private addTunnel(): RoomTunnel {
+    const dark = this.add.graphics().setDepth(TUNNEL_DEPTH);
+    const lights = this.add.graphics().setDepth(TUNNEL_DEPTH);
+    let shown = '';
+
+    const show = (rideMs: number, width: number, height: number): void => {
+      const { wallpaper, floor } = metroLayout(width, height);
+      const scale = wallpaper.width / WALLPAPER_BOX.width;
+      if (scale === 0) {
+        return;
+      }
+      const pitch = scale * TUNNEL_LIGHT.pitch;
+      const size = `${width}x${height}`;
+      if (size !== shown) {
+        shown = size;
+        dark.clear().fillStyle(TUNNEL_COLOR).fillRect(0, 0, width, floor.y);
+        lights.clear().fillStyle(TUNNEL_LIGHT_COLOR);
+        // one more than the window needs, for the way to the next one
+        for (let x = 0; x < width + pitch; x += pitch) {
+          lights.fillRect(x, scale * TUNNEL_LIGHT.y, scale * TUNNEL_LIGHT.width, scale * TUNNEL_LIGHT.height);
+        }
+      }
+      // the train goes to the right
+      lights.setX(-((rideMs * scale * TUNNEL_LIGHT.speed) % pitch));
     };
     return { show };
   }

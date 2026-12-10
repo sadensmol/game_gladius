@@ -2,6 +2,7 @@ import type * as Phaser from 'phaser';
 
 import type { Weekday } from './game-clock';
 import type { Language } from './language';
+import type { Station } from './metro';
 
 export type Texts = {
   readonly languageName: string;
@@ -17,6 +18,8 @@ export type Texts = {
   readonly ready: string;
   readonly weekdays: Readonly<Record<Weekday, string>>;
   readonly training: string;
+  readonly train: string;
+  readonly stations: Readonly<Record<Station, string>>;
 };
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
@@ -42,6 +45,20 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       sunday: 'კვირა',
     },
     training: 'ვარჯიში',
+    train: 'მატარებელი',
+    stations: {
+      varketili: 'ვარკეთილი',
+      samgori: 'სამგორი',
+      isani: 'ისანი',
+      aragveli300: '300 არაგველი',
+      avlabari: 'ავლაბარი',
+      libertySquare: 'თავისუფლების მოედანი',
+      rustaveli: 'რუსთაველი',
+      marjanishvili: 'მარჯანიშვილი',
+      stationSquare: 'სადგურის მოედანი',
+      tsereteli: 'წერეთელი',
+      technicalUniversity: 'ტექნიკური უნივერსიტეტი',
+    },
   },
   ru: {
     languageName: 'Русский',
@@ -65,6 +82,20 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       sunday: 'Воскресенье',
     },
     training: 'Тренировка',
+    train: 'Поезд',
+    stations: {
+      varketili: 'Варкетили',
+      samgori: 'Самгори',
+      isani: 'Исани',
+      aragveli300: '300 арагвинцев',
+      avlabari: 'Авлабари',
+      libertySquare: 'Площадь Свободы',
+      rustaveli: 'Руставели',
+      marjanishvili: 'Марджанишвили',
+      stationSquare: 'Вокзальная площадь',
+      tsereteli: 'Церетели',
+      technicalUniversity: 'Технический университет',
+    },
   },
   uk: {
     languageName: 'Українська',
@@ -88,6 +119,20 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       sunday: 'Неділя',
     },
     training: 'Тренування',
+    train: 'Поїзд',
+    stations: {
+      varketili: 'Варкетілі',
+      samgori: 'Самгорі',
+      isani: 'Ісані',
+      aragveli300: '300 арагвінців',
+      avlabari: 'Авлабарі',
+      libertySquare: 'Площа Свободи',
+      rustaveli: 'Руставелі',
+      marjanishvili: 'Марджанішвілі',
+      stationSquare: 'Вокзальна площа',
+      tsereteli: 'Церетелі',
+      technicalUniversity: 'Технічний університет',
+    },
   },
   en: {
     languageName: 'English',
@@ -111,6 +156,20 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       sunday: 'Sunday',
     },
     training: 'Training',
+    train: 'Train',
+    stations: {
+      varketili: 'Varketili',
+      samgori: 'Samgori',
+      isani: 'Isani',
+      aragveli300: '300 Aragveli',
+      avlabari: 'Avlabari',
+      libertySquare: 'Liberty Square',
+      rustaveli: 'Rustaveli',
+      marjanishvili: 'Marjanishvili',
+      stationSquare: 'Station Square',
+      tsereteli: 'Tsereteli',
+      technicalUniversity: 'Technical University',
+    },
   },
 };
 

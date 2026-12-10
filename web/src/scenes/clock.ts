@@ -1,16 +1,12 @@
 import * as Phaser from 'phaser';
 
-import { type ClockTime, GAME_CLOCK_KEY, GameClock } from '../game-clock';
+import { GAME_CLOCK_KEY, GameClock, timeText } from '../game-clock';
 import { type Language, loadLanguage, onLanguageChange } from '../language';
 import { fitTextWidth, TEXTS } from '../texts';
 import { CLOCK_PADDING, clockPlace } from './clock-place';
 import { CLOCK_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
 
 const TEXT_STYLE = { fontFamily: 'sans-serif', color: '#000000', backgroundColor: 'rgba(255, 255, 255, 0.8)', padding: CLOCK_PADDING };
-
-function timeText({ hour, minute }: ClockTime): string {
-  return `${hour}:${String(minute).padStart(2, '0')}`;
-}
 
 export function clockText(clock: GameClock, language: Language): string {
   const { weekdays, training } = TEXTS[language];
