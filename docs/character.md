@@ -28,8 +28,9 @@ Rules:
 
 ## Picture
 
-The picture of the chosen person in row 1 follows the answers. The other person keeps the
-plain picture: a white kimono, no belt, full height, own hair, and braids for the girl.
+The pictures of the girl and the boy in row 1 both show the age, also before one is chosen. The
+chosen person also wears the chosen kimono and belt; the other person wears a white kimono and
+no belt.
 
 - Kimono: the person wears a kimono of the chosen color. "No kimono" shows a dark rash guard
   and shorts. With no kimono answer the kimono is white.
@@ -46,8 +47,8 @@ plain picture: a white kimono, no belt, full height, own hair, and braids for th
   | 30–44 | – | a beard | a bun |
   | 45–50 | laugh lines | a beard | a bun |
 
-- Hop: when the player moves the age into another group, the chosen person hops once and lands
-  on the same place.
+- Change of age: both people change together. They grow or shrink smoothly and never leave the
+  ground.
 - Grey hair: the hair keeps its own color up to age 40, turns grey step by step after it, and is
   fully grey at 50. The beard keeps its own color up to 45 and is half grey at 50.
 - Height: a 3-year-old is 60 % of the full height. The person grows evenly to the full
