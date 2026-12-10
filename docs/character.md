@@ -48,3 +48,8 @@ The room of the training screen follows the gender and the age.
 - Walls: light blue for a boy, pink for a girl, at any age.
 - Bed: below 18 a boy's bed (blue bedding with stars) or a girl's bed (lilac bedding with
   hearts). From age 18 an adult's bed with two pillows, the same for a man and a woman.
+- Character: stands on the floor in front of the furniture, right of the bed. Without free space
+  there it stands in front of the foot of the bed.
+- Clothes: a white T-shirt and blue trousers for a boy and a girl, at any age and with any kimono
+  and belt answer. No kimono and no belt shows.
+- Height, hair color, beard and braids follow the age, as in *Picture*.

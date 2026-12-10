@@ -1,7 +1,24 @@
 import * as Phaser from 'phaser';
 
-import { BED, BED_BOY, BED_GIRL, BEDSIDE_TABLE, ROOM_FLOOR, ROOM_WALLPAPER, ROOM_WALLPAPER_BLUE } from '../assets';
+import {
+  BED,
+  BED_BOY,
+  BED_GIRL,
+  BEDSIDE_TABLE,
+  BOY,
+  BOY_BEARD,
+  BOY_HAIR,
+  BOY_HOME_CLOTHES,
+  GIRL,
+  GIRL_BRAIDS,
+  GIRL_HAIR,
+  GIRL_HOME_CLOTHES,
+  ROOM_FLOOR,
+  ROOM_WALLPAPER,
+  ROOM_WALLPAPER_BLUE,
+} from '../assets';
 import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender } from '../character';
+import { characterLook } from '../character-look';
 
 export const TRAINING_SCENE_KEY = 'training';
 
@@ -33,9 +50,20 @@ const ROOM_BOXES: Readonly<Record<RoomPart, Box>> = {
   bed: { x: 195, y: 280, width: 540, height: 270 },
 };
 
+const PERSON_SIZE = 460;
+// a person stands on this line of the room height, nearer than the furniture
+const PERSON_FLOOR_LINE = 580;
+// the drawing of a person takes the middle 60 % of its square picture
+const PERSON_DRAWN_SHARE = 0.6;
+
 const WALLPAPERS: Readonly<Record<Gender, Picture>> = { girl: ROOM_WALLPAPER, boy: ROOM_WALLPAPER_BLUE };
 
 const CHILD_BEDS: Readonly<Record<Gender, Picture>> = { girl: BED_GIRL, boy: BED_BOY };
+
+const PERSONS: Readonly<Record<Gender, { readonly body: Picture; readonly clothes: Picture; readonly hair: Picture }>> = {
+  girl: { body: GIRL, clothes: GIRL_HOME_CLOTHES, hair: GIRL_HAIR },
+  boy: { body: BOY, clothes: BOY_HOME_CLOTHES, hair: BOY_HAIR },
+};
 
 // back to front: the furniture stands in front of the wall and the floor
 function roomPictures(character: Character | undefined): readonly { readonly part: RoomPart; readonly asset: Picture }[] {
@@ -45,6 +73,35 @@ function roomPictures(character: Character | undefined): readonly { readonly par
     { part: 'bedsideTable', asset: BEDSIDE_TABLE },
     { part: 'bed', asset: character === undefined || character.age >= ADULT_AGE ? BED : CHILD_BEDS[character.gender] },
   ];
+}
+
+// back to front, all in the same square frame, under own keys: the setup screen has loaded the same pictures smaller, and Phaser never loads a key twice
+function personPictures(character: Character | undefined): readonly { readonly key: string; readonly url: string; readonly tint?: number }[] {
+  if (character === undefined) {
+    return [];
+  }
+  const { body, clothes, hair } = PERSONS[character.gender];
+  const look = characterLook(character.gender, character);
+  return [
+    { asset: body },
+    { asset: clothes },
+    { asset: hair, tint: look.hairColor },
+    ...(look.braids ? [{ asset: GIRL_BRAIDS }] : []),
+    ...(look.beard ? [{ asset: BOY_BEARD, tint: look.hairColor }] : []),
+  ].map(({ asset, tint }) => ({ key: `room-${asset.key}`, url: asset.url, tint }));
+}
+
+function personBox(width: number, height: number, heightShare: number): Box {
+  const scale = Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);
+  const size = PERSON_SIZE * heightShare * scale;
+  const drawnWidth = PERSON_DRAWN_SHARE * size;
+  return {
+    // right of the bed, or at the right edge of the window when there is no space
+    x: Math.min(scale * (ROOM_BOXES.bed.x + ROOM_BOXES.bed.width), width - drawnWidth) - (size - drawnWidth) / 2,
+    y: (height * PERSON_FLOOR_LINE) / ROOM_HEIGHT - size,
+    width: size,
+    height: size,
+  };
 }
 
 export function roomLayout(width: number, height: number): RoomLayout {
@@ -78,22 +135,36 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   preload(): void {
-    for (const { part, asset } of roomPictures(this.registry.get(CHARACTER_REGISTRY_KEY))) {
+    const character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
+    for (const { part, asset } of roomPictures(character)) {
       const box = ROOM_BOXES[part];
       this.load.svg(asset.key, asset.url, { width: RASTER_SCALE * box.width, height: RASTER_SCALE * box.height });
+    }
+    for (const { key, url } of personPictures(character)) {
+      this.load.svg(key, url, { width: RASTER_SCALE * PERSON_SIZE, height: RASTER_SCALE * PERSON_SIZE });
     }
   }
 
   create(): void {
-    const pictures = roomPictures(this.registry.get(CHARACTER_REGISTRY_KEY)).map(({ part, asset }) => ({
+    const character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
+    const pictures = roomPictures(character).map(({ part, asset }) => ({
       part,
       image: this.add.image(0, 0, asset.key).setOrigin(0),
     }));
+    const heightShare = character === undefined ? 1 : characterLook(character.gender, character).heightShare;
+    const person = personPictures(character).map(({ key, tint }) => {
+      const image = this.add.image(0, 0, key).setOrigin(0);
+      return tint === undefined ? image : image.setTint(tint);
+    });
     const layOut = (width: number, height: number): void => {
       const layout = roomLayout(width, height);
       for (const { part, image } of pictures) {
         const box = layout[part];
         image.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
+      }
+      const { x, y, width: personWidth, height: personHeight } = personBox(width, height, heightShare);
+      for (const image of person) {
+        image.setPosition(x, y).setDisplaySize(personWidth, personHeight);
       }
     };
     layOut(this.scale.width, this.scale.height);
