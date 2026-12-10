@@ -45,6 +45,7 @@ export function hallPictures(pet: Pet): readonly { readonly part: HallPart; read
     { part: 'sofa', asset: SOFA },
     ...sittingPet,
     { part: 'door', asset: DOOR },
+    { part: 'leftDoor', asset: DOOR },
   ];
 }
 

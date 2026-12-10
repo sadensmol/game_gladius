@@ -24,7 +24,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The player's character stands in the room of the training screen. It wears a white T-shirt and blue trousers there, not the kimono and the belt. Rules: [docs/character.md](docs/character.md).
 - The training screen has four buttons: up makes the character jump, left and right make it walk, and the one in the top-left corner opens the character setup screen, so the player can change the character during the game. Rules: [docs/character.md](docs/character.md).
 - The player's room has a door on the right. When the character comes to a door, a fifth button with a hand appears at the top left, beside the settings button; a tap on it opens the door and leads to the next room. Rules: [docs/rooms.md](docs/rooms.md).
-- The next room is the hall: blue wallpaper, a wooden floor and a big blue sofa with the player's pet sitting on it, and a door on the right. Rules: [docs/rooms.md](docs/rooms.md).
+- The next room is the hall: blue wallpaper, a wooden floor and a big blue sofa with the player's pet sitting on it. It has two doors: the left one leads back to the player's room, the right one to the kitchen. Rules: [docs/rooms.md](docs/rooms.md).
+- Behind the hall is the kitchen. Its door, on the left, leads back to the hall. Rules: [docs/rooms.md](docs/rooms.md).
 
 ## Style
 

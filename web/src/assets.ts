@@ -32,6 +32,9 @@ import gladiusEmblemUrl from './assets/images/gladius-emblem.svg';
 import gladiusLogoUrl from './assets/images/gladius-logo.png';
 import hallWallpaperUrl from './assets/images/hall-wallpaper.svg';
 import kimonoUrl from './assets/images/kimono.svg';
+import kitchenFloorUrl from './assets/images/kitchen-floor.svg';
+import kitchenFurnitureUrl from './assets/images/kitchen-furniture.svg';
+import kitchenWallpaperUrl from './assets/images/kitchen-wallpaper.svg';
 import petCatSittingUrl from './assets/images/pet-cat-sitting.svg';
 import petCatUrl from './assets/images/pet-cat.svg';
 import petDogSittingUrl from './assets/images/pet-dog-sitting.svg';
@@ -145,11 +148,11 @@ export const PET_CAT_SITTING: { readonly key: string; readonly url: string } = {
 
 export const PET_DOG_SITTING: { readonly key: string; readonly url: string } = { key: 'pet-dog-sitting', url: petDogSittingUrl };
 
-export const KITCHEN_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'kitchen-wallpaper', url: '' };
+export const KITCHEN_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'kitchen-wallpaper', url: kitchenWallpaperUrl };
 
-export const KITCHEN_FLOOR: { readonly key: string; readonly url: string } = { key: 'kitchen-floor', url: '' };
+export const KITCHEN_FLOOR: { readonly key: string; readonly url: string } = { key: 'kitchen-floor', url: kitchenFloorUrl };
 
-export const KITCHEN_FURNITURE: { readonly key: string; readonly url: string } = { key: 'kitchen-furniture', url: '' };
+export const KITCHEN_FURNITURE: { readonly key: string; readonly url: string } = { key: 'kitchen-furniture', url: kitchenFurnitureUrl };
 
 export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; readonly url: string; readonly durationMs: number }>> = {
   ka: { key: 'trainer-welcome-ka', url: trainerWelcomeKaUrl, durationMs: 4401 },

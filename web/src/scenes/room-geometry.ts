@@ -36,6 +36,8 @@ export function doorBox(width: number, height: number): Box {
   };
 }
 
-export function leftDoorBox(_width: number, _height: number): Box {
-  return { x: 0, y: 0, width: 0, height: 0 };
+// as far from the left edge of the window as the other door is from the right edge
+export function leftDoorBox(width: number, height: number): Box {
+  const door = doorBox(width, height);
+  return { ...door, x: width - door.x - door.width };
 }
