@@ -17,8 +17,8 @@ const WALL_HEIGHT = 420;
 const FLOOR_HEIGHT = 180;
 const FLOOR_LINE = 550;
 const RASTER_SCALE = 2;
-// left, right, up and the hand
-const BUTTONS = 4;
+// left, right, up, the character settings and the hand
+const BUTTONS = 5;
 const BED_SHAPE = 360 / 180;
 const TOLERANCE = 0.5;
 
@@ -366,11 +366,11 @@ describe('the training room of the player', () => {
       const drawn = room.otherCalls.filter((call) => /^(add|make)\.\w+$/.test(call));
       expect(
         drawn.filter((call) => call === 'add.circle'),
-        `${label}: the four round buttons`,
+        `${label}: the round buttons`,
       ).toHaveLength(BUTTONS);
       expect(
         drawn.filter((call) => !['add.circle', 'add.triangle', 'add.graphics'].includes(call)),
-        `${label}: texts or other shapes than the buttons, their arrows and the hand`,
+        `${label}: texts or other shapes than the buttons and their icons`,
       ).toEqual([]);
       expect(
         room.otherCalls.filter((call) => /^(add|make)\..*\.setInteractive$/.test(call)),
