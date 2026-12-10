@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  AGE_CHEEKS,
+  AGE_HEADBAND,
+  AGE_LAUGH_LINES,
+  AGE_TOOTH_GAP,
   BELT_GREY_WHITE,
   BELT_WHITE,
   BOY,
@@ -8,11 +12,14 @@ import {
   BOY_GI,
   BOY_HAIR,
   BOY_NO_GI,
+  BOY_STUBBLE,
   GIRL,
   GIRL_BRAIDS,
+  GIRL_BUN,
   GIRL_GI,
   GIRL_HAIR,
   GIRL_NO_GI,
+  GIRL_PONYTAIL,
   KIMONO,
   WORN_BELT_GREY_WHITE,
   WORN_BELT_WHITE,
@@ -62,7 +69,21 @@ const EVERY_KIMONO: readonly Kimono[] = [
 
 const BODY_URL: Readonly<Record<Gender, string>> = { girl: GIRL.url, boy: BOY.url };
 const HAIR_URL: Readonly<Record<Gender, string>> = { girl: GIRL_HAIR.url, boy: BOY_HAIR.url };
-const OWN_LOOK_URLS = [GIRL, BOY, GIRL_HAIR, BOY_HAIR, GIRL_BRAIDS, BOY_BEARD].map(({ url }) => url);
+const OWN_LOOK_URLS = [
+  GIRL,
+  BOY,
+  GIRL_HAIR,
+  BOY_HAIR,
+  GIRL_BRAIDS,
+  GIRL_PONYTAIL,
+  GIRL_BUN,
+  BOY_STUBBLE,
+  BOY_BEARD,
+  AGE_CHEEKS,
+  AGE_TOOTH_GAP,
+  AGE_HEADBAND,
+  AGE_LAUGH_LINES,
+].map(({ url }) => url);
 const TRAINING_CLOTHES_URLS = [
   GIRL_GI,
   GIRL_NO_GI,
@@ -369,34 +390,35 @@ describe('the player in the training room', () => {
   it('has the hair, the braids and the beard of its age on both sides of 18 and up to 50 (AC3)', () => {
     const ownGirl = 0x7a4a26;
     const ownBoy = 0x3b2a1e;
+    const halfGreyGirl = 0x99816f;
+    const halfGreyBoy = 0x7a716b;
     const grey = 0xb8b8b8;
-    for (const { gender, age, hair, extra } of [
-      { gender: 'girl', age: 3, hair: ownGirl, extra: GIRL_BRAIDS.url },
-      { gender: 'girl', age: 17, hair: ownGirl, extra: GIRL_BRAIDS.url },
-      { gender: 'girl', age: 18, hair: ownGirl, extra: undefined },
-      { gender: 'girl', age: 30, hair: ownGirl, extra: undefined },
-      { gender: 'girl', age: 40, hair: 0x99816f, extra: undefined },
-      { gender: 'girl', age: 50, hair: grey, extra: undefined },
-      { gender: 'boy', age: 3, hair: ownBoy, extra: undefined },
-      { gender: 'boy', age: 17, hair: ownBoy, extra: undefined },
-      { gender: 'boy', age: 18, hair: ownBoy, extra: BOY_BEARD.url },
-      { gender: 'boy', age: 30, hair: ownBoy, extra: BOY_BEARD.url },
-      { gender: 'boy', age: 40, hair: 0x7a716b, extra: BOY_BEARD.url },
-      { gender: 'boy', age: 50, hair: grey, extra: BOY_BEARD.url },
+    const plain = (picture: { readonly url: string }) => ({ url: picture.url, tint: WHITE_TINT });
+    const tinted = (picture: { readonly url: string }, tint: number) => ({ url: picture.url, tint });
+    for (const { gender, age, hair, extras } of [
+      { gender: 'girl', age: 3, hair: ownGirl, extras: [plain(AGE_CHEEKS), plain(GIRL_BRAIDS)] },
+      { gender: 'girl', age: 10, hair: ownGirl, extras: [plain(AGE_TOOTH_GAP), plain(GIRL_BRAIDS)] },
+      { gender: 'girl', age: 17, hair: ownGirl, extras: [plain(AGE_HEADBAND), plain(GIRL_BRAIDS)] },
+      { gender: 'girl', age: 18, hair: ownGirl, extras: [tinted(GIRL_PONYTAIL, ownGirl)] },
+      { gender: 'girl', age: 30, hair: ownGirl, extras: [tinted(GIRL_BUN, ownGirl)] },
+      { gender: 'girl', age: 40, hair: ownGirl, extras: [tinted(GIRL_BUN, ownGirl)] },
+      { gender: 'girl', age: 45, hair: halfGreyGirl, extras: [plain(AGE_LAUGH_LINES), tinted(GIRL_BUN, halfGreyGirl)] },
+      { gender: 'girl', age: 50, hair: grey, extras: [plain(AGE_LAUGH_LINES), tinted(GIRL_BUN, grey)] },
+      { gender: 'boy', age: 3, hair: ownBoy, extras: [plain(AGE_CHEEKS)] },
+      { gender: 'boy', age: 10, hair: ownBoy, extras: [plain(AGE_TOOTH_GAP)] },
+      { gender: 'boy', age: 17, hair: ownBoy, extras: [plain(AGE_HEADBAND)] },
+      { gender: 'boy', age: 18, hair: ownBoy, extras: [tinted(BOY_STUBBLE, ownBoy)] },
+      { gender: 'boy', age: 30, hair: ownBoy, extras: [tinted(BOY_BEARD, ownBoy)] },
+      { gender: 'boy', age: 40, hair: ownBoy, extras: [tinted(BOY_BEARD, ownBoy)] },
+      { gender: 'boy', age: 45, hair: halfGreyBoy, extras: [plain(AGE_LAUGH_LINES), tinted(BOY_BEARD, ownBoy)] },
+      { gender: 'boy', age: 50, hair: grey, extras: [plain(AGE_LAUGH_LINES), tinted(BOY_BEARD, halfGreyBoy)] },
     ] as const) {
-      const label = `${gender} of ${age}`;
-      const person = personOf({ gender, age });
-      const look = person.filter(({ url }) => OWN_LOOK_URLS.includes(url));
+      const look = personOf({ gender, age }).filter(({ url }) => OWN_LOOK_URLS.includes(url));
 
-      expect(urlsOf(look), `${label}: body, hair and what the age adds, back to front`).toEqual([
-        BODY_URL[gender],
-        HAIR_URL[gender],
-        ...(extra === undefined ? [] : [extra]),
-      ]);
-      expect(look.find(({ url }) => url === HAIR_URL[gender])?.tint, `${label}: hair colour`).toBe(hair);
-      if (extra === BOY_BEARD.url) {
-        expect(look.find(({ url }) => url === extra)?.tint, `${label}: beard colour`).toBe(hair);
-      }
+      expect(
+        look.map(({ url, tint }) => ({ url, tint: tint ?? WHITE_TINT })),
+        `${gender} of ${age}: body, hair and what the age adds, back to front, in their colours`,
+      ).toEqual([{ url: BODY_URL[gender], tint: WHITE_TINT }, { url: HAIR_URL[gender], tint: hair }, ...extras]);
     }
   });
 
