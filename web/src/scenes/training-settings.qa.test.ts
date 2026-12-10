@@ -7,6 +7,7 @@ import {
   BELT_GREY_WHITE,
   BELT_WHITE,
   BOY,
+  DOOR,
   GIRL,
   KIMONO,
   PET_CAT,
@@ -467,9 +468,9 @@ function expectSettingsButton(game: Game): void {
     shown.map(({ kind }) => kind).lastIndexOf('image'),
   );
   expect(
-    shown.filter(({ kind, interactive }) => interactive && kind !== 'circle'),
-    `${label}: nothing takes the taps from the round buttons`,
-  ).toEqual([]);
+    shown.filter(({ kind, interactive }) => interactive && kind !== 'circle').map(({ texture }) => texture),
+    `${label}: only the door takes taps beside the round buttons`,
+  ).toEqual([DOOR.key]);
 }
 
 function expectArrowsWork(game: Game, label: string): void {

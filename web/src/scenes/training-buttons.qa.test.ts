@@ -42,7 +42,8 @@ const EVERY_WINDOW = [IPAD_LANDSCAPE, IPAD_PORTRAIT, LANDSCAPE_DESKTOP, VERY_WID
 
 const BUTTONS: readonly ButtonName[] = ['left', 'right', 'up'];
 const SETTINGS_BUTTONS = 1;
-const HAND_BUTTONS = 1;
+// the hands of the bedside table, the bed and the door
+const HAND_BUTTONS = 3;
 const WALKS = [
   { name: 'left', sign: -1 },
   { name: 'right', sign: 1 },

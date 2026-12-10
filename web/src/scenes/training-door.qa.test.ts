@@ -23,7 +23,7 @@ import {
   SOFA,
 } from '../assets';
 import type { Character } from '../character';
-import { type ButtonName, buttonLayout, handButtonPlace, type RoomName, TrainingScene } from './training';
+import { type ButtonName, buttonLayout, type HandPart, handPlace, type RoomName, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
@@ -56,8 +56,7 @@ const DOOR_GAP = 10;
 // between a door and the character that came through it
 const BESIDE_DOOR_GAP = 10;
 const PERSON_FLOOR_LINE = 580;
-// the settings button takes the round place in the corner, up to this far from both edges of the window
-const CORNER_SIZE = 120;
+const HAND_RADIUS = 50;
 
 const CHILD_AGE = 3;
 const ADULT_AGE = 30;
@@ -95,7 +94,7 @@ type Game = {
   readonly texts: () => number;
   readonly restarts: readonly (RoomData | undefined)[];
   readonly textureOf: (shown: Shown) => Texture | undefined;
-  readonly pictures: (picture: Picture) => readonly Shown[];
+  readonly pictures: (picture: Picture | undefined) => readonly Shown[];
   readonly person: () => readonly Shown[];
   readonly window: () => WindowSize;
   readonly run: (ms: number, frameMs?: number) => void;
@@ -126,7 +125,18 @@ const TRIP: readonly { readonly takes: End; readonly room: RoomName; readonly co
   { takes: 'left', room: 'bedroom', comesOut: 'right' },
 ];
 
-const ROOM_URLS: ReadonlySet<string> = new Set(
+// every door, and the room behind it
+const DOORS: readonly { readonly room: RoomName; readonly end: End; readonly leadsTo: RoomName }[] = [
+  { room: 'bedroom', end: 'right', leadsTo: 'hall' },
+  { room: 'hall', end: 'left', leadsTo: 'bedroom' },
+  { room: 'hall', end: 'right', leadsTo: 'kitchen' },
+  { room: 'kitchen', end: 'left', leadsTo: 'hall' },
+];
+
+const DOOR_PARTS: Readonly<Record<End, HandPart>> = { left: 'leftDoor', right: 'door' };
+
+// the red proof runs this file on a tree that has no kitchen yet, so a picture of it can be missing there
+const ROOM_URLS: ReadonlySet<string | undefined> = new Set(
   [
     ROOM_WALLPAPER,
     ROOM_WALLPAPER_BLUE,
@@ -146,7 +156,7 @@ const ROOM_URLS: ReadonlySet<string> = new Set(
     PET_RABBIT,
     DOOR,
     DOOR_OPEN,
-  ].map(({ url }) => url),
+  ].map((picture: Picture | undefined) => picture?.url),
 );
 
 function player(age: number = ADULT_AGE): Character {
@@ -292,7 +302,7 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
   // as in Phaser, a hidden object takes no touch
   const touched = ({ x, y }: Point): Shown | undefined =>
     visible()
-      .filter((shown) => shown.interactive && Math.hypot(x - shown.x, y - shown.y) <= shown.displayWidth / 2)
+      .filter((shown) => shown.interactive && covers(shown, { x, y }))
       .at(-1);
   const fire = (target: Shown | undefined, event: 'pointerdown' | 'pointerup' | 'pointerout'): void => {
     for (const { handler, context } of target?.listeners.filter((listener) => listener.event === event) ?? []) {
@@ -305,7 +315,8 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
     texts: () => texts,
     restarts,
     textureOf: ({ key }) => textures.get(key),
-    pictures: ({ url }) => visible().filter(({ kind, key }) => kind === 'image' && url !== '' && textures.get(key)?.url === url),
+    pictures: (picture) =>
+      visible().filter(({ kind, key }) => kind === 'image' && picture !== undefined && picture.url !== '' && textures.get(key)?.url === picture.url),
     person: () => visible().filter(({ kind, key }) => kind === 'image' && !ROOM_URLS.has(textures.get(key)?.url ?? '')),
     window: () => ({ width: scale.width, height: scale.height }),
     run,
@@ -338,6 +349,14 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
 
 function boxOf({ x, y, originX, originY, displayWidth, displayHeight }: Shown): Box {
   return { left: x - originX * displayWidth, top: y - originY * displayHeight, width: displayWidth, height: displayHeight };
+}
+
+function covers(shown: Shown, { x, y }: Point): boolean {
+  if (shown.kind !== 'image') {
+    return Math.hypot(x - shown.x, y - shown.y) <= shown.displayWidth / 2;
+  }
+  const { left, top, width, height } = boxOf(shown);
+  return x >= left && x <= left + width && y >= top && y <= top + height;
 }
 
 // the left and right edge of the drawing and the line it stands on
@@ -416,28 +435,75 @@ function expectDoorsInEveryWindow(room: RoomName): void {
   }
 }
 
-function handButtonOf(game: Game): Shown | undefined {
+function handButtonOf(game: Game, end: End): Shown | undefined {
   const { width, height } = game.window();
-  const { x, y, radius } = handButtonPlace(width, height);
+  const { x, y, radius } = handPlace(DOOR_PARTS[end], width, height);
   return game
     .shown()
-    .find(({ kind, interactive, ...at }) => kind === 'circle' && interactive && Math.hypot(at.x - x, at.y - y) <= TOLERANCE && at.displayWidth >= radius);
+    .find(
+      ({ kind, interactive, ...at }) =>
+        kind === 'circle' && interactive && Math.hypot(at.x - x, at.y - y) <= TOLERANCE && Math.abs(at.displayWidth - 2 * radius) <= TOLERANCE,
+    );
 }
 
-function handDrawingOf(game: Game): Shown | undefined {
-  const { width, height } = game.window();
-  const { x, y, radius } = handButtonPlace(width, height);
-  return game.shown().find((shown) => shown.kind === 'graphics' && Math.hypot(shown.x - x, shown.y - y) <= radius);
+// the moving arms and legs are drawings in the frame of the character
+function isLimbs(game: Game, { kind, x, y }: Shown): boolean {
+  const [body] = game.person();
+  return kind === 'graphics' && body !== undefined && Math.hypot(x - body.x, y - body.y) <= TOLERANCE;
 }
 
-function expectHandButton(game: Game, isShown: boolean, label: string): void {
+function handDrawingOf(game: Game, end: End): Shown | undefined {
   const { width, height } = game.window();
-  expect(handButtonOf(game) !== undefined, `${label} in ${width}x${height}: the hand button shows`).toBe(isShown);
+  const { x, y, radius } = handPlace(DOOR_PARTS[end], width, height);
+  return game.shown().find((shown) => shown.kind === 'graphics' && !isLimbs(game, shown) && Math.hypot(shown.x - x, shown.y - y) <= radius);
 }
 
-function tapHand(game: Game): void {
+function expectHandButton(game: Game, end: End, isShown: boolean, label: string): void {
   const { width, height } = game.window();
-  game.tap(handButtonPlace(width, height));
+  expect(handButtonOf(game, end) !== undefined, `${label} in ${width}x${height}: the hand button on the ${end} door shows`).toBe(isShown);
+}
+
+function tapHand(game: Game, end: End): void {
+  const { width, height } = game.window();
+  game.tap(handPlace(DOOR_PARTS[end], width, height));
+}
+
+// near the four corners of the door, far from the hand in its middle
+function doorPoints(game: Game, end: End): readonly Point[] {
+  const { left, top, width, height } = boxOf(doorAt(game, end, 'door to tap'));
+  return [0.05, 0.95].flatMap((across) => [0.05, 0.95].map((down) => ({ x: left + across * width, y: top + down * height })));
+}
+
+function tapDoor(game: Game, end: End): void {
+  for (const point of doorPoints(game, end)) {
+    game.tap(point);
+  }
+}
+
+function expectHandOnDoor(game: Game, end: End, label: string): void {
+  const { width, height } = game.window();
+  const where = `${label}, ${end} door in ${width}x${height}`;
+  const door = boxOf(doorAt(game, end, where));
+  const button = handButtonOf(game, end);
+  const drawing = handDrawingOf(game, end);
+  expect(button, `${where}: the hand button`).toBeDefined();
+  expect(drawing, `${where}: the hand on the button`).toBeDefined();
+  if (button === undefined || drawing === undefined) {
+    return;
+  }
+
+  expectNear(button.displayWidth, 2 * HAND_RADIUS * scaleOf({ width, height }), `${where}: width of the hand button`);
+  expectNear(button.x, door.left + door.width / 2, `${where}: the hand in the middle of the door, from the left`);
+  expectNear(button.y, door.top + door.height / 2, `${where}: the hand in the middle of the door, from the top`);
+  const order = game.shown();
+  expect(order.indexOf(button), `${where}: the hand in front of every picture`).toBeGreaterThan(order.map(({ kind }) => kind).lastIndexOf('image'));
+
+  const { settings } = buttonLayout(width, height);
+  const atTopLeft = order.filter((shown) => shown.kind !== 'image' && !isLimbs(game, shown) && shown.x < width / 2 && shown.y < height / 2);
+  expect(
+    atTopLeft.filter((shown) => shown !== button && shown !== drawing && Math.hypot(shown.x - settings.x, shown.y - settings.y) > TOLERANCE),
+    `${where}: nothing but the settings button at the top left`,
+  ).toEqual([]);
 }
 
 function roomOf(game: Game): RoomName | undefined {
@@ -455,8 +521,8 @@ function walk(game: Game, name: 'left' | 'right'): void {
 
 function goThrough(game: Game, end: End, label: string): void {
   walk(game, end);
-  expectHandButton(game, true, `${label}, at the ${end} door`);
-  tapHand(game);
+  expectHandButton(game, end, true, `${label}, at the ${end} door`);
+  tapHand(game, end);
   game.run(DOOR_TIME_MS);
 }
 
@@ -470,7 +536,7 @@ function expectBesideDoor(game: Game, end: End, label: string): void {
   expect(left, `${where}: left edge of the character`).toBeGreaterThanOrEqual(-TOLERANCE);
   expect(right, `${where}: right edge of the character`).toBeLessThanOrEqual(width + TOLERANCE);
   expectNear(feet, (height * PERSON_FLOOR_LINE) / ROOM_HEIGHT, `${where}: feet of the character`);
-  expectHandButton(game, false, `${label}, beside the ${end} door`);
+  expectHandButton(game, end, false, `${label}, beside the ${end} door`);
 }
 
 function expectTrip(game: Game, label: string): void {
@@ -506,12 +572,12 @@ describe('the door of a room', () => {
 });
 
 describe('the hand button', () => {
-  it('shows a hand and no text in front of the door, goes away after a walk to the left and comes back after a walk to the right (AC2)', () => {
+  it('shows a hand and no text in front of the door, goes away after a walk to the left and comes back after a walk to the right (AC3)', () => {
     const game = openGame(player(), IPAD_LANDSCAPE);
 
-    expectHandButton(game, true, 'at the start, in front of the door');
-    const button = handButtonOf(game);
-    const drawing = handDrawingOf(game);
+    expectHandButton(game, 'right', true, 'at the start, in front of the door');
+    const button = handButtonOf(game, 'right');
+    const drawing = handDrawingOf(game, 'right');
     expect(drawing, 'the hand on the button').toBeDefined();
     expect(drawing?.interactive, 'the hand takes no taps from its button').toBe(false);
     const order = game.shown().map(({ x, y, kind }) => `${kind} ${x} ${y}`);
@@ -521,15 +587,15 @@ describe('the hand button', () => {
     expect(game.texts(), 'texts in the room').toBe(0);
 
     walk(game, 'left');
-    expectHandButton(game, false, 'after a walk to the left');
-    expect(handDrawingOf(game), 'the hand after a walk to the left').toBeUndefined();
+    expectHandButton(game, 'right', false, 'after a walk to the left');
+    expect(handDrawingOf(game, 'right'), 'the hand after a walk to the left').toBeUndefined();
 
     walk(game, 'right');
-    expectHandButton(game, true, 'after a walk to the right');
-    expect(handDrawingOf(game), 'the hand after a walk to the right').toBeDefined();
+    expectHandButton(game, 'right', true, 'after a walk to the right');
+    expect(handDrawingOf(game, 'right'), 'the hand after a walk to the right').toBeDefined();
   });
 
-  it('shows in each step of a walk while any part of the character is in front of the door, for a child and a grown-up (AC2)', () => {
+  it('shows in each step of a walk while any part of the character is in front of the door, for a child and a grown-up (AC3)', () => {
     for (const age of [CHILD_AGE, ADULT_AGE]) {
       const game = openGame(player(age), WIDE);
       const { left: doorLeft } = boxOf(doorAt(game, 'right', `age ${age}`));
@@ -539,7 +605,7 @@ describe('the hand button', () => {
         game.hold('right', FRAME_MS);
         const { right } = personOf(game);
         if (Math.abs(right - doorLeft) > TOLERANCE) {
-          expectHandButton(game, right > doorLeft, `age ${age}, character up to ${right}, door from ${doorLeft}`);
+          expectHandButton(game, 'right', right > doorLeft, `age ${age}, character up to ${right}, door from ${doorLeft}`);
         }
         stepsAtDoor += right > doorLeft ? 1 : 0;
       }
@@ -547,63 +613,72 @@ describe('the hand button', () => {
     }
   });
 
-  it('takes no tap while the character is away from the door (AC2)', () => {
+  it('opens nothing on a tap on it or on the door while the character is away from the door (AC2)', () => {
     const game = openGame(player(), IPAD_LANDSCAPE);
     walk(game, 'left');
 
-    tapHand(game);
+    tapHand(game, 'right');
+    tapDoor(game, 'right');
     game.run(2 * DOOR_TIME_MS);
 
     expect(roomOf(game), 'the room after a tap away from the door').toBe('bedroom');
     expect(game.pictures(DOOR), 'a closed door').toHaveLength(1);
     walk(game, 'right');
     expect(roomOf(game), 'the room after the walk to the door').toBe('bedroom');
-    tapHand(game);
+    tapDoor(game, 'right');
     game.run(DOOR_TIME_MS);
     expect(roomOf(game), 'the room after a tap at the door').toBe('hall');
   });
 
-  it('has its place at the top left, whole, beside the corner of the settings button and above the arrows, in every window shape (AC3)', () => {
-    for (const size of EVERY_WINDOW) {
-      const { width, height } = size;
-      const label = `${width}x${height}`;
-      const scale = scaleOf(size);
-      const { x, y, radius } = handButtonPlace(width, height);
+  it('is in the middle of the door in both rooms, in front of every picture, and nothing of it is at the top left (AC1)', () => {
+    for (const { room, end } of DOORS) {
+      const game = openGame(player(), IPAD_LANDSCAPE, { room });
+      walk(game, end);
 
-      expectNear(radius, 50 * scale, `${label}: radius`);
-      expect(y - radius, `${label}: top side`).toBeGreaterThanOrEqual(0);
-      expect(y + radius, `${label}: in the top corner`).toBeLessThanOrEqual(CORNER_SIZE * scale + TOLERANCE);
-      expect(x - radius, `${label}: clear of the corner`).toBeGreaterThanOrEqual(CORNER_SIZE * scale);
-      expect(x + radius, `${label}: in the left half`).toBeLessThan(width / 2);
-      const { left } = buttonLayout(width, height);
-      expect(y + radius, `${label}: above the arrow buttons`).toBeLessThan(left.y - left.radius);
+      expectHandOnDoor(game, end, room);
     }
   });
 
-  it('is drawn at its place, in front of the room and the character, also after each of several resizes (AC3)', () => {
-    const game = openGame(player(), IPAD_LANDSCAPE);
+  it('is in the middle of the door in every window shape and after each of several resizes, in both rooms (AC1)', () => {
+    for (const { room, end } of DOORS) {
+      const resized = openGame(player(), IPAD_LANDSCAPE, { room });
+      for (const size of EVERY_WINDOW) {
+        const game = openGame(player(), size, { room });
+        walk(game, end);
+        expectHandOnDoor(game, end, room);
 
-    for (const size of [IPAD_LANDSCAPE, IPAD_PORTRAIT, VERY_TALL, LANDSCAPE_DESKTOP, FOUR_TO_THREE]) {
-      game.resize(size);
-
-      const label = `${size.width}x${size.height}`;
-      const scale = scaleOf(size);
-      const button = handButtonOf(game);
-      expect(button, `${label}: the hand button in front of the door`).toBeDefined();
-      expectNear(button?.x ?? Number.NaN, 190 * scale, `${label}: middle from the left`);
-      expectNear(button?.y ?? Number.NaN, 70 * scale, `${label}: middle from the top`);
-      expectNear(button?.displayWidth ?? Number.NaN, 100 * scale, `${label}: width`);
-      const order = game.shown();
-      const lastPicture = order.map(({ kind }) => kind).lastIndexOf('image');
-      expect(button === undefined ? -1 : order.indexOf(button), `${label}: in front of every picture`).toBeGreaterThan(lastPicture);
+        resized.resize(size);
+        walk(resized, end);
+        expectHandOnDoor(resized, end, `${room} after a resize`);
+      }
     }
   });
 
-  it('opens the door on a tap, and the hall within a second (AC4)', () => {
+  it('opens the hall once on a tap on any part of the door (AC2)', () => {
+    for (const { room, end, leadsTo } of DOORS) {
+      for (const corner of [0, 1, 2, 3]) {
+        const label = `${end} door of the ${room}, corner ${corner}`;
+        const game = openGame(player(), IPAD_LANDSCAPE, { room });
+        walk(game, end);
+        const point = doorPoints(game, end)[corner];
+
+        game.tap(point ?? { x: 0, y: 0 });
+        game.run(FRAME_MS);
+
+        expect(game.pictures(DOOR_OPEN), `${label}: an open door right after the tap`).toEqual([doorAt(game, end, label)]);
+        game.run(DOOR_TIME_MS);
+        expect(roomOf(game), `${label}: the room after a second`).toBe(leadsTo);
+        game.run(2 * DOOR_TIME_MS);
+        expect(roomsOpened(game), `${label}: rooms opened`).toEqual([leadsTo]);
+      }
+    }
+  });
+
+  it('opens the door on a tap, and the hall within a second (AC2)', () => {
     const game = openGame(player(), IPAD_LANDSCAPE);
     expect(game.pictures(DOOR), 'a closed door before the tap').toHaveLength(1);
 
-    tapHand(game);
+    tapHand(game, 'right');
     game.run(FRAME_MS);
 
     expect(game.pictures(DOOR_OPEN), 'an open door right after the tap').toHaveLength(1);
@@ -616,12 +691,12 @@ describe('the hand button', () => {
     expect(game.pictures(DOOR_OPEN), 'an open door in the hall').toEqual([]);
   });
 
-  it('opens the hall once after several taps, and the player stays there (AC4)', () => {
+  it('opens the hall once after several taps on it and on the door, and the player stays there (AC2)', () => {
     const game = openGame(player(), IPAD_LANDSCAPE);
 
     for (let tap = 0; tap < 4; tap += 1) {
-      tapHand(game);
-      tapHand(game);
+      tapHand(game, 'right');
+      tapDoor(game, 'right');
       game.run(100);
     }
     game.run(5 * DOOR_TIME_MS);
@@ -630,21 +705,21 @@ describe('the hand button', () => {
     expect(roomOf(game), 'the room at the end').toBe('hall');
   });
 
-  it('opens the hall within a second of the first tap while the player goes on tapping (AC4)', () => {
+  it('opens the hall within a second of the first tap while the player goes on tapping (AC2)', () => {
     const game = openGame(player(), IPAD_LANDSCAPE);
 
     for (let passed = 0; passed < DOOR_TIME_MS; passed += 100) {
-      tapHand(game);
+      tapHand(game, 'right');
       game.run(100, 10);
     }
 
     expect(roomOf(game), 'the room a second after the first tap').toBe('hall');
   });
 
-  it('opens the hall once also when one frame takes 5 seconds (AC4)', () => {
+  it('opens the hall once also when one frame takes 5 seconds (AC2)', () => {
     const game = openGame(player(), IPAD_LANDSCAPE);
 
-    tapHand(game);
+    tapHand(game, 'right');
     game.run(5_000, 5_000);
     game.run(DOOR_TIME_MS);
 
@@ -652,12 +727,29 @@ describe('the hand button', () => {
     expect(roomsOpened(game), 'rooms opened').toEqual(['hall']);
   });
 
+  it("leads from the door of the hall back to the player's room, and then to the hall again (AC2)", () => {
+    const game = openGame(player(), IPAD_LANDSCAPE, { room: 'hall' });
+    expect(roomOf(game), 'the first room').toBe('hall');
+
+    walk(game, 'left');
+    expectHandButton(game, 'left', true, 'at the door of the hall to the room');
+    tapHand(game, 'left');
+    game.run(DOOR_TIME_MS);
+    expect(roomOf(game), 'the room behind the left door of the hall').toBe('bedroom');
+
+    walk(game, 'right');
+    tapHand(game, 'right');
+    game.run(DOOR_TIME_MS);
+    expect(roomOf(game), 'the room behind the door of the room').toBe('hall');
+    expect(roomsOpened(game), 'rooms opened').toEqual(['bedroom', 'hall']);
+  });
+
   it("opens the left door of the hall, and the player's room within a second (TECH-120 AC2)", () => {
     const game = openGame(player(), IPAD_LANDSCAPE, { room: 'hall' });
 
     walk(game, 'left');
-    expectHandButton(game, true, 'at the left door of the hall');
-    tapHand(game);
+    expectHandButton(game, 'left', true, 'at the left door of the hall');
+    tapHand(game, 'left');
     game.run(FRAME_MS);
 
     expect(game.pictures(DOOR_OPEN), 'the open door').toEqual([doorAt(game, 'left', 'the hall')]);
@@ -686,9 +778,14 @@ describe('the hand button', () => {
         }
         const place = fromLeftDoor < 0 ? 'atLeft' : fromRightDoor < 0 ? 'atRight' : 'between';
         steps[place] += 1;
-        expectHandButton(game, place !== 'between', `age ${age}, character from ${left} to ${right}`);
+        const label = `age ${age}, character from ${left} to ${right}`;
+        expectHandButton(game, 'left', place === 'atLeft', label);
+        expectHandButton(game, 'right', place === 'atRight', label);
         if (place === 'between') {
-          tapHand(game);
+          for (const end of ENDS_WITH_DOOR.hall) {
+            tapHand(game, end);
+            tapDoor(game, end);
+          }
         }
       }
 
@@ -701,8 +798,8 @@ describe('the hand button', () => {
     const game = openGame(player(), IPAD_LANDSCAPE, { room: 'hall' });
 
     walk(game, 'right');
-    expectHandButton(game, true, 'at the right door of the hall');
-    tapHand(game);
+    expectHandButton(game, 'right', true, 'at the right door of the hall');
+    tapHand(game, 'right');
     game.run(FRAME_MS);
 
     expect(game.pictures(DOOR_OPEN), 'the open door').toEqual([doorAt(game, 'right', 'the hall')]);
@@ -721,12 +818,12 @@ describe('the hand button', () => {
       const game = openGame(player(CHILD_AGE), IPAD_LANDSCAPE, { room, from });
       const label = `the ${end} door of the ${room}`;
       game.hold(end, STEP_IN_MS);
-      expectHandButton(game, true, `a step in front of ${label}`);
+      expectHandButton(game, end, true, `a step in front of ${label}`);
 
-      tapHand(game);
+      tapHand(game, end);
       game.hold(away, WALK_AWAY_MS);
 
-      expectHandButton(game, false, `away from ${label}`);
+      expectHandButton(game, end, false, `away from ${label}`);
       expect(game.pictures(DOOR_OPEN), `${label}, open`).toHaveLength(1);
       expect(roomsOpened(game), `${label}: rooms opened before the walk ends`).toEqual([]);
       game.run(DOOR_TIME_MS);
@@ -740,8 +837,8 @@ describe('the hand button', () => {
     expect(roomOf(game), 'the first room').toBe('kitchen');
 
     walk(game, 'left');
-    expectHandButton(game, true, 'at the door of the kitchen');
-    tapHand(game);
+    expectHandButton(game, 'left', true, 'at the door of the kitchen');
+    tapHand(game, 'left');
     game.run(FRAME_MS);
 
     expect(game.pictures(DOOR_OPEN), 'the open door').toHaveLength(1);
@@ -755,8 +852,8 @@ describe('the hand button', () => {
     const game = openGame(player(), IPAD_LANDSCAPE, { room: 'kitchen' });
 
     walk(game, 'right');
-    expectHandButton(game, false, 'at the right end of the kitchen');
-    tapHand(game);
+    expectHandButton(game, 'right', false, 'at the right end of the kitchen');
+    tapHand(game, 'right');
     game.run(DOOR_TIME_MS);
 
     expect(roomOf(game), 'the room after the tap').toBe('kitchen');
@@ -780,27 +877,31 @@ describe('the hand button', () => {
     walk(game, 'right');
 
     for (let tap = 0; tap < 4; tap += 1) {
-      tapHand(game);
-      tapHand(game);
+      tapHand(game, 'right');
+      tapHand(game, 'right');
       game.run(100);
     }
     for (let tap = 0; tap < 20; tap += 1) {
       game.run(100);
-      tapHand(game);
+      tapHand(game, 'right');
     }
 
     expect(roomsOpened(game), 'rooms opened').toEqual(['kitchen']);
     expect(roomOf(game), 'the room at the end').toBe('kitchen');
   });
 
-  it('is hidden when the character comes into the hall and shows at its door, for a child and a grown-up in every window shape (AC8)', () => {
+  it('is hidden when the character comes into the hall and shows at its door, for a child and a grown-up in every window shape (AC3)', () => {
     for (const size of EVERY_WINDOW) {
       for (const age of [CHILD_AGE, ADULT_AGE]) {
         const game = openGame(player(age), size, { room: 'hall' });
 
-        expectHandButton(game, false, `age ${age}, at the start in the hall`);
-        walk(game, 'right');
-        expectHandButton(game, true, `age ${age}, at the door of the hall`);
+        for (const end of ['left', 'right'] as const) {
+          expectHandButton(game, end, false, `age ${age}, at the start in the hall`);
+        }
+        for (const end of ['right', 'left'] as const) {
+          walk(game, end);
+          expectHandButton(game, end, true, `age ${age}, at the ${end} door of the hall`);
+        }
       }
     }
   });

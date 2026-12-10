@@ -2,9 +2,13 @@ import ageCheeksUrl from './assets/images/age-cheeks.svg';
 import ageHeadbandUrl from './assets/images/age-headband.svg';
 import ageLaughLinesUrl from './assets/images/age-laugh-lines.svg';
 import ageSmileUrl from './assets/images/age-smile.svg';
+import bedBlanketUrl from './assets/images/bed-blanket.svg';
+import bedBoyBlanketUrl from './assets/images/bed-boy-blanket.svg';
 import bedBoyUrl from './assets/images/bed-boy.svg';
+import bedGirlBlanketUrl from './assets/images/bed-girl-blanket.svg';
 import bedGirlUrl from './assets/images/bed-girl.svg';
 import bedUrl from './assets/images/bed.svg';
+import bedsideTableOpenUrl from './assets/images/bedside-table-open.svg';
 import bedsideTableUrl from './assets/images/bedside-table.svg';
 import beltGreyWhiteUrl from './assets/images/belt-grey-white.svg';
 import beltWhiteUrl from './assets/images/belt-white.svg';
@@ -14,10 +18,12 @@ import bjjFighterUrl from './assets/images/bjj-fighter.svg';
 import boyBeardUrl from './assets/images/boy-beard.svg';
 import boyGiUrl from './assets/images/boy-gi.svg';
 import boyHairUrl from './assets/images/boy-hair.svg';
+import boyHomeClothesSittingUrl from './assets/images/boy-home-clothes-sitting.svg';
 import boyHomeClothesUrl from './assets/images/boy-home-clothes.svg';
 import boyMovingFrontUrl from './assets/images/boy-moving-front.svg';
 import boyMovingSideUrl from './assets/images/boy-moving-side.svg';
 import boyNoGiUrl from './assets/images/boy-no-gi.svg';
+import boySittingUrl from './assets/images/boy-sitting.svg';
 import boyStubbleUrl from './assets/images/boy-stubble.svg';
 import boyUrl from './assets/images/boy.svg';
 import doorOpenUrl from './assets/images/door-open.svg';
@@ -26,15 +32,18 @@ import girlBraidsUrl from './assets/images/girl-braids.svg';
 import girlBunUrl from './assets/images/girl-bun.svg';
 import girlGiUrl from './assets/images/girl-gi.svg';
 import girlHairUrl from './assets/images/girl-hair.svg';
+import girlHomeClothesSittingUrl from './assets/images/girl-home-clothes-sitting.svg';
 import girlHomeClothesUrl from './assets/images/girl-home-clothes.svg';
 import girlMovingFrontUrl from './assets/images/girl-moving-front.svg';
 import girlMovingSideUrl from './assets/images/girl-moving-side.svg';
 import girlNoGiUrl from './assets/images/girl-no-gi.svg';
 import girlPonytailUrl from './assets/images/girl-ponytail.svg';
+import girlSittingUrl from './assets/images/girl-sitting.svg';
 import girlUrl from './assets/images/girl.svg';
 import gladiusEmblemUrl from './assets/images/gladius-emblem.svg';
 import gladiusLogoUrl from './assets/images/gladius-logo.png';
 import hallWallpaperUrl from './assets/images/hall-wallpaper.svg';
+import heartUrl from './assets/images/heart.svg';
 import kimonoUrl from './assets/images/kimono.svg';
 import kitchenFloorUrl from './assets/images/kitchen-floor.svg';
 import kitchenFurnitureUrl from './assets/images/kitchen-furniture.svg';
@@ -171,6 +180,24 @@ export const SOFA: { readonly key: string; readonly url: string } = { key: 'sofa
 export const PET_CAT_SITTING: { readonly key: string; readonly url: string } = { key: 'pet-cat-sitting', url: petCatSittingUrl };
 
 export const PET_DOG_SITTING: { readonly key: string; readonly url: string } = { key: 'pet-dog-sitting', url: petDogSittingUrl };
+
+export const BEDSIDE_TABLE_OPEN: { readonly key: string; readonly url: string } = { key: 'bedside-table-open', url: bedsideTableOpenUrl };
+
+export const BED_BLANKET: { readonly key: string; readonly url: string } = { key: 'bed-blanket', url: bedBlanketUrl };
+
+export const BED_BOY_BLANKET: { readonly key: string; readonly url: string } = { key: 'bed-boy-blanket', url: bedBoyBlanketUrl };
+
+export const BED_GIRL_BLANKET: { readonly key: string; readonly url: string } = { key: 'bed-girl-blanket', url: bedGirlBlanketUrl };
+
+export const GIRL_SITTING: { readonly key: string; readonly url: string } = { key: 'girl-sitting', url: girlSittingUrl };
+
+export const GIRL_HOME_CLOTHES_SITTING: { readonly key: string; readonly url: string } = { key: 'girl-home-clothes-sitting', url: girlHomeClothesSittingUrl };
+
+export const BOY_SITTING: { readonly key: string; readonly url: string } = { key: 'boy-sitting', url: boySittingUrl };
+
+export const BOY_HOME_CLOTHES_SITTING: { readonly key: string; readonly url: string } = { key: 'boy-home-clothes-sitting', url: boyHomeClothesSittingUrl };
+
+export const HEART: { readonly key: string; readonly url: string } = { key: 'heart', url: heartUrl };
 
 export const KITCHEN_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'kitchen-wallpaper', url: kitchenWallpaperUrl };
 
