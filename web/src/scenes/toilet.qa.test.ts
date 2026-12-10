@@ -15,6 +15,7 @@ import {
   TOILET_FLOOR,
   TOILET_FURNITURE,
   TOILET_WALLPAPER,
+  WARDROBE,
 } from '../assets';
 import type { Character } from '../character';
 import { type ButtonName, buttonLayout, handPlace, TrainingScene } from './training';
@@ -142,6 +143,7 @@ const ROOM_URLS: ReadonlySet<string> = new Set(
     TOILET_WALLPAPER,
     TOILET_FLOOR,
     TOILET_FURNITURE,
+    WARDROBE,
   ].map(({ url }) => url),
 );
 
