@@ -1,0 +1,37 @@
+export type Box = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+
+export type Size = Pick<Box, 'width' | 'height'>;
+
+export const ROOM_WIDTH = 800;
+export const ROOM_HEIGHT = 600;
+// the furniture stands on this line of the room height
+export const FURNITURE_FLOOR_LINE = 550;
+
+export const WALLPAPER_BOX: Box = { x: 0, y: 0, width: ROOM_WIDTH, height: 420 };
+export const FLOOR_BOX: Box = { x: 0, y: 420, width: ROOM_WIDTH, height: 180 };
+export const DOOR_BOX: Box = { x: 640, y: 90, width: 150, height: 330 };
+
+export function roomScale(width: number, height: number): number {
+  return Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);
+}
+
+// wallpaper and floor scale evenly to cover their part of the window; what does not fit is cut at the edge or hidden under the floor
+export function wallpaperAndFloor(width: number, height: number): { readonly wallpaper: Box; readonly floor: Box } {
+  const wallHeight = (height * FLOOR_BOX.y) / ROOM_HEIGHT;
+  const cover = (box: Box, top: number, partHeight: number): Box => {
+    const scale = Math.max(width / box.width, partHeight / box.height);
+    return { x: 0, y: top, width: scale * box.width, height: scale * box.height };
+  };
+  return { wallpaper: cover(WALLPAPER_BOX, 0, wallHeight), floor: cover(FLOOR_BOX, wallHeight, height - wallHeight) };
+}
+
+// at the right edge of the window, on the line where the floor starts
+export function doorBox(width: number, height: number): Box {
+  const scale = roomScale(width, height);
+  return {
+    x: width - scale * (ROOM_WIDTH - DOOR_BOX.x),
+    y: (height * FLOOR_BOX.y) / ROOM_HEIGHT - scale * DOOR_BOX.height,
+    width: scale * DOOR_BOX.width,
+    height: scale * DOOR_BOX.height,
+  };
+}
