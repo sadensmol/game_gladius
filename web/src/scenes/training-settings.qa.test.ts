@@ -1,0 +1,659 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  BED,
+  BED_BOY,
+  BED_GIRL,
+  BELT_GREY_WHITE,
+  BELT_WHITE,
+  BOY,
+  GIRL,
+  KIMONO,
+  PET_CAT,
+  PET_DOG,
+  ROOM_WALLPAPER,
+  ROOM_WALLPAPER_BLUE,
+} from '../assets';
+import { type CharacterDraft, KIMONO_COLORS, type KimonoColor } from '../character';
+import { TEXTS } from '../texts';
+import { CharacterSetupScene } from './character-setup';
+import { type ButtonName, buttonLayout, TrainingScene } from './training';
+
+vi.mock('phaser', () => ({
+  Scale: { Events: { RESIZE: 'resize' } },
+  Input: { Events: { POINTER_DOWN: 'pointerdown', POINTER_UP: 'pointerup' } },
+  Scenes: { Events: { SHUTDOWN: 'shutdown' } },
+  Math: { Clamp: (value: number, min: number, max: number) => Math.min(Math.max(value, min), max) },
+  Scene: class {},
+}));
+
+const STORAGE_KEY = 'gladius.character';
+const SETUP = 'character-setup';
+const TRAINING = 'training';
+const ROOM_PICTURES = 5;
+const WALLPAPER_INDEX = 0;
+const BED_INDEX = 3;
+const EMBLEM_INDEX = 4;
+// in the 400x400 frame of a person the drawing is 240 wide
+const DRAWN_WIDTH_SHARE = 240 / 400;
+const TOLERANCE = 0.5;
+const FRAME_MS = 16;
+const SHORT_MS = 500;
+const IN_AIR_MS = 160;
+// longer than any jump
+const JUMP_MS = 3_000;
+const AGE_MIN = 3;
+const AGE_MAX = 50;
+const CHILD_AGE = 10;
+const ADULT_AGE = 30;
+
+type WindowSize = { readonly width: number; readonly height: number };
+
+const IPAD_LANDSCAPE: WindowSize = { width: 1180, height: 820 };
+const IPAD_PORTRAIT: WindowSize = { width: 820, height: 1180 };
+const LANDSCAPE_DESKTOP: WindowSize = { width: 1280, height: 720 };
+const SMALL_PHONE: WindowSize = { width: 320, height: 480 };
+const VERY_WIDE: WindowSize = { width: 3840, height: 480 };
+const VERY_TALL: WindowSize = { width: 320, height: 2160 };
+// with free space on both sides of the person
+const WIDE: WindowSize = { width: 2400, height: 800 };
+const EVERY_WINDOW = [IPAD_LANDSCAPE, IPAD_PORTRAIT, LANDSCAPE_DESKTOP, SMALL_PHONE, VERY_WIDE, VERY_TALL, WIDE];
+
+const BOY_ANSWERS: CharacterDraft = {
+  gender: 'boy',
+  name: 'Ника',
+  age: CHILD_AGE,
+  belt: 'grey-white',
+  floor: 3,
+  kimono: 'blue',
+  pet: 'cat',
+  petName: 'Мурка',
+};
+
+type Handler = (...args: unknown[]) => unknown;
+type Finger = { readonly id: number; readonly isDown: boolean };
+type Listener = { readonly event: string; readonly handler: Handler };
+type Box = { readonly left: number; readonly top: number; readonly width: number; readonly height: number };
+type Person = { readonly left: number; readonly feet: number; readonly height: number };
+type Field = { value: string; readonly fire: (event: string) => void };
+
+type Shown = {
+  readonly kind: 'image' | 'circle' | 'triangle' | 'rectangle' | 'graphics' | 'text';
+  readonly texture: string;
+  text: string;
+  tint: number | undefined;
+  x: number;
+  y: number;
+  originX: number;
+  originY: number;
+  displayWidth: number;
+  displayHeight: number;
+  visible: boolean;
+  interactive: boolean;
+  readonly listeners: Listener[];
+};
+
+type Game = {
+  // back to front, only of the screen that is open now
+  readonly shown: () => readonly Shown[];
+  readonly fields: () => readonly Field[];
+  // every screen of the game so far, the one that is open now at the end
+  readonly opened: readonly string[];
+  readonly window: () => WindowSize;
+  readonly urlOf: (texture: string) => string | undefined;
+  readonly fireAt: (event: string, x: number, y: number, finger?: Finger) => void;
+  readonly run: (ms: number) => void;
+  readonly resize: (size: WindowSize) => void;
+};
+
+const FIRST_FINGER: Finger = { id: 1, isDown: true };
+const SECOND_FINGER: Finger = { id: 2, isDown: true };
+
+// any method this test does not check returns the same object, so a chain of calls goes on
+function withFallback<T extends object>(handle: T): T {
+  const self: T = new Proxy(handle, {
+    get: (target, property) => (property in target || property === 'then' ? Reflect.get(target, property) : () => self),
+  });
+  return self;
+}
+
+// a shape or a picture as in Phaser: its origin is the middle, and a scale multiplies its own size
+function gameObject(shown: Shown, ownWidth: number, ownHeight: number): object {
+  const self: object = withFallback(
+    Object.assign(shown, {
+      width: ownWidth,
+      height: ownHeight,
+      setOrigin: (originX = 0.5, originY = originX) => Object.assign(shown, { originX, originY }) && self,
+      setPosition: (x = 0, y = x) => Object.assign(shown, { x, y }) && self,
+      setX: (x: number) => Object.assign(shown, { x }) && self,
+      setY: (y: number) => Object.assign(shown, { y }) && self,
+      setDisplaySize: (displayWidth: number, displayHeight: number) => Object.assign(shown, { displayWidth, displayHeight }) && self,
+      setScale: (x: number, y = x) => Object.assign(shown, { displayWidth: x * ownWidth, displayHeight: y * ownHeight }) && self,
+      setRadius: (radius: number) => Object.assign(shown, { displayWidth: 2 * radius, displayHeight: 2 * radius }) && self,
+      setVisible: (visible: boolean) => Object.assign(shown, { visible }) && self,
+      setTint: (tint: number) => Object.assign(shown, { tint }) && self,
+      setText: (text: string) => Object.assign(shown, { text }) && self,
+      setInteractive: () => Object.assign(shown, { interactive: true }) && self,
+      on: (event: string, handler: Handler, context?: unknown) =>
+        shown.listeners.push({ event, handler: handler.bind(context) }) && self,
+    }),
+  );
+  return self;
+}
+
+function inputElement(): Field & Record<string, unknown> {
+  const listeners: Listener[] = [];
+  return {
+    value: '',
+    style: { cssText: '' },
+    blur: () => undefined,
+    addEventListener: (event: string, handler: Handler) => listeners.push({ event, handler }),
+    fire: (event: string) => {
+      for (const { handler } of listeners.filter((listener) => listener.event === event)) {
+        handler();
+      }
+    },
+  };
+}
+
+function drawnBox(item: Shown): Box {
+  return {
+    left: item.x - item.originX * item.displayWidth,
+    top: item.y - item.originY * item.displayHeight,
+    width: item.displayWidth,
+    height: item.displayHeight,
+  };
+}
+
+function covers(item: Shown, x: number, y: number): boolean {
+  const { left, top, width, height } = drawnBox(item);
+  return item.kind === 'circle'
+    ? Math.hypot(x - item.x, y - item.y) <= width / 2
+    : x >= left && x <= left + width && y >= top && y <= top + height;
+}
+
+// the two screens as Phaser runs them: one object of each for the whole game, one shared registry, one screen open at a time
+function gameAt(firstScreen: string, size: WindowSize): Game {
+  const scenes = { [SETUP]: new CharacterSetupScene(), [TRAINING]: new TrainingScene() };
+  const registry = new Map<string, unknown>();
+  const urls = new Map<string, string>();
+  const opened: string[] = [];
+  const resizeHandlers: Handler[] = [];
+  let shown: Shown[] = [];
+  let fields: Field[] = [];
+  let shutdownHandlers: Handler[] = [];
+  let next: string | undefined;
+  let now = 1_000;
+
+  const scale = withFallback({
+    width: size.width,
+    height: size.height,
+    on: (event: string, handler: Handler) => event === 'resize' && resizeHandlers.push(handler),
+    off: (_event: string, handler: Handler) => resizeHandlers.splice(0, resizeHandlers.length, ...resizeHandlers.filter((own) => own !== handler)),
+  });
+  const draw = (kind: Shown['kind'], x: number, y: number, width: number, height: number, texture = '', text = ''): object => {
+    const item: Shown = {
+      kind,
+      texture,
+      text,
+      tint: undefined,
+      x,
+      y,
+      originX: 0.5,
+      originY: 0.5,
+      displayWidth: width,
+      displayHeight: height,
+      visible: true,
+      interactive: false,
+      listeners: [],
+    };
+    shown.push(item);
+    return gameObject(item, width, height);
+  };
+  const add = {
+    container: () => withFallback({}),
+    rectangle: (x = 0, y = 0, width = 0, height = 0) => draw('rectangle', x, y, width, height),
+    circle: (x = 0, y = 0, radius = 128) => draw('circle', x, y, 2 * radius, 2 * radius),
+    triangle: (x = 0, y = 0) => draw('triangle', x, y, 1, 1),
+    graphics: () => draw('graphics', 0, 0, 1, 1),
+    image: (x: number, y: number, texture: string) => draw('image', x, y, 0, 0, texture),
+    text: (x: number, y: number, text: string) => draw('text', x, y, 0, 0, '', text),
+    dom: (_x: number, _y: number, field: Field) => {
+      fields.push(field);
+      return withFallback({});
+    },
+  };
+  const events = withFallback({ once: (event: string, handler: Handler) => event === 'shutdown' && shutdownHandlers.push(handler) });
+
+  const open = (key: string): void => {
+    const scene = Object.entries(scenes).find(([own]) => own === key)?.[1];
+    expect(scene, `the screen "${key}"`).toBeDefined();
+    for (const handler of shutdownHandlers) {
+      handler();
+    }
+    shown = [];
+    fields = [];
+    shutdownHandlers = [];
+    opened.push(key);
+    if (scene === undefined) {
+      return;
+    }
+    Object.assign(scene, {
+      add,
+      scale,
+      events,
+      load: withFallback({ svg: (texture: string, url: string) => urls.set(texture, urls.get(texture) ?? url) }),
+      input: withFallback({}),
+      tweens: withFallback({}),
+      registry: {
+        get: (name: string) => registry.get(name),
+        set: (name: string, value: unknown) => registry.set(name, value),
+        has: (name: string) => registry.has(name),
+      },
+      scene: {
+        start: (other: string) => {
+          next = other;
+        },
+      },
+    });
+    scene.preload();
+    scene.create();
+  };
+  open(firstScreen);
+
+  return {
+    shown: () => shown,
+    fields: () => fields,
+    opened,
+    window: () => ({ width: scale.width, height: scale.height }),
+    urlOf: (texture) => urls.get(texture),
+    fireAt: (event, x, y, finger = FIRST_FINGER) => {
+      const target = shown.filter((item) => item.interactive && item.visible && covers(item, x, y)).at(-1);
+      expect(target, `something answers a tap at (${x}, ${y})`).toBeDefined();
+      if (target === undefined) {
+        return;
+      }
+      const { left, top } = drawnBox(target);
+      for (const { handler } of target.listeners.filter((listener) => listener.event === event)) {
+        handler(finger, x - left, y - top, { stopPropagation: () => undefined });
+      }
+      if (next !== undefined) {
+        const key = next;
+        next = undefined;
+        open(key);
+      }
+    },
+    run: (ms) => {
+      for (let passed = 0; passed < ms; passed += FRAME_MS) {
+        now += FRAME_MS;
+        scenes[TRAINING].update(now, FRAME_MS);
+      }
+    },
+    resize: ({ width, height }) => {
+      Object.assign(scale, { width, height });
+      for (const handler of [...resizeHandlers]) {
+        handler({ width, height });
+      }
+    },
+  };
+}
+
+function one(items: readonly Shown[], what: string): Shown {
+  const [item] = items;
+  expect(item, what).toBeDefined();
+  if (item === undefined) {
+    throw new Error(`the screen does not show ${what}`);
+  }
+  return item;
+}
+
+// the player has made the character on the setup screen and has come to the room
+function playInRoom(answers: CharacterDraft, size: WindowSize = WIDE): Game {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(answers));
+  const game = gameAt(SETUP, size);
+  tapReady(game);
+  expect(game.opened, 'the player is in the room').toEqual([SETUP, TRAINING]);
+  return game;
+}
+
+function settingsButton(game: Game): Shown {
+  const { width, height } = game.window();
+  const { x, y, radius } = buttonLayout(width, height).settings;
+  return one(
+    game
+      .shown()
+      .filter(
+        (item) =>
+          item.kind === 'circle' &&
+          item.interactive &&
+          Math.abs(item.x - x) <= TOLERANCE &&
+          Math.abs(item.y - y) <= TOLERANCE &&
+          Math.abs(item.displayWidth - 2 * radius) <= TOLERANCE &&
+          Math.abs(item.displayHeight - 2 * radius) <= TOLERANCE,
+      ),
+    `the round settings button in ${width}x${height}`,
+  );
+}
+
+function tapSettings(game: Game, finger?: Finger): void {
+  const { x, y } = settingsButton(game);
+  game.fireAt('pointerdown', x, y, finger);
+}
+
+function fireArrow(game: Game, event: string, name: ButtonName, finger?: Finger): void {
+  const { width, height } = game.window();
+  const { x, y } = buttonLayout(width, height)[name];
+  game.fireAt(event, x, y, finger);
+}
+
+function tapReady(game: Game): void {
+  const { x, y } = one(
+    game.shown().filter(({ text }) => text === TEXTS.ka.ready),
+    'the button "Готово"',
+  );
+  game.fireAt('pointerdown', x, y);
+}
+
+function tapPicture(game: Game, texture: string, color?: KimonoColor): void {
+  const { x, y } = one(
+    game.shown().filter((item) => item.texture === texture && (color === undefined || item.tint === colorHex(color))),
+    `the picture ${texture}`,
+  );
+  game.fireAt('pointerdown', x, y);
+}
+
+function tapAge(game: Game, age: number): void {
+  const knob = one(
+    game.shown().filter(({ kind }) => kind === 'circle'),
+    'the knob of the age',
+  );
+  const track = one(
+    game.shown().filter(({ interactive, y }) => interactive && y === knob.y),
+    'the age picker',
+  );
+  const { left, width } = drawnBox(track);
+  game.fireAt('pointerdown', left + (width * (age - AGE_MIN)) / (AGE_MAX - AGE_MIN), track.y);
+}
+
+function type(game: Game, index: 0 | 1, value: string): void {
+  const field = game.fields()[index];
+  expect(field, `text field ${index}`).toBeDefined();
+  if (field !== undefined) {
+    field.value = value;
+    field.fire('input');
+  }
+}
+
+function colorHex(color: KimonoColor): number | undefined {
+  return KIMONO_COLORS.find(({ key }) => key === color)?.hex;
+}
+
+// what stands in every marked choice, in the order of the screen: a bigger shown frame around a tappable box marks a choice
+function chosen(game: Game): readonly string[] {
+  const shown = game.shown();
+  const boxes = shown.filter(({ kind, interactive }) => kind === 'rectangle' && interactive);
+  return boxes
+    .filter((box) =>
+      shown.some(
+        (item) =>
+          item.kind === 'rectangle' &&
+          !item.interactive &&
+          item.visible &&
+          item.x === box.x &&
+          item.y === box.y &&
+          item.displayWidth > box.displayWidth &&
+          item.displayHeight > box.displayHeight,
+      ),
+    )
+    .map((box) => {
+      const content = shown.find((item) => (item.kind === 'image' || item.kind === 'text') && item.x === box.x && item.y === box.y);
+      return content?.texture === KIMONO.key ? `${KIMONO.key} ${content.tint}` : content?.texture || content?.text || '';
+    });
+}
+
+function shownAge(game: Game): string {
+  const question = one(
+    game.shown().filter(({ text }) => text === TEXTS.ka.ageQuestion),
+    'the question about the age',
+  );
+  return one(
+    game.shown().filter(({ kind, x, y }) => kind === 'text' && y === question.y && x > question.x),
+    'the age',
+  ).text;
+}
+
+function expectBoyAnswers(game: Game): void {
+  expect(chosen(game), 'gender, belt, floor, pet and kimono').toEqual([
+    BOY.key,
+    BELT_GREY_WHITE.key,
+    '3',
+    PET_CAT.key,
+    `${KIMONO.key} ${colorHex('blue')}`,
+  ]);
+  expect(shownAge(game), 'age').toBe(String(CHILD_AGE));
+  expect(
+    game.fields().map(({ value }) => value),
+    'name and pet name',
+  ).toEqual(['Ника', 'Мурка']);
+}
+
+function roomImage(game: Game, index: number): Shown {
+  return one(game.shown().filter(({ kind }) => kind === 'image').slice(index), `picture ${index} of the room`);
+}
+
+function pictureUrl(game: Game, index: number): string | undefined {
+  return game.urlOf(roomImage(game, index).texture);
+}
+
+function person(game: Game): Person {
+  const { left, top, width, height } = drawnBox(roomImage(game, ROOM_PICTURES));
+  return { left: left + (width * (1 - DRAWN_WIDTH_SHARE)) / 2, feet: top + height, height };
+}
+
+function expectSettingsButton(game: Game): void {
+  const { width, height } = game.window();
+  const label = `${width}x${height}`;
+  const { settings, left } = buttonLayout(width, height);
+
+  expect(settings.radius, `${label}: size of the other buttons`).toBeCloseTo(left.radius, 6);
+  expect(settings.x, `${label}: distance to the left edge`).toBeCloseTo(left.x, 6);
+  expect(settings.y, `${label}: distance to the top edge`).toBeCloseTo(height - left.y, 6);
+  expect(Math.min(settings.x, settings.y) - settings.radius, `${label}: whole in the window`).toBeGreaterThanOrEqual(0);
+  expect(settings.x + settings.radius, `${label}: left of the emblem`).toBeLessThan(drawnBox(roomImage(game, EMBLEM_INDEX)).left);
+  expect(settings.y + settings.radius, `${label}: above the other buttons`).toBeLessThan(left.y - left.radius);
+
+  const shown = game.shown();
+  expect(shown.indexOf(settingsButton(game)), `${label}: in front of the room and the person`).toBeGreaterThan(
+    shown.map(({ kind }) => kind).lastIndexOf('image'),
+  );
+  expect(
+    shown.filter(({ kind, interactive }) => interactive && kind !== 'circle'),
+    `${label}: nothing takes the taps from the round buttons`,
+  ).toEqual([]);
+}
+
+function expectArrowsWork(game: Game, label: string): void {
+  const openedBefore = [...game.opened];
+  const start = person(game);
+
+  fireArrow(game, 'pointerdown', 'left');
+  game.run(SHORT_MS);
+  fireArrow(game, 'pointerup', 'left');
+  const afterLeft = person(game);
+  expect(afterLeft.left, `${label}: a walk to the left`).toBeLessThan(start.left - 1);
+
+  fireArrow(game, 'pointerdown', 'right');
+  game.run(SHORT_MS);
+  fireArrow(game, 'pointerup', 'right');
+  const afterRight = person(game);
+  expect(afterRight.left, `${label}: a walk to the right`).toBeGreaterThan(afterLeft.left + 1);
+
+  fireArrow(game, 'pointerdown', 'up');
+  game.run(IN_AIR_MS);
+  expect(person(game).feet, `${label}: a jump`).toBeLessThan(start.feet - 1);
+  game.run(JUMP_MS);
+  expect(person(game).feet, `${label}: back on the floor`).toBeCloseTo(start.feet, 3);
+  expect(game.opened, `${label}: no arrow opens a screen`).toEqual(openedBefore);
+}
+
+describe('the settings button of the training room', () => {
+  beforeEach(() => {
+    const items = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => items.set(key, String(value)),
+    });
+    vi.stubGlobal('document', { createElement: () => inputElement() });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('is a whole round button in the top-left corner, in front of the room (AC1)', () => {
+    expectSettingsButton(playInRoom(BOY_ANSWERS, IPAD_LANDSCAPE));
+  });
+
+  it('is whole in the top-left corner in every window shape (AC1)', () => {
+    for (const size of EVERY_WINDOW) {
+      expectSettingsButton(playInRoom(BOY_ANSWERS, size));
+    }
+  });
+
+  it('goes to the top-left corner after each of several resizes (AC1)', () => {
+    const game = playInRoom(BOY_ANSWERS, IPAD_LANDSCAPE);
+
+    for (const size of [IPAD_PORTRAIT, VERY_WIDE, VERY_TALL, IPAD_LANDSCAPE]) {
+      game.resize(size);
+
+      expectSettingsButton(game);
+    }
+  });
+
+  it('opens the character setup screen at once on a tap (AC3)', () => {
+    const game = playInRoom(BOY_ANSWERS);
+
+    tapSettings(game);
+
+    expect(game.opened, 'screens').toEqual([SETUP, TRAINING, SETUP]);
+  });
+
+  it('opens the character setup screen also while the character walks and jumps under other fingers (AC3)', () => {
+    const game = playInRoom(BOY_ANSWERS);
+    const start = person(game);
+    fireArrow(game, 'pointerdown', 'left', FIRST_FINGER);
+    fireArrow(game, 'pointerdown', 'up', SECOND_FINGER);
+    game.run(IN_AIR_MS);
+    expect(person(game).left, 'it walks').toBeLessThan(start.left - 1);
+    expect(person(game).feet, 'it jumps').toBeLessThan(start.feet - 1);
+
+    tapSettings(game, { id: 3, isDown: true });
+
+    expect(game.opened, 'screens').toEqual([SETUP, TRAINING, SETUP]);
+  });
+
+  it('opens the setup screen with every answer of the player filled in (AC4)', () => {
+    const game = playInRoom(BOY_ANSWERS);
+
+    tapSettings(game);
+
+    expectBoyAnswers(game);
+  });
+
+  it('opens the setup screen with the answers that the player changed on the visit before (AC4)', () => {
+    const game = playInRoom(BOY_ANSWERS);
+    tapSettings(game);
+    tapPicture(game, GIRL.key);
+    type(game, 0, 'Ася');
+    tapAge(game, ADULT_AGE);
+    tapPicture(game, BELT_WHITE.key);
+    tapPicture(game, PET_DOG.key);
+    type(game, 1, 'Рекс');
+    tapPicture(game, KIMONO.key, 'red');
+    tapReady(game);
+
+    tapSettings(game);
+
+    expect(chosen(game), 'gender, belt, floor, pet and kimono').toEqual([
+      GIRL.key,
+      BELT_WHITE.key,
+      '3',
+      PET_DOG.key,
+      `${KIMONO.key} ${colorHex('red')}`,
+    ]);
+    expect(shownAge(game), 'age').toBe(String(ADULT_AGE));
+    expect(
+      game.fields().map(({ value }) => value),
+      'name and pet name',
+    ).toEqual(['Ася', 'Рекс']);
+  });
+
+  it('leads through "Готово" back to a room with the changed character, walls and bed (AC5)', () => {
+    const game = playInRoom(BOY_ANSWERS);
+    expect(pictureUrl(game, WALLPAPER_INDEX), 'walls of a boy').toBe(ROOM_WALLPAPER_BLUE.url);
+    expect(pictureUrl(game, BED_INDEX), 'bed of a boy').toBe(BED_BOY.url);
+    expect(pictureUrl(game, ROOM_PICTURES), 'a boy in the room').toBe(BOY.url);
+
+    tapSettings(game);
+    tapPicture(game, GIRL.key);
+    tapReady(game);
+
+    expect(game.opened, 'screens').toEqual([SETUP, TRAINING, SETUP, TRAINING]);
+    expect(pictureUrl(game, WALLPAPER_INDEX), 'walls of a girl').toBe(ROOM_WALLPAPER.url);
+    expect(pictureUrl(game, BED_INDEX), 'bed of a girl').toBe(BED_GIRL.url);
+    expect(pictureUrl(game, ROOM_PICTURES), 'a girl in the room').toBe(GIRL.url);
+  });
+
+  it('leads back to a room with a grown-up and an adult bed when the player picks an adult age (AC5)', () => {
+    const game = playInRoom(BOY_ANSWERS);
+    const child = person(game);
+
+    tapSettings(game);
+    tapAge(game, ADULT_AGE);
+    tapReady(game);
+
+    expect(pictureUrl(game, BED_INDEX), 'bed of an adult').toBe(BED.url);
+    expect(person(game).height, 'a taller person').toBeGreaterThan(child.height + 1);
+  });
+
+  it('leads back to the same character at its first place when the player changes nothing (AC5)', () => {
+    const game = playInRoom(BOY_ANSWERS);
+    const start = person(game);
+    fireArrow(game, 'pointerdown', 'left');
+    game.run(SHORT_MS);
+    expect(person(game).left, 'it walked away').toBeLessThan(start.left - 1);
+
+    tapSettings(game);
+    tapReady(game);
+
+    expect(game.opened, 'screens').toEqual([SETUP, TRAINING, SETUP, TRAINING]);
+    expect(pictureUrl(game, WALLPAPER_INDEX), 'walls of a boy').toBe(ROOM_WALLPAPER_BLUE.url);
+    expect(pictureUrl(game, ROOM_PICTURES), 'a boy in the room').toBe(BOY.url);
+    expect(person(game), 'place of the person').toEqual(start);
+  });
+
+  it('leaves the three arrow buttons working and opening no screen, also after a return to the room (AC6)', () => {
+    const game = playInRoom(BOY_ANSWERS);
+    expectArrowsWork(game, 'first visit');
+
+    tapSettings(game);
+    tapReady(game);
+
+    expect(game.opened, 'screens').toEqual([SETUP, TRAINING, SETUP, TRAINING]);
+    expectArrowsWork(game, 'after the return');
+  });
+
+  it('lets the character rest after a return when an arrow was held during the tap on the settings (AC6)', () => {
+    const game = playInRoom(BOY_ANSWERS);
+    fireArrow(game, 'pointerdown', 'left', FIRST_FINGER);
+    game.run(SHORT_MS);
+
+    tapSettings(game, SECOND_FINGER);
+    tapReady(game);
+    const back = person(game);
+    game.run(SHORT_MS);
+
+    expect(person(game), 'it stands still').toEqual(back);
+    expectArrowsWork(game, 'after the return');
+  });
+});
