@@ -98,8 +98,8 @@ const AGE_PICTURES: readonly string[] = [
 // the height of a person in px, 60 % of the full height at 3 and evenly up to the full height at 18, and the pictures of the age
 const DEFAULT_AGE = 8;
 const LOOK_AT_AGE: readonly { age: number; height: number; girl: readonly string[]; boy: readonly string[] }[] = [
-  { age: 3, height: 127.5, girl: [GIRL_BRAIDS.key, AGE_CHEEKS.key], boy: [AGE_CHEEKS.key] },
-  { age: 8, height: 155.833, girl: [GIRL_BRAIDS.key, AGE_TOOTH_GAP.key], boy: [AGE_TOOTH_GAP.key] },
+  { age: 3, height: 127.5, girl: [GIRL_BRAIDS.key, AGE_CHEEKS.key, AGE_SMILE.key], boy: [AGE_CHEEKS.key, AGE_SMILE.key] },
+  { age: 8, height: 155.833, girl: [GIRL_BRAIDS.key, AGE_SMILE.key], boy: [AGE_SMILE.key] },
   { age: 15, height: 195.5, girl: [GIRL_BRAIDS.key, AGE_HEADBAND.key], boy: [AGE_HEADBAND.key] },
   { age: 18, height: 212.5, girl: [GIRL_PONYTAIL.key], boy: [BOY_STUBBLE.key] },
   { age: 35, height: 212.5, girl: [GIRL_BUN.key], boy: [BOY_BEARD.key] },
@@ -582,16 +582,15 @@ describe('CharacterSetupScene look of the chosen person', () => {
     expect(openScreen().loadedUrl(AGE_SMILE.key)).toBe(AGE_SMILE.url);
   });
 
-  it('takes the smile off the child who is no longer chosen (AC3)', () => {
+  it('keeps the smile on both children on a switch of gender (TECH-114 bug 1 AC4)', () => {
     const screen = openScreen();
     screen.tapImage(BOY.key);
     screen.tapAge(CHILD);
-    expect(agePictures(screen, 'boy'), 'the chosen boy').toEqual([AGE_SMILE.key]);
 
     screen.tapImage(GIRL.key);
 
-    expect(screen.layer('girl', AGE_SMILE.key), 'the girl smiles now').toBeDefined();
-    expect(agePictures(screen, 'boy'), 'the boy has the plain mouth again').toEqual([]);
+    expect(agePictures(screen, 'girl'), 'the chosen girl').toEqual([GIRL_BRAIDS.key, AGE_SMILE.key].sort());
+    expect(agePictures(screen, 'boy'), 'the boy who is no longer chosen').toEqual([AGE_SMILE.key]);
   });
 
   it('draws a 3-year-old at 60 % of the full height with the feet on the same line', () => {
