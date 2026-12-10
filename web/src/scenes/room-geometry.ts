@@ -10,6 +10,8 @@ export const FURNITURE_FLOOR_LINE = 550;
 export const WALLPAPER_BOX: Box = { x: 0, y: 0, width: ROOM_WIDTH, height: 420 };
 export const FLOOR_BOX: Box = { x: 0, y: 420, width: ROOM_WIDTH, height: 180 };
 export const DOOR_BOX: Box = { x: 640, y: 90, width: 150, height: 330 };
+// next to the other door
+export const TOILET_DOOR_BOX: Box = { x: 525, y: 120, width: 110, height: 300 };
 
 export function roomScale(width: number, height: number): number {
   return Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);
@@ -25,15 +27,23 @@ export function wallpaperAndFloor(width: number, height: number): { readonly wal
   return { wallpaper: cover(WALLPAPER_BOX, 0, wallHeight), floor: cover(FLOOR_BOX, wallHeight, height - wallHeight) };
 }
 
-// at the right edge of the window, on the line where the floor starts
-export function doorBox(width: number, height: number): Box {
+// as far from the right edge of the window as in the 800x600 room, on the line where the floor starts
+function atRightEnd(box: Box, width: number, height: number): Box {
   const scale = roomScale(width, height);
   return {
-    x: width - scale * (ROOM_WIDTH - DOOR_BOX.x),
-    y: (height * FLOOR_BOX.y) / ROOM_HEIGHT - scale * DOOR_BOX.height,
-    width: scale * DOOR_BOX.width,
-    height: scale * DOOR_BOX.height,
+    x: width - scale * (ROOM_WIDTH - box.x),
+    y: (height * FLOOR_BOX.y) / ROOM_HEIGHT - scale * box.height,
+    width: scale * box.width,
+    height: scale * box.height,
   };
+}
+
+export function doorBox(width: number, height: number): Box {
+  return atRightEnd(DOOR_BOX, width, height);
+}
+
+export function toiletDoorBox(width: number, height: number): Box {
+  return atRightEnd(TOILET_DOOR_BOX, width, height);
 }
 
 // as far from the left edge of the window as the other door is from the right edge

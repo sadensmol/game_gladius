@@ -26,6 +26,7 @@ import boyNoGiUrl from './assets/images/boy-no-gi.svg';
 import boySittingUrl from './assets/images/boy-sitting.svg';
 import boyStubbleUrl from './assets/images/boy-stubble.svg';
 import boyUrl from './assets/images/boy.svg';
+import corridorWallpaperUrl from './assets/images/corridor-wallpaper.svg';
 import doorOpenUrl from './assets/images/door-open.svg';
 import doorUrl from './assets/images/door.svg';
 import girlBraidsUrl from './assets/images/girl-braids.svg';
@@ -48,6 +49,11 @@ import kimonoUrl from './assets/images/kimono.svg';
 import kitchenFloorUrl from './assets/images/kitchen-floor.svg';
 import kitchenFurnitureUrl from './assets/images/kitchen-furniture.svg';
 import kitchenWallpaperUrl from './assets/images/kitchen-wallpaper.svg';
+import liftDoorsUrl from './assets/images/lift-doors.svg';
+import liftDoorsOpenUrl from './assets/images/lift-doors-open.svg';
+import liftFloorUrl from './assets/images/lift-floor.svg';
+import liftLandingUrl from './assets/images/lift-landing.svg';
+import liftWallpaperUrl from './assets/images/lift-wallpaper.svg';
 import petCatSittingUrl from './assets/images/pet-cat-sitting.svg';
 import petCatUrl from './assets/images/pet-cat.svg';
 import petDogSittingUrl from './assets/images/pet-dog-sitting.svg';
@@ -57,6 +63,11 @@ import roomFloorUrl from './assets/images/room-floor.svg';
 import roomWallpaperBlueUrl from './assets/images/room-wallpaper-blue.svg';
 import roomWallpaperUrl from './assets/images/room-wallpaper.svg';
 import sofaUrl from './assets/images/sofa.svg';
+import toiletDoorUrl from './assets/images/toilet-door.svg';
+import toiletDoorOpenUrl from './assets/images/toilet-door-open.svg';
+import toiletFloorUrl from './assets/images/toilet-floor.svg';
+import toiletFurnitureUrl from './assets/images/toilet-furniture.svg';
+import toiletWallpaperUrl from './assets/images/toilet-wallpaper.svg';
 import wornBeltGreyWhiteUrl from './assets/images/worn-belt-grey-white.svg';
 import wornBeltWhiteUrl from './assets/images/worn-belt-white.svg';
 import trainerWelcomeEnUrl from './assets/sounds/trainer-welcome-en.wav';
@@ -205,27 +216,27 @@ export const KITCHEN_FLOOR: { readonly key: string; readonly url: string } = { k
 
 export const KITCHEN_FURNITURE: { readonly key: string; readonly url: string } = { key: 'kitchen-furniture', url: kitchenFurnitureUrl };
 
-export const CORRIDOR_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'corridor-wallpaper', url: '' };
+export const CORRIDOR_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'corridor-wallpaper', url: corridorWallpaperUrl };
 
-export const LIFT_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'lift-wallpaper', url: '' };
+export const LIFT_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'lift-wallpaper', url: liftWallpaperUrl };
 
-export const LIFT_FLOOR: { readonly key: string; readonly url: string } = { key: 'lift-floor', url: '' };
+export const LIFT_FLOOR: { readonly key: string; readonly url: string } = { key: 'lift-floor', url: liftFloorUrl };
 
-export const LIFT_DOORS: { readonly key: string; readonly url: string } = { key: 'lift-doors', url: '' };
+export const LIFT_DOORS: { readonly key: string; readonly url: string } = { key: 'lift-doors', url: liftDoorsUrl };
 
-export const LIFT_DOORS_OPEN: { readonly key: string; readonly url: string } = { key: 'lift-doors-open', url: '' };
+export const LIFT_DOORS_OPEN: { readonly key: string; readonly url: string } = { key: 'lift-doors-open', url: liftDoorsOpenUrl };
 
-export const LIFT_LANDING: { readonly key: string; readonly url: string } = { key: 'lift-landing', url: '' };
+export const LIFT_LANDING: { readonly key: string; readonly url: string } = { key: 'lift-landing', url: liftLandingUrl };
 
-export const TOILET_DOOR: { readonly key: string; readonly url: string } = { key: 'toilet-door', url: '' };
+export const TOILET_DOOR: { readonly key: string; readonly url: string } = { key: 'toilet-door', url: toiletDoorUrl };
 
-export const TOILET_DOOR_OPEN: { readonly key: string; readonly url: string } = { key: 'toilet-door-open', url: '' };
+export const TOILET_DOOR_OPEN: { readonly key: string; readonly url: string } = { key: 'toilet-door-open', url: toiletDoorOpenUrl };
 
-export const TOILET_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'toilet-wallpaper', url: '' };
+export const TOILET_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'toilet-wallpaper', url: toiletWallpaperUrl };
 
-export const TOILET_FLOOR: { readonly key: string; readonly url: string } = { key: 'toilet-floor', url: '' };
+export const TOILET_FLOOR: { readonly key: string; readonly url: string } = { key: 'toilet-floor', url: toiletFloorUrl };
 
-export const TOILET_FURNITURE: { readonly key: string; readonly url: string } = { key: 'toilet-furniture', url: '' };
+export const TOILET_FURNITURE: { readonly key: string; readonly url: string } = { key: 'toilet-furniture', url: toiletFurnitureUrl };
 
 export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; readonly url: string; readonly durationMs: number }>> = {
   ka: { key: 'trainer-welcome-ka', url: trainerWelcomeKaUrl, durationMs: 4401 },

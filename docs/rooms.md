@@ -1,6 +1,7 @@
 # Rooms
 
-The training screen shows one room at a time: the player's room, the hall or the kitchen. "Готово" always
+The training screen shows one room at a time: the player's room, the toilet room, the hall, the kitchen, the
+corridor, the lift cabin or the ground floor. "Готово" always
 opens the player's room. Its walls, furniture and character are in [character.md](character.md), *Room*.
 
 ## Doors
@@ -11,8 +12,14 @@ opens the player's room. Its walls, furniture and character are in [character.md
   | Room | Left door | Right door |
   |---|---|---|
   | player's room | – | to the hall |
+  | toilet room | to the player's room | – |
   | hall | to the player's room | to the kitchen |
-  | kitchen | to the hall | – |
+  | kitchen | to the hall | to the corridor |
+  | corridor | to the kitchen | the lift |
+  | ground floor | – | the lift |
+
+- The player's room has one more door, left of the right one: a smaller, light green door with a toilet sign.
+  It leads to the toilet room. The emblem never hangs behind it.
 
 - While the hand shows on a door, a tap on the hand or anywhere on the door opens it. Half a second
   later its room opens. More taps change nothing.
@@ -27,7 +34,7 @@ the character is in front of that thing. In front of two things, both hands show
 
 | Thing | Tap | Next tap |
 |---|---|---|
-| door, left or right | opens, and leads to its room | – |
+| door, also of the toilet and the lift | opens, and leads to its room | – |
 | bed | the character lies in it, with its head on the pillow and the blanket over it | the character stands where it stood before |
 | bedside table | opens, and stays open until the player leaves the room | closes |
 | sofa | the character sits on its left seat, beside the pet | the character stands where it stood before |
@@ -47,3 +54,28 @@ up: the arrows and the doors do nothing. The settings button works.
 
 - Walls and floor: yellow wallpaper and grey-blue tiles, over the whole window.
 - Furniture: one row with a fridge, a stove and a sink, in the middle of the window.
+- The right door leads out of the flat.
+
+## Toilet room
+
+- Walls and floor: light green tiles with a row of flowers, and white and turquoise tiles with a pattern, over
+  the whole window.
+- Furniture: in the middle of the window, a toilet, a shelf with plants, a washbasin under a gold mirror with two
+  lamps, a towel, and a vase with flowers.
+
+## Corridor and lift
+
+- Corridor: cream walls with green panels and the tiles of the kitchen, over the whole window. It is on the floor
+  that the player chose in the character settings.
+- Lift: metal doors with two windows. A sign over the doors shows the number of the floor, the same in every
+  language.
+- Cabin: metal walls and a dark floor. The character walks and jumps there, and no hand shows.
+- Ride: from the corridor down to the ground floor, 0, and from there back up to the chosen floor, one floor per
+  second. The sign counts, and the floors pass behind the windows: upward on the way down. At the end the doors
+  open by themselves, and the character comes out beside the lift.
+- Ground floor: the same corridor with the sign 0, without the door to the kitchen.
+
+## Place of the clock
+
+In the toilet room, the corridor, the cabin and the ground floor the top 15 % of the window has only the wall and
+the settings button. It is the place of the game clock.
