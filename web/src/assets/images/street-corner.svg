@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="330" viewBox="0 0 150 330">
+  <rect x="44" y="138" width="62" height="152" fill="#A9C6D6"/>
+  <rect x="50" y="154" width="50" height="136" fill="#E8C268"/>
+  <polygon points="46,154 104,154 98,142 52,142" fill="#8B5A40"/>
+  <rect x="56" y="166" width="9" height="16" rx="1" fill="#8FB8CF"/>
+  <rect x="71" y="166" width="9" height="16" rx="1" fill="#8FB8CF"/>
+  <rect x="86" y="166" width="9" height="16" rx="1" fill="#8FB8CF"/>
+  <rect x="56" y="194" width="9" height="16" rx="1" fill="#8FB8CF"/>
+  <rect x="71" y="194" width="9" height="16" rx="1" fill="#8FB8CF"/>
+  <rect x="86" y="194" width="9" height="16" rx="1" fill="#8FB8CF"/>
+  <rect x="56" y="222" width="9" height="16" rx="1" fill="#8FB8CF"/>
+  <rect x="71" y="222" width="9" height="16" rx="1" fill="#8FB8CF"/>
+  <rect x="86" y="222" width="9" height="16" rx="1" fill="#8FB8CF"/>
+  <rect x="56" y="250" width="9" height="16" rx="1" fill="#8FB8CF"/>
+  <rect x="71" y="250" width="9" height="16" rx="1" fill="#8FB8CF"/>
+  <rect x="86" y="250" width="9" height="16" rx="1" fill="#8FB8CF"/>
+  <polygon points="24,330 126,330 100,290 50,290" fill="#CFC8BB"/>
+  <polygon points="42,330 108,330 89,290 61,290" fill="#7F868C"/>
+  <polygon points="72,330 78,330 77.7,321.2 72.3,321.2" fill="#F4F1E8"/>
+  <polygon points="72.6,314 77.4,314 77.1,306 72.9,306" fill="#F4F1E8"/>
+  <polygon points="73.2,298.8 76.8,298.8 76.6,293.2 73.4,293.2" fill="#F4F1E8"/>
+  <polygon points="30,40 52,142 52,290 30,330" fill="#A97A5A"/>
+  <polygon points="33.1,81.3 38.8,104.1 38.8,141.4 33.1,124.5" fill="#7FA6BC"/>
+  <polygon points="33.1,151.5 38.8,164.8 38.8,202.1 33.1,194.7" fill="#7FA6BC"/>
+  <polygon points="33.1,221.8 38.8,225.4 38.8,262.7 33.1,265" fill="#7FA6BC"/>
+  <polygon points="42.8,119.9 48,141 48,168.8 42.8,153.1" fill="#7FA6BC"/>
+  <polygon points="42.8,173.9 48,186.1 48,213.9 42.8,207.1" fill="#7FA6BC"/>
+  <polygon points="42.8,227.9 48,231.2 48,259 42.8,261.1" fill="#7FA6BC"/>
+  <polygon points="120,40 98,142 98,290 120,330" fill="#C2867B"/>
+  <polygon points="116.9,81.3 111.2,104.1 111.2,141.4 116.9,124.5" fill="#7FA6BC"/>
+  <polygon points="116.9,151.5 111.2,164.8 111.2,202.1 116.9,194.7" fill="#7FA6BC"/>
+  <polygon points="116.9,221.8 111.2,225.4 111.2,262.7 116.9,265" fill="#7FA6BC"/>
+  <polygon points="107.2,119.9 102,141 102,168.8 107.2,153.1" fill="#7FA6BC"/>
+  <polygon points="107.2,173.9 102,186.1 102,213.9 107.2,207.1" fill="#7FA6BC"/>
+  <polygon points="107.2,227.9 102,231.2 102,259 107.2,261.1" fill="#7FA6BC"/>
+  <polygon points="30,40 52,142 52,150 30,50" fill="#7C5A40"/>
+  <polygon points="120,40 98,142 98,150 120,50" fill="#A06A60"/>
+  <rect x="0" y="40" width="30" height="290" fill="#C9966E"/>
+  <rect x="120" y="40" width="30" height="290" fill="#D9968A"/>
+  <rect x="0" y="28" width="33" height="14" rx="2" fill="#7C4636"/>
+  <rect x="117" y="28" width="33" height="14" rx="2" fill="#6E4450"/>
+  <rect x="6" y="59" width="18" height="42" rx="2" fill="#F0E0C8"/>
+  <rect x="9" y="62" width="12" height="36" rx="1" fill="#8FB8CF"/>
+  <rect x="126" y="59" width="18" height="42" rx="2" fill="#F5E3DE"/>
+  <rect x="129" y="62" width="12" height="36" rx="1" fill="#8FB8CF"/>
+  <rect x="6" y="127" width="18" height="42" rx="2" fill="#F0E0C8"/>
+  <rect x="9" y="130" width="12" height="36" rx="1" fill="#8FB8CF"/>
+  <rect x="126" y="127" width="18" height="42" rx="2" fill="#F5E3DE"/>
+  <rect x="129" y="130" width="12" height="36" rx="1" fill="#8FB8CF"/>
+  <rect x="6" y="195" width="18" height="42" rx="2" fill="#F0E0C8"/>
+  <rect x="9" y="198" width="12" height="36" rx="1" fill="#8FB8CF"/>
+  <rect x="126" y="195" width="18" height="42" rx="2" fill="#F5E3DE"/>
+  <rect x="129" y="198" width="12" height="36" rx="1" fill="#8FB8CF"/>
+  <rect x="6" y="263" width="18" height="42" rx="2" fill="#F0E0C8"/>
+  <rect x="9" y="266" width="12" height="36" rx="1" fill="#8FB8CF"/>
+  <rect x="126" y="263" width="18" height="42" rx="2" fill="#F5E3DE"/>
+  <rect x="129" y="266" width="12" height="36" rx="1" fill="#8FB8CF"/>
+  <rect x="31" y="206" width="3" height="122" fill="#4A545C"/>
+  <rect x="27" y="203" width="11" height="4" rx="1" fill="#4A545C"/>
+  <rect x="29" y="193" width="7" height="10" rx="2" fill="#FFF3C4"/>
+</svg>

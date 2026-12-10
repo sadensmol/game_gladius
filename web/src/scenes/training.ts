@@ -20,6 +20,8 @@ import {
   BOY_MOVING_FRONT,
   BOY_MOVING_SIDE,
   BOY_SITTING,
+  CLUB_DOOR,
+  CLUB_DOOR_OPEN,
   DOOR,
   DOOR_OPEN,
   EMBLEM,
@@ -154,8 +156,8 @@ type RoomDoorPart = 'door' | 'leftDoor' | 'toiletDoor';
 
 type DoorPart = RoomDoorPart | 'trainDoor';
 
-// a door that needs the kimono opens only while the character wears it
-type RoomDoor = { readonly part: DoorPart; readonly leadsTo: RoomName; readonly needsKimono?: boolean };
+// a door that needs the kimono opens only while the character wears it; a door with no room behind it stays open
+type RoomDoor = { readonly part: DoorPart; readonly leadsTo?: RoomName; readonly needsKimono?: boolean };
 
 // the room to show, the room the character comes from, the thing in its hand, and whether it wears the kimono
 type RoomData = { readonly room?: RoomName; readonly from?: RoomName; readonly carried?: ItemPart; readonly kimonoOn?: boolean };
@@ -202,6 +204,7 @@ const DEPTHS: Readonly<Record<PicturePart, number>> = {
   toiletDoor: -3,
   train: -3,
   trainDoor: -3,
+  restaurant: -3,
   bedsideTable: -2,
   bed: -2,
   emblem: -2,
@@ -229,7 +232,6 @@ const ROOMS: readonly RoomName[] = [
   ...METRO_ROOMS,
 ];
 
-// the left door leads one room back, the right door one room on
 const DOORS: Readonly<Record<RoomName, readonly RoomDoor[]>> = {
   bedroom: [
     { part: 'door', leadsTo: 'hall' },
@@ -276,7 +278,12 @@ const DOORS: Readonly<Record<RoomName, readonly RoomDoor[]>> = {
     { part: 'trainDoor', leadsTo: 'secondTrain' },
   ],
   secondTrain: [{ part: 'trainDoor', leadsTo: 'technicalUniversity' }],
-  technicalUniversity: [],
+  technicalUniversity: [{ part: 'door', leadsTo: 'universityStreet' }],
+  universityStreet: [
+    { part: 'leftDoor', leadsTo: 'technicalUniversity' },
+    { part: 'door', leadsTo: 'clubStreet' },
+  ],
+  clubStreet: [{ part: 'leftDoor' }, { part: 'door', leadsTo: 'universityStreet' }],
 };
 
 const DOOR_PLACES: Readonly<Record<DoorPart, (width: number, height: number) => Box>> = {
@@ -293,6 +300,7 @@ const OPEN_DOORS: ReadonlyMap<string, Picture> = new Map([
   [LIFT_DOORS.key, LIFT_DOORS_OPEN],
   [HOUSE_DOOR.key, HOUSE_DOOR_OPEN],
   [TRAIN_DOORS.key, TRAIN_DOORS_OPEN],
+  [CLUB_DOOR.key, CLUB_DOOR_OPEN],
 ]);
 
 const OPENING_FURNITURE: ReadonlyMap<HolderPart, { readonly closed: Picture; readonly open: Picture }> = new Map([
@@ -511,6 +519,8 @@ function roomPictures(room: RoomName, character: Character | undefined): readonl
     case 'stationSquare2':
     case 'secondTrain':
     case 'technicalUniversity':
+    case 'universityStreet':
+    case 'clubStreet':
       return placedPictures(metroPictures(room), METRO_SIZES, metroLayout);
   }
 }
@@ -759,6 +769,7 @@ export class TrainingScene extends Phaser.Scene {
     loadAt(TOILET_DOOR_OPEN, TOILET_DOOR_BOX);
     loadAt(LIFT_DOORS_OPEN, DOOR_BOX);
     loadAt(HOUSE_DOOR_OPEN, DOOR_BOX);
+    loadAt(CLUB_DOOR_OPEN, DOOR_BOX);
     loadAt(WARDROBE_OPEN, TOILET_SIZES.wardrobe);
     loadAt(LIFT_LANDING, LANDING_SIZE);
     loadAt(BEDSIDE_TABLE_OPEN, ROOM_BOXES.bedsideTable);
@@ -833,7 +844,9 @@ export class TrainingScene extends Phaser.Scene {
       if (opened !== undefined || door === undefined || (door.needsKimono && !kimonoOn)) {
         return;
       }
-      opened = { door, ms: 0 };
+      if (door.leadsTo !== undefined) {
+        opened = { door, ms: 0 };
+      }
       const closed = pictures.find(({ part }) => part === door.part);
       const open = closed && OPEN_DOORS.get(closed.asset.key);
       if (open !== undefined) {
