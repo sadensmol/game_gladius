@@ -1,7 +1,8 @@
 # Character
 
 The player makes the character on the character setup screen. It opens after the intro screen
-greets the player, and "Готово" opens the training screen.
+greets the player, and "Готово" opens the training screen. The button in the top-left corner of the
+training screen opens it again during the game.
 The screen follows the owner's drawing: five rows, top to bottom.
 The screen speaks the chosen language. The labels below are the Russian texts; all four languages are in
 [language.md](language.md).
@@ -28,8 +29,9 @@ Rules:
 
 ## Picture
 
-The picture of the chosen person in row 1 follows the answers. The other person keeps the
-plain picture: a white kimono, no belt, full height, own hair, and braids for the girl.
+The pictures of the girl and the boy in row 1 both show the age, also before one is chosen. The
+chosen person also wears the chosen kimono and belt; the other person wears a white kimono and
+no belt.
 
 - Kimono: the person wears a kimono of the chosen color. "No kimono" shows a dark rash guard
   and shorts. With no kimono answer the kimono is white.
@@ -46,13 +48,12 @@ plain picture: a white kimono, no belt, full height, own hair, and braids for th
   | 30–44 | – | a beard | a bun |
   | 45–50 | laugh lines | a beard | a bun |
 
-- Hop: when the player moves the age into another group, the chosen person hops once and lands
-  on the same place. The height of the hop follows *Movement*.
+- Change of age: both people change together. They grow or shrink smoothly and never leave the
+  ground.
 - Grey hair: the hair keeps its own color up to age 40, turns grey step by step after it, and is
   fully grey at 50. The beard keeps its own color up to 45 and is half grey at 50.
 - Height: a 3-year-old is 60 % of the full height. The person grows evenly to the full
-  height at 18 and stays at it. The feet stay on the same line. With no age answer the
-  person is full height.
+  height at 18 and stays at it. The feet stay on the same line.
 
 ## Room
 
@@ -70,14 +71,17 @@ The room of the training screen follows the gender and the age.
 - Height, the details of the age group and the grey hair and beard follow the age, as in *Picture*.
 - Buttons: left and right in the bottom-left corner, up in the bottom-right corner, with arrows
   and no text.
+- Character settings: the button in the top-left corner, with a person and a gear and no text. A tap
+  opens the setup screen with the saved answers; "Готово" opens the room again with the changed character.
 - Left and right: the character walks while the button is held and never leaves the window. It turns
   to the side it walks to, and its arms and legs swing. When it stops, it faces the player.
 - Up: one press is one jump, also during a walk. The arms go up and the legs bend.
 
 ## Movement
 
-The age and the gender set the speed and the jump of a character, everywhere it moves: in the room
-and in the hop on the setup screen. A new screen uses the same rules.
+The age and the gender set the speed and the jump of a character, everywhere it moves. Now it
+moves only in the room. A new screen uses the same rules. After a change in the character settings
+the character moves by its new age and gender.
 
 - Age: a 3-year-old has half the speed and half the jump of a grown-up. Both grow evenly up to 18 and
   stay up to 40. Then they fall evenly to a quarter at 50: the oldest characters barely walk.

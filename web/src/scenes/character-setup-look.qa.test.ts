@@ -39,6 +39,7 @@ vi.mock('phaser', () => ({
 // at the size of the design column the screen is drawn at scale 1, so a tap lands at the column point it names
 const WINDOW_WIDTH = 720;
 const WINDOW_HEIGHT = 1280;
+const STORAGE_KEY = 'gladius.character';
 const AGE_MARK_MIN = '3';
 const AGE_MARK_MAX = '50';
 const NONE_MARK = 'Ø';
@@ -94,6 +95,24 @@ const AGE_PICTURES: readonly string[] = [
   GIRL_BUN,
 ].map((asset) => asset.key);
 
+// the height of a person in px, 60 % of the full height at 3 and evenly up to the full height at 18, and the pictures of the age
+const DEFAULT_AGE = 8;
+const LOOK_AT_AGE: readonly { age: number; height: number; girl: readonly string[]; boy: readonly string[] }[] = [
+  { age: 3, height: 127.5, girl: [GIRL_BRAIDS.key, AGE_CHEEKS.key, AGE_SMILE.key], boy: [AGE_CHEEKS.key, AGE_SMILE.key] },
+  { age: 8, height: 155.833, girl: [GIRL_BRAIDS.key, AGE_SMILE.key], boy: [AGE_SMILE.key] },
+  { age: 15, height: 195.5, girl: [GIRL_BRAIDS.key, AGE_HEADBAND.key], boy: [AGE_HEADBAND.key] },
+  { age: 18, height: 212.5, girl: [GIRL_PONYTAIL.key], boy: [BOY_STUBBLE.key] },
+  { age: 35, height: 212.5, girl: [GIRL_BUN.key], boy: [BOY_BEARD.key] },
+  { age: 50, height: 212.5, girl: [GIRL_BUN.key, AGE_LAUGH_LINES.key], boy: [BOY_BEARD.key, AGE_LAUGH_LINES.key] },
+];
+const PERSONS = [
+  { person: 'girl', body: GIRL.key, hair: GIRL_HAIR.key, hairColor: GIRL_HAIR_COLOR },
+  { person: 'boy', body: BOY.key, hair: BOY_HAIR.key, hairColor: BOY_HAIR_COLOR },
+] as const;
+// the number settings of a tween that are not a property of its target
+const TWEEN_SETTINGS: readonly string[] = ['duration', 'delay', 'hold', 'repeat', 'repeatDelay'];
+
+type TweenConfig = { targets: Record<string, unknown> | Record<string, unknown>[]; onUpdate?: () => void; onComplete?: () => void };
 type Handler = (...args: unknown[]) => unknown;
 type Shown = {
   kind: string;
@@ -271,6 +290,23 @@ function openScreen(): FakeScreen {
     },
   };
 
+  let running: TweenConfig[] = [];
+  const finishTweens = (): void => {
+    const finished = running;
+    running = [];
+    for (const config of finished) {
+      for (const target of [config.targets].flat()) {
+        for (const [property, value] of Object.entries(config)) {
+          if (typeof value === 'number' && !TWEEN_SETTINGS.includes(property)) {
+            target[property] = value;
+          }
+        }
+      }
+      config.onUpdate?.();
+      config.onComplete?.();
+    }
+  };
+
   const evented = { on: () => undefined, once: () => undefined, off: () => undefined };
   const scene = new CharacterSetupScene();
   Object.assign(scene, {
@@ -279,12 +315,21 @@ function openScreen(): FakeScreen {
     scale: { width: WINDOW_WIDTH, height: WINDOW_HEIGHT, ...evented },
     events: evented,
     input: evented,
-    tweens: { add: () => undefined, killTweensOf: () => undefined },
+    tweens: {
+      add: (config: TweenConfig) => {
+        running.push(config);
+      },
+      killTweensOf: (targets: unknown) => {
+        const stopped = [targets].flat();
+        running = running.filter((config) => ![config.targets].flat().some((target) => stopped.includes(target)));
+      },
+    },
     registry: { set: () => undefined, get: () => undefined },
     scene: { start: () => undefined },
   });
   scene.preload();
   scene.create();
+  finishTweens();
 
   const one = (items: Shown[], what: string): Shown => {
     const [item] = items;
@@ -312,6 +357,7 @@ function openScreen(): FakeScreen {
     for (const handler of top?.handlers.filter((h) => h.event === 'pointerdown') ?? []) {
       handler.fn({ isDown: true }, x - (top?.x ?? 0) + (top?.width ?? 0) / 2, y - (top?.y ?? 0) + (top?.height ?? 0) / 2);
     }
+    finishTweens();
   };
 
   // the marks 3 and 50 stand on one line under the age picker; the shown age can read 3 or 50 too, on another line
@@ -374,10 +420,35 @@ function feetY(picture: Shown): number {
   return picture.y + (1 - picture.originY) * picture.height;
 }
 
+function expectBothAtAge(screen: FakeScreen, age: number): void {
+  const look = LOOK_AT_AGE.find((other) => other.age === age);
+  if (look === undefined) {
+    throw new Error(`the test has no look at the age ${age}`);
+  }
+  for (const { person, hair, hairColor } of PERSONS) {
+    expect(agePictures(screen, person), `age details of the ${person} at ${age}`).toEqual([...look[person]].sort());
+    expect(shownLayer(screen, person, hair).tint, `hair of the ${person} at ${age}`).toBe(age === OLDEST ? GREY_HAIR : hairColor);
+    for (const picture of screen.pictures(person)) {
+      expect(picture.height, `height of ${picture.texture} at ${age}`).toBeCloseTo(look.height, 2);
+      expect(picture.width, `width of ${picture.texture} at ${age}`).toBeCloseTo(look.height, 2);
+      expect(feetY(picture), `feet of ${picture.texture} at ${age}`).toBeCloseTo(FEET_Y, 2);
+    }
+  }
+}
+
+function expectPlainClothes(screen: FakeScreen, person: Person): void {
+  expect(shownLayer(screen, person, person === 'girl' ? GIRL_GI.key : BOY_GI.key).tint ?? WHITE, `white kimono of the ${person}`).toBe(WHITE);
+  expect(screen.layer(person, WORN_BELT_GREY_WHITE.key), `no grey-white belt on the ${person}`).toBeUndefined();
+  expect(screen.layer(person, WORN_BELT_WHITE.key), `no white belt on the ${person}`).toBeUndefined();
+}
+
 describe('CharacterSetupScene look of the chosen person', () => {
+  let storage: DeviceStorage;
+
   beforeEach(() => {
+    storage = new DeviceStorage();
     vi.stubGlobal('document', { createElement: () => inputElement() });
-    vi.stubGlobal('localStorage', new DeviceStorage());
+    vi.stubGlobal('localStorage', storage);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   });
 
@@ -495,7 +566,7 @@ describe('CharacterSetupScene look of the chosen person', () => {
     }
   });
 
-  it('moves the pictures of the age to the other person on a switch of gender (AC7)', () => {
+  it('keeps the pictures of the age on both persons on a switch of gender', () => {
     const screen = openScreen();
     screen.tapImage(BOY.key);
     screen.tapAge(OLDEST);
@@ -504,23 +575,22 @@ describe('CharacterSetupScene look of the chosen person', () => {
     screen.tapImage(GIRL.key);
 
     expect(agePictures(screen, 'girl'), 'old woman').toEqual([GIRL_BUN.key, AGE_LAUGH_LINES.key].sort());
-    expect(agePictures(screen, 'boy'), 'the boy is plain again').toEqual([]);
+    expect(agePictures(screen, 'boy'), 'the man stays old').toEqual([BOY_BEARD.key, AGE_LAUGH_LINES.key].sort());
   });
 
   it('loads the picture of the child\'s smile (AC1)', () => {
     expect(openScreen().loadedUrl(AGE_SMILE.key)).toBe(AGE_SMILE.url);
   });
 
-  it('takes the smile off the child who is no longer chosen (AC3)', () => {
+  it('keeps the smile on both children on a switch of gender (TECH-114 bug 1 AC4)', () => {
     const screen = openScreen();
     screen.tapImage(BOY.key);
     screen.tapAge(CHILD);
-    expect(agePictures(screen, 'boy'), 'the chosen boy').toEqual([AGE_SMILE.key]);
 
     screen.tapImage(GIRL.key);
 
-    expect(screen.layer('girl', AGE_SMILE.key), 'the girl smiles now').toBeDefined();
-    expect(agePictures(screen, 'boy'), 'the boy has the plain mouth again').toEqual([]);
+    expect(agePictures(screen, 'girl'), 'the chosen girl').toEqual([GIRL_BRAIDS.key, AGE_SMILE.key].sort());
+    expect(agePictures(screen, 'boy'), 'the boy who is no longer chosen').toEqual([AGE_SMILE.key]);
   });
 
   it('draws a 3-year-old at 60 % of the full height with the feet on the same line', () => {
@@ -551,21 +621,85 @@ describe('CharacterSetupScene look of the chosen person', () => {
     }
   });
 
-  it('keeps today\'s look on the person who is not chosen', () => {
+  it('opens on a first launch with the girl and the boy both 8 years old (TECH-114 bug 1 AC1)', () => {
     const screen = openScreen();
-    screen.tapImage(GIRL.key);
+
+    expectBothAtAge(screen, DEFAULT_AGE);
+  });
+
+  it('opens with the girl and the boy both at the saved age, with or without a saved gender (TECH-114 bug 1 AC2)', () => {
+    for (const saved of [{ age: YOUNGEST }, { age: OLDEST, gender: 'girl' }, { age: GROWN, gender: 'boy' }]) {
+      storage.setItem(STORAGE_KEY, JSON.stringify(saved));
+
+      expectBothAtAge(openScreen(), saved.age);
+    }
+  });
+
+  it('opens with both at 8 when the saved age is not an age of the game (TECH-114 bug 1 AC2)', () => {
+    for (const age of [YOUNGEST - 1, OLDEST + 1, 7.5, '15', null]) {
+      storage.setItem(STORAGE_KEY, JSON.stringify({ gender: 'girl', age }));
+
+      expectBothAtAge(openScreen(), DEFAULT_AGE);
+    }
+  });
+
+  it('changes the girl and the boy together through every age group with nobody chosen (TECH-114 bug 1 AC3)', () => {
+    const screen = openScreen();
+
+    for (const { age } of LOOK_AT_AGE) {
+      screen.tapAge(age);
+
+      expectBothAtAge(screen, age);
+    }
+  });
+
+  it('changes the girl and the boy together, up to the ends of the age line, with either of them chosen (TECH-114 bug 1 AC3)', () => {
+    for (const { body } of PERSONS) {
+      const screen = openScreen();
+      screen.tapImage(body);
+
+      for (const { age } of [...LOOK_AT_AGE].reverse()) {
+        screen.tapAge(age);
+
+        expectBothAtAge(screen, age);
+      }
+    }
+  });
+
+  it('changes no size and no age detail on a choice of the girl, then the boy (TECH-114 bug 1 AC4)', () => {
+    for (const { age } of LOOK_AT_AGE) {
+      const screen = openScreen();
+      screen.tapAge(age);
+
+      for (const body of [GIRL.key, BOY.key, BOY.key, GIRL.key]) {
+        screen.tapImage(body);
+
+        expectBothAtAge(screen, age);
+      }
+    }
+  });
+
+  it('dresses only the chosen person in the chosen kimono and belt, while both show the age (TECH-114 bug 1 AC4)', () => {
+    const screen = openScreen();
     screen.tapImage(KIMONO.key, BLUE);
     screen.tapImage(BELT_GREY_WHITE.key);
     screen.tapAge(OLDEST);
+    expectPlainClothes(screen, 'girl');
+    expectPlainClothes(screen, 'boy');
 
-    expect(shownLayer(screen, 'boy', BOY_GI.key).tint ?? WHITE, 'white kimono').toBe(WHITE);
-    expect(shownLayer(screen, 'boy', BOY_HAIR.key).tint, 'own hair color').toBe(BOY_HAIR_COLOR);
-    expect(screen.layer('boy', BOY_BEARD.key), 'no beard').toBeUndefined();
-    expect(screen.layer('boy', WORN_BELT_GREY_WHITE.key), 'no grey-white belt').toBeUndefined();
-    expect(screen.layer('boy', WORN_BELT_WHITE.key), 'no white belt').toBeUndefined();
-    for (const picture of screen.pictures('boy')) {
-      expect(picture.height, `full height of ${picture.texture}`).toBeCloseTo(FULL_HEIGHT, 3);
-    }
+    screen.tapImage(GIRL.key);
+
+    expect(shownLayer(screen, 'girl', GIRL_GI.key).tint, 'the chosen girl in blue').toBe(BLUE);
+    expect(screen.layer('girl', WORN_BELT_GREY_WHITE.key), 'belt of the chosen girl').toBeDefined();
+    expectPlainClothes(screen, 'boy');
+    expectBothAtAge(screen, OLDEST);
+
+    screen.tapImage(BOY.key);
+
+    expect(shownLayer(screen, 'boy', BOY_GI.key).tint, 'the chosen boy in blue').toBe(BLUE);
+    expect(screen.layer('boy', WORN_BELT_GREY_WHITE.key), 'belt of the chosen boy').toBeDefined();
+    expectPlainClothes(screen, 'girl');
+    expectBothAtAge(screen, OLDEST);
   });
 
   it('moves the look to the other person on a switch of gender', () => {

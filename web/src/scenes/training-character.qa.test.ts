@@ -17,8 +17,8 @@ const WALL_HEIGHT = 420;
 const FLOOR_HEIGHT = 180;
 const FLOOR_LINE = 550;
 const RASTER_SCALE = 2;
-// left, right and up
-const BUTTONS = 3;
+// left, right, up and the character settings
+const BUTTONS = 4;
 const BED_SHAPE = 360 / 180;
 const TOLERANCE = 0.5;
 
@@ -344,7 +344,7 @@ describe('the training room of the player', () => {
     }
   });
 
-  it('keeps the four places and the sharp pictures, with no text and only the three buttons to tap, for every kind of player (TECH-113 AC7)', () => {
+  it('keeps the four places and the sharp pictures, with no text and only the four buttons to tap, for every kind of player (TECH-113 AC7)', () => {
     expectOtherPicture(wallpaper('boy', CHILD_AGE), ROOM_WALLPAPER, 'walls of a boy');
     for (const [gender, age] of [
       ['boy', CHILD_AGE],
@@ -366,11 +366,11 @@ describe('the training room of the player', () => {
       const drawn = room.otherCalls.filter((call) => /^(add|make)\.\w+$/.test(call));
       expect(
         drawn.filter((call) => call === 'add.circle'),
-        `${label}: the three round buttons`,
+        `${label}: the four round buttons`,
       ).toHaveLength(BUTTONS);
       expect(
         drawn.filter((call) => !['add.circle', 'add.triangle', 'add.graphics'].includes(call)),
-        `${label}: texts or other shapes than the buttons, their arrows and the arms and legs of the player`,
+        `${label}: texts or other shapes than the buttons, their icons and the arms and legs of the player`,
       ).toEqual([]);
       expect(
         room.otherCalls.filter((call) => /^(add|make)\..*\.setInteractive$/.test(call)),

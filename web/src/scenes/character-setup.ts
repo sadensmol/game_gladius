@@ -44,15 +44,12 @@ import {
   type Pet,
   withDefaultAnswers,
 } from '../character';
-import { characterAbilities } from '../character-abilities';
 import { characterLook, type CharacterLook } from '../character-look';
 import { loadCharacterDraft, saveCharacterDraft } from '../character-memory';
 import { DETAIL_PICTURES, type DetailPicture } from '../character-pictures';
 import { loadLanguage } from '../language';
 import { fitTextWidth, TEXTS } from '../texts';
-import { TRAINING_SCENE_KEY } from './training';
-
-export const CHARACTER_SETUP_SCENE_KEY = 'character-setup';
+import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
 
 // a portrait column laid out like the owner's drawing; it scales as a whole to fit the window
 const COLUMN_WIDTH = 720;
@@ -70,9 +67,7 @@ const FRAME_WIDTH = 6;
 const NONE_BORDER_WIDTH = 3;
 const PICTURE_FILL = 0.85;
 const DISABLED_ALPHA = 0.35;
-// of a grown man
-const HOP_HEIGHT = 24;
-const HOP_RISE_MS = 140;
+const GROWTH_MS = 250;
 
 const PERSON_SIZE = 250;
 const PET_SIZE = 100;
@@ -149,8 +144,6 @@ const PERSON_LAYERS: Readonly<Record<Gender, PersonLayers>> = {
   boy: { gi: BOY_GI.key, noGi: BOY_NO_GI.key, hair: BOY_HAIR.key, details: DETAIL_PICTURES.boy },
 };
 
-type DrawnPerson = { readonly draw: (look: CharacterLook) => void; readonly hop: (jumpShare: number) => void };
-
 type NameInput = { readonly element: Phaser.GameObjects.DOMElement; readonly field: HTMLInputElement };
 
 type PlacedInput = { readonly element: Phaser.GameObjects.DOMElement; readonly x: number; readonly y: number };
@@ -218,7 +211,7 @@ export class CharacterSetupScene extends Phaser.Scene {
         part.setAlpha(alpha);
       }
       for (const person of persons) {
-        person.draw(characterLook(person.gender, draft.gender === person.gender ? draft : {}));
+        person.draw(characterLook(person.gender, draft.gender === person.gender ? draft : { age: draft.age }));
       }
     };
 
@@ -233,22 +226,14 @@ export class CharacterSetupScene extends Phaser.Scene {
     genderRow.mark(draft.gender);
     const persons = GENDERS.flatMap((gender) => {
       const body = genderRow.pictures.get(gender);
-      return body === undefined ? [] : [{ gender, ...this.addPersonLayers(column, body, PERSON_LAYERS[gender]) }];
+      return body === undefined ? [] : [{ gender, draw: this.addPersonLayers(column, body, PERSON_LAYERS[gender]) }];
     });
 
     label(40, 310, texts.nameQuestion, NAME_QUESTION_WIDTH);
     const nameInput = this.addNameInput(draft.name, (name) => update({ name }));
 
     label(400, 310, texts.ageQuestion, AGE_QUESTION_WIDTH);
-    this.addAgePicker(column, draft.age, (age) => {
-      const person = persons.find(({ gender }) => gender === draft.gender);
-      const ageGroupLook = (): string | undefined => person && characterLook(person.gender, draft).details.join();
-      const before = ageGroupLook();
-      update({ age });
-      if (person !== undefined && ageGroupLook() !== before) {
-        person.hop(characterAbilities(person.gender, age).jumpShare);
-      }
-    });
+    this.addAgePicker(column, draft.age, (age) => update({ age }));
 
     label(40, 490, texts.beltQuestion, BELT_QUESTION_WIDTH);
     const beltRow = this.addChoiceRow<Belt>(
@@ -404,7 +389,7 @@ export class CharacterSetupScene extends Phaser.Scene {
     column: Phaser.GameObjects.Container,
     body: Phaser.GameObjects.Image,
     layers: PersonLayers,
-  ): DrawnPerson {
+  ): (look: CharacterLook) => void {
     const layer = (key: string): Phaser.GameObjects.Image => {
       const image = this.add.image(body.x, body.y, key);
       column.add(image);
@@ -417,8 +402,37 @@ export class CharacterSetupScene extends Phaser.Scene {
     const hair = layer(layers.hair);
     const details = layers.details.map((picture) => ({ ...picture, image: layer(picture.asset.key) }));
     const all = [body, gi, noGi, beltWhite, beltGreyWhite, hair, ...details.map(({ image }) => image)];
-    const homeY = body.y;
-    const draw = (look: CharacterLook): void => {
+    const drawn = { heightShare: 1 };
+    let targetShare: number | undefined;
+    const resize = (): void => {
+      // a shorter person keeps the feet on the ground line: the origin moves up, the position stays at the box center
+      const size = PERSON_SIZE * PICTURE_FILL * drawn.heightShare;
+      for (const image of all) {
+        image.setDisplaySize(size, size).setOrigin(0.5, 1 - 1 / (2 * drawn.heightShare));
+      }
+    };
+    const growTo = (heightShare: number): void => {
+      if (heightShare === targetShare) {
+        return;
+      }
+      if (targetShare === undefined) {
+        drawn.heightShare = heightShare;
+        resize();
+      } else {
+        this.tweens.killTweensOf(drawn);
+        this.tweens.add({
+          targets: drawn,
+          heightShare,
+          duration: GROWTH_MS,
+          ease: 'Sine.easeOut',
+          // the first update of a tween moves nothing: without this one a drag, with a new tween on each frame, stands still
+          onActive: (tween) => tween.update(0),
+          onUpdate: resize,
+        });
+      }
+      targetShare = heightShare;
+    };
+    return (look) => {
       gi.setVisible(look.outfit !== 'none').setTint(KIMONO_COLORS.find((color) => color.key === look.outfit)?.hex ?? WHITE_COLOR);
       noGi.setVisible(look.outfit === 'none');
       beltWhite.setVisible(look.belt === 'white');
@@ -430,28 +444,8 @@ export class CharacterSetupScene extends Phaser.Scene {
           image.setTint(look[tint]);
         }
       }
-      // a shorter person keeps the feet on the ground line: the origin moves up, the position stays at the box center
-      const size = PERSON_SIZE * PICTURE_FILL * look.heightShare;
-      for (const image of all) {
-        image.setDisplaySize(size, size).setOrigin(0.5, 1 - 1 / (2 * look.heightShare));
-      }
+      growTo(look.heightShare);
     };
-    const hop = (jumpShare: number): void => {
-      // a hop that starts during the last one still starts from the ground
-      this.tweens.killTweensOf(all);
-      for (const image of all) {
-        image.setY(homeY);
-      }
-      this.tweens.add({
-        targets: all,
-        y: homeY - HOP_HEIGHT * jumpShare,
-        // a lower hop falls as fast as a high one, so it is shorter
-        duration: HOP_RISE_MS * Math.sqrt(jumpShare),
-        yoyo: true,
-        ease: 'Sine.easeOut',
-      });
-    };
-    return { draw, hop };
   }
 
   private addAgePicker(column: Phaser.GameObjects.Container, savedAge: number | undefined, onPick: (age: number) => void): void {

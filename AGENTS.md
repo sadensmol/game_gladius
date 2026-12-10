@@ -9,6 +9,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The game remembers every answer of the character setup screen on this device, in the browser. On a later launch the setup screen opens with the saved answers filled in.
 - On a first launch the setup screen has a white belt, a black kimono, floor 1 and age 8 already chosen. A saved answer always wins. Rules: [docs/character.md](docs/character.md).
 - The picture of the chosen character on the setup screen follows the answers: it wears the chosen kimono color and belt and shows the age — a smaller body, a child's details and a smile with all teeth for a child, stubble and then a beard for a man, no braids for a grown woman. Hair turns grey only after 40, a beard only after 45. Rules: [docs/character.md](docs/character.md).
+- On the setup screen the girl and the boy both show the age of the age question, from the first opening of the screen. They change together and without a jump. Rules: [docs/character.md](docs/character.md).
 - Every character with an age and a gender moves by them, on every screen: an adult walks faster and jumps higher than a child, a grandmother barely walks, a boy jumps higher than a girl, and a girl walks faster than a boy. Rules: [docs/character.md](docs/character.md).
 
 ## Platform
@@ -22,7 +23,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The intro screen is always the first screen of the game. A new screen never goes in front of it and never replaces it.
 - The training screen shows the player's room over the whole window, with no white stripes at the edges: wallpaper, a wooden floor, a bedside table in the bottom-left corner and a bed next to it. The wallpaper is light blue for a boy and pink for a girl; the bed suits a boy, a girl or an adult. A Gladius emblem hangs on the wall, in the middle of the screen. Rules: [docs/character.md](docs/character.md).
 - The player's character stands in the room of the training screen. It wears a white T-shirt and blue trousers there, not the kimono and the belt. Rules: [docs/character.md](docs/character.md).
-- The training screen has three buttons: up makes the character jump, left and right make it walk. The character moves naturally: it swings its arms and legs and turns to the side it walks to. Rules: [docs/character.md](docs/character.md).
+- The training screen has four buttons: up makes the character jump, left and right make it walk, and the one in the top-left corner opens the character setup screen, so the player can change the character during the game. The character moves naturally: it swings its arms and legs and turns to the side it walks to. Rules: [docs/character.md](docs/character.md).
 
 ## Style
 
