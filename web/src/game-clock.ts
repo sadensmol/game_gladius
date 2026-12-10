@@ -58,6 +58,8 @@ export class GameClock {
     this.wakeUpMs = (Math.floor(this.passedMs / DAY_MS) + 1) * DAY_MS + MORNING_MS;
   }
 
+  nap(): void {}
+
   // the night always ends in the morning, however early the player ends it
   wakeUp(): void {
     this.passedMs = this.wakeUpMs ?? this.passedMs;
