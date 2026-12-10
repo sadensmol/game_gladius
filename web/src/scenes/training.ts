@@ -29,8 +29,8 @@ const FURNITURE_FLOOR_LINE = 550;
 const ROOM_BOXES: Readonly<Record<RoomPart, Box>> = {
   wallpaper: { x: 0, y: 0, width: ROOM_WIDTH, height: 420 },
   floor: { x: 0, y: 420, width: ROOM_WIDTH, height: 180 },
-  bedsideTable: { x: 24, y: 430, width: 110, height: 120 },
-  bed: { x: 140, y: 370, width: 360, height: 180 },
+  bedsideTable: { x: 24, y: 370, width: 165, height: 180 },
+  bed: { x: 195, y: 280, width: 540, height: 270 },
 };
 
 const WALLPAPERS: Readonly<Record<Gender, Picture>> = { girl: ROOM_WALLPAPER, boy: ROOM_WALLPAPER_BLUE };
