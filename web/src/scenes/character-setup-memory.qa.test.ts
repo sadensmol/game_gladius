@@ -1,6 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { BELT_GREY_WHITE, BELT_WHITE, BOY, GIRL, KIMONO, PET_CAT, PET_DOG } from '../assets';
+import {
+  BELT_GREY_WHITE,
+  BELT_WHITE,
+  BOY,
+  BOY_GI,
+  GIRL,
+  GIRL_GI,
+  KIMONO,
+  PET_CAT,
+  PET_DOG,
+  PET_RABBIT,
+  WORN_BELT_GREY_WHITE,
+} from '../assets';
 import { KIMONO_COLORS, NAME_MAX_LENGTH } from '../character';
 import { CharacterSetupScene } from './character-setup';
 
@@ -73,6 +85,8 @@ type FakeScreen = {
   knob: () => { x: number; visible: boolean };
   ageMarkX: (mark: string) => number;
   imageY: (texture: string) => number;
+  // the colors of the shown pictures of this texture
+  shownTints: (texture: string) => (number | undefined)[];
 };
 
 // a Map-backed Storage, as strict as the browser's: absent keys read as null, values are kept as strings
@@ -360,6 +374,7 @@ function openScreen(): FakeScreen {
     },
     ageMarkX: (mark) => ageMark(mark).x,
     imageY: (texture) => image(texture).y,
+    shownTints: (texture) => shown.filter((s) => s.kind === 'image' && s.texture === texture && s.visible).map((s) => s.tint),
   };
 }
 
@@ -640,5 +655,30 @@ describe('CharacterSetupScene saved answers', () => {
     const screen = openScreen();
 
     expect(screen.framedImage(BOY.key), 'boy saved and marked').toBe(true);
+  });
+
+  it('frames the saved gender, floor and pet while both persons wear the saved kimono and belt (TECH-114 bug 2 AC2)', () => {
+    for (const { gender, floor, pet } of [
+      { gender: 'girl', floor: 1, pet: 'cat' },
+      { gender: 'boy', floor: 3, pet: 'dog' },
+      { gender: 'girl', floor: 5, pet: 'rabbit' },
+      { gender: 'boy', floor: 2, pet: 'none' },
+    ]) {
+      storage.setItem(STORAGE_KEY, JSON.stringify({ gender, floor, pet, kimono: 'blue', belt: 'grey-white', age: AGE }));
+
+      const screen = openScreen();
+
+      expect(screen.shownTints(GIRL_GI.key), 'blue kimono of the girl').toEqual([blueTint()]);
+      expect(screen.shownTints(BOY_GI.key), 'blue kimono of the boy').toEqual([blueTint()]);
+      expect(screen.shownTints(WORN_BELT_GREY_WHITE.key), 'grey-white belt of both').toHaveLength(2);
+      expect(screen.framedImage(GIRL.key), 'girl marked').toBe(gender === 'girl');
+      expect(screen.framedImage(BOY.key), 'boy marked').toBe(gender === 'boy');
+      expect(screen.framedFloor(floor), `floor ${floor} marked`).toBe(true);
+      expect(screen.framedImage(PET_CAT.key), 'cat marked').toBe(pet === 'cat');
+      expect(screen.framedImage(PET_DOG.key), 'dog marked').toBe(pet === 'dog');
+      expect(screen.framedImage(PET_RABBIT.key), 'rabbit marked').toBe(pet === 'rabbit');
+      expect(screen.framedText(NONE_MARK, petNone(screen)), '"no pet" marked').toBe(pet === 'none');
+      expect(screen.frameCount(), 'one mark in each of the five rows of choices').toBe(5);
+    }
   });
 });
