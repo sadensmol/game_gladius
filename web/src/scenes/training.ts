@@ -10,6 +10,10 @@ import {
   BEDSIDE_TABLE,
   BEDSIDE_TABLE_OPEN,
   BOY,
+  BOY_GI,
+  BOY_GI_MOVING_FRONT,
+  BOY_GI_MOVING_SIDE,
+  BOY_GI_SITTING,
   BOY_HAIR,
   BOY_HOME_CLOTHES,
   BOY_HOME_CLOTHES_SITTING,
@@ -20,6 +24,10 @@ import {
   DOOR_OPEN,
   EMBLEM,
   GIRL,
+  GIRL_GI,
+  GIRL_GI_MOVING_FRONT,
+  GIRL_GI_MOVING_SIDE,
+  GIRL_GI_SITTING,
   GIRL_HAIR,
   GIRL_HOME_CLOTHES,
   GIRL_HOME_CLOTHES_SITTING,
@@ -39,6 +47,8 @@ import {
   TOILET_DOOR_OPEN,
   TRAIN_DOORS,
   TRAIN_DOORS_OPEN,
+  WARDROBE,
+  WARDROBE_OPEN,
 } from '../assets';
 import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender, KIMONO_COLORS } from '../character';
 import { type AgeDetail, characterLook } from '../character-look';
@@ -57,6 +67,7 @@ import {
   type PersonGait,
   personGait,
   type PersonMotion,
+  type PersonPose,
   personPose,
   startJump,
   stepLift,
@@ -104,7 +115,7 @@ import {
   wallpaperAndFloor,
 } from './room-geometry';
 import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
-import { CABINET_PARTS, cabinetBox, type CabinetPart, CABINETS, type HolderPart, ITEM_PARTS, type ItemPart, ITEMS } from './storage';
+import { CABINET_PARTS, cabinetBox, CABINETS, type HolderPart, type ItemPart, STORED, STORED_PARTS, type StoredPart } from './storage';
 import { TOILET_SIZES, toiletLayout, type ToiletPart, toiletPictures } from './toilet';
 
 export { TRAINING_SCENE_KEY };
@@ -128,7 +139,7 @@ export type ButtonName = 'left' | 'right' | 'up';
 
 export type HandPart = RoomDoorPart | 'bedsideTable' | 'bed' | 'sofa' | 'pet';
 
-type HandName = HandPart | DoorPart | CabinetPart | ItemPart;
+type HandName = HandPart | DoorPart | HolderPart | StoredPart;
 
 type RoomButtonName = ButtonName | 'settings';
 
@@ -143,10 +154,11 @@ type RoomDoorPart = 'door' | 'leftDoor' | 'toiletDoor';
 
 type DoorPart = RoomDoorPart | 'trainDoor';
 
-type RoomDoor = { readonly part: DoorPart; readonly leadsTo: RoomName };
+// a door that needs the kimono opens only while the character wears it
+type RoomDoor = { readonly part: DoorPart; readonly leadsTo: RoomName; readonly needsKimono?: boolean };
 
-// the room to show, the room the character comes from and the thing in its hand
-type RoomData = { readonly room?: RoomName; readonly from?: RoomName; readonly carried?: ItemPart };
+// the room to show, the room the character comes from, the thing in its hand, and whether it wears the kimono
+type RoomData = { readonly room?: RoomName; readonly from?: RoomName; readonly carried?: ItemPart; readonly kimonoOn?: boolean };
 
 type Button = { readonly circle: Phaser.GameObjects.Arc; readonly icon: Phaser.GameObjects.Triangle | Phaser.GameObjects.Graphics };
 
@@ -154,7 +166,7 @@ type Picture = { readonly key: string; readonly url: string };
 
 type Hand = { readonly part: HandName; readonly circle: Phaser.GameObjects.Arc; readonly drawing: Phaser.GameObjects.Graphics };
 
-type StoredItem = { readonly item: ItemPart; readonly image: Phaser.GameObjects.Image; readonly hand: Hand };
+type StoredItem = { readonly item: StoredPart; readonly image: Phaser.GameObjects.Image; readonly hand: Hand };
 
 type OpenHolder = {
   // over the closed cabinet in the picture of the kitchen furniture
@@ -195,6 +207,7 @@ const DEPTHS: Readonly<Record<PicturePart, number>> = {
   emblem: -2,
   sofa: -2,
   furniture: -2,
+  wardrobe: -2,
   pet: 0,
 };
 const SIGN_DEPTH = -2;
@@ -228,7 +241,7 @@ const DOORS: Readonly<Record<RoomName, readonly RoomDoor[]>> = {
   ],
   kitchen: [
     { part: 'leftDoor', leadsTo: 'hall' },
-    { part: 'door', leadsTo: 'corridor' },
+    { part: 'door', leadsTo: 'corridor', needsKimono: true },
   ],
   toilet: [{ part: 'leftDoor', leadsTo: 'bedroom' }],
   corridor: [
@@ -282,6 +295,11 @@ const OPEN_DOORS: ReadonlyMap<string, Picture> = new Map([
   [TRAIN_DOORS.key, TRAIN_DOORS_OPEN],
 ]);
 
+const OPENING_FURNITURE: ReadonlyMap<HolderPart, { readonly closed: Picture; readonly open: Picture }> = new Map([
+  ['bedsideTable', { closed: BEDSIDE_TABLE, open: BEDSIDE_TABLE_OPEN }],
+  ['wardrobe', { closed: WARDROBE, open: WARDROBE_OPEN }],
+]);
+
 const ROOM_BOXES: Readonly<Record<RoomPart, Box>> = {
   wallpaper: WALLPAPER_BOX,
   floor: FLOOR_BOX,
@@ -333,6 +351,8 @@ const HAND_SHARES: Readonly<Record<HandName, { readonly x: number; readonly y: n
   plate: { x: 0.75, y: 0.5 },
   baseCabinet: { x: 0.25, y: 0.5 },
   mug: { x: 0.75, y: 0.5 },
+  wardrobe: { x: 0.5, y: 0.63 },
+  kimono: { x: 0.5, y: 0.33 },
 };
 const SIGN_FONT_SIZE = 36;
 const SIGN_COLOR = '#f2c063';
@@ -393,6 +413,12 @@ type PersonPictures = {
   // the body in its clothes without arms and legs, facing the player and turned to the right
   readonly movingFront: Picture;
   readonly movingSide: Picture;
+  // over the body, in any kimono color
+  readonly kimono: Picture;
+  readonly kimonoSitting: Picture;
+  // only the jacket without sleeves
+  readonly kimonoMovingFront: Picture;
+  readonly kimonoMovingSide: Picture;
 };
 
 const PERSONS: Readonly<Record<Gender, PersonPictures>> = {
@@ -404,6 +430,10 @@ const PERSONS: Readonly<Record<Gender, PersonPictures>> = {
     clothesSitting: GIRL_HOME_CLOTHES_SITTING,
     movingFront: GIRL_MOVING_FRONT,
     movingSide: GIRL_MOVING_SIDE,
+    kimono: GIRL_GI,
+    kimonoSitting: GIRL_GI_SITTING,
+    kimonoMovingFront: GIRL_GI_MOVING_FRONT,
+    kimonoMovingSide: GIRL_GI_MOVING_SIDE,
   },
   boy: {
     body: BOY,
@@ -413,6 +443,10 @@ const PERSONS: Readonly<Record<Gender, PersonPictures>> = {
     clothesSitting: BOY_HOME_CLOTHES_SITTING,
     movingFront: BOY_MOVING_FRONT,
     movingSide: BOY_MOVING_SIDE,
+    kimono: BOY_GI,
+    kimonoSitting: BOY_GI_SITTING,
+    kimonoMovingFront: BOY_GI_MOVING_FRONT,
+    kimonoMovingSide: BOY_GI_MOVING_SIDE,
   },
 };
 
@@ -420,13 +454,13 @@ const PERSONS: Readonly<Record<Gender, PersonPictures>> = {
 const FACE_SHIFT = 12;
 const FACE_DETAILS: readonly AgeDetail[] = ['cheeks', 'smile', 'laugh-lines', 'stubble', 'beard'];
 
-// a moving person has no clothes layer, and the layers of its head turn with it
+// a moving person has a clothes layer only in the kimono, and the layers of its head turn with it
 type LayerPlace = 'clothes' | 'face' | 'back-of-head' | 'head';
 
 type PersonLayer = { readonly picture: Picture; readonly tint?: number; readonly place: LayerPlace };
 
 // where the frame of a person is: a standing one stands there, and a jump lifts it
-type PersonPlace = RestPlace & { readonly size: number; readonly rest: RestPart | undefined; readonly carried: ItemPart | undefined };
+type PersonPlace = RestPlace & { readonly size: number; readonly rest: RestPart | undefined; readonly carried: ItemPart | undefined; readonly kimonoOn: boolean };
 
 type RoomPerson = {
   readonly gait: PersonGait;
@@ -500,9 +534,23 @@ function roomKey({ key }: Picture): string {
   return `room-${key}`;
 }
 
-function itemTint(item: ItemPart, kimono: Character['kimono']): number {
-  const color = item === 'gi' ? KIMONO_COLORS.find(({ key }) => key === kimono) : undefined;
-  return color?.hex ?? WHITE_COLOR;
+// white for "no kimono"
+function kimonoHex(kimono: Character['kimono']): number {
+  return KIMONO_COLORS.find(({ key }) => key === kimono)?.hex ?? WHITE_COLOR;
+}
+
+function itemTint(item: StoredPart, kimono: Character['kimono']): number {
+  return item === 'gi' || item === 'kimono' ? kimonoHex(kimono) : WHITE_COLOR;
+}
+
+function clothesPicture(pictures: PersonPictures, { moving, turn }: PersonPose, { rest, kimonoOn }: PersonPlace): Picture {
+  if (!kimonoOn) {
+    return rest === 'sofa' ? pictures.clothesSitting : pictures.clothes;
+  }
+  if (moving) {
+    return turn === 0 ? pictures.kimonoMovingFront : pictures.kimonoMovingSide;
+  }
+  return rest === 'sofa' ? pictures.kimonoSitting : pictures.kimono;
 }
 
 // the blanket is flat, so the body of a lying person must not show around it
@@ -647,14 +695,14 @@ function isHandPart(part: PicturePart): part is Extract<PicturePart, HandName> {
   return part in HAND_SHARES;
 }
 
-function isItem(part: HandName): part is ItemPart {
-  return part in ITEMS;
+function isStored(part: HandName): part is StoredPart {
+  return part in STORED;
 }
 
 // of a thing that the character can take: the furniture that holds it
 function handPartBox(part: HandName, width: number, height: number): Box {
-  if (isItem(part)) {
-    return handPartBox(ITEMS[part].holder, width, height);
+  if (isStored(part)) {
+    return handPartBox(STORED[part].holder, width, height);
   }
   switch (part) {
     case 'door':
@@ -671,6 +719,8 @@ function handPartBox(part: HandName, width: number, height: number): Box {
     case 'wallCabinet':
     case 'baseCabinet':
       return cabinetBox(part, width, height);
+    case 'wardrobe':
+      return toiletLayout(width, height).wardrobe;
   }
 }
 
@@ -697,9 +747,11 @@ export class TrainingScene extends Phaser.Scene {
       loadAt(asset, size);
     }
     if (character !== undefined) {
-      const { body, bodySitting, clothesSitting, movingFront, movingSide } = PERSONS[character.gender];
+      const { body, bodySitting, clothesSitting, movingFront, movingSide, kimono, kimonoSitting, kimonoMovingFront, kimonoMovingSide } =
+        PERSONS[character.gender];
+      const worn = [kimono, kimonoSitting, kimonoMovingFront, kimonoMovingSide];
       const layers = personLayers(character).map(({ picture }) => picture);
-      for (const picture of [body, bodySitting, clothesSitting, movingFront, movingSide, ...layers]) {
+      for (const picture of [body, bodySitting, clothesSitting, movingFront, movingSide, ...worn, ...layers]) {
         loadAt({ key: roomKey(picture), url: picture.url }, { width: PERSON_SIZE, height: PERSON_SIZE });
       }
     }
@@ -707,6 +759,7 @@ export class TrainingScene extends Phaser.Scene {
     loadAt(TOILET_DOOR_OPEN, TOILET_DOOR_BOX);
     loadAt(LIFT_DOORS_OPEN, DOOR_BOX);
     loadAt(HOUSE_DOOR_OPEN, DOOR_BOX);
+    loadAt(WARDROBE_OPEN, TOILET_SIZES.wardrobe);
     loadAt(LIFT_LANDING, LANDING_SIZE);
     loadAt(BEDSIDE_TABLE_OPEN, ROOM_BOXES.bedsideTable);
     loadAt(bedPictures(character).blanket, ROOM_BOXES.bed);
@@ -714,12 +767,17 @@ export class TrainingScene extends Phaser.Scene {
     for (const { openPicture, box } of Object.values(CABINETS)) {
       loadAt(openPicture, box);
     }
-    for (const { picture, size } of Object.values(ITEMS)) {
+    // the uniform and the kimono are one picture: it loads once, sharp enough for both
+    const storedSizes = new Map<Picture, number>();
+    for (const { picture, size } of Object.values(STORED)) {
+      storedSizes.set(picture, Math.max(size, storedSizes.get(picture) ?? 0));
+    }
+    for (const [picture, size] of storedSizes) {
       loadAt({ key: roomKey(picture), url: picture.url }, { width: size, height: size });
     }
   }
 
-  create({ room = 'bedroom', from, carried: broughtItem }: RoomData = {}): void {
+  create({ room = 'bedroom', from, carried: broughtItem, kimonoOn: wornKimono = false }: RoomData = {}): void {
     const character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
     const pictures = roomPictures(room, character).map(({ part, asset, place }) => ({
       part,
@@ -745,6 +803,7 @@ export class TrainingScene extends Phaser.Scene {
     let blanket: Phaser.GameObjects.Image | undefined;
     const openHolders = new Map<HolderPart, OpenHolder>();
     let carried = broughtItem;
+    let kimonoOn = wornKimono;
     // only while the pet is stroked
     let strokedMs: number | undefined;
     let hearts: readonly Phaser.GameObjects.Image[] = [];
@@ -757,7 +816,7 @@ export class TrainingScene extends Phaser.Scene {
     let rideMs = 0;
     // the door after the tap on it, and the time since then
     let opened: { readonly door: RoomDoor; readonly ms: number } | undefined;
-    const imageOf = (part: PicturePart): Phaser.GameObjects.Image | undefined => pictures.find((picture) => picture.part === part)?.image;
+    const imageOf = (part: PicturePart | HolderPart): Phaser.GameObjects.Image | undefined => pictures.find((picture) => picture.part === part)?.image;
 
     const isHandShown = (part: HandName): boolean => {
       if (rest !== undefined) {
@@ -771,7 +830,7 @@ export class TrainingScene extends Phaser.Scene {
     };
     // the only way through any door
     const openDoor = (door: RoomDoor | undefined): void => {
-      if (opened !== undefined || door === undefined) {
+      if (opened !== undefined || door === undefined || (door.needsKimono && !kimonoOn)) {
         return;
       }
       opened = { door, ms: 0 };
@@ -804,8 +863,9 @@ export class TrainingScene extends Phaser.Scene {
     };
     const toggleHolder = (part: HolderPart): void => {
       const openHolder = openHolders.get(part);
-      if (part === 'bedsideTable') {
-        imageOf(part)?.setTexture(openHolder === undefined ? BEDSIDE_TABLE_OPEN.key : BEDSIDE_TABLE.key);
+      const furniture = OPENING_FURNITURE.get(part);
+      if (furniture !== undefined) {
+        imageOf(part)?.setTexture((openHolder === undefined ? furniture.open : furniture.closed).key);
       }
       if (openHolder === undefined) {
         const added = this.addOpenHolder(part, character);
@@ -826,6 +886,10 @@ export class TrainingScene extends Phaser.Scene {
     };
     const toggleItem = (item: ItemPart): void => {
       carried = carried === item ? undefined : item;
+      layOut(this.scale.width, this.scale.height);
+    };
+    const toggleKimono = (): void => {
+      kimonoOn = !kimonoOn;
       layOut(this.scale.width, this.scale.height);
     };
     const storedItems = (): readonly StoredItem[] => [...openHolders.values()].flatMap(({ items }) => items);
@@ -853,6 +917,8 @@ export class TrainingScene extends Phaser.Scene {
       plate: () => toggleItem('plate'),
       mug: () => toggleItem('mug'),
       pet: strokePet,
+      wardrobe: () => toggleHolder('wardrobe'),
+      kimono: toggleKimono,
     };
     for (const { part, circle } of hands) {
       circle.on('pointerdown', uses[part]);
@@ -901,7 +967,7 @@ export class TrainingScene extends Phaser.Scene {
         rest === undefined
           ? { x: box.x + scale * motion.offset, y: box.y, angle: 0 }
           : restPlace(rest, handPartBox(rest, width, height), box.width);
-      person.show({ ...place, size: box.width, rest, carried }, motion, scale);
+      person.show({ ...place, size: box.width, rest, carried, kimonoOn }, motion, scale);
       const bed = handPartBox('bed', width, height);
       blanket?.setPosition(bed.x, bed.y).setDisplaySize(bed.width, bed.height);
       for (const { part, circle, drawing } of allHands()) {
@@ -974,13 +1040,13 @@ export class TrainingScene extends Phaser.Scene {
         cabinet?.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
       }
       for (const { item, image } of storedItems()) {
-        const { place, size } = ITEMS[item];
+        const { place, size } = STORED[item];
         const box = handPartBox(item, width, height);
         const side = roomScale(width, height) * size;
         image
           .setPosition(box.x + place.x * box.width, box.y + place.y * box.height)
           .setDisplaySize(side, side)
-          .setVisible(item !== carried);
+          .setVisible(item === 'kimono' ? !kimonoOn : item !== carried);
       }
       placePerson(width, height);
       const places = buttonLayout(width, height);
@@ -1038,7 +1104,7 @@ export class TrainingScene extends Phaser.Scene {
       const { door, ms } = opened;
       opened = { door, ms: ms + deltaMs };
       if (ms < DOOR_OPENS_MS && opened.ms >= DOOR_OPENS_MS) {
-        this.scene.restart({ room: door.leadsTo, from: room, carried } satisfies RoomData);
+        this.scene.restart({ room: door.leadsTo, from: room, carried, kimonoOn } satisfies RoomData);
       }
     };
 
@@ -1136,6 +1202,7 @@ export class TrainingScene extends Phaser.Scene {
     const { gender } = character;
     const gait = personGait(gender, character.age);
     const pictures = PERSONS[gender];
+    const kimonoColor = kimonoHex(character.kimono);
     const behind = this.add.graphics();
     const body = this.add.image(0, 0, roomKey(pictures.body)).setOrigin(0);
     const layers = personLayers(character).map(({ picture, tint, place }) => {
@@ -1146,7 +1213,8 @@ export class TrainingScene extends Phaser.Scene {
     let carriedImage: Phaser.GameObjects.Image | undefined;
     let personDepth = 0;
 
-    const show = ({ x, y: floorY, angle, size, rest, carried }: PersonPlace, motion: PersonMotion, scale: number): void => {
+    const show = (personPlace: PersonPlace, motion: PersonMotion, scale: number): void => {
+      const { x, y: floorY, angle, size, rest, carried, kimonoOn } = personPlace;
       const pose = personPose(motion, gait);
       const y = floorY - scale * heightAboveFloor(motion, gait);
       const frameScale = size / PERSON_FRAME;
@@ -1160,14 +1228,19 @@ export class TrainingScene extends Phaser.Scene {
       cropLying(body, rest);
       for (const { place, image } of layers) {
         image
-          .setVisible(place !== 'clothes' || !pose.moving)
+          .setVisible(place !== 'clothes' || kimonoOn || !pose.moving)
           // the ponytail and the knot of the headband are drawn on the right, behind a head that turns left
           .setFlipX(place === 'back-of-head' ? pose.turn > 0 : pose.turn < 0)
           .setPosition(place === 'face' ? x + frameScale * FACE_SHIFT * pose.turn : x, y)
           .setAngle(angle)
           .setDisplaySize(size, size);
         if (place === 'clothes') {
-          image.setTexture(roomKey(rest === 'sofa' ? pictures.clothesSitting : pictures.clothes));
+          image.setTexture(roomKey(clothesPicture(pictures, pose, personPlace)));
+          if (kimonoOn) {
+            image.setTint(kimonoColor);
+          } else {
+            image.clearTint();
+          }
           cropLying(image, rest);
         }
       }
@@ -1181,6 +1254,7 @@ export class TrainingScene extends Phaser.Scene {
         {
           gender,
           pose,
+          kimonoColor: kimonoOn ? kimonoColor : undefined,
           height: frameUnits * heightAboveFloor(motion, gait),
           stepLift: frameUnits * stepLift(motion, gait),
           jumpPoseShare: jumpPoseShare(motion, gait),
@@ -1192,10 +1266,10 @@ export class TrainingScene extends Phaser.Scene {
         return;
       }
       const point = carriedPoint(gender, pose, rest === 'sofa');
-      const side = scale * ITEMS[carried].size;
-      carriedImage ??= this.add.image(0, 0, roomKey(ITEMS[carried].picture)).setDepth(personDepth);
+      const side = scale * STORED[carried].size;
+      carriedImage ??= this.add.image(0, 0, roomKey(STORED[carried].picture)).setDepth(personDepth);
       carriedImage
-        .setTexture(roomKey(ITEMS[carried].picture))
+        .setTexture(roomKey(STORED[carried].picture))
         .setTint(itemTint(carried, character.kimono))
         .setPosition(x + frameScale * point.x, y + frameScale * point.y)
         .setDisplaySize(side, side)
@@ -1214,10 +1288,10 @@ export class TrainingScene extends Phaser.Scene {
   private addOpenHolder(part: HolderPart, character: Character | undefined): OpenHolder {
     const addImage = (key: string): Phaser.GameObjects.Image => this.add.image(0, 0, key).setDepth(DEPTHS.furniture);
     return {
-      cabinet: part === 'bedsideTable' ? undefined : addImage(CABINETS[part].openPicture.key).setOrigin(0),
-      items: ITEM_PARTS.filter((item) => ITEMS[item].holder === part).map((item) => ({
+      cabinet: part === 'bedsideTable' || part === 'wardrobe' ? undefined : addImage(CABINETS[part].openPicture.key).setOrigin(0),
+      items: STORED_PARTS.filter((item) => STORED[item].holder === part).map((item) => ({
         item,
-        image: addImage(roomKey(ITEMS[item].picture)).setTint(itemTint(item, character?.kimono ?? 'none')),
+        image: addImage(roomKey(STORED[item].picture)).setTint(itemTint(item, character?.kimono ?? 'none')),
         hand: { part: item, ...this.addHandButton() },
       })),
     };

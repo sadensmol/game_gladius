@@ -39,7 +39,7 @@ function ageDetails(gender: Gender, age: number | undefined): readonly AgeDetail
   return (group ?? NO_AGE_DETAILS)[gender];
 }
 
-function mixColors(from: number, to: number, share: number): number {
+export function mixColors(from: number, to: number, share: number): number {
   let mixed = 0;
   for (const shift of [16, 8, 0]) {
     const start = (from >> shift) & 0xff;

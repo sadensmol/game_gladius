@@ -16,6 +16,9 @@ import bjjFighterBackArmUpUrl from './assets/images/bjj-fighter-back-arm-up.svg'
 import bjjFighterFrontArmUpUrl from './assets/images/bjj-fighter-front-arm-up.svg';
 import bjjFighterUrl from './assets/images/bjj-fighter.svg';
 import boyBeardUrl from './assets/images/boy-beard.svg';
+import boyGiMovingFrontUrl from './assets/images/boy-gi-moving-front.svg';
+import boyGiMovingSideUrl from './assets/images/boy-gi-moving-side.svg';
+import boyGiSittingUrl from './assets/images/boy-gi-sitting.svg';
 import boyGiUrl from './assets/images/boy-gi.svg';
 import boyHairUrl from './assets/images/boy-hair.svg';
 import boyHomeClothesSittingUrl from './assets/images/boy-home-clothes-sitting.svg';
@@ -31,6 +34,9 @@ import doorOpenUrl from './assets/images/door-open.svg';
 import doorUrl from './assets/images/door.svg';
 import girlBraidsUrl from './assets/images/girl-braids.svg';
 import girlBunUrl from './assets/images/girl-bun.svg';
+import girlGiMovingFrontUrl from './assets/images/girl-gi-moving-front.svg';
+import girlGiMovingSideUrl from './assets/images/girl-gi-moving-side.svg';
+import girlGiSittingUrl from './assets/images/girl-gi-sitting.svg';
 import girlGiUrl from './assets/images/girl-gi.svg';
 import girlHairUrl from './assets/images/girl-hair.svg';
 import girlHomeClothesSittingUrl from './assets/images/girl-home-clothes-sitting.svg';
@@ -86,6 +92,8 @@ import trainDoorsUrl from './assets/images/train-doors.svg';
 import trainFloorUrl from './assets/images/train-floor.svg';
 import trainWallpaperUrl from './assets/images/train-wallpaper.svg';
 import trainUrl from './assets/images/train.svg';
+import wardrobeUrl from './assets/images/wardrobe.svg';
+import wardrobeOpenUrl from './assets/images/wardrobe-open.svg';
 import wornBeltGreyWhiteUrl from './assets/images/worn-belt-grey-white.svg';
 import wornBeltWhiteUrl from './assets/images/worn-belt-white.svg';
 import trainerWelcomeEnUrl from './assets/sounds/trainer-welcome-en.wav';
@@ -113,6 +121,21 @@ export const GIRL: { readonly key: string; readonly url: string } = { key: 'girl
 export const BOY: { readonly key: string; readonly url: string } = { key: 'boy', url: boyUrl };
 
 export const GIRL_GI: { readonly key: string; readonly url: string } = { key: 'girl-gi', url: girlGiUrl };
+
+export const GIRL_GI_SITTING: { readonly key: string; readonly url: string } = {
+  key: 'girl-gi-sitting',
+  url: girlGiSittingUrl,
+};
+
+export const GIRL_GI_MOVING_FRONT: { readonly key: string; readonly url: string } = {
+  key: 'girl-gi-moving-front',
+  url: girlGiMovingFrontUrl,
+};
+
+export const GIRL_GI_MOVING_SIDE: { readonly key: string; readonly url: string } = {
+  key: 'girl-gi-moving-side',
+  url: girlGiMovingSideUrl,
+};
 
 export const GIRL_NO_GI: { readonly key: string; readonly url: string } = { key: 'girl-no-gi', url: girlNoGiUrl };
 
@@ -143,6 +166,21 @@ export const BOY_MOVING_SIDE: { readonly key: string; readonly url: string } = {
 export const GIRL_HOME_CLOTHES: { readonly key: string; readonly url: string } = { key: 'girl-home-clothes', url: girlHomeClothesUrl };
 
 export const BOY_GI: { readonly key: string; readonly url: string } = { key: 'boy-gi', url: boyGiUrl };
+
+export const BOY_GI_SITTING: { readonly key: string; readonly url: string } = {
+  key: 'boy-gi-sitting',
+  url: boyGiSittingUrl,
+};
+
+export const BOY_GI_MOVING_FRONT: { readonly key: string; readonly url: string } = {
+  key: 'boy-gi-moving-front',
+  url: boyGiMovingFrontUrl,
+};
+
+export const BOY_GI_MOVING_SIDE: { readonly key: string; readonly url: string } = {
+  key: 'boy-gi-moving-side',
+  url: boyGiMovingSideUrl,
+};
 
 export const BOY_NO_GI: { readonly key: string; readonly url: string } = { key: 'boy-no-gi', url: boyNoGiUrl };
 
@@ -291,6 +329,10 @@ export const TRAIN_DOORS_OPEN: { readonly key: string; readonly url: string } = 
 export const TRAIN_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'train-wallpaper', url: trainWallpaperUrl };
 
 export const TRAIN_FLOOR: { readonly key: string; readonly url: string } = { key: 'train-floor', url: trainFloorUrl };
+
+export const WARDROBE: { readonly key: string; readonly url: string } = { key: 'wardrobe', url: wardrobeUrl };
+
+export const WARDROBE_OPEN: { readonly key: string; readonly url: string } = { key: 'wardrobe-open', url: wardrobeOpenUrl };
 
 export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; readonly url: string; readonly durationMs: number }>> = {
   ka: { key: 'trainer-welcome-ka', url: trainerWelcomeKaUrl, durationMs: 4401 },

@@ -8,6 +8,10 @@ character, the buttons, the hand and the carried thing of [rooms.md](rooms.md).
 A left door leads one place back, a right door one place on. A train goes one way only, and no train goes back: the
 settings button and "Готово" lead home, to the player's room.
 
+The character wears the kimono in all these places, because the door out of the flat opens only in it:
+[rooms.md](rooms.md), *Wardrobe*. After the settings button and "Готово" the kimono is back in the wardrobe, so the
+character puts it on again before it goes out.
+
 | Place | Left | Right | Train |
 |---|---|---|---|
 | street | the door of the house, to the ground floor | the metro entrance, to Varketili | – |
