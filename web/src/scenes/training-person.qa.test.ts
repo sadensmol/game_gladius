@@ -38,7 +38,7 @@ const CHARACTER_KEY = 'character';
 const ROOM_WIDTH = 800;
 const ROOM_HEIGHT = 600;
 const WALL_SHARE = 420 / 600;
-const ROOM_PICTURES = 5;
+const ROOM_PICTURES = 6;
 const FURNITURE_FLOOR_LINE = 550;
 const BED_RIGHT = 735;
 const FULL_SIZE = 460;
@@ -129,7 +129,7 @@ type ShownImage = {
 type Room = {
   // every shown picture, back to front
   readonly shown: () => readonly ShownImage[];
-  // what the player sees of the person: every shown picture after the five of the room, back to front
+  // what the player sees of the person: every shown picture after the six of the room, back to front
   readonly person: () => readonly ShownImage[];
   readonly resize: (size: WindowSize) => void;
 };

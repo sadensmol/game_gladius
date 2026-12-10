@@ -11,7 +11,7 @@ vi.mock('phaser', () => ({
 
 const CHARACTER_KEY = 'character';
 const ROOM_HEIGHT = 600;
-const ROOM_PICTURES = 5;
+const ROOM_PICTURES = 6;
 const BED_RIGHT = 735;
 const PERSON_FLOOR_LINE = 580;
 // in the 400x400 frame of a person the drawing is 240 wide
@@ -308,7 +308,7 @@ function expectButtonsShown(room: Room): void {
   const label = `${width}x${height}`;
   const lastPicture = room.shown.map(({ kind }) => kind).lastIndexOf('image');
 
-  expect(buttonsOf(room), `${label}: buttons`).toHaveLength(BUTTONS.length);
+  expect(buttonsOf(room), `${label}: the arrow buttons and the hand button`).toHaveLength(BUTTONS.length + 1);
   for (const name of BUTTONS) {
     const { x, y, radius } = layout[name];
     const circle = room.shown.findIndex((item) => isButtonAt(item, layout[name]));
