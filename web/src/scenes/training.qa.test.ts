@@ -37,8 +37,8 @@ const VERY_TALL: WindowSize = { width: 320, height: 2160 };
 const ROOM_PIECES: readonly RoomPiece[] = [
   { name: 'wallpaper', asset: ROOM_WALLPAPER, box: { x: 0, y: 0, width: 800, height: 420 } },
   { name: 'floor', asset: ROOM_FLOOR, box: { x: 0, y: 420, width: 800, height: 180 } },
-  { name: 'bedside table', asset: BEDSIDE_TABLE, box: { x: 24, y: 430, width: 110, height: 120 } },
-  { name: 'bed', asset: BED, box: { x: 140, y: 370, width: 360, height: 180 } },
+  { name: 'bedside table', asset: BEDSIDE_TABLE, box: { x: 24, y: 370, width: 165, height: 180 } },
+  { name: 'bed', asset: BED, box: { x: 195, y: 280, width: 540, height: 270 } },
 ];
 
 type ShownImage = {

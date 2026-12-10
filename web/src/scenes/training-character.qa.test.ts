@@ -17,6 +17,7 @@ const WALL_HEIGHT = 420;
 const FLOOR_HEIGHT = 180;
 const FLOOR_LINE = 550;
 const RASTER_SCALE = 2;
+const BED_SHAPE = 360 / 180;
 const TOLERANCE = 0.5;
 
 const YOUNGEST_AGE = 3;
@@ -40,8 +41,8 @@ const VERY_WIDE: WindowSize = { width: 3840, height: 480 };
 const PARTS: readonly { readonly part: Part; readonly box: Box }[] = [
   { part: 'wallpaper', box: { x: 0, y: 0, width: 800, height: 420 } },
   { part: 'floor', box: { x: 0, y: 420, width: 800, height: 180 } },
-  { part: 'bedsideTable', box: { x: 24, y: 430, width: 110, height: 120 } },
-  { part: 'bed', box: { x: 140, y: 370, width: 360, height: 180 } },
+  { part: 'bedsideTable', box: { x: 24, y: 370, width: 165, height: 180 } },
+  { part: 'bed', box: { x: 195, y: 280, width: 540, height: 270 } },
 ];
 
 type ShownImage = {
@@ -380,6 +381,35 @@ describe('the training room of the player', () => {
       room.resize(window);
 
       expectInPlace(room, window, 'boy after a resize');
+    }
+  });
+
+  it('shows a bed of the bigger size at 3 and 50 and on both sides of 18 (TECH-110 AC1)', () => {
+    for (const gender of ['boy', 'girl'] as const) {
+      for (const age of EVERY_AGE) {
+        const image = openRoom(gender, age).images[PARTS.findIndex((p) => p.part === 'bed')];
+        const expected = expectedBox('bed', LANDSCAPE_DESKTOP);
+
+        expect(image?.displayWidth, `bed width of a ${gender} of ${age}`).toBeCloseTo(expected.width, 6);
+        expect(image?.displayHeight, `bed height of a ${gender} of ${age}`).toBeCloseTo(expected.height, 6);
+      }
+    }
+  });
+
+  it('loads the bed of a boy, a girl and an adult sharp for the bigger size and in its shape (TECH-110 AC4)', () => {
+    const bedBox = PARTS.find((p) => p.part === 'bed')?.box;
+
+    for (const gender of ['boy', 'girl'] as const) {
+      for (const age of EVERY_AGE) {
+        const room = openRoom(gender, age);
+        const url = pictureOf(room, 'bed').url;
+        const config = room.svgs.find((loaded) => loaded.url === url)?.config;
+        const width = rasterSize(config, 'width');
+        const height = rasterSize(config, 'height');
+
+        expect(width, `bed raster width of a ${gender} of ${age}`).toBeGreaterThanOrEqual(RASTER_SCALE * (bedBox?.width ?? Number.NaN));
+        expect(width / height, `bed raster shape of a ${gender} of ${age}`).toBeCloseTo(BED_SHAPE, 6);
+      }
     }
   });
 });

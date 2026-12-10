@@ -14,6 +14,10 @@ const FLOOR_SHAPE = 800 / 180;
 const BEDSIDE_TABLE_SHAPE = 110 / 120;
 const BED_SHAPE = 360 / 180;
 const EDGE_SHARE = 0.05;
+const BIGGER = 1.5;
+const OLD_TABLE = { width: 110, height: 120 };
+const OLD_BED = { width: 360, height: 180 };
+const FLOOR_LINE_SHARE = 550 / 600;
 const PRECISION = 1e-6;
 const SHAPE_DIGITS = 6;
 
@@ -121,6 +125,33 @@ function expectFurnitureAtLeftOnFloor(window: WindowSize): void {
   expect(bottom(bedsideTable), `${label}: the table feet are on the floor`).toBeGreaterThan(floor.y);
 }
 
+function roomScale(window: WindowSize): number {
+  return Math.min(window.width / 800, window.height / 600);
+}
+
+function expectBiggerTable(window: WindowSize): void {
+  const { bedsideTable } = roomLayout(window.width, window.height);
+  const label = labelOf(window);
+
+  expect(bedsideTable.width, `${label}: table width`).toBeCloseTo(BIGGER * OLD_TABLE.width * roomScale(window), SHAPE_DIGITS);
+  expect(bedsideTable.height, `${label}: table height`).toBeCloseTo(BIGGER * OLD_TABLE.height * roomScale(window), SHAPE_DIGITS);
+}
+
+// the furniture grows up and to the right, so the left edge and the floor line stay
+function expectBiggerFurnitureInPlace(window: WindowSize): void {
+  const { bedsideTable, bed } = roomLayout(window.width, window.height);
+  const label = labelOf(window);
+  const floorLine = FLOOR_LINE_SHARE * window.height;
+
+  expect(bedsideTable.x, `${label}: left edge of the table`).toBeCloseTo(24 * roomScale(window), SHAPE_DIGITS);
+  expect(bed.x, `${label}: left edge of the bed`).toBeCloseTo(195 * roomScale(window), SHAPE_DIGITS);
+  expect(bedsideTable.y, `${label}: top of the table`).toBeCloseTo(floorLine - BIGGER * OLD_TABLE.height * roomScale(window), SHAPE_DIGITS);
+  expect(bed.y, `${label}: top of the bed`).toBeCloseTo(floorLine - BIGGER * OLD_BED.height * roomScale(window), SHAPE_DIGITS);
+  expect(bottom(bedsideTable), `${label}: feet of the table`).toBeCloseTo(floorLine, SHAPE_DIGITS);
+  expect(bottom(bed), `${label}: feet of the bed`).toBeCloseTo(floorLine, SHAPE_DIGITS);
+  expectFurnitureAtLeftOnFloor(window);
+}
+
 describe('roomLayout', () => {
   it('covers the whole landscape iPad window in Safari with the room, with no white stripe (AC8)', () => {
     expectNoWhiteStripe(SAFARI_LANDSCAPE_IPAD);
@@ -159,6 +190,26 @@ describe('roomLayout', () => {
   it('keeps the bedside table and the bed whole, in shape and at the left edge in landscape, portrait, very wide, very tall, 4K and 1-pixel windows (AC11)', () => {
     for (const window of WINDOW_SHAPES) {
       expectFurnitureAtLeftOnFloor(window);
+    }
+  });
+
+  it('shows a bedside table 1.5 times as wide and high as 110x120 in a 4:3 window (TECH-110 AC2)', () => {
+    expectBiggerTable({ width: 800, height: 600 });
+  });
+
+  it('shows the bigger bedside table in windows of every shape (TECH-110 AC2)', () => {
+    for (const window of WINDOW_SHAPES) {
+      expectBiggerTable(window);
+    }
+  });
+
+  it('stands the bigger table at the left edge and the bigger bed right next to it on the old floor line (TECH-110 AC3)', () => {
+    expectBiggerFurnitureInPlace({ width: 800, height: 600 });
+  });
+
+  it('keeps the bigger table and bed whole, side by side and on the floor in windows of every shape (TECH-110 AC3)', () => {
+    for (const window of WINDOW_SHAPES) {
+      expectBiggerFurnitureInPlace(window);
     }
   });
 });
