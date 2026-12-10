@@ -20,10 +20,13 @@ import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender } from '
 import { characterLook } from '../character-look';
 import { DETAIL_PICTURES } from '../character-pictures';
 import { AT_REST, heightAboveFloor, keepInside, moveOn, startJump, type WalkLimits } from '../person-motion';
+import type { Box } from './room-geometry';
 
 export const TRAINING_SCENE_KEY = 'training';
 
-export type Box = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+export type { Box };
+
+export type RoomName = 'bedroom' | 'hall';
 
 export type RoomLayout = {
   readonly room: Box;
@@ -32,6 +35,7 @@ export type RoomLayout = {
   readonly bedsideTable: Box;
   readonly bed: Box;
   readonly emblem: Box;
+  readonly door: Box;
 };
 
 export type ButtonName = 'left' | 'right' | 'up';
@@ -39,7 +43,7 @@ export type ButtonName = 'left' | 'right' | 'up';
 // the centre and the radius of a round button, in window pixels
 export type ButtonPlace = { readonly x: number; readonly y: number; readonly radius: number };
 
-type RoomPart = Exclude<keyof RoomLayout, 'room'>;
+type RoomPart = Exclude<keyof RoomLayout, 'room' | 'door'>;
 
 type Button = { readonly circle: Phaser.GameObjects.Arc; readonly arrow: Phaser.GameObjects.Triangle };
 
@@ -173,6 +177,7 @@ export function roomLayout(width: number, height: number): RoomLayout {
     bedsideTable: stand(ROOM_BOXES.bedsideTable),
     bed,
     emblem: { x: (width - emblemSize) / 2, y: (freeWallHeight - emblemSize) / 2, width: emblemSize, height: emblemSize },
+    door: { x: 0, y: 0, width: 0, height: 0 },
   };
 }
 
@@ -184,6 +189,10 @@ export function buttonLayout(width: number, height: number): Readonly<Record<But
     right: place((BUTTON_INSET + BUTTON_PITCH) * scale),
     up: place(width - BUTTON_INSET * scale),
   };
+}
+
+export function handButtonPlace(_width: number, _height: number): ButtonPlace {
+  return { x: 0, y: 0, radius: 0 };
 }
 
 export class TrainingScene extends Phaser.Scene {
@@ -204,7 +213,7 @@ export class TrainingScene extends Phaser.Scene {
     }
   }
 
-  create(): void {
+  create(_data?: { readonly room?: RoomName }): void {
     const character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
     const pictures = roomPictures(character).map(({ part, asset }) => ({
       part,

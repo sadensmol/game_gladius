@@ -127,6 +127,18 @@ export const BED_BOY: { readonly key: string; readonly url: string } = { key: 'b
 
 export const BED_GIRL: { readonly key: string; readonly url: string } = { key: 'bed-girl', url: bedGirlUrl };
 
+export const DOOR: { readonly key: string; readonly url: string } = { key: 'door', url: '' };
+
+export const DOOR_OPEN: { readonly key: string; readonly url: string } = { key: 'door-open', url: '' };
+
+export const HALL_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'hall-wallpaper', url: '' };
+
+export const SOFA: { readonly key: string; readonly url: string } = { key: 'sofa', url: '' };
+
+export const PET_CAT_SITTING: { readonly key: string; readonly url: string } = { key: 'pet-cat-sitting', url: '' };
+
+export const PET_DOG_SITTING: { readonly key: string; readonly url: string } = { key: 'pet-dog-sitting', url: '' };
+
 export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; readonly url: string; readonly durationMs: number }>> = {
   ka: { key: 'trainer-welcome-ka', url: trainerWelcomeKaUrl, durationMs: 4401 },
   ru: { key: 'trainer-welcome-ru', url: trainerWelcomeRuUrl, durationMs: 3518 },
