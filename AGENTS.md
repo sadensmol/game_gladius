@@ -9,6 +9,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The game remembers every answer of the character setup screen on this device, in the browser. On a later launch the setup screen opens with the saved answers filled in.
 - On a first launch the setup screen has a white belt, a black kimono, floor 1 and age 8 already chosen. A saved answer always wins. Rules: [docs/character.md](docs/character.md).
 - The picture of the chosen character on the setup screen follows the answers: it wears the chosen kimono color and belt and shows the age — a smaller body, a child's details and a smile with all teeth for a child, stubble and then a beard for a man, no braids for a grown woman. Hair turns grey only after 40, a beard only after 45. Rules: [docs/character.md](docs/character.md).
+- On the setup screen the girl and the boy both show the age of the age question, from the first opening of the screen. They change together and without a jump. Rules: [docs/character.md](docs/character.md).
 
 ## Platform
 
