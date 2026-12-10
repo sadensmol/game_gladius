@@ -16,6 +16,8 @@ new Phaser.Game({
   parent: 'game',
   backgroundColor: '#ffffff',
   scale: { mode: Phaser.Scale.RESIZE },
+  // one finger for each button of the training screen
+  input: { activePointers: 3 },
   // the name fields are HTML inputs, so a phone opens its keyboard for them
   dom: { createContainer: true },
   scene: [TitleScene, CharacterSetupScene, TrainingScene],

@@ -10,6 +10,7 @@ type GameConfig = {
   backgroundColor?: unknown;
   scale?: { mode?: unknown; parent?: unknown };
   scene?: unknown;
+  input?: { activePointers?: unknown };
 };
 
 const started = vi.hoisted(() => ({ configs: [] as unknown[], pages: [] as { lang: unknown; title: unknown }[] }));
@@ -47,6 +48,8 @@ vi.mock('phaser', () => ({
 }));
 
 const RESIZE_MODE = 'scale-resize';
+// Phaser follows one finger when the game does not ask for more
+const PHASER_FINGERS = 1;
 const GAME_PARENT_ID = 'game';
 const WHITE: readonly [number, number, number] = [255, 255, 255];
 const LANGUAGE_KEY = 'gladius.language';
@@ -181,6 +184,13 @@ describe('game entry', () => {
     expect(scenes[0], 'first screen').toBe(TitleScene);
     expect(scenes[1], 'second screen').toBe(CharacterSetupScene);
     expect(scenes[2], 'third screen').toBe(TrainingScene);
+  });
+
+  it('follows several fingers at once, so the player jumps while walking (TECH-113 AC6)', async () => {
+    const config = await startedConfig();
+
+    const fingers = config.input?.activePointers;
+    expect(typeof fingers === 'number' ? fingers : PHASER_FINGERS, 'fingers').toBeGreaterThanOrEqual(2);
   });
 
   it('gives the page a white background behind the game', () => {
