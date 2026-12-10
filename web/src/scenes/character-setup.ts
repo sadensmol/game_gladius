@@ -49,7 +49,7 @@ import { loadCharacterDraft, saveCharacterDraft } from '../character-memory';
 import { DETAIL_PICTURES, type DetailPicture } from '../character-pictures';
 import { loadLanguage } from '../language';
 import { fitTextWidth, TEXTS } from '../texts';
-import { TRAINING_SCENE_KEY } from './training';
+import { type RoomName, TRAINING_SCENE_KEY } from './training';
 
 export const CHARACTER_SETUP_SCENE_KEY = 'character-setup';
 
@@ -327,7 +327,7 @@ export class CharacterSetupScene extends Phaser.Scene {
       const character = completeCharacter(draft);
       if (character !== undefined) {
         this.registry.set(CHARACTER_REGISTRY_KEY, character);
-        this.scene.start(TRAINING_SCENE_KEY);
+        this.scene.start(TRAINING_SCENE_KEY, { room: 'bedroom' } satisfies { readonly room: RoomName });
       }
     });
     update({});

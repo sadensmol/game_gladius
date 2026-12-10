@@ -22,6 +22,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The training screen shows the player's room over the whole window, with no white stripes at the edges: wallpaper, a wooden floor, a bedside table in the bottom-left corner and a bed next to it. The wallpaper is light blue for a boy and pink for a girl; the bed suits a boy, a girl or an adult. A Gladius emblem hangs on the wall, in the middle of the screen. Rules: [docs/character.md](docs/character.md).
 - The player's character stands in the room of the training screen. It wears a white T-shirt and blue trousers there, not the kimono and the belt. Rules: [docs/character.md](docs/character.md).
 - The training screen has three buttons: up makes the character jump, left and right make it walk. Rules: [docs/character.md](docs/character.md).
+- The player's room has a door on the right. When the character comes to a door, a button with a hand appears at the top left; a tap on it opens the door and leads to the next room. Rules: [docs/rooms.md](docs/rooms.md).
+- The next room is the hall: blue wallpaper, a wooden floor and a big blue sofa with the player's pet sitting on it, and a door on the right. Rules: [docs/rooms.md](docs/rooms.md).
 
 ## Style
 

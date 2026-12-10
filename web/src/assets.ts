@@ -18,6 +18,8 @@ import boyHomeClothesUrl from './assets/images/boy-home-clothes.svg';
 import boyNoGiUrl from './assets/images/boy-no-gi.svg';
 import boyStubbleUrl from './assets/images/boy-stubble.svg';
 import boyUrl from './assets/images/boy.svg';
+import doorOpenUrl from './assets/images/door-open.svg';
+import doorUrl from './assets/images/door.svg';
 import girlBraidsUrl from './assets/images/girl-braids.svg';
 import girlBunUrl from './assets/images/girl-bun.svg';
 import girlGiUrl from './assets/images/girl-gi.svg';
@@ -28,13 +30,17 @@ import girlPonytailUrl from './assets/images/girl-ponytail.svg';
 import girlUrl from './assets/images/girl.svg';
 import gladiusEmblemUrl from './assets/images/gladius-emblem.svg';
 import gladiusLogoUrl from './assets/images/gladius-logo.png';
+import hallWallpaperUrl from './assets/images/hall-wallpaper.svg';
 import kimonoUrl from './assets/images/kimono.svg';
+import petCatSittingUrl from './assets/images/pet-cat-sitting.svg';
 import petCatUrl from './assets/images/pet-cat.svg';
+import petDogSittingUrl from './assets/images/pet-dog-sitting.svg';
 import petDogUrl from './assets/images/pet-dog.svg';
 import petRabbitUrl from './assets/images/pet-rabbit.svg';
 import roomFloorUrl from './assets/images/room-floor.svg';
 import roomWallpaperBlueUrl from './assets/images/room-wallpaper-blue.svg';
 import roomWallpaperUrl from './assets/images/room-wallpaper.svg';
+import sofaUrl from './assets/images/sofa.svg';
 import wornBeltGreyWhiteUrl from './assets/images/worn-belt-grey-white.svg';
 import wornBeltWhiteUrl from './assets/images/worn-belt-white.svg';
 import trainerWelcomeEnUrl from './assets/sounds/trainer-welcome-en.wav';
@@ -127,17 +133,17 @@ export const BED_BOY: { readonly key: string; readonly url: string } = { key: 'b
 
 export const BED_GIRL: { readonly key: string; readonly url: string } = { key: 'bed-girl', url: bedGirlUrl };
 
-export const DOOR: { readonly key: string; readonly url: string } = { key: 'door', url: '' };
+export const DOOR: { readonly key: string; readonly url: string } = { key: 'door', url: doorUrl };
 
-export const DOOR_OPEN: { readonly key: string; readonly url: string } = { key: 'door-open', url: '' };
+export const DOOR_OPEN: { readonly key: string; readonly url: string } = { key: 'door-open', url: doorOpenUrl };
 
-export const HALL_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'hall-wallpaper', url: '' };
+export const HALL_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'hall-wallpaper', url: hallWallpaperUrl };
 
-export const SOFA: { readonly key: string; readonly url: string } = { key: 'sofa', url: '' };
+export const SOFA: { readonly key: string; readonly url: string } = { key: 'sofa', url: sofaUrl };
 
-export const PET_CAT_SITTING: { readonly key: string; readonly url: string } = { key: 'pet-cat-sitting', url: '' };
+export const PET_CAT_SITTING: { readonly key: string; readonly url: string } = { key: 'pet-cat-sitting', url: petCatSittingUrl };
 
-export const PET_DOG_SITTING: { readonly key: string; readonly url: string } = { key: 'pet-dog-sitting', url: '' };
+export const PET_DOG_SITTING: { readonly key: string; readonly url: string } = { key: 'pet-dog-sitting', url: petDogSittingUrl };
 
 export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; readonly url: string; readonly durationMs: number }>> = {
   ka: { key: 'trainer-welcome-ka', url: trainerWelcomeKaUrl, durationMs: 4401 },
