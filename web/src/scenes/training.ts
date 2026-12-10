@@ -19,7 +19,7 @@ import {
 import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender } from '../character';
 import { characterLook } from '../character-look';
 import { DETAIL_PICTURES } from '../character-pictures';
-import { AT_REST, heightAboveFloor, keepInside, moveOn, startJump, type WalkLimits } from '../person-motion';
+import { AT_REST, heightAboveFloor, keepInside, moveOn, personGait, startJump, type WalkLimits } from '../person-motion';
 
 export const TRAINING_SCENE_KEY = 'training';
 
@@ -211,6 +211,7 @@ export class TrainingScene extends Phaser.Scene {
       image: this.add.image(0, 0, asset.key).setOrigin(0),
     }));
     const heightShare = character === undefined ? 1 : characterLook(character.gender, character).heightShare;
+    const gait = character === undefined ? undefined : personGait(character.gender, character.age);
     const person = personPictures(character).map(({ key, tint }) => {
       const image = this.add.image(0, 0, key).setOrigin(0);
       return tint === undefined ? image : image.setTint(tint);
@@ -234,6 +235,9 @@ export class TrainingScene extends Phaser.Scene {
     }
 
     const placePerson = (width: number, height: number): void => {
+      if (gait === undefined) {
+        return;
+      }
       const scale = roomScale(width, height);
       // a window with no size has no limits: they would be NaN, and the character would never come back
       if (scale > 0) {
@@ -242,7 +246,7 @@ export class TrainingScene extends Phaser.Scene {
       const box = personBox(width, height, heightShare);
       for (const image of person) {
         image
-          .setPosition(box.x + scale * motion.offset, box.y - scale * heightAboveFloor(motion))
+          .setPosition(box.x + scale * motion.offset, box.y - scale * heightAboveFloor(motion, gait))
           .setDisplaySize(box.width, box.height);
       }
     };
@@ -262,11 +266,14 @@ export class TrainingScene extends Phaser.Scene {
     };
     layOut(this.scale.width, this.scale.height);
 
-    this.onFrame = (delta) => {
+    this.onFrame = (deltaMs) => {
+      if (gait === undefined) {
+        return;
+      }
       const left = held.left.size > 0;
       const right = held.right.size > 0;
       const direction = left === right ? 0 : right ? 1 : -1;
-      motion = moveOn(motion, direction, delta);
+      motion = moveOn(motion, { direction, deltaMs, gait });
       placePerson(this.scale.width, this.scale.height);
     };
 
