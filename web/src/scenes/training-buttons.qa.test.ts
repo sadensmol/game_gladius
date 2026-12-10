@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { BED, BED_BOY, BED_GIRL, BEDSIDE_TABLE, DOOR, EMBLEM, ROOM_FLOOR, ROOM_WALLPAPER, ROOM_WALLPAPER_BLUE, TOILET_DOOR } from '../assets';
 import type { Character } from '../character';
 import { type ButtonName, buttonLayout, type ButtonPlace, TrainingScene } from './training';
 
@@ -11,7 +12,6 @@ vi.mock('phaser', () => ({
 
 const CHARACTER_KEY = 'character';
 const ROOM_HEIGHT = 600;
-const ROOM_PICTURES = 6;
 const BED_RIGHT = 735;
 const PERSON_FLOOR_LINE = 580;
 // in the 400x400 frame of a person the drawing is 240 wide
@@ -19,6 +19,10 @@ const DRAWN_WIDTH_SHARE = 240 / 400;
 // the face of a person turned to its side moves 16 of the 400 aside
 const FACE_SHIFT_SHARE = 16 / 400;
 const TOLERANCE = 0.5;
+
+const ROOM_KEYS: ReadonlySet<string> = new Set(
+  [ROOM_WALLPAPER, ROOM_WALLPAPER_BLUE, ROOM_FLOOR, BEDSIDE_TABLE, BED, BED_BOY, BED_GIRL, EMBLEM, DOOR, TOILET_DOOR].map(({ key }) => key),
+);
 
 const YOUNGEST_AGE = 3;
 const ADULT_AGE = 30;
@@ -28,6 +32,8 @@ const SHORT_MS = 500;
 const JUMP_MS = 3_000;
 // longer than a walk through the widest window
 const LONG_WALK_MS = 60_000;
+// longer than a grown-up's walk from edge to edge of the wide window
+const WIDE_WALK_MS = 10_000;
 
 type WindowSize = { readonly width: number; readonly height: number };
 
@@ -42,8 +48,8 @@ const EVERY_WINDOW = [IPAD_LANDSCAPE, IPAD_PORTRAIT, LANDSCAPE_DESKTOP, VERY_WID
 
 const BUTTONS: readonly ButtonName[] = ['left', 'right', 'up'];
 const SETTINGS_BUTTONS = 1;
-// the hands of the bedside table, the bed and the door
-const HAND_BUTTONS = 3;
+// the hands of the bedside table, the bed and the two doors
+const HAND_BUTTONS = 4;
 const WALKS = [
   { name: 'left', sign: -1 },
   { name: 'right', sign: 1 },
@@ -56,6 +62,8 @@ type PointerEvent = 'pointerdown' | 'pointerup' | 'pointerout';
 
 type Shown = {
   readonly kind: 'image' | 'circle' | 'triangle';
+  // of a picture
+  readonly key: string;
   x: number;
   y: number;
   originX: number;
@@ -147,6 +155,10 @@ function isButtonAt(shown: Shown, place: ButtonPlace): boolean {
   );
 }
 
+function isRoomPicture({ kind, key }: Shown): boolean {
+  return kind === 'image' && ROOM_KEYS.has(key);
+}
+
 function buttonsOf(room: Room): readonly Shown[] {
   return room.shown.filter(({ kind, interactive }) => kind === 'circle' && interactive);
 }
@@ -161,9 +173,10 @@ function trainingScreen(): (character: Character, size: WindowSize) => Room {
     const resizeListeners: Listener[] = [];
     let now = 1_000;
 
-    const draw = (kind: Shown['kind'], x: number, y: number, width: number, height: number): object => {
+    const draw = (kind: Shown['kind'], x: number, y: number, width: number, height: number, key = ''): object => {
       const item: Shown = {
         kind,
+        key,
         x,
         y,
         originX: 0.5,
@@ -177,7 +190,7 @@ function trainingScreen(): (character: Character, size: WindowSize) => Room {
       return gameObject(item, width, height);
     };
     const add = {
-      image: (x: number, y: number) => draw('image', x, y, 0, 0),
+      image: (x: number, y: number, key: string) => draw('image', x, y, 0, 0, key),
       circle: (x = 0, y = 0, radius = 128) => draw('circle', x, y, 2 * radius, 2 * radius),
       triangle: (x = 0, y = 0) => draw('triangle', x, y, 1, 1),
     };
@@ -215,7 +228,7 @@ function trainingScreen(): (character: Character, size: WindowSize) => Room {
       otherCalls,
       window: () => ({ width: scale.width, height: scale.height }),
       person: () => {
-        const [body, ...rest] = shown.filter(({ kind }) => kind === 'image').slice(ROOM_PICTURES);
+        const [body, ...rest] = shown.filter((item) => item.kind === 'image' && !isRoomPicture(item));
         expect(body, 'the person in the room').toBeDefined();
         if (body === undefined) {
           throw new Error('no person');
@@ -476,12 +489,12 @@ describe('the buttons of the training room', () => {
     const room = openRoom(WIDE);
 
     press(room, 'right');
-    room.run(LONG_WALK_MS);
+    room.run(WIDE_WALK_MS);
     expect(Math.abs(room.person().right - WIDE.width), 'right edge of the person against the window').toBeLessThanOrEqual(TOLERANCE);
     lift(room, 'right');
 
     press(room, 'left');
-    room.run(LONG_WALK_MS);
+    room.run(WIDE_WALK_MS);
     expect(Math.abs(room.person().left), 'left edge of the person against the window').toBeLessThanOrEqual(TOLERANCE);
   });
 
@@ -509,7 +522,7 @@ describe('the buttons of the training room', () => {
   it('turn the person back from the edge at once after a long walk against it (AC5)', () => {
     const room = openRoom(WIDE);
     press(room, 'right');
-    room.run(LONG_WALK_MS);
+    room.run(WIDE_WALK_MS);
     lift(room, 'right');
     const edge = room.person();
 
@@ -523,7 +536,7 @@ describe('the buttons of the training room', () => {
     for (const { name } of WALKS) {
       const room = openRoom(WIDE);
       press(room, name);
-      room.run(LONG_WALK_MS);
+      room.run(WIDE_WALK_MS);
       lift(room, name);
 
       for (const size of [IPAD_PORTRAIT, VERY_TALL, VERY_WIDE, IPAD_LANDSCAPE]) {
@@ -579,7 +592,7 @@ describe('the buttons of the training room', () => {
 
   it('change nothing in the room, show no text and open no other screen when they are pressed (AC7)', () => {
     const room = openRoom(WIDE);
-    const furniture = (): unknown[] => room.shown.filter(({ kind }) => kind === 'image').slice(0, ROOM_PICTURES).map(drawnBox);
+    const furniture = (): unknown[] => room.shown.filter(isRoomPicture).map(drawnBox);
     const start = room.person();
     const before = furniture();
 

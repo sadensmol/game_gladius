@@ -5,6 +5,7 @@ import {
   BED_BOY,
   BED_GIRL,
   BEDSIDE_TABLE,
+  CORRIDOR_WALLPAPER,
   DOOR,
   DOOR_OPEN,
   EMBLEM,
@@ -12,6 +13,7 @@ import {
   KITCHEN_FLOOR,
   KITCHEN_FURNITURE,
   KITCHEN_WALLPAPER,
+  LIFT_DOORS,
   PET_CAT,
   PET_CAT_SITTING,
   PET_DOG,
@@ -21,9 +23,11 @@ import {
   ROOM_WALLPAPER,
   ROOM_WALLPAPER_BLUE,
   SOFA,
+  TOILET_DOOR,
+  TOILET_DOOR_OPEN,
 } from '../assets';
 import type { Character } from '../character';
-import { type ButtonName, buttonLayout, type HandPart, handPlace, type RoomName, TrainingScene } from './training';
+import { type ButtonName, buttonLayout, type HandPart, handPlace, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
@@ -43,6 +47,7 @@ const FINGER = { id: 1, pointerId: 11 };
 
 // longer than the walk of a child, which is slow, through the widest window, in frames that keep the test fast
 const LONG_WALK_MS = 40_000;
+const WALK_FRAME_MS = 500;
 const LONG_FRAME_MS = 50;
 // the long walks take seconds of pure calculation, and several times longer on a busy machine
 const LONG_WALKS_TIMEOUT_MS = 60_000;
@@ -63,6 +68,7 @@ const HAND_RADIUS = 50;
 const CHILD_AGE = 3;
 const ADULT_AGE = 30;
 
+type RoomName = 'bedroom' | 'hall' | 'kitchen' | 'corridor';
 type WindowSize = { readonly width: number; readonly height: number };
 type Point = { readonly x: number; readonly y: number };
 type Box = { readonly left: number; readonly top: number; readonly width: number; readonly height: number };
@@ -117,14 +123,30 @@ const VERY_TALL: WindowSize = { width: 320, height: 2160 };
 const WIDE: WindowSize = { width: 2400, height: 800 };
 const EVERY_WINDOW = [IPAD_LANDSCAPE, IPAD_PORTRAIT, FOUR_TO_THREE, LANDSCAPE_DESKTOP, VERY_WIDE, VERY_TALL, WIDE];
 
-const ENDS_WITH_DOOR: Readonly<Record<RoomName, readonly End[]>> = { bedroom: ['right'], hall: ['left', 'right'], kitchen: ['left'] };
+// at the right end of the corridor is the lift
+const ENDS_WITH_DOOR: Readonly<Record<RoomName, readonly End[]>> = {
+  bedroom: ['right'],
+  hall: ['left', 'right'],
+  kitchen: ['left', 'right'],
+  corridor: ['left'],
+};
+
+type Step = { readonly takes: End; readonly room: RoomName; readonly comesOut: End };
 
 // from the player's room to the kitchen and back: the door the character takes, and where it comes out
-const TRIP: readonly { readonly takes: End; readonly room: RoomName; readonly comesOut: End }[] = [
+const TRIP: readonly Step[] = [
   { takes: 'right', room: 'hall', comesOut: 'left' },
   { takes: 'right', room: 'kitchen', comesOut: 'left' },
   { takes: 'left', room: 'hall', comesOut: 'right' },
   { takes: 'left', room: 'bedroom', comesOut: 'right' },
+];
+
+// from the kitchen to the corridor and back, twice
+const CORRIDOR_TRIP: readonly Step[] = [
+  { takes: 'right', room: 'corridor', comesOut: 'left' },
+  { takes: 'left', room: 'kitchen', comesOut: 'right' },
+  { takes: 'right', room: 'corridor', comesOut: 'left' },
+  { takes: 'left', room: 'kitchen', comesOut: 'right' },
 ];
 
 // every door, and the room behind it
@@ -133,6 +155,8 @@ const DOORS: readonly { readonly room: RoomName; readonly end: End; readonly lea
   { room: 'hall', end: 'left', leadsTo: 'bedroom' },
   { room: 'hall', end: 'right', leadsTo: 'kitchen' },
   { room: 'kitchen', end: 'left', leadsTo: 'hall' },
+  { room: 'kitchen', end: 'right', leadsTo: 'corridor' },
+  { room: 'corridor', end: 'left', leadsTo: 'kitchen' },
 ];
 
 const DOOR_PARTS: Readonly<Record<End, HandPart>> = { left: 'leftDoor', right: 'door' };
@@ -146,6 +170,8 @@ const ROOM_URLS: ReadonlySet<string | undefined> = new Set(
     KITCHEN_WALLPAPER,
     KITCHEN_FLOOR,
     KITCHEN_FURNITURE,
+    CORRIDOR_WALLPAPER,
+    LIFT_DOORS,
     ROOM_FLOOR,
     BEDSIDE_TABLE,
     BED,
@@ -158,6 +184,8 @@ const ROOM_URLS: ReadonlySet<string | undefined> = new Set(
     PET_RABBIT,
     DOOR,
     DOOR_OPEN,
+    TOILET_DOOR,
+    TOILET_DOOR_OPEN,
   ].map((picture: Picture | undefined) => picture?.url),
 );
 
@@ -509,8 +537,8 @@ function expectHandOnDoor(game: Game, end: End, label: string): void {
 }
 
 function roomOf(game: Game): RoomName | undefined {
-  const wallpapers = { bedroom: ROOM_WALLPAPER, hall: HALL_WALLPAPER, kitchen: KITCHEN_WALLPAPER } as const;
-  return (['bedroom', 'hall', 'kitchen'] as const).find((room) => game.pictures(wallpapers[room]).length > 0);
+  const wallpapers = { bedroom: ROOM_WALLPAPER, hall: HALL_WALLPAPER, kitchen: KITCHEN_WALLPAPER, corridor: CORRIDOR_WALLPAPER } as const;
+  return (['bedroom', 'hall', 'kitchen', 'corridor'] as const).find((room) => game.pictures(wallpapers[room]).length > 0);
 }
 
 function roomsOpened(game: Game): readonly (RoomName | undefined)[] {
@@ -518,7 +546,7 @@ function roomsOpened(game: Game): readonly (RoomName | undefined)[] {
 }
 
 function walk(game: Game, name: 'left' | 'right'): void {
-  game.hold(name, LONG_WALK_MS, LONG_FRAME_MS);
+  game.hold(name, LONG_WALK_MS, WALK_FRAME_MS);
 }
 
 function goThrough(game: Game, end: End, label: string): void {
@@ -541,14 +569,14 @@ function expectBesideDoor(game: Game, end: End, label: string): void {
   expectHandButton(game, end, false, `${label}, beside the ${end} door`);
 }
 
-function expectTrip(game: Game, label: string): void {
-  for (const { takes, room, comesOut } of TRIP) {
+function expectTrip(game: Game, label: string, trip: readonly Step[] = TRIP): void {
+  for (const { takes, room, comesOut } of trip) {
     const where = `${label}, the ${room} behind the ${takes} door`;
     goThrough(game, takes, where);
     expect(roomOf(game), where).toBe(room);
     expectBesideDoor(game, comesOut, where);
   }
-  expect(roomsOpened(game), `${label}: rooms opened`).toEqual(TRIP.map(({ room }) => room));
+  expect(roomsOpened(game), `${label}: rooms opened`).toEqual(trip.map(({ room }) => room));
 }
 
 describe('the door of a room', () => {
@@ -568,7 +596,7 @@ describe('the door of a room', () => {
     expectDoorsInEveryWindow('hall');
   });
 
-  it('stands only at the left end of the kitchen, in every window shape and after each of several resizes (TECH-120 AC5)', () => {
+  it('stands at each end of the kitchen, in every window shape and after each of several resizes (TECH-122 AC1)', () => {
     expectDoorsInEveryWindow('kitchen');
   });
 });
@@ -816,6 +844,8 @@ describe('the hand button', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
       { room: 'hall', from: 'kitchen', end: 'right', away: 'left' },
       { room: 'hall', from: 'bedroom', end: 'left', away: 'right' },
       { room: 'kitchen', from: 'hall', end: 'left', away: 'right' },
+      { room: 'kitchen', from: 'corridor', end: 'right', away: 'left' },
+      { room: 'corridor', from: 'kitchen', end: 'left', away: 'right' },
     ] as const) {
       const game = openGame(player(CHILD_AGE), IPAD_LANDSCAPE, { room, from });
       const label = `the ${end} door of the ${room}`;
@@ -834,7 +864,7 @@ describe('the hand button', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
     }
   });
 
-  it('opens the door of the kitchen, and the hall within a second (TECH-120 AC5)', () => {
+  it('opens the left door of the kitchen, and the hall within a second (TECH-120 AC5)', () => {
     const game = openGame(player(), IPAD_LANDSCAPE, { room: 'kitchen' });
     expect(roomOf(game), 'the first room').toBe('kitchen');
 
@@ -843,23 +873,70 @@ describe('the hand button', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
     tapHand(game, 'left');
     game.run(FRAME_MS);
 
-    expect(game.pictures(DOOR_OPEN), 'the open door').toHaveLength(1);
-    expect(game.pictures(DOOR), 'a closed door').toEqual([]);
+    expect(game.pictures(DOOR_OPEN), 'the open door').toEqual([doorAt(game, 'left', 'the kitchen')]);
+    expect(game.pictures(DOOR), 'the closed door').toEqual([doorAt(game, 'right', 'the kitchen')]);
     game.run(DOOR_TIME_MS);
-    expect(roomOf(game), 'the room behind the door of the kitchen').toBe('hall');
+    expect(roomOf(game), 'the room behind the left door of the kitchen').toBe('hall');
     expect(roomsOpened(game), 'rooms opened').toEqual(['hall']);
   });
 
-  it('takes no tap at the right end of the kitchen, where no door is (TECH-120 AC5)', () => {
+  it('shows on the right door of the kitchen only in front of it, and takes no tap away from it (TECH-122 AC1)', () => {
     const game = openGame(player(), IPAD_LANDSCAPE, { room: 'kitchen' });
 
-    walk(game, 'right');
-    expectHandButton(game, 'right', false, 'at the right end of the kitchen');
+    expectHandButton(game, 'right', false, 'at the start, away from the right door');
     tapHand(game, 'right');
-    game.run(DOOR_TIME_MS);
+    tapDoor(game, 'right');
+    game.run(2 * DOOR_TIME_MS);
+    expect(roomsOpened(game), 'rooms opened away from the door').toEqual([]);
 
-    expect(roomOf(game), 'the room after the tap').toBe('kitchen');
-    expect(roomsOpened(game), 'rooms opened').toEqual([]);
+    walk(game, 'right');
+    expectHandOnDoor(game, 'right', 'the kitchen');
+    walk(game, 'left');
+    expectHandButton(game, 'right', false, 'after a walk to the left');
+  });
+
+  it('opens the right door of the kitchen, and the corridor within a second, with the character beside its left door (TECH-122 AC2)', () => {
+    const taps: readonly ((game: Game) => void)[] = [(game) => tapHand(game, 'right'), (game) => tapDoor(game, 'right')];
+    for (const tap of taps) {
+      const game = openGame(player(), IPAD_LANDSCAPE, { room: 'kitchen' });
+      walk(game, 'right');
+      expectHandButton(game, 'right', true, 'at the right door of the kitchen');
+
+      tap(game);
+      game.run(FRAME_MS);
+
+      expect(game.pictures(DOOR_OPEN), 'the open door').toEqual([doorAt(game, 'right', 'the kitchen')]);
+      expect(game.pictures(DOOR), 'the closed door').toEqual([doorAt(game, 'left', 'the kitchen')]);
+      game.run(DOOR_TIME_MS);
+      expect(roomOf(game), 'the room behind the right door').toBe('corridor');
+      expectBesideDoor(game, 'left', 'the corridor');
+    }
+  });
+
+  it('opens the corridor once after several taps at the right door of the kitchen, and the player stays there (TECH-122 AC2)', () => {
+    const game = openGame(player(), IPAD_LANDSCAPE, { room: 'kitchen' });
+    walk(game, 'right');
+
+    for (let tap = 0; tap < 20; tap += 1) {
+      tapHand(game, 'right');
+      tapHand(game, 'right');
+      game.run(100);
+    }
+
+    expect(roomsOpened(game), 'rooms opened').toEqual(['corridor']);
+    expect(roomOf(game), 'the room at the end').toBe('corridor');
+  });
+
+  it('leaves the character beside the door it came through, on the way to the corridor and back (TECH-122 AC4)', () => {
+    expectTrip(openGame(player(), IPAD_LANDSCAPE, { room: 'kitchen' }), 'a grown-up', CORRIDOR_TRIP);
+  });
+
+  it('leaves a child and a grown-up beside the doors of the corridor and the kitchen in every window shape (TECH-122 AC4)', () => {
+    for (const size of EVERY_WINDOW) {
+      for (const age of [CHILD_AGE, ADULT_AGE]) {
+        expectTrip(openGame(player(age), size, { room: 'kitchen' }), `age ${age}`, CORRIDOR_TRIP);
+      }
+    }
   });
 
   it('leaves the character beside the door it came through, on the way to the kitchen and back (TECH-120 AC7)', () => {

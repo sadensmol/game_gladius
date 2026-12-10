@@ -5,6 +5,10 @@ import {
   AGE_HEADBAND,
   AGE_LAUGH_LINES,
   AGE_SMILE,
+  BED,
+  BED_BOY,
+  BED_GIRL,
+  BEDSIDE_TABLE,
   BELT_GREY_WHITE,
   BELT_WHITE,
   BOY,
@@ -13,6 +17,7 @@ import {
   BOY_HAIR,
   BOY_NO_GI,
   BOY_STUBBLE,
+  DOOR,
   EMBLEM,
   GIRL,
   GIRL_BRAIDS,
@@ -23,6 +28,10 @@ import {
   GIRL_PONYTAIL,
   KIMONO,
   WORN_BELT_GREY_WHITE,
+  ROOM_FLOOR,
+  ROOM_WALLPAPER,
+  ROOM_WALLPAPER_BLUE,
+  TOILET_DOOR,
   WORN_BELT_WHITE,
 } from '../assets';
 import type { Belt, Character, Gender, Kimono } from '../character';
@@ -38,7 +47,9 @@ const CHARACTER_KEY = 'character';
 const ROOM_WIDTH = 800;
 const ROOM_HEIGHT = 600;
 const WALL_SHARE = 420 / 600;
-const ROOM_PICTURES = 6;
+const ROOM_KEYS: ReadonlySet<string> = new Set(
+  [ROOM_WALLPAPER, ROOM_WALLPAPER_BLUE, ROOM_FLOOR, BEDSIDE_TABLE, BED, BED_BOY, BED_GIRL, EMBLEM, DOOR, TOILET_DOOR].map(({ key }) => key),
+);
 const FURNITURE_FLOOR_LINE = 550;
 const BED_RIGHT = 735;
 const FULL_SIZE = 460;
@@ -129,7 +140,7 @@ type ShownImage = {
 type Room = {
   // every shown picture, back to front
   readonly shown: () => readonly ShownImage[];
-  // what the player sees of the person: every shown picture after the six of the room, back to front
+  // what the player sees of the person: every shown picture but those of the room, back to front
   readonly person: () => readonly ShownImage[];
   readonly resize: (size: WindowSize) => void;
 };
@@ -220,7 +231,7 @@ function trainingScreen(window: WindowSize = LANDSCAPE_DESKTOP): Screen {
 
       return {
         shown: () => images.filter(({ visible }) => visible),
-        person: () => images.slice(ROOM_PICTURES).filter(({ visible }) => visible),
+        person: () => images.filter(({ key, visible }) => visible && !ROOM_KEYS.has(key)),
         resize: ({ width, height }) => {
           Object.assign(scale, { width, height });
           for (const { handler, context } of resizeListeners) {

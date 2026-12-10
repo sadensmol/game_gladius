@@ -21,6 +21,7 @@ import {
   ROOM_WALLPAPER,
   ROOM_WALLPAPER_BLUE,
   SOFA,
+  TOILET_DOOR,
 } from '../assets';
 import type { Character, Pet } from '../character';
 import { CharacterSetupScene } from './character-setup';
@@ -149,6 +150,7 @@ const ROOM_URLS: ReadonlySet<string> = new Set(
     PET_RABBIT,
     DOOR,
     DOOR_OPEN,
+    TOILET_DOOR,
   ].map(({ url }) => url),
 );
 
