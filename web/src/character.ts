@@ -85,3 +85,7 @@ export function completeCharacter(draft: CharacterDraft): Character | undefined 
   const petName = typedName(draft.petName);
   return petName === undefined ? undefined : { ...answers, pet, petName };
 }
+
+export function withDefaultAnswers(_draft: CharacterDraft): CharacterDraft {
+  return {};
+}

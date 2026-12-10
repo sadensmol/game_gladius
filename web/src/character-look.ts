@@ -1,9 +1,13 @@
 import { ADULT_AGE, AGE_MIN, type Belt, type CharacterDraft, type Gender, type Kimono } from './character';
 
+export type AgeDetail = 'cheeks' | 'tooth-gap' | 'headband' | 'laugh-lines' | 'stubble' | 'beard' | 'braids' | 'ponytail' | 'bun';
+
 export type CharacterLook = {
   readonly outfit: Kimono;
   readonly belt: Belt;
   readonly hairColor: number;
+  readonly beardColor: number;
+  readonly details: readonly AgeDetail[];
   readonly beard: boolean;
   readonly braids: boolean;
   readonly heightShare: number;
@@ -44,6 +48,8 @@ export function characterLook(gender: Gender, draft: CharacterDraft): CharacterL
     outfit: draft.kimono ?? 'white',
     belt: draft.belt ?? 'none',
     hairColor: hairColor(gender, age),
+    beardColor: 0,
+    details: [],
     beard: gender === 'boy' && grown,
     braids: gender === 'girl' && !grown,
     heightShare,
