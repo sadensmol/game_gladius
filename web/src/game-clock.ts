@@ -38,6 +38,11 @@ export class GameClock {
     return { hour: Math.floor(dayMs / HOUR_MS), minute: Math.floor((dayMs % HOUR_MS) / MINUTE_MS) };
   }
 
+  // in milliseconds since midnight, finer than the minutes of time()
+  dayMs(): number {
+    return 0;
+  }
+
   trainingTime(): ClockTime | undefined {
     return TRAININGS[this.weekday()];
   }

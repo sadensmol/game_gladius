@@ -61,6 +61,7 @@ import { CORRIDOR_SIZES, corridorLayout, type CorridorPart, corridorPictures, ty
 import { HALL_SIZES, hallLayout, type HallPart, hallPictures } from './hall';
 import { KITCHEN_SIZES, kitchenLayout, type KitchenPart, kitchenPictures } from './kitchen';
 import { GROUND_FLOOR, LANDING_SIZE, landings, type LiftRide, liftRide, type LiftTrip } from './lift';
+import { type MetroRoomName, trainDoorBox } from './metro-rooms';
 import { carriedPoint, drawLimbs } from './person-limbs';
 import { NECK, type RestPart, type RestPlace, restPlace } from './person-rest';
 import { petStroke, STROKE_MS } from './pet-stroke';
@@ -88,7 +89,7 @@ export { TRAINING_SCENE_KEY };
 
 export type { Box };
 
-export type RoomName = 'bedroom' | 'hall' | 'kitchen' | 'toilet' | LiftRoomName;
+export type RoomName = 'bedroom' | 'hall' | 'kitchen' | 'toilet' | LiftRoomName | MetroRoomName;
 
 export type RoomLayout = {
   readonly room: Box;
@@ -103,9 +104,9 @@ export type RoomLayout = {
 
 export type ButtonName = 'left' | 'right' | 'up';
 
-export type HandPart = DoorPart | 'bedsideTable' | 'bed' | 'sofa' | 'pet';
+export type HandPart = RoomDoorPart | 'bedsideTable' | 'bed' | 'sofa' | 'pet';
 
-type HandName = HandPart | CabinetPart | ItemPart;
+type HandName = HandPart | DoorPart | CabinetPart | ItemPart;
 
 type RoomButtonName = ButtonName | 'settings';
 
@@ -114,9 +115,11 @@ export type ButtonPlace = { readonly x: number; readonly y: number; readonly rad
 
 type RoomPart = Exclude<keyof RoomLayout, 'room'>;
 
-type PicturePart = RoomPart | HallPart | KitchenPart | CorridorPart | ToiletPart;
+type PicturePart = RoomPart | HallPart | KitchenPart | CorridorPart | ToiletPart | 'trainDoor';
 
-type DoorPart = 'door' | 'leftDoor' | 'toiletDoor';
+type RoomDoorPart = 'door' | 'leftDoor' | 'toiletDoor';
+
+type DoorPart = RoomDoorPart | 'trainDoor';
 
 type RoomDoor = { readonly part: DoorPart; readonly leadsTo: RoomName };
 
@@ -157,6 +160,7 @@ const DEPTHS: Readonly<Record<PicturePart, number>> = {
   door: -3,
   leftDoor: -3,
   toiletDoor: -3,
+  trainDoor: -3,
   bedsideTable: -2,
   bed: -2,
   emblem: -2,
@@ -196,12 +200,21 @@ const DOORS: Readonly<Record<RoomName, readonly RoomDoor[]>> = {
     { part: 'door', leadsTo: 'ground' },
   ],
   ground: [{ part: 'door', leadsTo: 'lift' }],
+  street: [],
+  varketili: [],
+  firstTrain: [],
+  stationSquare: [],
+  passage: [],
+  stationSquare2: [],
+  secondTrain: [],
+  technicalUniversity: [],
 };
 
 const DOOR_PLACES: Readonly<Record<DoorPart, (width: number, height: number) => Box>> = {
   door: doorBox,
   leftDoor: leftDoorBox,
   toiletDoor: toiletDoorBox,
+  trainDoor: trainDoorBox,
 };
 
 // by the key of the closed door
@@ -252,6 +265,7 @@ const HAND_SHARES: Readonly<Record<HandName, { readonly x: number; readonly y: n
   door: { x: 0.5, y: 0.5 },
   leftDoor: { x: 0.5, y: 0.5 },
   toiletDoor: { x: 0.5, y: 0.5 },
+  trainDoor: { x: 0.5, y: 0.5 },
   bedsideTable: { x: 0.2, y: 0.15 },
   gi: { x: 0.82, y: 0.15 },
   bed: { x: 0.6, y: 0.62 },
@@ -394,6 +408,15 @@ function roomPictures(room: RoomName, character: Character | undefined): readonl
     case 'lift':
     case 'ground':
       return placedPictures(corridorPictures(room), CORRIDOR_SIZES, corridorLayout);
+    case 'street':
+    case 'varketili':
+    case 'firstTrain':
+    case 'stationSquare':
+    case 'passage':
+    case 'stationSquare2':
+    case 'secondTrain':
+    case 'technicalUniversity':
+      return [];
   }
 }
 
@@ -540,7 +563,7 @@ export function buttonLayout(width: number, height: number): Readonly<Record<Roo
   };
 }
 
-function isHandPart(part: PicturePart): part is HandPart {
+function isHandPart(part: PicturePart): part is Extract<PicturePart, HandName> {
   return part in HAND_SHARES;
 }
 
@@ -557,6 +580,7 @@ function handPartBox(part: HandName, width: number, height: number): Box {
     case 'door':
     case 'leftDoor':
     case 'toiletDoor':
+    case 'trainDoor':
       return DOOR_PLACES[part](width, height);
     case 'bedsideTable':
     case 'bed':
@@ -735,6 +759,7 @@ export class TrainingScene extends Phaser.Scene {
       door: () => openDoor(doorOf('door')),
       leftDoor: () => openDoor(doorOf('leftDoor')),
       toiletDoor: () => openDoor(doorOf('toiletDoor')),
+      trainDoor: () => openDoor(doorOf('trainDoor')),
       bed: () => toggleRest('bed'),
       sofa: () => toggleRest('sofa'),
       bedsideTable: () => toggleHolder('bedsideTable'),

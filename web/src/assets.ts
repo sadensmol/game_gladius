@@ -250,6 +250,34 @@ export const TOILET_FLOOR: { readonly key: string; readonly url: string } = { ke
 
 export const TOILET_FURNITURE: { readonly key: string; readonly url: string } = { key: 'toilet-furniture', url: toiletFurnitureUrl };
 
+export const HOUSE_DOOR: { readonly key: string; readonly url: string } = { key: 'house-door', url: '' };
+
+export const HOUSE_DOOR_OPEN: { readonly key: string; readonly url: string } = { key: 'house-door-open', url: '' };
+
+export const STREET_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'street-wallpaper', url: '' };
+
+export const STREET_FLOOR: { readonly key: string; readonly url: string } = { key: 'street-floor', url: '' };
+
+export const METRO_ENTRANCE: { readonly key: string; readonly url: string } = { key: 'metro-entrance', url: '' };
+
+export const METRO_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'metro-wallpaper', url: '' };
+
+export const METRO_FLOOR: { readonly key: string; readonly url: string } = { key: 'metro-floor', url: '' };
+
+export const METRO_STAIRS: { readonly key: string; readonly url: string } = { key: 'metro-stairs', url: '' };
+
+export const PASSAGE_ARCH: { readonly key: string; readonly url: string } = { key: 'passage-arch', url: '' };
+
+export const TRAIN: { readonly key: string; readonly url: string } = { key: 'train', url: '' };
+
+export const TRAIN_DOORS: { readonly key: string; readonly url: string } = { key: 'train-doors', url: '' };
+
+export const TRAIN_DOORS_OPEN: { readonly key: string; readonly url: string } = { key: 'train-doors-open', url: '' };
+
+export const TRAIN_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'train-wallpaper', url: '' };
+
+export const TRAIN_FLOOR: { readonly key: string; readonly url: string } = { key: 'train-floor', url: '' };
+
 export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; readonly url: string; readonly durationMs: number }>> = {
   ka: { key: 'trainer-welcome-ka', url: trainerWelcomeKaUrl, durationMs: 4401 },
   ru: { key: 'trainer-welcome-ru', url: trainerWelcomeRuUrl, durationMs: 3518 },

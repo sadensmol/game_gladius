@@ -2,6 +2,7 @@ import type * as Phaser from 'phaser';
 
 import type { Weekday } from './game-clock';
 import type { Language } from './language';
+import type { Station } from './metro';
 
 export type Texts = {
   readonly languageName: string;
@@ -17,6 +18,22 @@ export type Texts = {
   readonly ready: string;
   readonly weekdays: Readonly<Record<Weekday, string>>;
   readonly training: string;
+  readonly train: string;
+  readonly stations: Readonly<Record<Station, string>>;
+};
+
+const NO_STATIONS: Readonly<Record<Station, string>> = {
+  varketili: '',
+  samgori: '',
+  isani: '',
+  aragveli300: '',
+  avlabari: '',
+  libertySquare: '',
+  rustaveli: '',
+  marjanishvili: '',
+  stationSquare: '',
+  tsereteli: '',
+  technicalUniversity: '',
 };
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
@@ -42,6 +59,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       sunday: 'კვირა',
     },
     training: 'ვარჯიში',
+    train: '',
+    stations: NO_STATIONS,
   },
   ru: {
     languageName: 'Русский',
@@ -65,6 +84,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       sunday: 'Воскресенье',
     },
     training: 'Тренировка',
+    train: '',
+    stations: NO_STATIONS,
   },
   uk: {
     languageName: 'Українська',
@@ -88,6 +109,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       sunday: 'Неділя',
     },
     training: 'Тренування',
+    train: '',
+    stations: NO_STATIONS,
   },
   en: {
     languageName: 'English',
@@ -111,6 +134,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       sunday: 'Sunday',
     },
     training: 'Training',
+    train: '',
+    stations: NO_STATIONS,
   },
 };
 
