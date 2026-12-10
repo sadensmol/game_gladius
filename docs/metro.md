@@ -1,0 +1,44 @@
+# Street and metro
+
+The way from the house to the Technical University station. Each place is one room of the training screen, with the
+character, the buttons, the hand and the carried thing of [rooms.md](rooms.md).
+
+## Places
+
+A left door leads one place back, a right door one place on. A train goes one way only, and no train goes back: the
+settings button and "Готово" lead home, to the player's room.
+
+| Place | Left | Right | Train |
+|---|---|---|---|
+| street | the door of the house, to the ground floor | the metro entrance, to Varketili | – |
+| Varketili | the stairs up, to the street | – | the first train |
+| Station Square, first platform | – | the passage | – |
+| passage | to the first platform | to the second platform | – |
+| Station Square, second platform | to the passage | – | the second train |
+| Technical University | – | – | – |
+
+## Trains
+
+- A train stops at Varketili and at the second platform of Station Square at every full ten minutes of the game clock:
+  8:00, 8:10, 8:20. It slides in, stands four game minutes with open doors, and leaves.
+- The hand shows on the doors only while the train stands and the character is in front of them. A tap boards.
+- The sign of such a platform shows the station and the time of the next train: "Варкетили · Поезд 8:10". While a train
+  stands, it is the time when that one came. The other platforms show only the station.
+- Between two stations the ride takes three game minutes.
+
+| Train | Stations |
+|---|---|
+| first, 8 stops | Varketili, Samgori, Isani, 300 Aragveli, Avlabari, Liberty Square, Rustaveli, Marjanishvili, Station Square |
+| second, 2 stops | Station Square, Tsereteli, Technical University |
+
+## In the train
+
+- The sign shows the next station; at the end it shows the last one.
+- The character walks and jumps. Lights of the tunnel pass behind the windows.
+- The doors stay closed at every station but the last one. There they open, the hand shows on them, and the train waits
+  until the player gets off.
+- The character boards and gets off in front of the doors, in the middle of the window.
+
+## Place of the clock
+
+The top 15 % of the window has only the wall, the ceiling or the sky, the settings button, and the sign under the clock.

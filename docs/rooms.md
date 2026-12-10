@@ -1,7 +1,7 @@
 # Rooms
 
 The training screen shows one room at a time: the player's room, the toilet room, the hall, the kitchen, the
-corridor, the lift cabin or the ground floor. "Готово" always
+corridor, the lift cabin or the ground floor. Outside the house it shows the places of [metro.md](metro.md). "Готово" always
 opens the player's room. Its walls, furniture and character are in [character.md](character.md), *Room*.
 
 ## Doors
@@ -16,7 +16,7 @@ opens the player's room. Its walls, furniture and character are in [character.md
   | hall | to the player's room | to the kitchen |
   | kitchen | to the hall | to the corridor |
   | corridor | to the kitchen | the lift |
-  | ground floor | – | the lift |
+  | ground floor | to the street | the lift |
 
 - The player's room has one more door, left of the right one: a smaller, light green door with a toilet sign.
   It leads to the toilet room. The emblem never hangs behind it.
@@ -91,7 +91,8 @@ up: the arrows and the doors do nothing. The settings button works.
 - Ride: from the corridor down to the ground floor, 0, and from there back up to the chosen floor, one floor per
   second. The sign counts, and the floors pass behind the windows: upward on the way down. At the end the doors
   open by themselves, and the character comes out beside the lift.
-- Ground floor: the same corridor with the sign 0, without the door to the kitchen.
+- Ground floor: the same corridor with the sign 0. In place of the door to the kitchen it has the green door of the
+  house, which leads out to the street.
 
 ## Place of the clock
 

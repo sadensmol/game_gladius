@@ -35,6 +35,18 @@ The game speaks Georgian, Russian, Ukrainian or English.
 | Clock: Saturday | შაბათი | Суббота | Субота | Saturday |
 | Clock: Sunday | კვირა | Воскресенье | Неділя | Sunday |
 | Clock: training | ვარჯიში | Тренировка | Тренування | Training |
+| Metro: train | მატარებელი | Поезд | Поїзд | Train |
+| Metro: station | ვარკეთილი | Варкетили | Варкетілі | Varketili |
+| Metro: station | სამგორი | Самгори | Самгорі | Samgori |
+| Metro: station | ისანი | Исани | Ісані | Isani |
+| Metro: station | 300 არაგველი | 300 арагвинцев | 300 арагвінців | 300 Aragveli |
+| Metro: station | ავლაბარი | Авлабари | Авлабарі | Avlabari |
+| Metro: station | თავისუფლების მოედანი | Площадь Свободы | Площа Свободи | Liberty Square |
+| Metro: station | რუსთაველი | Руставели | Руставелі | Rustaveli |
+| Metro: station | მარჯანიშვილი | Марджанишвили | Марджанішвілі | Marjanishvili |
+| Metro: station | სადგურის მოედანი | Вокзальная площадь | Вокзальна площа | Station Square |
+| Metro: station | წერეთელი | Церетели | Церетелі | Tsereteli |
+| Metro: station | ტექნიკური უნივერსიტეტი | Технический университет | Технічний університет | Technical University |
 
 ## Trainer's greeting
 

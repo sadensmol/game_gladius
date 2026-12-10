@@ -9,7 +9,7 @@ export type Weekday = (typeof WEEKDAYS)[number];
 export type ClockTime = { readonly hour: number; readonly minute: number };
 
 // in real time
-const MINUTE_MS = 1_000;
+export const MINUTE_MS = 1_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
@@ -23,6 +23,16 @@ const TRAININGS: Readonly<Partial<Record<Weekday, ClockTime>>> = {
   saturday: { hour: 17, minute: 0 },
 };
 
+// of the milliseconds since a midnight
+export function clockTime(ms: number): ClockTime {
+  const dayMs = ms % DAY_MS;
+  return { hour: Math.floor(dayMs / HOUR_MS), minute: Math.floor((dayMs % HOUR_MS) / MINUTE_MS) };
+}
+
+export function timeText({ hour, minute }: ClockTime): string {
+  return `${hour}:${String(minute).padStart(2, '0')}`;
+}
+
 export class GameClock {
   // since the midnight before the first Monday
   private passedMs = MORNING_MS;
@@ -34,13 +44,12 @@ export class GameClock {
   }
 
   time(): ClockTime {
-    const dayMs = this.passedMs % DAY_MS;
-    return { hour: Math.floor(dayMs / HOUR_MS), minute: Math.floor((dayMs % HOUR_MS) / MINUTE_MS) };
+    return clockTime(this.passedMs);
   }
 
   // in milliseconds since midnight, finer than the minutes of time()
   dayMs(): number {
-    return 0;
+    return this.passedMs % DAY_MS;
   }
 
   trainingTime(): ClockTime | undefined {

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="330" viewBox="0 0 150 330">
+  <path d="M0 330 V75 A75 75 0 0 1 150 75 V330 Z" fill="#8C7A63"/>
+  <path d="M6 330 V75 A69 69 0 0 1 144 75 V330 Z" fill="#B7A283"/>
+  <path d="M18 330 V76 A57 57 0 0 1 132 76 V330 Z" fill="#E9DDC2"/>
+  <path d="M52 250 V112 A23 23 0 0 1 98 112 V250 Z" fill="#CBB994"/>
+  <polygon points="18,330 132,330 98,250 52,250" fill="#9AA3A9"/>
+  <polygon points="36,330 114,330 92,250 58,250" fill="#B3BBC0"/>
+  <path d="M18 170 L52 162 V172 L18 186 Z" fill="#5B8F9B"/>
+  <path d="M132 170 L98 162 V172 L132 186 Z" fill="#5B8F9B"/>
+  <rect x="52" y="162" width="46" height="10" fill="#4C7E8A"/>
+  <rect x="60" y="52" width="30" height="8" rx="4" fill="#FFFDF3"/>
+  <rect x="64" y="84" width="22" height="6" rx="3" fill="#FFFDF3"/>
+  <rect x="68" y="104" width="14" height="4" rx="2" fill="#FFFDF3"/>
+  <rect x="3" y="120" width="15" height="3" fill="#8C7A63"/>
+  <rect x="3" y="200" width="15" height="3" fill="#8C7A63"/>
+  <rect x="3" y="280" width="15" height="3" fill="#8C7A63"/>
+  <rect x="132" y="120" width="15" height="3" fill="#8C7A63"/>
+  <rect x="132" y="200" width="15" height="3" fill="#8C7A63"/>
+  <rect x="132" y="280" width="15" height="3" fill="#8C7A63"/>
+</svg>
