@@ -13,6 +13,7 @@ import {
   BOY_HAIR,
   BOY_NO_GI,
   BOY_STUBBLE,
+  EMBLEM,
   GIRL,
   GIRL_BRAIDS,
   GIRL_BUN,
@@ -36,7 +37,8 @@ vi.mock('phaser', () => ({
 const CHARACTER_KEY = 'character';
 const ROOM_WIDTH = 800;
 const ROOM_HEIGHT = 600;
-const ROOM_PICTURES = 4;
+const WALL_SHARE = 420 / 600;
+const ROOM_PICTURES = 5;
 const FURNITURE_FLOOR_LINE = 550;
 const BED_RIGHT = 735;
 const FULL_SIZE = 460;
@@ -123,7 +125,9 @@ type ShownImage = {
 };
 
 type Room = {
-  // what the player sees of the person: every shown picture after the four of the room, back to front
+  // every shown picture, back to front
+  readonly shown: () => readonly ShownImage[];
+  // what the player sees of the person: every shown picture after the five of the room, back to front
   readonly person: () => readonly ShownImage[];
   readonly resize: (size: WindowSize) => void;
 };
@@ -213,6 +217,7 @@ function trainingScreen(window: WindowSize = LANDSCAPE_DESKTOP): Screen {
       scene.create();
 
       return {
+        shown: () => images.filter(({ visible }) => visible),
         person: () => images.slice(ROOM_PICTURES).filter(({ visible }) => visible),
         resize: ({ width, height }) => {
           Object.assign(scale, { width, height });
@@ -309,6 +314,27 @@ function expectStandsInPlace(person: readonly ShownImage[], window: WindowSize, 
   const bedRight = BED_RIGHT * Math.min(window.width / ROOM_WIDTH, window.height / ROOM_HEIGHT);
   const expectedLeft = bedRight + drawnWidth <= window.width ? bedRight : window.width - drawnWidth;
   expect(Math.abs(left - expectedLeft), `${where}: left edge ${left} against ${expectedLeft}`).toBeLessThanOrEqual(TOLERANCE);
+}
+
+function urlsInRoom(room: Room): string[] {
+  return urlsOf(room.shown());
+}
+
+function expectEmblemOnWall(room: Room, window: WindowSize): void {
+  const where = `emblem in ${window.width}x${window.height}`;
+  const emblem = room.shown().find(({ url }) => url === EMBLEM.url);
+  expect(emblem, `${where}: shown`).toBeDefined();
+  if (emblem === undefined) {
+    return;
+  }
+  const { left, top, width, height } = boxOf(emblem);
+
+  expect(width, `${where}: size`).toBeGreaterThan(0);
+  expect(Math.abs(width - height), `${where}: round`).toBeLessThanOrEqual(TOLERANCE);
+  expect(Math.abs(left + width / 2 - window.width / 2), `${where}: in the middle from left to right`).toBeLessThanOrEqual(TOLERANCE);
+  expect(left, `${where}: whole at the sides`).toBeGreaterThanOrEqual(-TOLERANCE);
+  expect(top, `${where}: whole at the top`).toBeGreaterThanOrEqual(-TOLERANCE);
+  expect(top + height, `${where}: above the floor`).toBeLessThanOrEqual(WALL_SHARE * window.height + TOLERANCE);
 }
 
 describe('the player in the training room', () => {
@@ -446,5 +472,32 @@ describe('the player in the training room', () => {
 
       expectStandsInPlace(room.person(), window, 'a girl after a resize');
     }
+  });
+
+  it('has one emblem in the room, behind the player, for a boy and a girl of every age (TECH-114 AC1)', () => {
+    for (const gender of GENDERS) {
+      for (const age of [YOUNGEST_AGE, CHILD_AGE, ADULT_AGE, OLDEST_AGE]) {
+        const urls = urlsInRoom(trainingScreen().open(player({ gender, age })));
+
+        expect(
+          urls.filter((url) => url === EMBLEM.url),
+          `emblems for a ${gender} of ${age}`,
+        ).toHaveLength(1);
+        expect(urls.indexOf(EMBLEM.url), `emblem behind a ${gender} of ${age}`).toBeLessThan(urls.indexOf(BODY_URL[gender]));
+      }
+    }
+  });
+
+  it('has the emblem round and whole in the middle of the wall, behind the player, also after a turn of the iPad (TECH-114 AC2)', () => {
+    const room = trainingScreen(IPAD_LANDSCAPE).open(player({ gender: 'girl', age: ADULT_AGE }));
+    expectEmblemOnWall(room, IPAD_LANDSCAPE);
+
+    for (const window of [IPAD_PORTRAIT, IPAD_LANDSCAPE]) {
+      room.resize(window);
+
+      expectEmblemOnWall(room, window);
+    }
+    const urls = urlsInRoom(room);
+    expect(urls.indexOf(EMBLEM.url), 'emblem behind the player').toBeLessThan(urls.indexOf(GIRL.url));
   });
 });

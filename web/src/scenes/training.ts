@@ -8,6 +8,7 @@ import {
   BOY,
   BOY_HAIR,
   BOY_HOME_CLOTHES,
+  EMBLEM,
   GIRL,
   GIRL_HAIR,
   GIRL_HOME_CLOTHES,
@@ -30,6 +31,7 @@ export type RoomLayout = {
   readonly floor: Box;
   readonly bedsideTable: Box;
   readonly bed: Box;
+  readonly emblem: Box;
 };
 
 export type ButtonName = 'left' | 'right' | 'up';
@@ -55,11 +57,16 @@ const ROOM_BOXES: Readonly<Record<RoomPart, Box>> = {
   floor: { x: 0, y: 420, width: ROOM_WIDTH, height: 180 },
   bedsideTable: { x: 24, y: 370, width: 165, height: 180 },
   bed: { x: 195, y: 280, width: 540, height: 270 },
+  emblem: { x: 267, y: 57, width: 266, height: 266 },
 };
 
 const PERSON_SIZE = 460;
 // a person stands on this line of the room height, nearer than the furniture
 const PERSON_FLOOR_LINE = 580;
+// the top of a bed picture is mostly empty: the wall shows this share of its height, down to the mattress
+const WALL_OVER_BED_SHARE = 0.37;
+const EMBLEM_WALL_SHARE = 0.7;
+const EMBLEM_MAX_WIDTH_SHARE = 0.5;
 // the drawing of a person takes the middle 60 % of its square picture
 const PERSON_DRAWN_SHARE = 0.6;
 
@@ -93,6 +100,7 @@ function roomPictures(character: Character | undefined): readonly { readonly par
     { part: 'floor', asset: ROOM_FLOOR },
     { part: 'bedsideTable', asset: BEDSIDE_TABLE },
     { part: 'bed', asset: character === undefined || character.age >= ADULT_AGE ? BED : CHILD_BEDS[character.gender] },
+    { part: 'emblem', asset: EMBLEM },
   ];
 }
 
@@ -155,12 +163,16 @@ export function roomLayout(width: number, height: number): RoomLayout {
     width: scale * box.width,
     height: scale * box.height,
   });
+  const bed = stand(ROOM_BOXES.bed);
+  const freeWallHeight = bed.y + WALL_OVER_BED_SHARE * bed.height;
+  const emblemSize = Math.min(EMBLEM_WALL_SHARE * freeWallHeight, EMBLEM_MAX_WIDTH_SHARE * width);
   return {
     room: { x: 0, y: 0, width, height },
     wallpaper: cover(ROOM_BOXES.wallpaper, 0, wallHeight),
     floor: cover(ROOM_BOXES.floor, wallHeight, height - wallHeight),
     bedsideTable: stand(ROOM_BOXES.bedsideTable),
-    bed: stand(ROOM_BOXES.bed),
+    bed,
+    emblem: { x: (width - emblemSize) / 2, y: (freeWallHeight - emblemSize) / 2, width: emblemSize, height: emblemSize },
   };
 }
 

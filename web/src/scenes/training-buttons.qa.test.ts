@@ -11,7 +11,7 @@ vi.mock('phaser', () => ({
 
 const CHARACTER_KEY = 'character';
 const ROOM_HEIGHT = 600;
-const ROOM_PICTURES = 4;
+const ROOM_PICTURES = 5;
 const BED_RIGHT = 735;
 const PERSON_FLOOR_LINE = 580;
 // in the 400x400 frame of a person the drawing is 240 wide
