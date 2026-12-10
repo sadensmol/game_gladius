@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { BED, BEDSIDE_TABLE, ROOM_FLOOR, ROOM_WALLPAPER } from '../assets';
+import { BED, BEDSIDE_TABLE, DOOR, ROOM_FLOOR, ROOM_WALLPAPER } from '../assets';
 import type { Character, Gender } from '../character';
 import { TrainingScene } from './training';
 
@@ -17,8 +17,8 @@ const WALL_HEIGHT = 420;
 const FLOOR_HEIGHT = 180;
 const FLOOR_LINE = 550;
 const RASTER_SCALE = 2;
-// left, right, up, the character settings and the hand
-const BUTTONS = 5;
+// left, right, up, the character settings and the hands of the bedside table, the bed and the door
+const BUTTONS = 7;
 const BED_SHAPE = 360 / 180;
 const TOLERANCE = 0.5;
 
@@ -344,7 +344,7 @@ describe('the training room of the player', () => {
     }
   });
 
-  it('keeps the four places and the sharp pictures, with no text and only the four buttons to tap, for every kind of player (TECH-113 AC7)', () => {
+  it('keeps the four places and the sharp pictures, with no text and only the buttons and the door to tap, for every kind of player (TECH-113 AC7)', () => {
     expectOtherPicture(wallpaper('boy', CHILD_AGE), ROOM_WALLPAPER, 'walls of a boy');
     for (const [gender, age] of [
       ['boy', CHILD_AGE],
@@ -381,9 +381,9 @@ describe('the training room of the player', () => {
         `${label}: other screens`,
       ).toEqual([]);
       expect(
-        room.images.filter((image) => image.interactive),
+        room.images.filter((image) => image.interactive).map(({ key }) => key),
         `${label}: pictures that react to a tap`,
-      ).toEqual([]);
+      ).toEqual([DOOR.key]);
     }
   });
 
