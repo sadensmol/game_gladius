@@ -44,6 +44,7 @@ import {
   type Pet,
   withDefaultAnswers,
 } from '../character';
+import { characterAbilities } from '../character-abilities';
 import { characterLook, type CharacterLook } from '../character-look';
 import { loadCharacterDraft, saveCharacterDraft } from '../character-memory';
 import { DETAIL_PICTURES, type DetailPicture } from '../character-pictures';
@@ -69,7 +70,8 @@ const FRAME_WIDTH = 6;
 const NONE_BORDER_WIDTH = 3;
 const PICTURE_FILL = 0.85;
 const DISABLED_ALPHA = 0.35;
-const HOP_HEIGHT = 14;
+// of a grown man
+const HOP_HEIGHT = 24;
 const HOP_RISE_MS = 140;
 
 const PERSON_SIZE = 250;
@@ -147,7 +149,7 @@ const PERSON_LAYERS: Readonly<Record<Gender, PersonLayers>> = {
   boy: { gi: BOY_GI.key, noGi: BOY_NO_GI.key, hair: BOY_HAIR.key, details: DETAIL_PICTURES.boy },
 };
 
-type DrawnPerson = { readonly draw: (look: CharacterLook) => void; readonly hop: () => void };
+type DrawnPerson = { readonly draw: (look: CharacterLook) => void; readonly hop: (jumpShare: number) => void };
 
 type NameInput = { readonly element: Phaser.GameObjects.DOMElement; readonly field: HTMLInputElement };
 
@@ -243,8 +245,8 @@ export class CharacterSetupScene extends Phaser.Scene {
       const ageGroupLook = (): string | undefined => person && characterLook(person.gender, draft).details.join();
       const before = ageGroupLook();
       update({ age });
-      if (ageGroupLook() !== before) {
-        person?.hop();
+      if (person !== undefined && ageGroupLook() !== before) {
+        person.hop(characterAbilities(person.gender, age).jumpShare);
       }
     });
 
@@ -434,13 +436,20 @@ export class CharacterSetupScene extends Phaser.Scene {
         image.setDisplaySize(size, size).setOrigin(0.5, 1 - 1 / (2 * look.heightShare));
       }
     };
-    const hop = (): void => {
+    const hop = (jumpShare: number): void => {
       // a hop that starts during the last one still starts from the ground
       this.tweens.killTweensOf(all);
       for (const image of all) {
         image.setY(homeY);
       }
-      this.tweens.add({ targets: all, y: homeY - HOP_HEIGHT, duration: HOP_RISE_MS, yoyo: true, ease: 'Sine.easeOut' });
+      this.tweens.add({
+        targets: all,
+        y: homeY - HOP_HEIGHT * jumpShare,
+        // a lower hop falls as fast as a high one, so it is shorter
+        duration: HOP_RISE_MS * Math.sqrt(jumpShare),
+        yoyo: true,
+        ease: 'Sine.easeOut',
+      });
     };
     return { draw, hop };
   }

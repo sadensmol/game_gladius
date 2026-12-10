@@ -8,18 +8,34 @@ import {
   BOY,
   BOY_HAIR,
   BOY_HOME_CLOTHES,
+  BOY_MOVING_FRONT,
+  BOY_MOVING_SIDE,
   EMBLEM,
   GIRL,
   GIRL_HAIR,
   GIRL_HOME_CLOTHES,
+  GIRL_MOVING_FRONT,
+  GIRL_MOVING_SIDE,
   ROOM_FLOOR,
   ROOM_WALLPAPER,
   ROOM_WALLPAPER_BLUE,
 } from '../assets';
 import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender } from '../character';
-import { characterLook } from '../character-look';
+import { type AgeDetail, characterLook } from '../character-look';
 import { DETAIL_PICTURES } from '../character-pictures';
-import { AT_REST, heightAboveFloor, keepInside, moveOn, personGait, startJump, type WalkLimits } from '../person-motion';
+import {
+  AT_REST,
+  heightAboveFloor,
+  keepInside,
+  moveOn,
+  type PersonGait,
+  personGait,
+  type PersonMotion,
+  personPose,
+  startJump,
+  type WalkLimits,
+} from '../person-motion';
+import { drawLimbs, PERSON_FRAME } from './person-limbs';
 
 export const TRAINING_SCENE_KEY = 'training';
 
@@ -88,10 +104,30 @@ const WALLPAPERS: Readonly<Record<Gender, Picture>> = { girl: ROOM_WALLPAPER, bo
 
 const CHILD_BEDS: Readonly<Record<Gender, Picture>> = { girl: BED_GIRL, boy: BED_BOY };
 
-const PERSONS: Readonly<Record<Gender, { readonly body: Picture; readonly clothes: Picture; readonly hair: Picture }>> = {
-  girl: { body: GIRL, clothes: GIRL_HOME_CLOTHES, hair: GIRL_HAIR },
-  boy: { body: BOY, clothes: BOY_HOME_CLOTHES, hair: BOY_HAIR },
+type PersonPictures = {
+  readonly body: Picture;
+  readonly clothes: Picture;
+  readonly hair: Picture;
+  // the body in its clothes without arms and legs, facing the player and turned to the right
+  readonly movingFront: Picture;
+  readonly movingSide: Picture;
 };
+
+const PERSONS: Readonly<Record<Gender, PersonPictures>> = {
+  girl: { body: GIRL, clothes: GIRL_HOME_CLOTHES, hair: GIRL_HAIR, movingFront: GIRL_MOVING_FRONT, movingSide: GIRL_MOVING_SIDE },
+  boy: { body: BOY, clothes: BOY_HOME_CLOTHES, hair: BOY_HAIR, movingFront: BOY_MOVING_FRONT, movingSide: BOY_MOVING_SIDE },
+};
+
+// the eyes and the mouth of a person turned aside are this far from the middle, in units of the person's frame
+const FACE_SHIFT = 12;
+const FACE_DETAILS: readonly AgeDetail[] = ['cheeks', 'smile', 'laugh-lines', 'stubble', 'beard'];
+
+// a moving person has no clothes layer, and the layers of its head turn with it
+type LayerPlace = 'clothes' | 'face' | 'back-of-head' | 'head';
+
+type PersonLayer = { readonly picture: Picture; readonly tint?: number; readonly place: LayerPlace };
+
+type RoomPerson = { readonly gait: PersonGait; readonly show: (box: Box, motion: PersonMotion, scale: number) => void };
 
 // back to front: the furniture stands in front of the wall and the floor
 function roomPictures(character: Character | undefined): readonly { readonly part: RoomPart; readonly asset: Picture }[] {
@@ -104,22 +140,29 @@ function roomPictures(character: Character | undefined): readonly { readonly par
   ];
 }
 
-// back to front, all in the same square frame, under own keys: the setup screen has loaded the same pictures smaller, and Phaser never loads a key twice
-function personPictures(character: Character | undefined): readonly { readonly key: string; readonly url: string; readonly tint?: number }[] {
-  if (character === undefined) {
-    return [];
+// own keys: the setup screen has loaded the same pictures smaller, and Phaser never loads a key twice
+function roomKey({ key }: Picture): string {
+  return `room-${key}`;
+}
+
+function detailPlace(detail: AgeDetail): LayerPlace {
+  if (detail === 'ponytail' || detail === 'headband') {
+    return 'back-of-head';
   }
-  const { body, clothes, hair } = PERSONS[character.gender];
+  return FACE_DETAILS.includes(detail) ? 'face' : 'head';
+}
+
+// over the body, back to front, all in the same square frame
+function personLayers(character: Character): readonly PersonLayer[] {
+  const { clothes, hair } = PERSONS[character.gender];
   const look = characterLook(character.gender, character);
-  const pictures: readonly { readonly asset: Picture; readonly tint?: number }[] = [
-    { asset: body },
-    { asset: clothes },
-    { asset: hair, tint: look.hairColor },
+  return [
+    { picture: clothes, place: 'clothes' },
+    { picture: hair, tint: look.hairColor, place: 'head' },
     ...DETAIL_PICTURES[character.gender]
       .filter(({ detail }) => look.details.includes(detail))
-      .map(({ asset, tint }) => ({ asset, tint: tint && look[tint] })),
+      .map(({ detail, asset, tint }) => ({ picture: asset, tint: tint && look[tint], place: detailPlace(detail) })),
   ];
-  return pictures.map(({ asset, tint }) => ({ key: `room-${asset.key}`, url: asset.url, tint }));
 }
 
 function roomScale(width: number, height: number): number {
@@ -199,8 +242,11 @@ export class TrainingScene extends Phaser.Scene {
       const box = ROOM_BOXES[part];
       this.load.svg(asset.key, asset.url, { width: RASTER_SCALE * box.width, height: RASTER_SCALE * box.height });
     }
-    for (const { key, url } of personPictures(character)) {
-      this.load.svg(key, url, { width: RASTER_SCALE * PERSON_SIZE, height: RASTER_SCALE * PERSON_SIZE });
+    if (character !== undefined) {
+      const { body, movingFront, movingSide } = PERSONS[character.gender];
+      for (const picture of [body, movingFront, movingSide, ...personLayers(character).map((layer) => layer.picture)]) {
+        this.load.svg(roomKey(picture), picture.url, { width: RASTER_SCALE * PERSON_SIZE, height: RASTER_SCALE * PERSON_SIZE });
+      }
     }
   }
 
@@ -211,11 +257,7 @@ export class TrainingScene extends Phaser.Scene {
       image: this.add.image(0, 0, asset.key).setOrigin(0),
     }));
     const heightShare = character === undefined ? 1 : characterLook(character.gender, character).heightShare;
-    const gait = character === undefined ? undefined : personGait(character.gender, character.age);
-    const person = personPictures(character).map(({ key, tint }) => {
-      const image = this.add.image(0, 0, key).setOrigin(0);
-      return tint === undefined ? image : image.setTint(tint);
-    });
+    const person = character === undefined ? undefined : this.addPerson(character);
     const buttons = character === undefined ? [] : BUTTON_NAMES.map((name) => ({ name, ...this.addButton(name) }));
     const held = { left: new Set<Phaser.Input.Pointer>(), right: new Set<Phaser.Input.Pointer>() };
     let motion = AT_REST;
@@ -235,7 +277,7 @@ export class TrainingScene extends Phaser.Scene {
     }
 
     const placePerson = (width: number, height: number): void => {
-      if (gait === undefined) {
+      if (person === undefined) {
         return;
       }
       const scale = roomScale(width, height);
@@ -244,11 +286,7 @@ export class TrainingScene extends Phaser.Scene {
         motion = keepInside(motion, walkLimits(width, height, heightShare));
       }
       const box = personBox(width, height, heightShare);
-      for (const image of person) {
-        image
-          .setPosition(box.x + scale * motion.offset, box.y - scale * heightAboveFloor(motion, gait))
-          .setDisplaySize(box.width, box.height);
-      }
+      person.show({ ...box, x: box.x + scale * motion.offset }, motion, scale);
     };
     const layOut = (width: number, height: number): void => {
       const layout = roomLayout(width, height);
@@ -267,13 +305,13 @@ export class TrainingScene extends Phaser.Scene {
     layOut(this.scale.width, this.scale.height);
 
     this.onFrame = (deltaMs) => {
-      if (gait === undefined) {
+      if (person === undefined) {
         return;
       }
       const left = held.left.size > 0;
       const right = held.right.size > 0;
       const direction = left === right ? 0 : right ? 1 : -1;
-      motion = moveOn(motion, { direction, deltaMs, gait });
+      motion = moveOn(motion, { direction, deltaMs, gait: person.gait });
       placePerson(this.scale.width, this.scale.height);
     };
 
@@ -284,6 +322,47 @@ export class TrainingScene extends Phaser.Scene {
 
   override update(_time: number, delta: number): void {
     this.onFrame(delta);
+  }
+
+  // the box is where the person stands; a jump lifts it
+  private addPerson(character: Character): RoomPerson {
+    const { gender } = character;
+    const gait = personGait(gender, character.age);
+    const pictures = PERSONS[gender];
+    const behind = this.add.graphics();
+    const body = this.add.image(0, 0, roomKey(pictures.body)).setOrigin(0);
+    const layers = personLayers(character).map(({ picture, tint, place }) => {
+      const image = this.add.image(0, 0, roomKey(picture)).setOrigin(0);
+      return { place, image: tint === undefined ? image : image.setTint(tint) };
+    });
+    const inFront = this.add.graphics();
+
+    const show = (box: Box, motion: PersonMotion, scale: number): void => {
+      const pose = personPose(motion, gait);
+      const height = scale * heightAboveFloor(motion, gait);
+      const y = box.y - height;
+      const frameScale = box.width / PERSON_FRAME;
+      const movingPicture = pose.turn === 0 ? pictures.movingFront : pictures.movingSide;
+      body
+        .setTexture(roomKey(pose.moving ? movingPicture : pictures.body))
+        .setFlipX(pose.turn < 0)
+        .setPosition(box.x, y)
+        .setDisplaySize(box.width, box.height);
+      for (const { place, image } of layers) {
+        image
+          .setVisible(place !== 'clothes' || !pose.moving)
+          // the ponytail and the knot of the headband are drawn on the right, behind a head that turns left
+          .setFlipX(place === 'back-of-head' ? pose.turn > 0 : pose.turn < 0)
+          .setPosition(place === 'face' ? box.x + frameScale * FACE_SHIFT * pose.turn : box.x, y)
+          .setDisplaySize(box.width, box.height);
+      }
+      for (const drawing of [behind, inFront]) {
+        drawing.setPosition(box.x, y).setScale(frameScale);
+      }
+      // a window with no size has no scale
+      drawLimbs({ behind, inFront }, { gender, pose, height: frameScale > 0 ? height / frameScale : 0, inJump: motion.jumpedMs !== undefined });
+    };
+    return { gait, show };
   }
 
   private addButton(name: ButtonName): Button {

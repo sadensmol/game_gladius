@@ -15,6 +15,8 @@ import boyBeardUrl from './assets/images/boy-beard.svg';
 import boyGiUrl from './assets/images/boy-gi.svg';
 import boyHairUrl from './assets/images/boy-hair.svg';
 import boyHomeClothesUrl from './assets/images/boy-home-clothes.svg';
+import boyMovingFrontUrl from './assets/images/boy-moving-front.svg';
+import boyMovingSideUrl from './assets/images/boy-moving-side.svg';
 import boyNoGiUrl from './assets/images/boy-no-gi.svg';
 import boyStubbleUrl from './assets/images/boy-stubble.svg';
 import boyUrl from './assets/images/boy.svg';
@@ -23,6 +25,8 @@ import girlBunUrl from './assets/images/girl-bun.svg';
 import girlGiUrl from './assets/images/girl-gi.svg';
 import girlHairUrl from './assets/images/girl-hair.svg';
 import girlHomeClothesUrl from './assets/images/girl-home-clothes.svg';
+import girlMovingFrontUrl from './assets/images/girl-moving-front.svg';
+import girlMovingSideUrl from './assets/images/girl-moving-side.svg';
 import girlNoGiUrl from './assets/images/girl-no-gi.svg';
 import girlPonytailUrl from './assets/images/girl-ponytail.svg';
 import girlUrl from './assets/images/girl.svg';
@@ -68,6 +72,26 @@ export const GIRL_NO_GI: { readonly key: string; readonly url: string } = { key:
 export const GIRL_HAIR: { readonly key: string; readonly url: string } = { key: 'girl-hair', url: girlHairUrl };
 
 export const GIRL_BRAIDS: { readonly key: string; readonly url: string } = { key: 'girl-braids', url: girlBraidsUrl };
+
+export const GIRL_MOVING_FRONT: { readonly key: string; readonly url: string } = {
+  key: 'girl-moving-front',
+  url: girlMovingFrontUrl,
+};
+
+export const GIRL_MOVING_SIDE: { readonly key: string; readonly url: string } = {
+  key: 'girl-moving-side',
+  url: girlMovingSideUrl,
+};
+
+export const BOY_MOVING_FRONT: { readonly key: string; readonly url: string } = {
+  key: 'boy-moving-front',
+  url: boyMovingFrontUrl,
+};
+
+export const BOY_MOVING_SIDE: { readonly key: string; readonly url: string } = {
+  key: 'boy-moving-side',
+  url: boyMovingSideUrl,
+};
 
 export const GIRL_HOME_CLOTHES: { readonly key: string; readonly url: string } = { key: 'girl-home-clothes', url: girlHomeClothesUrl };
 

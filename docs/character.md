@@ -47,7 +47,7 @@ plain picture: a white kimono, no belt, full height, own hair, and braids for th
   | 45–50 | laugh lines | a beard | a bun |
 
 - Hop: when the player moves the age into another group, the chosen person hops once and lands
-  on the same place.
+  on the same place. The height of the hop follows *Movement*.
 - Grey hair: the hair keeps its own color up to age 40, turns grey step by step after it, and is
   fully grey at 50. The beard keeps its own color up to 45 and is half grey at 50.
 - Height: a 3-year-old is 60 % of the full height. The person grows evenly to the full
@@ -70,5 +70,18 @@ The room of the training screen follows the gender and the age.
 - Height, the details of the age group and the grey hair and beard follow the age, as in *Picture*.
 - Buttons: left and right in the bottom-left corner, up in the bottom-right corner, with arrows
   and no text.
-- Left and right: the character walks while the button is held and never leaves the window.
-- Up: one press is one jump, also during a walk.
+- Left and right: the character walks while the button is held and never leaves the window. It turns
+  to the side it walks to, and its arms and legs swing. When it stops, it faces the player.
+- Up: one press is one jump, also during a walk. The arms go up and the legs bend.
+
+## Movement
+
+The age and the gender set the speed and the jump of a character, everywhere it moves: in the room
+and in the hop on the setup screen. A new screen uses the same rules.
+
+- Age: a 3-year-old has half the speed and half the jump of a grown-up. Both grow evenly up to 18 and
+  stay up to 40. Then they fall evenly to a quarter at 50: the oldest characters barely walk.
+- Gender: at the same age, a girl or a woman is 15 % faster than a boy or a man. A boy or a man jumps
+  higher: a girl or a woman reaches 80 % of his jump.
+- Steps: a slower character also takes smaller steps.
+- The pet and the trainer on the intro screen have no age or gender answer, so these rules do not change them.
