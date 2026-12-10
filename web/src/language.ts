@@ -32,3 +32,5 @@ export function saveLanguage(language: Language): void {
     console.warn('cannot save the language', error);
   }
 }
+
+export function onLanguageChange(_listener: (language: Language) => void): void {}

@@ -1,5 +1,6 @@
 import type * as Phaser from 'phaser';
 
+import type { Weekday } from './game-clock';
 import type { Language } from './language';
 
 export type Texts = {
@@ -14,6 +15,8 @@ export type Texts = {
   readonly kimonoQuestion: string;
   readonly petNameQuestion: string;
   readonly ready: string;
+  readonly weekdays: Readonly<Record<Weekday, string>>;
+  readonly training: string;
 };
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
@@ -29,6 +32,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     kimonoQuestion: 'რომელი კიმონო?',
     petNameQuestion: 'რა ჰქვია შენს ცხოველს?',
     ready: 'მზადაა',
+    weekdays: { monday: '', tuesday: '', wednesday: '', thursday: '', friday: '', saturday: '', sunday: '' },
+    training: '',
   },
   ru: {
     languageName: 'Русский',
@@ -42,6 +47,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     kimonoQuestion: 'Какое кимоно?',
     petNameQuestion: 'Как зовут питомца?',
     ready: 'Готово',
+    weekdays: { monday: '', tuesday: '', wednesday: '', thursday: '', friday: '', saturday: '', sunday: '' },
+    training: '',
   },
   uk: {
     languageName: 'Українська',
@@ -55,6 +62,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     kimonoQuestion: 'Яке кімоно?',
     petNameQuestion: 'Як звати улюбленця?',
     ready: 'Готово',
+    weekdays: { monday: '', tuesday: '', wednesday: '', thursday: '', friday: '', saturday: '', sunday: '' },
+    training: '',
   },
   en: {
     languageName: 'English',
@@ -68,6 +77,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     kimonoQuestion: 'Which kimono?',
     petNameQuestion: "What is your pet's name?",
     ready: 'Done',
+    weekdays: { monday: '', tuesday: '', wednesday: '', thursday: '', friday: '', saturday: '', sunday: '' },
+    training: '',
   },
 };
 
