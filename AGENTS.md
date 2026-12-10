@@ -29,7 +29,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The next room is the hall: blue wallpaper, a wooden floor and a big blue sofa with the player's pet sitting on it. It has two doors: the left one leads back to the player's room, the right one to the kitchen. Rules: [docs/rooms.md](docs/rooms.md).
 - Behind the hall is the kitchen. Its left door leads back to the hall, its right door leads out of the flat, to the corridor. Rules: [docs/rooms.md](docs/rooms.md).
 - The corridor has a lift. It goes down from the floor of the character setup screen to the ground floor, 0, and back up. Rules: [docs/rooms.md](docs/rooms.md).
-- The hand also appears right on the bed, the bedside table, the sofa and the pet when the character comes to them. A tap on it: the character lies down in the bed or gets up, the bedside table opens or closes, the character sits down on the sofa or gets up, the pet is stroked. Rules: [docs/rooms.md](docs/rooms.md).
+- The hand also appears right on the bed, the bedside table, the kitchen cabinets, the sofa and the pet when the character comes to them. A tap on it: the character lies down in the bed or gets up, the bedside table or the cabinet opens or closes, the character sits down on the sofa or gets up, the pet is stroked. Rules: [docs/rooms.md](docs/rooms.md).
+- The player can take a thing out of open furniture: a jiu-jitsu uniform out of the bedside table, a plate or a mug out of the kitchen cabinets. The character carries it. Rules: [docs/rooms.md](docs/rooms.md).
 
 ## Style
 
