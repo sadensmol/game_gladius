@@ -148,6 +148,12 @@ class Room {
     this.leave();
   }
 
+  // a night that has begun passes six hours in this second
+  momentASecondLater(): string {
+    this.clock.run(MINUTE_MS);
+    return this.moment();
+  }
+
   moment(): string {
     const { hour, minute } = this.clock.time();
     return `${this.clock.weekday()} ${hour}:${String(minute).padStart(2, '0')}`;
@@ -250,17 +256,17 @@ describe('TrainingScene, the bed and the time', () => {
     expect(room.moment(), 'after the night').toBe(TUESDAY_MORNING);
 
     room.use('bedsideTable', 'left');
-    expect(room.moment(), 'the bedside table is open').toBe(TUESDAY_MORNING);
+    expect(room.momentASecondLater(), 'the bedside table is open').toBe('tuesday 8:01');
     room.tapHand('bedsideTable');
-    expect(room.moment(), 'the bedside table is closed').toBe(TUESDAY_MORNING);
+    expect(room.momentASecondLater(), 'the bedside table is closed').toBe('tuesday 8:02');
 
     room.use('door', 'right');
     room.run(ACTION_MS);
-    expect(room.moment(), 'through the door to the hall').toBe(TUESDAY_MORNING);
+    expect(room.momentASecondLater(), 'through the door to the hall').toBe('tuesday 8:03');
 
     room.use('leftDoor', 'left');
     room.run(ACTION_MS);
-    expect(room.moment(), 'through the door back').toBe(TUESDAY_MORNING);
+    expect(room.momentASecondLater(), 'through the door back').toBe('tuesday 8:04');
   });
 
   it('keeps the time on the sofa and with the pet', () => {
@@ -271,16 +277,15 @@ describe('TrainingScene, the bed and the time', () => {
     room.use('door', 'right');
     room.run(ACTION_MS);
 
+    expect(room.momentASecondLater(), 'in the hall').toBe('tuesday 8:01');
+
     room.use('sofa', 'right');
-    expect(room.moment(), 'on the sofa').toBe(TUESDAY_MORNING);
-    // the sofa starts no night: a second is still one minute
-    room.clock.run(MINUTE_MS);
-    expect(room.moment(), 'a second later on the sofa').toBe('tuesday 8:01');
+    expect(room.momentASecondLater(), 'on the sofa').toBe('tuesday 8:02');
     room.tapHand('sofa');
-    expect(room.moment(), 'up from the sofa').toBe('tuesday 8:01');
+    expect(room.momentASecondLater(), 'up from the sofa').toBe('tuesday 8:03');
 
     room.use('pet', 'right');
     room.run(ACTION_MS);
-    expect(room.moment(), 'after stroking the pet').toBe('tuesday 8:01');
+    expect(room.momentASecondLater(), 'after stroking the pet').toBe('tuesday 8:04');
   });
 });
