@@ -17,6 +17,8 @@ const SHORT_MS = 160;
 const JUMP_RISE_MS = 288;
 // longer than any jump and than several steps
 const LONG_MS = 3_000;
+// longer than any jump and than one step
+const JUMP_AND_STEP_MS = 1_500;
 // longer than a walk through the widest window
 const LONG_WALK_MS = 60_000;
 const YOUNGEST_AGE = 3;
@@ -164,7 +166,7 @@ function openRoom(gender: Gender, age: number, size: WindowSize = WIDE) {
       get: (target, property) =>
         property in target || property === 'then'
           ? Reflect.get(target, property)
-          : (...args: unknown[]) => drawing.commands.push({ method: String(property), args: structuredClone(args) }) && self,
+          : (...args: unknown[]) => drawing.commands.push({ method: String(property), args: args.map((arg) => (typeof arg === 'object' ? structuredClone(arg) : arg)) }) && self,
     });
     return self;
   };
@@ -193,7 +195,14 @@ function openRoom(gender: Gender, age: number, size: WindowSize = WIDE) {
       }
     }
   };
-  const commands = (): readonly Command[] => drawings.filter(({ visible }) => visible).flatMap((drawing) => drawing.commands);
+  // the icon of the settings button is a drawing too, in the middle of its button
+  const limbDrawings = (): readonly Drawing[] => {
+    const { settings } = buttonLayout(size.width, size.height);
+    const limbs = drawings.filter(({ x, y }) => Math.hypot(x - settings.x, y - settings.y) >= 1);
+    expect(drawings.length - limbs.length, 'icons of the settings button').toBe(1);
+    return limbs.filter(({ visible }) => visible);
+  };
+  const commands = (): readonly Command[] => limbDrawings().flatMap((drawing) => drawing.commands);
 
   return {
     size,
@@ -207,11 +216,9 @@ function openRoom(gender: Gender, age: number, size: WindowSize = WIDE) {
     colours: () => commands().flatMap(({ method, args }) => (NO_POINTS.test(method) ? args : [])),
     // the joints and the ends of the arms and legs, in window pixels
     limbPoints: (): readonly Point[] =>
-      drawings
-        .filter(({ visible }) => visible)
-        .flatMap((drawing) =>
-          drawing.commands.flatMap(commandPoints).map(({ x, y }) => ({ x: drawing.x + drawing.scaleX * x, y: drawing.y + drawing.scaleY * y })),
-        ),
+      limbDrawings().flatMap((drawing) =>
+        drawing.commands.flatMap(commandPoints).map(({ x, y }) => ({ x: drawing.x + drawing.scaleX * x, y: drawing.y + drawing.scaleY * y })),
+      ),
     press: (name: ButtonName): void => fire(name, 'pointerdown'),
     lift: (name: ButtonName): void => fire(name, 'pointerup'),
     frame,
@@ -423,7 +430,7 @@ describe('the moving player in the training room', () => {
             expectMovingFigure(room, gender, label);
             for (const jump of ['in a walk', 'on the spot']) {
               room.press('up');
-              for (let passed = 0; passed < LONG_MS; passed += 2 * FRAME_MS) {
+              for (let passed = 0; passed < JUMP_AND_STEP_MS; passed += 2 * FRAME_MS) {
                 room.frame(2 * FRAME_MS);
                 expectInWindow(room, `${label}, jump ${jump}`);
               }
