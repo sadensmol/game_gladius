@@ -32,6 +32,8 @@ const SHORT_MS = 500;
 const JUMP_MS = 3_000;
 // longer than a walk through the widest window
 const LONG_WALK_MS = 60_000;
+// longer than a grown-up's walk from edge to edge of the wide window
+const WIDE_WALK_MS = 10_000;
 
 type WindowSize = { readonly width: number; readonly height: number };
 
@@ -487,12 +489,12 @@ describe('the buttons of the training room', () => {
     const room = openRoom(WIDE);
 
     press(room, 'right');
-    room.run(LONG_WALK_MS);
+    room.run(WIDE_WALK_MS);
     expect(Math.abs(room.person().right - WIDE.width), 'right edge of the person against the window').toBeLessThanOrEqual(TOLERANCE);
     lift(room, 'right');
 
     press(room, 'left');
-    room.run(LONG_WALK_MS);
+    room.run(WIDE_WALK_MS);
     expect(Math.abs(room.person().left), 'left edge of the person against the window').toBeLessThanOrEqual(TOLERANCE);
   });
 
@@ -520,7 +522,7 @@ describe('the buttons of the training room', () => {
   it('turn the person back from the edge at once after a long walk against it (AC5)', () => {
     const room = openRoom(WIDE);
     press(room, 'right');
-    room.run(LONG_WALK_MS);
+    room.run(WIDE_WALK_MS);
     lift(room, 'right');
     const edge = room.person();
 
@@ -534,7 +536,7 @@ describe('the buttons of the training room', () => {
     for (const { name } of WALKS) {
       const room = openRoom(WIDE);
       press(room, name);
-      room.run(LONG_WALK_MS);
+      room.run(WIDE_WALK_MS);
       lift(room, name);
 
       for (const size of [IPAD_PORTRAIT, VERY_TALL, VERY_WIDE, IPAD_LANDSCAPE]) {

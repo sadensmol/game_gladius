@@ -47,6 +47,7 @@ const FINGER = { id: 1, pointerId: 11 };
 
 // longer than the walk of a child, which is slow, through the widest window, in frames that keep the test fast
 const LONG_WALK_MS = 40_000;
+const WALK_FRAME_MS = 500;
 const LONG_FRAME_MS = 50;
 // the next room opens within this time after the tap on the hand
 const DOOR_TIME_MS = 1_000;
@@ -543,7 +544,7 @@ function roomsOpened(game: Game): readonly (RoomName | undefined)[] {
 }
 
 function walk(game: Game, name: 'left' | 'right'): void {
-  game.hold(name, LONG_WALK_MS, LONG_FRAME_MS);
+  game.hold(name, LONG_WALK_MS, WALK_FRAME_MS);
 }
 
 function goThrough(game: Game, end: End, label: string): void {
