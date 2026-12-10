@@ -8,8 +8,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The player makes a character first: girl or boy, name, age 3–50, belt, floor 1–5, pet and its name, kimono color. Rules: [docs/character.md](docs/character.md).
 - The game remembers every answer of the character setup screen on this device, in the browser. On a later launch the setup screen opens with the saved answers filled in.
 - On a first launch the setup screen has a white belt, a black kimono, floor 1 and age 8 already chosen. A saved answer always wins. Rules: [docs/character.md](docs/character.md).
-- The picture of the chosen character on the setup screen follows the answers: it wears the chosen kimono color and belt and shows the age — a smaller body, a child's details and a smile with all teeth for a child, stubble and then a beard for a man, no braids for a grown woman. Hair turns grey only after 40, a beard only after 45. Rules: [docs/character.md](docs/character.md).
-- On the setup screen the girl and the boy both show the age of the age question, from the first opening of the screen. They change together and without a jump. Rules: [docs/character.md](docs/character.md).
+- The pictures of the girl and the boy on the setup screen follow the answers: both wear the selected kimono color and belt and show the age — a smaller body, a child's details and a smile with all teeth for a child, stubble and then a beard for a man, no braids for a grown woman. Hair turns grey only after 40, a beard only after 45. Rules: [docs/character.md](docs/character.md).
+- Every option selected on the setup screen, from a saved previous run or from a default, shows on the pictures from the first moment the screen opens, on the girl and the boy alike. They change together and without a jump. Rules: [docs/character.md](docs/character.md).
 - Every character with an age and a gender moves by them, on every screen: an adult walks faster and jumps higher than a child, a grandmother barely walks, a boy jumps higher than a girl, and a girl walks faster than a boy. Rules: [docs/character.md](docs/character.md).
 
 ## Platform
