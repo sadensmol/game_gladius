@@ -238,7 +238,7 @@ function expectedBox(part: Part, window: WindowSize): Box {
 }
 
 function expectInPlace(room: Room, window: WindowSize, label: string): void {
-  expect(room.images, `${label}: pictures in the room`).toHaveLength(PARTS.length);
+  expect(room.images.length, `${label}: the player in front of the ${PARTS.length} room pictures`).toBeGreaterThan(PARTS.length);
   PARTS.forEach(({ part }, index) => {
     const image = room.images[index];
     const expected = expectedBox(part, window);

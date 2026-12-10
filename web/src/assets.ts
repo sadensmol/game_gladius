@@ -14,6 +14,7 @@ import bjjFighterUrl from './assets/images/bjj-fighter.svg';
 import boyBeardUrl from './assets/images/boy-beard.svg';
 import boyGiUrl from './assets/images/boy-gi.svg';
 import boyHairUrl from './assets/images/boy-hair.svg';
+import boyHomeClothesUrl from './assets/images/boy-home-clothes.svg';
 import boyNoGiUrl from './assets/images/boy-no-gi.svg';
 import boyStubbleUrl from './assets/images/boy-stubble.svg';
 import boyUrl from './assets/images/boy.svg';
@@ -21,6 +22,7 @@ import girlBraidsUrl from './assets/images/girl-braids.svg';
 import girlBunUrl from './assets/images/girl-bun.svg';
 import girlGiUrl from './assets/images/girl-gi.svg';
 import girlHairUrl from './assets/images/girl-hair.svg';
+import girlHomeClothesUrl from './assets/images/girl-home-clothes.svg';
 import girlNoGiUrl from './assets/images/girl-no-gi.svg';
 import girlPonytailUrl from './assets/images/girl-ponytail.svg';
 import girlUrl from './assets/images/girl.svg';
@@ -66,6 +68,8 @@ export const GIRL_HAIR: { readonly key: string; readonly url: string } = { key: 
 
 export const GIRL_BRAIDS: { readonly key: string; readonly url: string } = { key: 'girl-braids', url: girlBraidsUrl };
 
+export const GIRL_HOME_CLOTHES: { readonly key: string; readonly url: string } = { key: 'girl-home-clothes', url: girlHomeClothesUrl };
+
 export const BOY_GI: { readonly key: string; readonly url: string } = { key: 'boy-gi', url: boyGiUrl };
 
 export const BOY_NO_GI: { readonly key: string; readonly url: string } = { key: 'boy-no-gi', url: boyNoGiUrl };
@@ -87,6 +91,8 @@ export const AGE_TOOTH_GAP: { readonly key: string; readonly url: string } = { k
 export const AGE_HEADBAND: { readonly key: string; readonly url: string } = { key: 'age-headband', url: ageHeadbandUrl };
 
 export const AGE_LAUGH_LINES: { readonly key: string; readonly url: string } = { key: 'age-laugh-lines', url: ageLaughLinesUrl };
+
+export const BOY_HOME_CLOTHES: { readonly key: string; readonly url: string } = { key: 'boy-home-clothes', url: boyHomeClothesUrl };
 
 export const WORN_BELT_WHITE: { readonly key: string; readonly url: string } = { key: 'worn-belt-white', url: wornBeltWhiteUrl };
 

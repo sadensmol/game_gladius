@@ -44,8 +44,9 @@ import {
   type Pet,
   withDefaultAnswers,
 } from '../character';
-import { type AgeDetail, characterLook, type CharacterLook } from '../character-look';
+import { characterLook, type CharacterLook } from '../character-look';
 import { loadCharacterDraft, saveCharacterDraft } from '../character-memory';
+import { DETAIL_PICTURES, type DetailPicture } from '../character-pictures';
 import { loadLanguage } from '../language';
 import { fitTextWidth, TEXTS } from '../texts';
 import { TRAINING_SCENE_KEY } from './training';
@@ -138,41 +139,12 @@ type PersonLayers = {
   readonly gi: string;
   readonly noGi: string;
   readonly hair: string;
-  // back to front
-  readonly details: readonly DetailLayer[];
+  readonly details: readonly DetailPicture[];
 };
 
-type DetailLayer = { readonly detail: AgeDetail; readonly key: string; readonly tint?: 'hairColor' | 'beardColor' };
-
-const FACE_DETAILS: readonly DetailLayer[] = [
-  { detail: 'cheeks', key: AGE_CHEEKS.key },
-  { detail: 'tooth-gap', key: AGE_TOOTH_GAP.key },
-  { detail: 'headband', key: AGE_HEADBAND.key },
-  { detail: 'laugh-lines', key: AGE_LAUGH_LINES.key },
-];
-
 const PERSON_LAYERS: Readonly<Record<Gender, PersonLayers>> = {
-  girl: {
-    gi: GIRL_GI.key,
-    noGi: GIRL_NO_GI.key,
-    hair: GIRL_HAIR.key,
-    details: [
-      ...FACE_DETAILS,
-      { detail: 'braids', key: GIRL_BRAIDS.key },
-      { detail: 'ponytail', key: GIRL_PONYTAIL.key, tint: 'hairColor' },
-      { detail: 'bun', key: GIRL_BUN.key, tint: 'hairColor' },
-    ],
-  },
-  boy: {
-    gi: BOY_GI.key,
-    noGi: BOY_NO_GI.key,
-    hair: BOY_HAIR.key,
-    details: [
-      ...FACE_DETAILS,
-      { detail: 'stubble', key: BOY_STUBBLE.key, tint: 'beardColor' },
-      { detail: 'beard', key: BOY_BEARD.key, tint: 'beardColor' },
-    ],
-  },
+  girl: { gi: GIRL_GI.key, noGi: GIRL_NO_GI.key, hair: GIRL_HAIR.key, details: DETAIL_PICTURES.girl },
+  boy: { gi: BOY_GI.key, noGi: BOY_NO_GI.key, hair: BOY_HAIR.key, details: DETAIL_PICTURES.boy },
 };
 
 type DrawnPerson = { readonly draw: (look: CharacterLook) => void; readonly hop: () => void };
@@ -441,7 +413,7 @@ export class CharacterSetupScene extends Phaser.Scene {
     const beltWhite = layer(WORN_BELT_WHITE.key);
     const beltGreyWhite = layer(WORN_BELT_GREY_WHITE.key);
     const hair = layer(layers.hair);
-    const details = layers.details.map((detailLayer) => ({ ...detailLayer, image: layer(detailLayer.key) }));
+    const details = layers.details.map((picture) => ({ ...picture, image: layer(picture.asset.key) }));
     const all = [body, gi, noGi, beltWhite, beltGreyWhite, hair, ...details.map(({ image }) => image)];
     const homeY = body.y;
     const draw = (look: CharacterLook): void => {
