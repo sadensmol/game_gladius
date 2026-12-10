@@ -9,6 +9,9 @@ import {
   DOOR_OPEN,
   EMBLEM,
   HALL_WALLPAPER,
+  KITCHEN_FLOOR,
+  KITCHEN_FURNITURE,
+  KITCHEN_WALLPAPER,
   PET_CAT,
   PET_CAT_SITTING,
   PET_DOG,
@@ -49,6 +52,8 @@ const JUMP_MS = 2_000;
 const BED_RIGHT = 735;
 const FURNITURE_FLOOR_LINE = 550;
 const PERSON_FLOOR_LINE = 580;
+// the character comes out this far from the left edge of the window: the door ends at 160
+const BESIDE_LEFT_DOOR = 170;
 const SOFA_WIDTH = 440;
 const SOFA_HEIGHT = 230;
 const PET_SIZE = 170;
@@ -68,7 +73,7 @@ type Point = { readonly x: number; readonly y: number };
 type Box = { readonly left: number; readonly top: number; readonly width: number; readonly height: number };
 type Picture = { readonly key: string; readonly url: string };
 type Texture = { readonly url: string; readonly width: number; readonly height: number };
-type RoomData = { readonly room?: RoomName };
+type RoomData = { readonly room?: RoomName; readonly from?: RoomName };
 type Handler = (...args: unknown[]) => void;
 type Listener = { readonly event: string; readonly handler: Handler; readonly context: unknown };
 
@@ -115,6 +120,7 @@ const NO_SIZE: WindowSize = { width: 0, height: 0 };
 const EVERY_WINDOW = [IPAD_LANDSCAPE, IPAD_PORTRAIT, FOUR_TO_THREE, VERY_WIDE, VERY_TALL, WIDE];
 
 const HALL: RoomData = { room: 'hall' };
+const KITCHEN: RoomData = { room: 'kitchen', from: 'hall' };
 const PLAYERS_ROOM: RoomData = { room: 'bedroom' };
 
 const PETS_ON_SOFA: readonly { readonly pet: Exclude<Pet, 'none'>; readonly picture: Picture }[] = [
@@ -128,6 +134,9 @@ const ROOM_URLS: ReadonlySet<string> = new Set(
     ROOM_WALLPAPER,
     ROOM_WALLPAPER_BLUE,
     HALL_WALLPAPER,
+    KITCHEN_WALLPAPER,
+    KITCHEN_FLOOR,
+    KITCHEN_FURNITURE,
     ROOM_FLOOR,
     BEDSIDE_TABLE,
     BED,
@@ -417,12 +426,16 @@ function lookOf(game: Game): unknown[] {
   return game.person().map((shown) => ({ url: game.textureOf(shown)?.url, tint: shown.tint, width: shown.displayWidth, height: shown.displayHeight }));
 }
 
-function expectAtLeftEdge(game: Game, label: string): void {
+function expectAt(game: Game, leftEdge: number, label: string): void {
   const { width, height } = game.window();
   const { left, right, feet } = personOf(game);
-  expectNear(left, 0, `${label} in ${width}x${height}: left edge of the character`);
+  expectNear(left, leftEdge, `${label} in ${width}x${height}: left edge of the character`);
   expect(right, `${label} in ${width}x${height}: right edge of the character`).toBeLessThanOrEqual(width + TOLERANCE);
   expectNear(feet, (height * PERSON_FLOOR_LINE) / ROOM_HEIGHT, `${label} in ${width}x${height}: feet of the character`);
+}
+
+function expectBesideLeftDoor(game: Game, label: string): void {
+  expectAt(game, BESIDE_LEFT_DOOR * scaleOf(game.window()), label);
 }
 
 // opens the setup screen with every answer saved on the device, and taps "Готово"
@@ -528,10 +541,10 @@ describe('the hall', () => {
     }
   });
 
-  it('has the character at the left edge, with the look of the other room and the three buttons (AC7)', () => {
+  it('has the character beside the left door, with the look of the other room and the buttons (TECH-120 AC7)', () => {
     const game = openGame(player(), IPAD_LANDSCAPE, HALL);
 
-    expectAtLeftEdge(game, 'at the start');
+    expectBesideLeftDoor(game, 'at the start');
     expect(lookOf(game), 'look of the character').toEqual(lookOf(openGame(player(), IPAD_LANDSCAPE)));
     const { width, height } = IPAD_LANDSCAPE;
     for (const [name, { x, y }] of Object.entries(buttonLayout(width, height))) {
@@ -542,7 +555,7 @@ describe('the hall', () => {
 
   it('lets the character walk to the right edge and back, and jump (AC7)', () => {
     const game = openGame(player(), IPAD_LANDSCAPE, HALL);
-    expectAtLeftEdge(game, 'at the start');
+    expectBesideLeftDoor(game, 'at the start');
     const start = personOf(game);
 
     game.hold('up', 160);
@@ -556,13 +569,13 @@ describe('the hall', () => {
     expectNear(personOf(game).right, IPAD_LANDSCAPE.width, 'right edge of the character at the end of the walk');
     game.hold('left', LONG_WALK_MS, LONG_FRAME_MS);
     game.run(FRAME_MS);
-    expectAtLeftEdge(game, 'after the walk back');
+    expectAt(game, 0, 'after the walk back');
   });
 
-  it('has a child and a grown-up whole at the left edge in every window shape (AC7)', () => {
+  it('has a child and a grown-up whole beside the left door in every window shape (TECH-120 AC7)', () => {
     for (const size of EVERY_WINDOW) {
       for (const age of [CHILD_AGE, ADULT_AGE, OLDEST_AGE]) {
-        expectAtLeftEdge(openGame(player({ age }), size, HALL), `age ${age}`);
+        expectBesideLeftDoor(openGame(player({ age }), size, HALL), `age ${age}`);
       }
     }
   });
@@ -615,5 +628,34 @@ describe('the button "Готово"', () => {
     const { left, feet } = personOf(game);
     expectNear(left, BED_RIGHT * scaleOf(WIDE), 'left edge of the character');
     expectNear(feet, (WIDE.height * PERSON_FLOOR_LINE) / ROOM_HEIGHT, 'feet of the character');
+  });
+
+  it("opens the player's room after a visit to the kitchen, with the character right of the bed (TECH-120 AC8)", () => {
+    const game = openGame(player(), WIDE, KITCHEN);
+    expect(game.pictures(KITCHEN_WALLPAPER), 'yellow wallpaper of the kitchen').toHaveLength(1);
+
+    for (const { data } of tapReady()) {
+      game.start(data);
+    }
+
+    expect(game.pictures(KITCHEN_WALLPAPER), 'the kitchen after "Готово"').toEqual([]);
+    expect(game.pictures(BED), 'the bed after "Готово"').toHaveLength(1);
+    expectAt(game, BED_RIGHT * scaleOf(WIDE), 'after "Готово"');
+  });
+
+  it('puts a child and a grown-up in the usual place after a visit to the kitchen, in every window shape (TECH-120 AC8)', () => {
+    for (const size of EVERY_WINDOW) {
+      for (const age of [CHILD_AGE, ADULT_AGE]) {
+        const game = openGame(player({ age }), size, KITCHEN);
+        const label = `age ${age} in ${size.width}x${size.height}`;
+        expect(game.pictures(KITCHEN_WALLPAPER), `${label}: yellow wallpaper of the kitchen`).toHaveLength(1);
+
+        for (const { data } of tapReady()) {
+          game.start(data);
+        }
+
+        expect(personOf(game), `${label}: the character`).toEqual(personOf(openGame(player({ age }), size)));
+      }
+    }
   });
 });

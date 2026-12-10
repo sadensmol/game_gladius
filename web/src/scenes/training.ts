@@ -32,6 +32,7 @@ import { characterLook } from '../character-look';
 import { DETAIL_PICTURES } from '../character-pictures';
 import { AT_REST, heightAboveFloor, keepInside, moveOn, type PersonMotion, startJump, type WalkLimits } from '../person-motion';
 import { HALL_SIZES, hallLayout, type HallPart, hallPictures } from './hall';
+import { KITCHEN_SIZES, kitchenLayout, type KitchenPart, kitchenPictures } from './kitchen';
 import { NECK, type RestPart, restPlace } from './person-rest';
 import { petStroke, STROKE_MS } from './pet-stroke';
 import {
@@ -40,6 +41,7 @@ import {
   doorBox,
   FLOOR_BOX,
   FURNITURE_FLOOR_LINE,
+  leftDoorBox,
   ROOM_HEIGHT,
   ROOM_WIDTH,
   roomScale,
@@ -53,7 +55,7 @@ export { TRAINING_SCENE_KEY };
 
 export type { Box };
 
-export type RoomName = 'bedroom' | 'hall';
+export type RoomName = 'bedroom' | 'hall' | 'kitchen';
 
 export type RoomLayout = {
   readonly room: Box;
@@ -67,7 +69,7 @@ export type RoomLayout = {
 
 export type ButtonName = 'left' | 'right' | 'up';
 
-export type HandPart = 'door' | 'bedsideTable' | 'bed' | 'sofa' | 'pet';
+export type HandPart = DoorPart | 'bedsideTable' | 'bed' | 'sofa' | 'pet';
 
 type RoomButtonName = ButtonName | 'settings';
 
@@ -75,6 +77,15 @@ type RoomButtonName = ButtonName | 'settings';
 export type ButtonPlace = { readonly x: number; readonly y: number; readonly radius: number };
 
 type RoomPart = Exclude<keyof RoomLayout, 'room'>;
+
+type PicturePart = RoomPart | HallPart | KitchenPart;
+
+type DoorPart = 'door' | 'leftDoor';
+
+type RoomDoor = { readonly part: DoorPart; readonly leadsTo: RoomName };
+
+// the room to show, and the room the character comes from
+type RoomData = { readonly room?: RoomName; readonly from?: RoomName };
 
 type Button = { readonly circle: Phaser.GameObjects.Arc; readonly icon: Phaser.GameObjects.Triangle | Phaser.GameObjects.Graphics };
 
@@ -86,7 +97,7 @@ type PersonPicture = { readonly standing: Picture; readonly sitting?: Picture; r
 type Hand = { readonly part: HandPart; readonly circle: Phaser.GameObjects.Arc; readonly drawing: Phaser.GameObjects.Graphics };
 
 type RoomPicture = {
-  readonly part: RoomPart | HallPart;
+  readonly part: PicturePart;
   readonly asset: Picture;
   // in the 800x600 room
   readonly size: Size;
@@ -95,19 +106,33 @@ type RoomPicture = {
 
 // rasterised at twice the room size, so the pictures stay sharp when the room scales up
 const RASTER_SCALE = 2;
-// the door stands behind the furniture, in front of the wall
-const DEPTHS: Readonly<Record<RoomPart | HallPart, number>> = {
+// the doors stand behind the furniture, in front of the wall
+const DEPTHS: Readonly<Record<PicturePart, number>> = {
   wallpaper: -4,
   floor: -4,
   door: -3,
+  leftDoor: -3,
   bedsideTable: -2,
   bed: -2,
   emblem: -2,
   sofa: -2,
+  furniture: -2,
   pet: 0,
 };
 // a person between the furniture and the pet, and the blanket
 const BEHIND_PET_DEPTH = -1;
+
+// the left door leads one room back, the right door one room on
+const DOORS: Readonly<Record<RoomName, readonly RoomDoor[]>> = {
+  bedroom: [{ part: 'door', leadsTo: 'hall' }],
+  hall: [
+    { part: 'leftDoor', leadsTo: 'bedroom' },
+    { part: 'door', leadsTo: 'kitchen' },
+  ],
+  kitchen: [{ part: 'leftDoor', leadsTo: 'hall' }],
+};
+
+const DOOR_PLACES: Readonly<Record<DoorPart, (width: number, height: number) => Box>> = { door: doorBox, leftDoor: leftDoorBox };
 
 const ROOM_BOXES: Readonly<Record<RoomPart, Box>> = {
   wallpaper: WALLPAPER_BOX,
@@ -127,6 +152,8 @@ const EMBLEM_WALL_SHARE = 0.7;
 const EMBLEM_MAX_WIDTH_SHARE = 0.5;
 // the drawing of a person takes the middle 60 % of its square picture
 const PERSON_DRAWN_SHARE = 0.6;
+// between a door and the person that came through it
+const BESIDE_DOOR_GAP = 10;
 
 const BUTTON_RADIUS = 50;
 // from the middle of a corner button to both edges of the window
@@ -145,6 +172,7 @@ const ARROW_ANGLES: Readonly<Record<ButtonName, number>> = { left: -90, right: 9
 // the middle of each hand, as a share of the width and the height of its thing
 const HAND_SHARES: Readonly<Record<HandPart, { readonly x: number; readonly y: number }>> = {
   door: { x: 0.5, y: 0.5 },
+  leftDoor: { x: 0.5, y: 0.5 },
   bedsideTable: { x: 0.5, y: 0.15 },
   bed: { x: 0.6, y: 0.62 },
   sofa: { x: 0.8, y: 0.65 },
@@ -220,22 +248,22 @@ function bedroomPictures(character: Character | undefined): readonly { readonly 
   ];
 }
 
+function placedPictures<Part extends PicturePart>(
+  pictures: readonly { readonly part: Part; readonly asset: Picture }[],
+  sizes: Readonly<Record<Part, Size>>,
+  layout: (width: number, height: number) => Readonly<Record<Part, Box>>,
+): readonly RoomPicture[] {
+  return pictures.map(({ part, asset }) => ({ part, asset, size: sizes[part], place: (width, height) => layout(width, height)[part] }));
+}
+
 function roomPictures(room: RoomName, character: Character | undefined): readonly RoomPicture[] {
   switch (room) {
     case 'bedroom':
-      return bedroomPictures(character).map(({ part, asset }) => ({
-        part,
-        asset,
-        size: ROOM_BOXES[part],
-        place: (width, height) => roomLayout(width, height)[part],
-      }));
+      return placedPictures(bedroomPictures(character), ROOM_BOXES, roomLayout);
     case 'hall':
-      return hallPictures(character?.pet ?? 'none').map(({ part, asset }) => ({
-        part,
-        asset,
-        size: HALL_SIZES[part],
-        place: (width, height) => hallLayout(width, height)[part],
-      }));
+      return placedPictures(hallPictures(character?.pet ?? 'none'), HALL_SIZES, hallLayout);
+    case 'kitchen':
+      return placedPictures(kitchenPictures(), KITCHEN_SIZES, kitchenLayout);
   }
 }
 
@@ -275,12 +303,17 @@ function personBox(width: number, height: number, heightShare: number): Box {
   };
 }
 
+// the left edge and the width of the drawing at the first place of the person
+function drawnPerson(width: number, height: number, heightShare: number): Pick<Box, 'x' | 'width'> {
+  const box = personBox(width, height, heightShare);
+  return { x: box.x + ((1 - PERSON_DRAWN_SHARE) / 2) * box.width, width: PERSON_DRAWN_SHARE * box.width };
+}
+
 // the drawing of a person never leaves the window
 function walkLimits(width: number, height: number, heightShare: number): WalkLimits {
   const scale = roomScale(width, height);
-  const box = personBox(width, height, heightShare);
-  const margin = ((1 - PERSON_DRAWN_SHARE) / 2) * box.width;
-  return { min: -(box.x + margin) / scale, max: (width - (box.x + box.width - margin)) / scale };
+  const drawn = drawnPerson(width, height, heightShare);
+  return { min: -drawn.x / scale, max: (width - drawn.x - drawn.width) / scale };
 }
 
 // any part of the drawn person is in front of the thing
@@ -288,11 +321,20 @@ function isInFrontOf(
   part: HandPart,
   { width, height, heightShare, offset }: Size & { readonly heightShare: number; readonly offset: number },
 ): boolean {
-  const box = personBox(width, height, heightShare);
-  const margin = ((1 - PERSON_DRAWN_SHARE) / 2) * box.width;
-  const left = box.x + margin + roomScale(width, height) * offset;
+  const drawn = drawnPerson(width, height, heightShare);
+  const left = drawn.x + roomScale(width, height) * offset;
   const thing = handPartBox(part, width, height);
-  return left + PERSON_DRAWN_SHARE * box.width > thing.x && left < thing.x + thing.width;
+  return left + drawn.width > thing.x && left < thing.x + thing.width;
+}
+
+// beside the door, on the side of the middle of the room
+function offsetBesideDoor(width: number, height: number, heightShare: number, part: DoorPart): number {
+  const scale = roomScale(width, height);
+  const drawn = drawnPerson(width, height, heightShare);
+  const door = DOOR_PLACES[part](width, height);
+  const gap = scale * BESIDE_DOOR_GAP;
+  const left = part === 'leftDoor' ? door.x + door.width + gap : door.x - gap - drawn.width;
+  return (left - drawn.x) / scale;
 }
 
 export function roomLayout(width: number, height: number): RoomLayout {
@@ -330,14 +372,15 @@ export function buttonLayout(width: number, height: number): Readonly<Record<Roo
   };
 }
 
-function isHandPart(part: RoomPart | HallPart): part is HandPart {
+function isHandPart(part: PicturePart): part is HandPart {
   return part in HAND_SHARES;
 }
 
 function handPartBox(part: HandPart, width: number, height: number): Box {
   switch (part) {
     case 'door':
-      return doorBox(width, height);
+    case 'leftDoor':
+      return DOOR_PLACES[part](width, height);
     case 'bedsideTable':
     case 'bed':
       return roomLayout(width, height)[part];
@@ -362,8 +405,9 @@ export class TrainingScene extends Phaser.Scene {
 
   preload(): void {
     const character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
-    // the pictures of both rooms, each once: the floor is in both
-    const pictures = new Map([...roomPictures('bedroom', character), ...roomPictures('hall', character)].map((picture) => [picture.asset.key, picture]));
+    // the pictures of all rooms, each once: the floor of the player's room is also in the hall
+    const rooms = ['bedroom', 'hall', 'kitchen'] as const;
+    const pictures = new Map(rooms.flatMap((room) => roomPictures(room, character)).map((picture) => [picture.asset.key, picture]));
     const loadAt = ({ key, url }: Picture, { width, height }: Size): unknown =>
       this.load.svg(key, url, { width: RASTER_SCALE * width, height: RASTER_SCALE * height });
     for (const { asset, size } of pictures.values()) {
@@ -380,7 +424,7 @@ export class TrainingScene extends Phaser.Scene {
     loadAt(HEART, { width: HEART_SIZE, height: HEART_SIZE });
   }
 
-  create({ room = 'bedroom' }: { readonly room?: RoomName } = {}): void {
+  create({ room = 'bedroom', from }: RoomData = {}): void {
     const character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
     const pictures = roomPictures(room, character).map(({ part, asset, place }) => ({
       part,
@@ -397,8 +441,10 @@ export class TrainingScene extends Phaser.Scene {
     const hands: readonly Hand[] = handParts.map((part) => ({ part, ...this.addHandButton() }));
     const held = { left: new Set<Phaser.Input.Pointer>(), right: new Set<Phaser.Input.Pointer>() };
     const { width: startWidth, height: startHeight } = this.scale;
-    // the character comes into the hall at its left edge
-    const start = room === 'hall' && roomScale(startWidth, startHeight) > 0 ? walkLimits(startWidth, startHeight, heightShare).min : 0;
+    // "Готово" names no room the character comes from, and then the player's room has no door to come out of
+    const entry = DOORS[room].find(({ part, leadsTo }) => (from === undefined ? part === 'leftDoor' : leadsTo === from));
+    const start =
+      entry !== undefined && roomScale(startWidth, startHeight) > 0 ? offsetBesideDoor(startWidth, startHeight, heightShare, entry.part) : 0;
     let motion: PersonMotion = { ...AT_REST, offset: start };
     // undefined while the person stands
     let rest: RestPart | undefined;
@@ -408,20 +454,21 @@ export class TrainingScene extends Phaser.Scene {
     // only while the pet is stroked
     let strokedMs: number | undefined;
     let hearts: readonly Phaser.GameObjects.Image[] = [];
-    // the time since the tap on the door, undefined before it
-    let openedMs: number | undefined;
-    const imageOf = (part: RoomPart | HallPart): Phaser.GameObjects.Image | undefined => pictures.find((picture) => picture.part === part)?.image;
+    // the door after the tap on it, and the time since then
+    let opened: { readonly door: RoomDoor; readonly ms: number } | undefined;
+    const imageOf = (part: PicturePart): Phaser.GameObjects.Image | undefined => pictures.find((picture) => picture.part === part)?.image;
 
     const isHandShown = (part: HandPart): boolean => {
       const { width, height } = this.scale;
       return rest === undefined ? isInFrontOf(part, { width, height, heightShare, offset: motion.offset }) : part === rest;
     };
-    const openDoor = (): void => {
-      if (openedMs !== undefined) {
+    const openDoor = (part: DoorPart): void => {
+      const door = DOORS[room].find((own) => own.part === part);
+      if (opened !== undefined || door === undefined) {
         return;
       }
-      openedMs = 0;
-      imageOf('door')?.setTexture(DOOR_OPEN.key);
+      opened = { door, ms: 0 };
+      imageOf(part)?.setTexture(DOOR_OPEN.key);
     };
     // the player sees the pet while the person sits beside it or strokes it
     const orderPerson = (): void => {
@@ -461,7 +508,8 @@ export class TrainingScene extends Phaser.Scene {
       placePet(this.scale.width, this.scale.height);
     };
     const uses: Readonly<Record<HandPart, () => void>> = {
-      door: openDoor,
+      door: () => openDoor('door'),
+      leftDoor: () => openDoor('leftDoor'),
       bed: () => toggleRest('bed'),
       sofa: () => toggleRest('sofa'),
       bedsideTable: toggleTable,
@@ -470,12 +518,12 @@ export class TrainingScene extends Phaser.Scene {
     for (const { part, circle } of hands) {
       circle.on('pointerdown', uses[part]);
     }
-    if (character !== undefined) {
-      imageOf('door')
+    for (const { part } of character === undefined ? [] : DOORS[room]) {
+      imageOf(part)
         ?.setInteractive()
         .on('pointerdown', () => {
-          if (isHandShown('door')) {
-            openDoor();
+          if (isHandShown(part)) {
+            openDoor(part);
           }
         });
     }
@@ -578,13 +626,13 @@ export class TrainingScene extends Phaser.Scene {
         }
         placePet(this.scale.width, this.scale.height);
       }
-      if (openedMs === undefined) {
+      if (opened === undefined) {
         return;
       }
-      const wasOpening = openedMs < DOOR_OPENS_MS;
-      openedMs += delta;
-      if (wasOpening && openedMs >= DOOR_OPENS_MS) {
-        this.scene.restart({ room: room === 'hall' ? 'bedroom' : 'hall' } satisfies { readonly room: RoomName });
+      const { door, ms } = opened;
+      opened = { door, ms: ms + delta };
+      if (ms < DOOR_OPENS_MS && opened.ms >= DOOR_OPENS_MS) {
+        this.scene.restart({ room: door.leadsTo, from: room } satisfies RoomData);
       }
     };
 
