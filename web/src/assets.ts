@@ -340,3 +340,13 @@ export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; 
   uk: { key: 'trainer-welcome-uk', url: trainerWelcomeUkUrl, durationMs: 3913 },
   en: { key: 'trainer-welcome-en', url: trainerWelcomeEnUrl, durationMs: 2996 },
 };
+
+export const CITY_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'city-wallpaper', url: '' };
+
+export const STREET_CORNER: { readonly key: string; readonly url: string } = { key: 'street-corner', url: '' };
+
+export const MCDONALDS: { readonly key: string; readonly url: string } = { key: 'mcdonalds', url: '' };
+
+export const CLUB_DOOR: { readonly key: string; readonly url: string } = { key: 'club-door', url: '' };
+
+export const CLUB_DOOR_OPEN: { readonly key: string; readonly url: string } = { key: 'club-door-open', url: '' };

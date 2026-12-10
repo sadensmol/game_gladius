@@ -277,6 +277,8 @@ const DOORS: Readonly<Record<RoomName, readonly RoomDoor[]>> = {
   ],
   secondTrain: [{ part: 'trainDoor', leadsTo: 'technicalUniversity' }],
   technicalUniversity: [],
+  universityStreet: [],
+  clubStreet: [],
 };
 
 const DOOR_PLACES: Readonly<Record<DoorPart, (width: number, height: number) => Box>> = {
@@ -511,6 +513,8 @@ function roomPictures(room: RoomName, character: Character | undefined): readonl
     case 'stationSquare2':
     case 'secondTrain':
     case 'technicalUniversity':
+    case 'universityStreet':
+    case 'clubStreet':
       return placedPictures(metroPictures(room), METRO_SIZES, metroLayout);
   }
 }

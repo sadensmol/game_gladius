@@ -29,6 +29,8 @@ export const METRO_ROOMS = [
   'stationSquare2',
   'secondTrain',
   'technicalUniversity',
+  'universityStreet',
+  'clubStreet',
 ] as const;
 
 export type MetroRoomName = (typeof METRO_ROOMS)[number];
@@ -102,6 +104,9 @@ export function metroPictures(room: MetroRoomName): readonly PlacedPicture[] {
       return [...platform, ...train, { part: 'leftDoor', asset: PASSAGE_ARCH }];
     case 'technicalUniversity':
       return platform;
+    case 'universityStreet':
+    case 'clubStreet':
+      return [];
     case 'firstTrain':
     case 'secondTrain':
       return [
