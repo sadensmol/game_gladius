@@ -26,6 +26,7 @@ import girlHomeClothesUrl from './assets/images/girl-home-clothes.svg';
 import girlNoGiUrl from './assets/images/girl-no-gi.svg';
 import girlPonytailUrl from './assets/images/girl-ponytail.svg';
 import girlUrl from './assets/images/girl.svg';
+import gladiusEmblemUrl from './assets/images/gladius-emblem.svg';
 import gladiusLogoUrl from './assets/images/gladius-logo.png';
 import kimonoUrl from './assets/images/kimono.svg';
 import petCatUrl from './assets/images/pet-cat.svg';
@@ -115,6 +116,8 @@ export const ROOM_WALLPAPER: { readonly key: string; readonly url: string } = { 
 export const ROOM_WALLPAPER_BLUE: { readonly key: string; readonly url: string } = { key: 'room-wallpaper-blue', url: roomWallpaperBlueUrl };
 
 export const ROOM_FLOOR: { readonly key: string; readonly url: string } = { key: 'room-floor', url: roomFloorUrl };
+
+export const EMBLEM: { readonly key: string; readonly url: string } = { key: 'gladius-emblem', url: gladiusEmblemUrl };
 
 export const BEDSIDE_TABLE: { readonly key: string; readonly url: string } = { key: 'bedside-table', url: bedsideTableUrl };
 

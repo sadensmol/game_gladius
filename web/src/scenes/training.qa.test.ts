@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { BED, BEDSIDE_TABLE, ROOM_FLOOR, ROOM_WALLPAPER } from '../assets';
-import { TRAINING_SCENE_KEY, TrainingScene } from './training';
+import { BED, BEDSIDE_TABLE, EMBLEM, ROOM_FLOOR, ROOM_WALLPAPER } from '../assets';
+import { roomLayout, TRAINING_SCENE_KEY, TrainingScene } from './training';
 
 const constructed = vi.hoisted(() => ({ configs: [] as unknown[] }));
 
@@ -40,6 +40,8 @@ const ROOM_PIECES: readonly RoomPiece[] = [
   { name: 'bedside table', asset: BEDSIDE_TABLE, box: { x: 24, y: 370, width: 165, height: 180 } },
   { name: 'bed', asset: BED, box: { x: 195, y: 280, width: 540, height: 270 } },
 ];
+// the emblem hangs in front of the other room pictures, its place is checked in training-room.qa.test.ts
+const ROOM_KEYS: readonly string[] = [...ROOM_PIECES.map((piece) => piece.asset.key), EMBLEM.key];
 
 type ShownImage = {
   key: string;
@@ -262,7 +264,7 @@ function expectRoomShownFor(fake: FakeScene, window: WindowSize): void {
   expect(
     fake.images.map((image) => image.key),
     'room pictures added back to front',
-  ).toEqual(ROOM_PIECES.map((piece) => piece.asset.key));
+  ).toEqual(ROOM_KEYS);
   ROOM_PIECES.forEach((piece, index) => {
     const image = fake.images[index];
     const shown = image === undefined ? undefined : shownBox(image);
@@ -276,7 +278,7 @@ function expectRoomShownFor(fake: FakeScene, window: WindowSize): void {
 }
 
 describe('TrainingScene', () => {
-  it('is the screen named training, shows the four room pictures, and adds no text, no button and no way to another screen (AC7)', () => {
+  it('is the screen named training, shows the room pictures, and adds no text, no button and no way to another screen (AC7)', () => {
     constructed.configs.length = 0;
     const fake = startScene(LANDSCAPE_DESKTOP);
 
@@ -284,7 +286,7 @@ describe('TrainingScene', () => {
 
     expect(TRAINING_SCENE_KEY).toBe(TRAINING_KEY);
     expect(constructed.configs.map(sceneKeyOf), 'scene key given to Phaser').toEqual([TRAINING_KEY]);
-    expect(fake.images, 'room pictures on the screen').toHaveLength(ROOM_PIECES.length);
+    expect(fake.images, 'room pictures on the screen').toHaveLength(ROOM_KEYS.length);
     expect(
       fake.otherCalls.filter((call) => /^(add|make)\.(text|bitmapText|dom)/.test(call)),
       'text added to the screen',
@@ -299,12 +301,13 @@ describe('TrainingScene', () => {
     ).toEqual([]);
   });
 
-  it('loads the wallpaper, floor, bedside table and bed SVGs rasterised at least twice their room size (AC6)', () => {
+  it('loads the wallpaper, floor, bedside table, bed and emblem SVGs rasterised at least twice their room size (AC6)', () => {
     const fake = startScene(LANDSCAPE_DESKTOP);
 
     runLifecycle(fake);
 
-    for (const piece of ROOM_PIECES) {
+    const emblem = { name: 'emblem', asset: EMBLEM, box: roomLayout(ROOM_WIDTH, ROOM_HEIGHT).emblem };
+    for (const piece of [...ROOM_PIECES, emblem]) {
       const loads = fake.svgs.filter((svg) => svg.key === piece.asset.key && svg.url === piece.asset.url);
       expect(loads, `${piece.name} SVG loaded once under its shared name`).toHaveLength(1);
       const config: unknown = loads[0]?.config;
@@ -345,7 +348,7 @@ describe('TrainingScene', () => {
     }
   });
 
-  it('shows only the four room pictures over the whole window, with no text, no button and no way to another screen (AC13)', () => {
+  it('shows only the room pictures over the whole window, with no text, no button and no way to another screen (AC13)', () => {
     const fake = startScene(FULL_HD);
 
     runLifecycle(fake);
@@ -368,7 +371,7 @@ describe('TrainingScene', () => {
   it('stops following the window size once the screen shuts down (AC5)', () => {
     const fake = startScene(LANDSCAPE_DESKTOP);
     runLifecycle(fake);
-    expect(fake.images, 'room pictures on the screen').toHaveLength(ROOM_PIECES.length);
+    expect(fake.images, 'room pictures on the screen').toHaveLength(ROOM_KEYS.length);
     const before = fake.images.map(shownBox);
 
     fake.shutdown();
