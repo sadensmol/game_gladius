@@ -154,7 +154,7 @@ const ROOM_URLS: ReadonlySet<string> = new Set(
 const HALL_PARTS: readonly HandPart[] = ['leftDoor', 'door', 'sofa', 'pet'];
 const BEDROOM_PARTS: readonly HandPart[] = ['door', 'bed', 'bedsideTable'];
 
-const PART_PICTURES: Readonly<Record<HandPart, readonly Picture[]>> = {
+const PART_PICTURES: Readonly<Partial<Record<HandPart, readonly Picture[]>>> = {
   leftDoor: [DOOR, DOOR_OPEN],
   door: [DOOR, DOOR_OPEN],
   bed: [BED, BED_BOY, BED_GIRL],
@@ -466,7 +466,7 @@ function tapHand(game: Game, part: HandPart): void {
 // the pictures of one thing; the same picture of a door is at both ends of a wall
 function thingPictures(game: Game, part: HandPart): readonly Shown[] {
   const isLeft = (shown: Shown): boolean => boxOf(shown).left < game.window().width / 2;
-  const found = PART_PICTURES[part].flatMap((picture) => game.pictures(picture));
+  const found = (PART_PICTURES[part] ?? []).flatMap((picture) => game.pictures(picture));
   switch (part) {
     case 'leftDoor':
       return found.filter(isLeft);

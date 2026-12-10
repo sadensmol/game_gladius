@@ -10,6 +10,9 @@ vi.mock('phaser', () => ({
   Scene: class {},
 }));
 
+// these tests draw thousands of frames, so a busy machine needs more than the usual 5 seconds
+vi.setConfig({ testTimeout: 30_000 });
+
 const FRAME_MS = 16;
 // short enough to follow a foot from frame to frame
 const FINE_FRAME_MS = 4;

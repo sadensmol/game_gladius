@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { BED, BED_BOY, BED_GIRL, BEDSIDE_TABLE, DOOR, EMBLEM, ROOM_FLOOR, ROOM_WALLPAPER, ROOM_WALLPAPER_BLUE, TOILET_DOOR } from '../assets';
 import type { Character } from '../character';
 import { type ButtonName, buttonLayout, TrainingScene } from './training';
 
@@ -10,7 +11,6 @@ vi.mock('phaser', () => ({
 }));
 
 const ROOM_HEIGHT = 600;
-const ROOM_PICTURES = 6;
 const PERSON_FLOOR_LINE = 580;
 // in the 400x400 frame of a person the drawing is 240 wide
 const DRAWN_WIDTH_SHARE = 240 / 400;
@@ -18,10 +18,14 @@ const TOLERANCE = 0.5;
 const FRAME_MS = 16;
 const FRAMES = 30;
 
+const ROOM_KEYS: ReadonlySet<string> = new Set(
+  [ROOM_WALLPAPER, ROOM_WALLPAPER_BLUE, ROOM_FLOOR, BEDSIDE_TABLE, BED, BED_BOY, BED_GIRL, EMBLEM, DOOR, TOILET_DOOR].map(({ key }) => key),
+);
+
 type WindowSize = { readonly width: number; readonly height: number };
 type Handler = (...args: unknown[]) => void;
 type Listener = { readonly event: string; readonly handler: Handler };
-type Shown = { x: number; y: number; displayWidth: number; displayHeight: number; readonly listeners: Listener[] };
+type Shown = { readonly key: string; x: number; y: number; displayWidth: number; displayHeight: number; readonly listeners: Listener[] };
 
 // with free space on both sides of the person
 const WIDE: WindowSize = { width: 2400, height: 800 };
@@ -49,8 +53,8 @@ function openRoom(size: WindowSize) {
   const scene = new TrainingScene();
   let now = 1_000;
 
-  const draw = (list: Shown[]): object => {
-    const shown: Shown = { x: 0, y: 0, displayWidth: 0, displayHeight: 0, listeners: [] };
+  const draw = (list: Shown[], key = ''): object => {
+    const shown: Shown = { key, x: 0, y: 0, displayWidth: 0, displayHeight: 0, listeners: [] };
     list.push(shown);
     const self: object = withFallback(
       Object.assign(shown, {
@@ -73,7 +77,7 @@ function openRoom(size: WindowSize) {
   Object.assign(scene, {
     scale,
     events: withFallback({}),
-    add: withFallback({ image: () => draw(images), circle: () => draw(circles) }),
+    add: withFallback({ image: (_x: number, _y: number, key: string) => draw(images, key), circle: () => draw(circles) }),
     load: withFallback({}),
     registry: { get: () => PLAYER, has: () => true },
   });
@@ -105,7 +109,7 @@ function openRoom(size: WindowSize) {
     },
     // the left and right edge of the drawing and the line it stands on; its pictures have their origin in the top left corner
     persons: () =>
-      images.slice(ROOM_PICTURES).map(({ x, y, displayWidth, displayHeight }) => {
+      images.filter(({ key }) => !ROOM_KEYS.has(key)).map(({ x, y, displayWidth, displayHeight }) => {
         const side = (displayWidth * (1 - DRAWN_WIDTH_SHARE)) / 2;
         return { left: x + side, right: x + displayWidth - side, feet: y + displayHeight };
       }),

@@ -27,9 +27,14 @@ import {
   GIRL_MOVING_SIDE,
   GIRL_SITTING,
   HEART,
+  LIFT_DOORS,
+  LIFT_DOORS_OPEN,
+  LIFT_LANDING,
   ROOM_FLOOR,
   ROOM_WALLPAPER,
   ROOM_WALLPAPER_BLUE,
+  TOILET_DOOR,
+  TOILET_DOOR_OPEN,
 } from '../assets';
 import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender, KIMONO_COLORS } from '../character';
 import { type AgeDetail, characterLook } from '../character-look';
@@ -50,8 +55,10 @@ import {
   stepLift,
   type WalkLimits,
 } from '../person-motion';
+import { CORRIDOR_SIZES, corridorLayout, type CorridorPart, corridorPictures, type LiftRoomName, signPlace } from './corridor';
 import { HALL_SIZES, hallLayout, type HallPart, hallPictures } from './hall';
 import { KITCHEN_SIZES, kitchenLayout, type KitchenPart, kitchenPictures } from './kitchen';
+import { GROUND_FLOOR, LANDING_SIZE, landings, type LiftRide, liftRide, type LiftTrip } from './lift';
 import { carriedPoint, drawLimbs } from './person-limbs';
 import { NECK, type RestPart, type RestPlace, restPlace } from './person-rest';
 import { petStroke, STROKE_MS } from './pet-stroke';
@@ -66,17 +73,20 @@ import {
   ROOM_WIDTH,
   roomScale,
   type Size,
+  TOILET_DOOR_BOX,
+  toiletDoorBox,
   WALLPAPER_BOX,
   wallpaperAndFloor,
 } from './room-geometry';
 import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
 import { CABINET_PARTS, cabinetBox, type CabinetPart, CABINETS, type HolderPart, ITEM_PARTS, type ItemPart, ITEMS } from './storage';
+import { TOILET_SIZES, toiletLayout, type ToiletPart, toiletPictures } from './toilet';
 
 export { TRAINING_SCENE_KEY };
 
 export type { Box };
 
-export type RoomName = 'bedroom' | 'hall' | 'kitchen';
+export type RoomName = 'bedroom' | 'hall' | 'kitchen' | 'toilet' | LiftRoomName;
 
 export type RoomLayout = {
   readonly room: Box;
@@ -86,6 +96,7 @@ export type RoomLayout = {
   readonly bed: Box;
   readonly emblem: Box;
   readonly door: Box;
+  readonly toiletDoor: Box;
 };
 
 export type ButtonName = 'left' | 'right' | 'up';
@@ -101,9 +112,9 @@ export type ButtonPlace = { readonly x: number; readonly y: number; readonly rad
 
 type RoomPart = Exclude<keyof RoomLayout, 'room'>;
 
-type PicturePart = RoomPart | HallPart | KitchenPart;
+type PicturePart = RoomPart | HallPart | KitchenPart | CorridorPart | ToiletPart;
 
-type DoorPart = 'door' | 'leftDoor';
+type DoorPart = 'door' | 'leftDoor' | 'toiletDoor';
 
 type RoomDoor = { readonly part: DoorPart; readonly leadsTo: RoomName };
 
@@ -124,6 +135,9 @@ type OpenHolder = {
   readonly items: readonly StoredItem[];
 };
 
+// the number of the floor over the doors of the lift, and the floors that pass behind their windows
+type RoomLift = { readonly show: (ride: LiftRide, width: number, height: number) => void };
+
 type RoomPicture = {
   readonly part: PicturePart;
   readonly asset: Picture;
@@ -140,6 +154,7 @@ const DEPTHS: Readonly<Record<PicturePart, number>> = {
   floor: -4,
   door: -3,
   leftDoor: -3,
+  toiletDoor: -3,
   bedsideTable: -2,
   bed: -2,
   emblem: -2,
@@ -152,17 +167,47 @@ const BEHIND_PET_DEPTH = -1;
 // in front of a thing that the character takes later
 const BUTTON_DEPTH = 1;
 
+const ROOMS: readonly RoomName[] = ['bedroom', 'hall', 'kitchen', 'toilet', 'corridor', 'lift', 'ground'];
+
 // the left door leads one room back, the right door one room on
 const DOORS: Readonly<Record<RoomName, readonly RoomDoor[]>> = {
-  bedroom: [{ part: 'door', leadsTo: 'hall' }],
+  bedroom: [
+    { part: 'door', leadsTo: 'hall' },
+    { part: 'toiletDoor', leadsTo: 'toilet' },
+  ],
   hall: [
     { part: 'leftDoor', leadsTo: 'bedroom' },
     { part: 'door', leadsTo: 'kitchen' },
   ],
-  kitchen: [{ part: 'leftDoor', leadsTo: 'hall' }],
+  kitchen: [
+    { part: 'leftDoor', leadsTo: 'hall' },
+    { part: 'door', leadsTo: 'corridor' },
+  ],
+  toilet: [{ part: 'leftDoor', leadsTo: 'bedroom' }],
+  corridor: [
+    { part: 'leftDoor', leadsTo: 'kitchen' },
+    { part: 'door', leadsTo: 'lift' },
+  ],
+  // the same doors, at the two ends of the ride
+  lift: [
+    { part: 'door', leadsTo: 'corridor' },
+    { part: 'door', leadsTo: 'ground' },
+  ],
+  ground: [{ part: 'door', leadsTo: 'lift' }],
 };
 
-const DOOR_PLACES: Readonly<Record<DoorPart, (width: number, height: number) => Box>> = { door: doorBox, leftDoor: leftDoorBox };
+const DOOR_PLACES: Readonly<Record<DoorPart, (width: number, height: number) => Box>> = {
+  door: doorBox,
+  leftDoor: leftDoorBox,
+  toiletDoor: toiletDoorBox,
+};
+
+// by the key of the closed door
+const OPEN_DOORS: ReadonlyMap<string, Picture> = new Map([
+  [DOOR.key, DOOR_OPEN],
+  [TOILET_DOOR.key, TOILET_DOOR_OPEN],
+  [LIFT_DOORS.key, LIFT_DOORS_OPEN],
+]);
 
 const ROOM_BOXES: Readonly<Record<RoomPart, Box>> = {
   wallpaper: WALLPAPER_BOX,
@@ -171,6 +216,7 @@ const ROOM_BOXES: Readonly<Record<RoomPart, Box>> = {
   bed: { x: 195, y: 280, width: 540, height: 270 },
   emblem: { x: 267, y: 57, width: 266, height: 266 },
   door: DOOR_BOX,
+  toiletDoor: TOILET_DOOR_BOX,
 };
 
 // a person stands on this line of the room height, nearer than the furniture
@@ -179,6 +225,7 @@ const PERSON_FLOOR_LINE = 580;
 const WALL_OVER_BED_SHARE = 0.37;
 const EMBLEM_WALL_SHARE = 0.7;
 const EMBLEM_MAX_WIDTH_SHARE = 0.5;
+const EMBLEM_DOOR_GAP = 10;
 // the drawing of a person takes the middle 60 % of its square picture
 const PERSON_DRAWN_SHARE = 0.6;
 // between a door and the person that came through it
@@ -202,6 +249,7 @@ const ARROW_ANGLES: Readonly<Record<ButtonName, number>> = { left: -90, right: 9
 const HAND_SHARES: Readonly<Record<HandName, { readonly x: number; readonly y: number }>> = {
   door: { x: 0.5, y: 0.5 },
   leftDoor: { x: 0.5, y: 0.5 },
+  toiletDoor: { x: 0.5, y: 0.5 },
   bedsideTable: { x: 0.2, y: 0.15 },
   gi: { x: 0.82, y: 0.15 },
   bed: { x: 0.6, y: 0.62 },
@@ -212,6 +260,8 @@ const HAND_SHARES: Readonly<Record<HandName, { readonly x: number; readonly y: n
   baseCabinet: { x: 0.25, y: 0.5 },
   mug: { x: 0.75, y: 0.5 },
 };
+const SIGN_FONT_SIZE = 36;
+const SIGN_COLOR = '#f2c063';
 const HEART_SIZE = 40;
 // where each heart starts: right of the middle of the pet, and above its ears
 const HEART_STARTS: readonly (readonly [number, number])[] = [
@@ -316,6 +366,7 @@ function bedroomPictures(character: Character | undefined): readonly { readonly 
     { part: 'bed', asset: bedPictures(character).bed },
     { part: 'emblem', asset: EMBLEM },
     { part: 'door', asset: DOOR },
+    { part: 'toiletDoor', asset: TOILET_DOOR },
   ];
 }
 
@@ -335,6 +386,26 @@ function roomPictures(room: RoomName, character: Character | undefined): readonl
       return placedPictures(hallPictures(character?.pet ?? 'none'), HALL_SIZES, hallLayout);
     case 'kitchen':
       return placedPictures(kitchenPictures(), KITCHEN_SIZES, kitchenLayout);
+    case 'toilet':
+      return placedPictures(toiletPictures(), TOILET_SIZES, toiletLayout);
+    case 'corridor':
+    case 'lift':
+    case 'ground':
+      return placedPictures(corridorPictures(room), CORRIDOR_SIZES, corridorLayout);
+  }
+}
+
+// the corridor is on the floor that the player chose
+function liftTrip(room: RoomName, from: RoomName | undefined, floor: number): LiftTrip | undefined {
+  switch (room) {
+    case 'corridor':
+      return { from: floor, to: floor };
+    case 'ground':
+      return { from: GROUND_FLOOR, to: GROUND_FLOOR };
+    case 'lift':
+      return from === 'ground' ? { from: GROUND_FLOOR, to: floor } : { from: floor, to: GROUND_FLOOR };
+    default:
+      return undefined;
   }
 }
 
@@ -436,14 +507,22 @@ export function roomLayout(width: number, height: number): RoomLayout {
   });
   const bed = stand(ROOM_BOXES.bed);
   const freeWallHeight = bed.y + WALL_OVER_BED_SHARE * bed.height;
-  const emblemSize = Math.min(EMBLEM_WALL_SHARE * freeWallHeight, EMBLEM_MAX_WIDTH_SHARE * width);
+  // the emblem keeps clear of the toilet door: beside it, or above it in a tall window
+  const toiletDoor = toiletDoorBox(width, height);
+  const doorGap = scale * EMBLEM_DOOR_GAP;
+  const besideDoor = 2 * (toiletDoor.x - doorGap - width / 2);
+  const aboveDoor = toiletDoor.y - 2 * doorGap;
+  const emblemSize = Math.min(EMBLEM_WALL_SHARE * freeWallHeight, EMBLEM_MAX_WIDTH_SHARE * width, Math.max(besideDoor, aboveDoor));
+  const inMiddle = (freeWallHeight - emblemSize) / 2;
+  const emblemY = emblemSize > besideDoor ? Math.min(inMiddle, toiletDoor.y - doorGap - emblemSize) : inMiddle;
   return {
     room: { x: 0, y: 0, width, height },
     ...wallpaperAndFloor(width, height),
     bedsideTable: stand(ROOM_BOXES.bedsideTable),
     bed,
-    emblem: { x: (width - emblemSize) / 2, y: (freeWallHeight - emblemSize) / 2, width: emblemSize, height: emblemSize },
+    emblem: { x: (width - emblemSize) / 2, y: emblemY, width: emblemSize, height: emblemSize },
     door: doorBox(width, height),
+    toiletDoor,
   };
 }
 
@@ -475,6 +554,7 @@ function handPartBox(part: HandName, width: number, height: number): Box {
   switch (part) {
     case 'door':
     case 'leftDoor':
+    case 'toiletDoor':
       return DOOR_PLACES[part](width, height);
     case 'bedsideTable':
     case 'bed':
@@ -504,8 +584,7 @@ export class TrainingScene extends Phaser.Scene {
   preload(): void {
     const character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
     // the pictures of all rooms, each once: the floor of the player's room is also in the hall
-    const rooms = ['bedroom', 'hall', 'kitchen'] as const;
-    const pictures = new Map(rooms.flatMap((room) => roomPictures(room, character)).map((picture) => [picture.asset.key, picture]));
+    const pictures = new Map(ROOMS.flatMap((room) => roomPictures(room, character)).map((picture) => [picture.asset.key, picture]));
     const loadAt = ({ key, url }: Picture, { width, height }: Size): unknown =>
       this.load.svg(key, url, { width: RASTER_SCALE * width, height: RASTER_SCALE * height });
     for (const { asset, size } of pictures.values()) {
@@ -519,6 +598,9 @@ export class TrainingScene extends Phaser.Scene {
       }
     }
     loadAt(DOOR_OPEN, DOOR_BOX);
+    loadAt(TOILET_DOOR_OPEN, TOILET_DOOR_BOX);
+    loadAt(LIFT_DOORS_OPEN, DOOR_BOX);
+    loadAt(LIFT_LANDING, LANDING_SIZE);
     loadAt(BEDSIDE_TABLE_OPEN, ROOM_BOXES.bedsideTable);
     loadAt(bedPictures(character).blanket, ROOM_BOXES.bed);
     loadAt(HEART, { width: HEART_SIZE, height: HEART_SIZE });
@@ -534,14 +616,18 @@ export class TrainingScene extends Phaser.Scene {
     const character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
     const pictures = roomPictures(room, character).map(({ part, asset, place }) => ({
       part,
+      asset,
       place,
       image: this.add.image(0, 0, asset.key).setOrigin(0).setDepth(DEPTHS[part]),
     }));
     const heightShare = character === undefined ? 1 : characterLook(character.gender, character).heightShare;
     const person = character === undefined ? undefined : this.addPerson(character);
     const buttons = character === undefined ? [] : BUTTON_NAMES.map((name) => ({ name, ...this.addButton(name) }));
-    const handParts: readonly HandName[] =
-      character === undefined ? [] : [...pictures.map(({ part }) => part).filter(isHandPart), ...(room === 'kitchen' ? CABINET_PARTS : [])];
+    // nothing in the cabin takes a tap: its doors open at the end of the ride
+    const hasHands = character !== undefined && room !== 'lift';
+    const handParts: readonly HandName[] = hasHands
+      ? [...pictures.map(({ part }) => part).filter(isHandPart), ...(room === 'kitchen' ? CABINET_PARTS : [])]
+      : [];
     const hands: readonly Hand[] = handParts.map((part) => ({ part, ...this.addHandButton() }));
     const held = { left: new Set<Phaser.Input.Pointer>(), right: new Set<Phaser.Input.Pointer>() };
     const { width: startWidth, height: startHeight } = this.scale;
@@ -559,6 +645,9 @@ export class TrainingScene extends Phaser.Scene {
     // only while the pet is stroked
     let strokedMs: number | undefined;
     let hearts: readonly Phaser.GameObjects.Image[] = [];
+    const trip = character === undefined ? undefined : liftTrip(room, from, character.floor);
+    const lift = trip === undefined ? undefined : this.addLift(trip);
+    let rideMs = 0;
     // the door after the tap on it, and the time since then
     let opened: { readonly door: RoomDoor; readonly ms: number } | undefined;
     const imageOf = (part: PicturePart): Phaser.GameObjects.Image | undefined => pictures.find((picture) => picture.part === part)?.image;
@@ -570,14 +659,19 @@ export class TrainingScene extends Phaser.Scene {
       const { width, height } = this.scale;
       return isInFrontOf(part, { width, height, heightShare, offset: motion.offset });
     };
-    const openDoor = (part: DoorPart): void => {
-      const door = DOORS[room].find((own) => own.part === part);
+    // the only way through any door
+    const openDoor = (door: RoomDoor | undefined): void => {
       if (opened !== undefined || door === undefined) {
         return;
       }
       opened = { door, ms: 0 };
-      imageOf(part)?.setTexture(DOOR_OPEN.key);
+      const closed = pictures.find(({ part }) => part === door.part);
+      const open = closed && OPEN_DOORS.get(closed.asset.key);
+      if (open !== undefined) {
+        closed?.image.setTexture(open.key);
+      }
     };
+    const doorOf = (part: DoorPart): RoomDoor | undefined => DOORS[room].find((door) => door.part === part);
     // the player sees the pet while the person sits beside it or strokes it
     const orderPerson = (): void => {
       const depth = rest === undefined && strokedMs === undefined ? 0 : BEHIND_PET_DEPTH;
@@ -630,8 +724,9 @@ export class TrainingScene extends Phaser.Scene {
       placePet(this.scale.width, this.scale.height);
     };
     const uses: Readonly<Record<HandName, () => void>> = {
-      door: () => openDoor('door'),
-      leftDoor: () => openDoor('leftDoor'),
+      door: () => openDoor(doorOf('door')),
+      leftDoor: () => openDoor(doorOf('leftDoor')),
+      toiletDoor: () => openDoor(doorOf('toiletDoor')),
       bed: () => toggleRest('bed'),
       sofa: () => toggleRest('sofa'),
       bedsideTable: () => toggleHolder('bedsideTable'),
@@ -645,12 +740,12 @@ export class TrainingScene extends Phaser.Scene {
     for (const { part, circle } of hands) {
       circle.on('pointerdown', uses[part]);
     }
-    for (const { part } of character === undefined ? [] : DOORS[room]) {
-      imageOf(part)
+    for (const door of hasHands ? DOORS[room] : []) {
+      imageOf(door.part)
         ?.setInteractive()
         .on('pointerdown', () => {
-          if (isHandShown(part)) {
-            openDoor(part);
+          if (isHandShown(door.part)) {
+            openDoor(door);
           }
         });
     }
@@ -713,6 +808,13 @@ export class TrainingScene extends Phaser.Scene {
           .setAlpha(heartAlpha);
       });
     };
+    const placeLift = (width: number, height: number): LiftRide | undefined => {
+      const ride = trip && liftRide(rideMs, trip);
+      if (ride !== undefined) {
+        lift?.show(ride, width, height);
+      }
+      return ride;
+    };
     const layOut = (width: number, height: number): void => {
       for (const { image, place } of pictures) {
         const box = place(width, height);
@@ -744,6 +846,7 @@ export class TrainingScene extends Phaser.Scene {
         drawing.setPosition(x, y).setScale(radius / BUTTON_RADIUS);
       }
       placePet(width, height);
+      placeLift(width, height);
     };
     layOut(this.scale.width, this.scale.height);
 
@@ -770,6 +873,12 @@ export class TrainingScene extends Phaser.Scene {
         }
         placePet(this.scale.width, this.scale.height);
       }
+      if (room === 'lift') {
+        rideMs += deltaMs;
+        if (placeLift(this.scale.width, this.scale.height)?.arrived) {
+          openDoor(DOORS.lift.find(({ leadsTo }) => leadsTo !== (from ?? 'corridor')));
+        }
+      }
       if (opened === undefined) {
         return;
       }
@@ -787,6 +896,36 @@ export class TrainingScene extends Phaser.Scene {
 
   override update(_time: number, delta: number): void {
     this.onFrame(delta);
+  }
+
+  private addLift(trip: LiftTrip): RoomLift {
+    const sign = this.add
+      .text(0, 0, String(trip.from), { fontFamily: 'sans-serif', fontStyle: 'bold', color: SIGN_COLOR })
+      .setOrigin(0.5)
+      .setDepth(DEPTHS.door);
+    const passing =
+      trip.from === trip.to ? [] : [0, 1].map(() => this.add.image(0, 0, LIFT_LANDING.key).setOrigin(0).setDepth(DEPTHS.door));
+
+    let fontSize: number | undefined;
+
+    const show = ({ floor, passedShare, arrived }: LiftRide, width: number, height: number): void => {
+      const { x, y } = signPlace(width, height);
+      sign.setText(String(floor)).setPosition(x, y);
+      // each new size draws the text again, also the same one
+      const size = SIGN_FONT_SIZE * roomScale(width, height);
+      if (size !== fontSize) {
+        fontSize = size;
+        sign.setFontSize(`${size}px`);
+      }
+      landings(width, height, trip, passedShare).forEach(({ box, cropTop, cropHeight }, index) => {
+        passing[index]
+          ?.setVisible(!arrived && cropHeight > 0)
+          .setPosition(box.x, box.y)
+          .setDisplaySize(box.width, box.height)
+          .setCrop(0, RASTER_SCALE * LANDING_SIZE.height * cropTop, RASTER_SCALE * LANDING_SIZE.width, RASTER_SCALE * LANDING_SIZE.height * cropHeight);
+      });
+    };
+    return { show };
   }
 
   private addPerson(character: Character): RoomPerson {

@@ -2,6 +2,7 @@ import { DOOR, KITCHEN_FLOOR, KITCHEN_FURNITURE, KITCHEN_WALLPAPER } from '../as
 import {
   type Box,
   DOOR_BOX,
+  doorBox,
   FLOOR_BOX,
   FURNITURE_FLOOR_LINE,
   leftDoorBox,
@@ -18,6 +19,7 @@ export type KitchenLayout = {
   readonly floor: Box;
   readonly furniture: Box;
   readonly leftDoor: Box;
+  readonly door: Box;
 };
 
 export type KitchenPart = Exclude<keyof KitchenLayout, 'room'>;
@@ -30,6 +32,7 @@ export const KITCHEN_SIZES: Readonly<Record<KitchenPart, Size>> = {
   floor: FLOOR_BOX,
   furniture: { width: 460, height: 310 },
   leftDoor: DOOR_BOX,
+  door: DOOR_BOX,
 };
 
 // back to front
@@ -39,6 +42,7 @@ export function kitchenPictures(): readonly { readonly part: KitchenPart; readon
     { part: 'floor', asset: KITCHEN_FLOOR },
     { part: 'furniture', asset: KITCHEN_FURNITURE },
     { part: 'leftDoor', asset: DOOR },
+    { part: 'door', asset: DOOR },
   ];
 }
 
@@ -50,5 +54,6 @@ export function kitchenLayout(width: number, height: number): KitchenLayout {
     ...wallpaperAndFloor(width, height),
     furniture: { x: (width - furniture.width) / 2, y: (height * FURNITURE_FLOOR_LINE) / ROOM_HEIGHT - furniture.height, ...furniture },
     leftDoor: leftDoorBox(width, height),
+    door: doorBox(width, height),
   };
 }

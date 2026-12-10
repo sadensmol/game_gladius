@@ -4,16 +4,20 @@ import {
   BED,
   BED_BOY,
   BED_GIRL,
+  BEDSIDE_TABLE,
   BELT_GREY_WHITE,
   BELT_WHITE,
   BOY,
   DOOR,
+  EMBLEM,
   GIRL,
   KIMONO,
   PET_CAT,
   PET_DOG,
+  ROOM_FLOOR,
   ROOM_WALLPAPER,
   ROOM_WALLPAPER_BLUE,
+  TOILET_DOOR,
 } from '../assets';
 import { type CharacterDraft, KIMONO_COLORS, type KimonoColor } from '../character';
 import { TEXTS } from '../texts';
@@ -31,7 +35,6 @@ vi.mock('phaser', () => ({
 const STORAGE_KEY = 'gladius.character';
 const SETUP = 'character-setup';
 const TRAINING = 'training';
-const ROOM_PICTURES = 6;
 const WALLPAPER_INDEX = 0;
 const BED_INDEX = 3;
 const EMBLEM_INDEX = 4;
@@ -47,6 +50,10 @@ const AGE_MIN = 3;
 const AGE_MAX = 50;
 const CHILD_AGE = 10;
 const ADULT_AGE = 30;
+
+const ROOM_KEYS: ReadonlySet<string> = new Set(
+  [ROOM_WALLPAPER, ROOM_WALLPAPER_BLUE, ROOM_FLOOR, BEDSIDE_TABLE, BED, BED_BOY, BED_GIRL, EMBLEM, DOOR, TOILET_DOOR].map(({ key }) => key),
+);
 
 type WindowSize = { readonly width: number; readonly height: number };
 
@@ -446,8 +453,12 @@ function pictureUrl(game: Game, index: number): string | undefined {
   return game.urlOf(roomImage(game, index).texture);
 }
 
+function bodyImage(game: Game): Shown {
+  return one(game.shown().filter(({ kind, texture }) => kind === 'image' && !ROOM_KEYS.has(texture)), 'the body of the person');
+}
+
 function person(game: Game): Person {
-  const { left, top, width, height } = drawnBox(roomImage(game, ROOM_PICTURES));
+  const { left, top, width, height } = drawnBox(bodyImage(game));
   return { left: left + (width * (1 - DRAWN_WIDTH_SHARE)) / 2, feet: top + height, height };
 }
 
@@ -468,9 +479,12 @@ function expectSettingsButton(game: Game): void {
     shown.map(({ kind }) => kind).lastIndexOf('image'),
   );
   expect(
-    shown.filter(({ kind, interactive }) => interactive && kind !== 'circle').map(({ texture }) => texture),
-    `${label}: only the door takes taps beside the round buttons`,
-  ).toEqual([DOOR.key]);
+    shown
+      .filter(({ kind, interactive }) => interactive && kind !== 'circle')
+      .map(({ texture }) => texture)
+      .sort(),
+    `${label}: only the doors take taps beside the round buttons`,
+  ).toEqual([DOOR.key, TOILET_DOOR.key]);
 }
 
 function expectArrowsWork(game: Game, label: string): void {
@@ -593,7 +607,7 @@ describe('the settings button of the training room', () => {
     const game = playInRoom(BOY_ANSWERS);
     expect(pictureUrl(game, WALLPAPER_INDEX), 'walls of a boy').toBe(ROOM_WALLPAPER_BLUE.url);
     expect(pictureUrl(game, BED_INDEX), 'bed of a boy').toBe(BED_BOY.url);
-    expect(pictureUrl(game, ROOM_PICTURES), 'a boy in the room').toBe(BOY.url);
+    expect(game.urlOf(bodyImage(game).texture), 'a boy in the room').toBe(BOY.url);
 
     tapSettings(game);
     tapPicture(game, GIRL.key);
@@ -602,7 +616,7 @@ describe('the settings button of the training room', () => {
     expect(game.opened, 'screens').toEqual([SETUP, TRAINING, SETUP, TRAINING]);
     expect(pictureUrl(game, WALLPAPER_INDEX), 'walls of a girl').toBe(ROOM_WALLPAPER.url);
     expect(pictureUrl(game, BED_INDEX), 'bed of a girl').toBe(BED_GIRL.url);
-    expect(pictureUrl(game, ROOM_PICTURES), 'a girl in the room').toBe(GIRL.url);
+    expect(game.urlOf(bodyImage(game).texture), 'a girl in the room').toBe(GIRL.url);
   });
 
   it('leads back to a room with a grown-up and an adult bed when the player picks an adult age (AC5)', () => {
@@ -629,7 +643,7 @@ describe('the settings button of the training room', () => {
 
     expect(game.opened, 'screens').toEqual([SETUP, TRAINING, SETUP, TRAINING]);
     expect(pictureUrl(game, WALLPAPER_INDEX), 'walls of a boy').toBe(ROOM_WALLPAPER_BLUE.url);
-    expect(pictureUrl(game, ROOM_PICTURES), 'a boy in the room').toBe(BOY.url);
+    expect(game.urlOf(bodyImage(game).texture), 'a boy in the room').toBe(BOY.url);
     expect(person(game), 'place of the person').toEqual(start);
   });
 
