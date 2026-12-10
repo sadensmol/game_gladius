@@ -422,7 +422,15 @@ export class CharacterSetupScene extends Phaser.Scene {
         resize();
       } else {
         this.tweens.killTweensOf(drawn);
-        this.tweens.add({ targets: drawn, heightShare, duration: GROWTH_MS, ease: 'Sine.easeOut', onUpdate: resize });
+        this.tweens.add({
+          targets: drawn,
+          heightShare,
+          duration: GROWTH_MS,
+          ease: 'Sine.easeOut',
+          // the first update of a tween moves nothing: without this one a drag, with a new tween on each frame, stands still
+          onActive: (tween) => tween.update(0),
+          onUpdate: resize,
+        });
       }
       targetShare = heightShare;
     };

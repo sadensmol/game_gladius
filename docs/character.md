@@ -52,8 +52,7 @@ no belt.
 - Grey hair: the hair keeps its own color up to age 40, turns grey step by step after it, and is
   fully grey at 50. The beard keeps its own color up to 45 and is half grey at 50.
 - Height: a 3-year-old is 60 % of the full height. The person grows evenly to the full
-  height at 18 and stays at it. The feet stay on the same line. With no age answer the
-  person is full height.
+  height at 18 and stays at it. The feet stay on the same line.
 
 ## Room
 
