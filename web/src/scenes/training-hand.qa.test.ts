@@ -137,10 +137,11 @@ const ROOM_URLS: ReadonlySet<string> = new Set(
   ].map(({ url }) => url),
 );
 
-const HALL_PARTS: readonly HandPart[] = ['door', 'sofa', 'pet'];
+const HALL_PARTS: readonly HandPart[] = ['leftDoor', 'door', 'sofa', 'pet'];
 const BEDROOM_PARTS: readonly HandPart[] = ['door', 'bed', 'bedsideTable'];
 
 const PART_PICTURES: Readonly<Record<HandPart, readonly Picture[]>> = {
+  leftDoor: [DOOR, DOOR_OPEN],
   door: [DOOR, DOOR_OPEN],
   bed: [BED, BED_BOY, BED_GIRL],
   bedsideTable: [BEDSIDE_TABLE, BEDSIDE_TABLE_OPEN],
@@ -441,10 +442,29 @@ function tapHand(game: Game, part: HandPart): void {
   game.tap(handPlace(part, width, height));
 }
 
-// near a corner of the door, far from the hand in its middle
-function tapDoor(game: Game): void {
-  const { left, top, width, height } = boxOf(only(game, DOOR, 'door to tap'));
-  game.tap({ x: left + 0.9 * width, y: top + 0.1 * height });
+// the pictures of one thing; the same picture of a door is at both ends of a wall
+function thingPictures(game: Game, part: HandPart): readonly Shown[] {
+  const isLeft = (shown: Shown): boolean => boxOf(shown).left < game.window().width / 2;
+  const found = PART_PICTURES[part].flatMap((picture) => game.pictures(picture));
+  switch (part) {
+    case 'leftDoor':
+      return found.filter(isLeft);
+    case 'door':
+      return found.filter((shown) => !isLeft(shown));
+    default:
+      return found;
+  }
+}
+
+// on the hand of each door and near a corner, far from the hand
+function tapDoors(game: Game): void {
+  for (const part of ['leftDoor', 'door'] as const) {
+    for (const shown of thingPictures(game, part)) {
+      const { left, top, width, height } = boxOf(shown);
+      game.tap({ x: left + 0.9 * width, y: top + 0.1 * height });
+      tapHand(game, part);
+    }
+  }
 }
 
 function partsOf(game: Game): readonly HandPart[] {
@@ -475,9 +495,7 @@ function handsOf(game: Game): readonly string[] {
 function partsInReach(game: Game): readonly HandPart[] | undefined {
   const { left, right } = personOf(game);
   const boxes = partsOf(game).flatMap((part) =>
-    PART_PICTURES[part]
-      .flatMap((picture) => game.pictures(picture))
-      .map((shown) => ({ part, start: boxOf(shown).left, end: boxOf(shown).left + shown.displayWidth })),
+    thingPictures(game, part).map((shown) => ({ part, start: boxOf(shown).left, end: boxOf(shown).left + shown.displayWidth })),
   );
   if (boxes.some(({ start, end }) => Math.abs(right - start) <= TOLERANCE || Math.abs(left - end) <= TOLERANCE)) {
     return undefined;
@@ -726,8 +744,7 @@ describe('a character that lies in the bed', () => {
       hold(game, name, SHORT_MS);
       expect(poseOf(game), `the character after "${name}"`).toEqual(lying);
     }
-    tapDoor(game);
-    tapHand(game, 'door');
+    tapDoors(game);
     game.run(2 * DOOR_TIME_MS);
     expect(game.restarts, 'rooms opened from the bed').toEqual([]);
     only(game, DOOR, 'closed door');
