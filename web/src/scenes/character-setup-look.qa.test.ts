@@ -4,7 +4,7 @@ import {
   AGE_CHEEKS,
   AGE_HEADBAND,
   AGE_LAUGH_LINES,
-  AGE_TOOTH_GAP,
+  AGE_SMILE,
   BELT_GREY_WHITE,
   BELT_WHITE,
   BOY,
@@ -68,16 +68,16 @@ const OLDEST = 50;
 
 // an age inside each age group, with the pictures of the age that the person then shows and no others
 const BOY_AGE_PICTURES: readonly (readonly [number, readonly string[]])[] = [
-  [4, [AGE_CHEEKS.key]],
-  [8, [AGE_TOOTH_GAP.key]],
+  [4, [AGE_CHEEKS.key, AGE_SMILE.key]],
+  [8, [AGE_SMILE.key]],
   [15, [AGE_HEADBAND.key]],
   [20, [BOY_STUBBLE.key]],
   [35, [BOY_BEARD.key]],
   [47, [BOY_BEARD.key, AGE_LAUGH_LINES.key]],
 ];
 const GIRL_AGE_PICTURES: readonly (readonly [number, readonly string[]])[] = [
-  [4, [GIRL_BRAIDS.key, AGE_CHEEKS.key]],
-  [8, [GIRL_BRAIDS.key, AGE_TOOTH_GAP.key]],
+  [4, [GIRL_BRAIDS.key, AGE_CHEEKS.key, AGE_SMILE.key]],
+  [8, [GIRL_BRAIDS.key, AGE_SMILE.key]],
   [15, [GIRL_BRAIDS.key, AGE_HEADBAND.key]],
   [20, [GIRL_PONYTAIL.key]],
   [35, [GIRL_BUN.key]],
@@ -85,7 +85,7 @@ const GIRL_AGE_PICTURES: readonly (readonly [number, readonly string[]])[] = [
 ];
 const AGE_PICTURES: readonly string[] = [
   AGE_CHEEKS,
-  AGE_TOOTH_GAP,
+  AGE_SMILE,
   AGE_HEADBAND,
   AGE_LAUGH_LINES,
   BOY_STUBBLE,
@@ -138,6 +138,8 @@ type FakeScreen = {
   layer: (person: Person, texture: string) => Shown | undefined;
   // every shown picture of the person: the body and its layers
   pictures: (person: Person) => Shown[];
+  // the URL that the screen loads for this picture, or undefined when it loads none
+  loadedUrl: (texture: string) => string | undefined;
 };
 
 class DeviceStorage {
@@ -174,6 +176,7 @@ function inputElement(): Record<string, unknown> {
 
 function openScreen(): FakeScreen {
   const shown: Shown[] = [];
+  const loadedUrls = new Map<string, string>();
 
   const track = (kind: string, init: Partial<Shown>): Record<string, unknown> => {
     const item: Shown = {
@@ -308,7 +311,7 @@ function openScreen(): FakeScreen {
   const scene = new CharacterSetupScene();
   Object.assign(scene, {
     add,
-    load: { svg: () => undefined, image: () => undefined },
+    load: { svg: (key: string, url: string) => loadedUrls.set(key, url), image: () => undefined },
     scale: { width: WINDOW_WIDTH, height: WINDOW_HEIGHT, ...evented },
     events: evented,
     input: evented,
@@ -392,6 +395,7 @@ function openScreen(): FakeScreen {
     },
     layer: (person, texture) => personRowImages(person).find((s) => s.texture === texture),
     pictures: (person) => personRowImages(person),
+    loadedUrl: (texture) => loadedUrls.get(texture),
   };
 }
 
@@ -572,6 +576,22 @@ describe('CharacterSetupScene look of the chosen person', () => {
 
     expect(agePictures(screen, 'girl'), 'old woman').toEqual([GIRL_BUN.key, AGE_LAUGH_LINES.key].sort());
     expect(agePictures(screen, 'boy'), 'the man stays old').toEqual([BOY_BEARD.key, AGE_LAUGH_LINES.key].sort());
+  });
+
+  it('loads the picture of the child\'s smile (AC1)', () => {
+    expect(openScreen().loadedUrl(AGE_SMILE.key)).toBe(AGE_SMILE.url);
+  });
+
+  it('takes the smile off the child who is no longer chosen (AC3)', () => {
+    const screen = openScreen();
+    screen.tapImage(BOY.key);
+    screen.tapAge(CHILD);
+    expect(agePictures(screen, 'boy'), 'the chosen boy').toEqual([AGE_SMILE.key]);
+
+    screen.tapImage(GIRL.key);
+
+    expect(screen.layer('girl', AGE_SMILE.key), 'the girl smiles now').toBeDefined();
+    expect(agePictures(screen, 'boy'), 'the boy has the plain mouth again').toEqual([]);
   });
 
   it('draws a 3-year-old at 60 % of the full height with the feet on the same line', () => {

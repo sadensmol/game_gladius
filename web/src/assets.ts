@@ -1,7 +1,7 @@
 import ageCheeksUrl from './assets/images/age-cheeks.svg';
 import ageHeadbandUrl from './assets/images/age-headband.svg';
 import ageLaughLinesUrl from './assets/images/age-laugh-lines.svg';
-import ageToothGapUrl from './assets/images/age-tooth-gap.svg';
+import ageSmileUrl from './assets/images/age-smile.svg';
 import bedBoyUrl from './assets/images/bed-boy.svg';
 import bedGirlUrl from './assets/images/bed-girl.svg';
 import bedUrl from './assets/images/bed.svg';
@@ -87,7 +87,7 @@ export const BOY_STUBBLE: { readonly key: string; readonly url: string } = { key
 
 export const AGE_CHEEKS: { readonly key: string; readonly url: string } = { key: 'age-cheeks', url: ageCheeksUrl };
 
-export const AGE_TOOTH_GAP: { readonly key: string; readonly url: string } = { key: 'age-tooth-gap', url: ageToothGapUrl };
+export const AGE_SMILE: { readonly key: string; readonly url: string } = { key: 'age-smile', url: ageSmileUrl };
 
 export const AGE_HEADBAND: { readonly key: string; readonly url: string } = { key: 'age-headband', url: ageHeadbandUrl };
 

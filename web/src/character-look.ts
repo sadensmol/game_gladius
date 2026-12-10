@@ -1,6 +1,6 @@
 import { ADULT_AGE, AGE_MIN, type Belt, type CharacterDraft, type Gender, type Kimono } from './character';
 
-export type AgeDetail = 'cheeks' | 'tooth-gap' | 'headband' | 'laugh-lines' | 'stubble' | 'beard' | 'braids' | 'ponytail' | 'bun';
+export type AgeDetail = 'cheeks' | 'smile' | 'headband' | 'laugh-lines' | 'stubble' | 'beard' | 'braids' | 'ponytail' | 'bun';
 
 export type CharacterLook = {
   readonly outfit: Kimono;
@@ -30,8 +30,8 @@ const AGE_GROUPS: readonly AgeGroup[] = [
   { firstAge: 30, girl: ['bun'], boy: ['beard'] },
   { firstAge: ADULT_AGE, girl: ['ponytail'], boy: ['stubble'] },
   { firstAge: 13, girl: ['braids', 'headband'], boy: ['headband'] },
-  { firstAge: 6, girl: ['braids', 'tooth-gap'], boy: ['tooth-gap'] },
-  { firstAge: AGE_MIN, girl: ['braids', 'cheeks'], boy: ['cheeks'] },
+  { firstAge: 6, girl: ['braids', 'smile'], boy: ['smile'] },
+  { firstAge: AGE_MIN, girl: ['braids', 'cheeks', 'smile'], boy: ['cheeks', 'smile'] },
 ];
 
 function ageDetails(gender: Gender, age: number | undefined): readonly AgeDetail[] {

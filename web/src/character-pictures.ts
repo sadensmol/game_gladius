@@ -2,7 +2,7 @@ import {
   AGE_CHEEKS,
   AGE_HEADBAND,
   AGE_LAUGH_LINES,
-  AGE_TOOTH_GAP,
+  AGE_SMILE,
   BOY_BEARD,
   BOY_STUBBLE,
   GIRL_BRAIDS,
@@ -20,7 +20,7 @@ export type DetailPicture = {
 
 const FACE_PICTURES: readonly DetailPicture[] = [
   { detail: 'cheeks', asset: AGE_CHEEKS },
-  { detail: 'tooth-gap', asset: AGE_TOOTH_GAP },
+  { detail: 'smile', asset: AGE_SMILE },
   { detail: 'headband', asset: AGE_HEADBAND },
   { detail: 'laugh-lines', asset: AGE_LAUGH_LINES },
 ];

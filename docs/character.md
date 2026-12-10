@@ -40,8 +40,8 @@ no belt.
 
   | Age | Both | Boy / man | Girl / woman |
   |---|---|---|---|
-  | 3–5 | rosy cheeks | – | braids |
-  | 6–12 | a smile with a missing tooth | – | braids |
+  | 3–5 | rosy cheeks, a smile with all teeth | – | braids |
+  | 6–12 | a smile with all teeth | – | braids |
   | 13–17 | a red headband | – | braids |
   | 18–29 | – | stubble | a ponytail |
   | 30–44 | – | a beard | a bun |

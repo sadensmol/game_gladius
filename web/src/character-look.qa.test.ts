@@ -15,6 +15,9 @@ const BEARD_AT_46: Rgb = [71.5, 56.2, 45.4];
 const BEARD_AT_50: Rgb = [121.5, 113, 107];
 const YOUNGEST = 3;
 const CHILD = 10;
+const LAST_ROSY_AGE = 5;
+const LAST_SMILE_AGE = 12;
+const TEENAGER = 13;
 const ADULT_AGE = 18;
 const LAST_OWN_HAIR_AGE = 40;
 const LAST_OWN_BEARD_AGE = 45;
@@ -27,16 +30,16 @@ type Rgb = readonly [number, number, number];
 type AgeGroup = { readonly first: number; readonly last: number; readonly details: readonly AgeDetail[] };
 
 const BOY_GROUPS: readonly AgeGroup[] = [
-  { first: 3, last: 5, details: ['cheeks'] },
-  { first: 6, last: 12, details: ['tooth-gap'] },
+  { first: 3, last: 5, details: ['cheeks', 'smile'] },
+  { first: 6, last: 12, details: ['smile'] },
   { first: 13, last: 17, details: ['headband'] },
   { first: 18, last: 29, details: ['stubble'] },
   { first: 30, last: 44, details: ['beard'] },
   { first: 45, last: 50, details: ['beard', 'laugh-lines'] },
 ];
 const GIRL_GROUPS: readonly AgeGroup[] = [
-  { first: 3, last: 5, details: ['braids', 'cheeks'] },
-  { first: 6, last: 12, details: ['braids', 'tooth-gap'] },
+  { first: 3, last: 5, details: ['braids', 'cheeks', 'smile'] },
+  { first: 6, last: 12, details: ['braids', 'smile'] },
   { first: 13, last: 17, details: ['braids', 'headband'] },
   { first: 18, last: 29, details: ['ponytail'] },
   { first: 30, last: 44, details: ['bun'] },
@@ -104,6 +107,29 @@ describe('characterLook', () => {
           expect(detailsAt(gender, first), `${gender} at ${first}`).toEqual([...details].sort());
           expect(detailsAt(gender, last), `${gender} at ${last}`).toEqual([...details].sort());
         }
+      }
+    });
+  });
+
+  describe('smile of a child', () => {
+    it('shows with the rosy cheeks at 3, the youngest age, and at 5 (AC2)', () => {
+      for (const age of [YOUNGEST, LAST_ROSY_AGE]) {
+        expect(detailsAt('boy', age), `boy at ${age}`).toEqual(['cheeks', 'smile']);
+        expect(detailsAt('girl', age), `girl at ${age}`).toEqual(['braids', 'cheeks', 'smile']);
+      }
+    });
+
+    it('shows at 12 and is gone at 13 (AC3)', () => {
+      for (const gender of ['girl', 'boy'] as const) {
+        expect(detailsAt(gender, LAST_SMILE_AGE), `${gender} at 12`).toContain('smile');
+        expect(detailsAt(gender, TEENAGER), `${gender} at 13`).not.toContain('smile');
+      }
+    });
+
+    it('needs an age answer (AC3)', () => {
+      for (const gender of ['girl', 'boy'] as const) {
+        expect(detailsAt(gender, CHILD), `${gender} at 10`).toContain('smile');
+        expect(characterLook(gender, { gender }).details, `${gender} with no age answer`).not.toContain('smile');
       }
     });
   });
