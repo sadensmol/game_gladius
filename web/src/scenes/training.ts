@@ -56,6 +56,7 @@ import {
   stepLift,
   type WalkLimits,
 } from '../person-motion';
+import { clockStripHeight } from './clock-place';
 import { CORRIDOR_SIZES, corridorLayout, type CorridorPart, corridorPictures, type LiftRoomName, signPlace } from './corridor';
 import { HALL_SIZES, hallLayout, type HallPart, hallPictures } from './hall';
 import { KITCHEN_SIZES, kitchenLayout, type KitchenPart, kitchenPictures } from './kitchen';
@@ -508,11 +509,11 @@ export function roomLayout(width: number, height: number): RoomLayout {
   });
   const bed = stand(ROOM_BOXES.bed);
   const freeWallHeight = bed.y + WALL_OVER_BED_SHARE * bed.height;
-  // the emblem keeps clear of the toilet door: beside it, or above it in a tall window
+  // the emblem keeps clear of the toilet door: beside it, or between it and the clock in a tall window
   const toiletDoor = toiletDoorBox(width, height);
   const doorGap = scale * EMBLEM_DOOR_GAP;
   const besideDoor = 2 * (toiletDoor.x - doorGap - width / 2);
-  const aboveDoor = toiletDoor.y - 2 * doorGap;
+  const aboveDoor = toiletDoor.y - 2 * doorGap - clockStripHeight(width, height);
   const emblemSize = Math.min(EMBLEM_WALL_SHARE * freeWallHeight, EMBLEM_MAX_WIDTH_SHARE * width, Math.max(besideDoor, aboveDoor));
   const inMiddle = (freeWallHeight - emblemSize) / 2;
   const emblemY = emblemSize > besideDoor ? Math.min(inMiddle, toiletDoor.y - doorGap - emblemSize) : inMiddle;
