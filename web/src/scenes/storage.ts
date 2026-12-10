@@ -9,6 +9,9 @@ export type HolderPart = 'bedsideTable' | CabinetPart;
 
 export type ItemPart = 'gi' | 'plate' | 'mug';
 
+// a thing that the character puts on
+export type ClothesPart = 'kimono';
+
 type Picture = { readonly key: string; readonly url: string };
 
 // a share of the width and of the height of the furniture

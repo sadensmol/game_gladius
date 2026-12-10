@@ -6,6 +6,7 @@ export type ToiletLayout = {
   readonly wallpaper: Box;
   readonly floor: Box;
   readonly furniture: Box;
+  readonly wardrobe: Box;
   readonly leftDoor: Box;
 };
 
@@ -18,6 +19,7 @@ export const TOILET_SIZES: Readonly<Record<ToiletPart, Size>> = {
   wallpaper: WALLPAPER_BOX,
   floor: FLOOR_BOX,
   furniture: { width: 460, height: 310 },
+  wardrobe: { width: 0, height: 0 },
   leftDoor: DOOR_BOX,
 };
 
@@ -38,6 +40,7 @@ export function toiletLayout(width: number, height: number): ToiletLayout {
     room: { x: 0, y: 0, width, height },
     ...wallpaperAndFloor(width, height),
     furniture: { x: (width - furniture.width) / 2, y: (height * FURNITURE_FLOOR_LINE) / ROOM_HEIGHT - furniture.height, ...furniture },
+    wardrobe: { x: 0, y: 0, ...TOILET_SIZES.wardrobe },
     leftDoor: leftDoorBox(width, height),
   };
 }
