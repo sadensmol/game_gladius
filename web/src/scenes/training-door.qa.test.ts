@@ -41,8 +41,8 @@ const TOLERANCE = 0.5;
 const FRAME_MS = 16;
 const FINGER = { id: 1, pointerId: 11 };
 
-// longer than a walk through the widest window, in frames that keep the test fast
-const LONG_WALK_MS = 30_000;
+// longer than the walk of a child, which is slow, through the widest window, in frames that keep the test fast
+const LONG_WALK_MS = 40_000;
 const LONG_FRAME_MS = 50;
 // the next room opens within this time after the tap on the hand
 const DOOR_TIME_MS = 1_000;
@@ -675,7 +675,8 @@ describe('the hand button', () => {
       const steps = { atLeft: 0, between: 0, atRight: 0 };
       walk(game, 'left');
 
-      for (let step = 0; step < 200; step += 1) {
+      // enough for a child, which is slow, to walk to the other edge
+      for (let step = 0; step < 300; step += 1) {
         game.hold('right', LONG_FRAME_MS, LONG_FRAME_MS);
         const { left, right } = personOf(game);
         const fromLeftDoor = left - (leftDoor.left + leftDoor.width);

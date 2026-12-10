@@ -74,5 +74,20 @@ The room of the training screen follows the gender and the age.
   and no text.
 - Character settings: the button in the top-left corner, with a person and a gear and no text. A tap
   opens the setup screen with the saved answers; "Готово" opens the room again with the changed character.
-- Left and right: the character walks while the button is held and never leaves the window.
-- Up: one press is one jump, also during a walk.
+- Left and right: the character walks while the button is held and never leaves the window. It turns
+  to the side it walks to, and its arms and legs swing. When it stops, it faces the player.
+- Up: one press is one jump, also during a walk. The arms go up and the legs bend.
+
+## Movement
+
+The age and the gender set the speed and the jump of a character, everywhere it moves. Now it
+moves in the player's room, the hall and the kitchen. A new screen uses the same rules. After a change
+in the character settings the character moves by its new age and gender.
+
+- Age: a 3-year-old has half the speed and half the jump of a grown-up. Both grow evenly up to 18 and
+  stay up to 40. Then they fall evenly to a quarter at 50: the oldest characters barely walk.
+- Gender: at the same age, a girl or a woman is 15 % faster than a boy or a man. A boy or a man jumps
+  higher: a girl or a woman reaches 80 % of his jump.
+- Steps: the youngest and the oldest characters take the smallest steps. The gender does not change
+  the step.
+- The pet and the trainer on the intro screen have no age or gender answer, so these rules do not change them.

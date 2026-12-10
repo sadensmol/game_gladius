@@ -17,8 +17,8 @@ opens the player's room. Its walls, furniture and character are in [character.md
 - The hand button: a round button with a hand and no text, at the top left, right of the button of the
   character settings in the corner. It shows only while the character is in front of a door.
 - A tap on the hand opens that door, and half a second later its room opens. More taps change nothing.
-- The character comes out beside the door it came through, not in front of it, with the look and the buttons
-  of the player's room. So the hand is hidden, and a fast tapper does not fall straight back.
+- The character comes out beside the door it came through, not in front of it, with the look, the movement
+  and the buttons of the player's room. So the hand is hidden, and a fast tapper does not fall straight back.
 
 ## Hall
 
