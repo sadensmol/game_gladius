@@ -1,7 +1,8 @@
 # Character
 
 The player makes the character on the character setup screen. It opens after the intro screen
-greets the player, and "Готово" opens the training screen.
+greets the player, and "Готово" opens the training screen. The button in the top-left corner of the
+training screen opens it again during the game.
 The screen follows the owner's drawing: five rows, top to bottom.
 The screen speaks the chosen language. The labels below are the Russian texts; all four languages are in
 [language.md](language.md).
@@ -70,5 +71,7 @@ The room of the training screen follows the gender and the age.
 - Height, the details of the age group and the grey hair and beard follow the age, as in *Picture*.
 - Buttons: left and right in the bottom-left corner, up in the bottom-right corner, with arrows
   and no text.
+- Character settings: the button in the top-left corner, with a person and a gear and no text. A tap
+  opens the setup screen with the saved answers; "Готово" opens the room again with the changed character.
 - Left and right: the character walks while the button is held and never leaves the window.
 - Up: one press is one jump, also during a walk.
