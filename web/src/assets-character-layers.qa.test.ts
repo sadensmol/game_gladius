@@ -5,7 +5,7 @@ import {
   AGE_CHEEKS,
   AGE_HEADBAND,
   AGE_LAUGH_LINES,
-  AGE_TOOTH_GAP,
+  AGE_SMILE,
   BOY,
   BOY_BEARD,
   BOY_GI,
@@ -40,7 +40,7 @@ const LAYERS: readonly (readonly [string, ImageAsset])[] = [
   ['GIRL_BUN', GIRL_BUN],
   ['BOY_STUBBLE', BOY_STUBBLE],
   ['AGE_CHEEKS', AGE_CHEEKS],
-  ['AGE_TOOTH_GAP', AGE_TOOTH_GAP],
+  ['AGE_SMILE', AGE_SMILE],
   ['AGE_HEADBAND', AGE_HEADBAND],
   ['AGE_LAUGH_LINES', AGE_LAUGH_LINES],
   ['WORN_BELT_WHITE', WORN_BELT_WHITE],
@@ -96,6 +96,7 @@ describe('character picture layers', () => {
       ).toHaveLength(1);
       const svg = svgText(layer.url, name);
       expect(svg.trimStart(), `${name} is an SVG`).toMatch(/^(<\?xml[^>]*\?>\s*)?<svg[\s>]/);
+      expect(svg, `${name} is not an empty picture`).toMatch(/<(path|rect|circle|ellipse|line|polygon|polyline)\b/);
       expect(svg, `${name} is a whole SVG`).toMatch(/<\/svg>\s*$/);
       expect(viewBox(svg), `${name} is drawn in the frame of the body`).toBe(PERSON_VIEW_BOX);
       expectSelfContained(svg, name);
