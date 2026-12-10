@@ -222,7 +222,10 @@ export class TrainingScene extends Phaser.Scene {
 
     const placePerson = (width: number, height: number): void => {
       const scale = roomScale(width, height);
-      motion = keepInside(motion, walkLimits(width, height, heightShare));
+      // a window with no size has no limits: they would be NaN, and the character would never come back
+      if (scale > 0) {
+        motion = keepInside(motion, walkLimits(width, height, heightShare));
+      }
       const box = personBox(width, height, heightShare);
       for (const image of person) {
         image
