@@ -43,14 +43,20 @@ export type PersonPose = {
   readonly legs: LimbPair;
 };
 
+export const PERSON_SIZE = 460;
+// the square frame in which every picture of a person is drawn, and a thigh and a shin in its units
+export const PERSON_FRAME = 400;
+export const THIGH = 58;
+export const SHIN = 58;
+
 // of a grown man
 const WALK_SPEED = 240;
 const JUMP_HEIGHT = 120;
 // a jump of 100 takes 600 ms; every other one falls as fast
 const JUMP_MS_PER_ROOT_HEIGHT = 60;
 const STEP_HEIGHT = 8;
-// from the hip to the sole of a grown-up
-const LEG_LENGTH = 158;
+// the part of a grown-up's leg that swings: the foot stays level under the ankle
+const LEG_LENGTH = ((THIGH + SHIN) * PERSON_SIZE) / PERSON_FRAME;
 const SMALLEST_SWING = 10;
 const LARGEST_SWING = 28;
 const ELBOW_BEND = 25;
@@ -84,7 +90,6 @@ export function personGait(gender: Gender, age: number): PersonGait {
   const walkSpeed = WALK_SPEED * speedShare;
   const jumpHeight = JUMP_HEIGHT * jumpShare;
   const stepSwing = SMALLEST_SWING + (LARGEST_SWING - SMALLEST_SWING) * vigor;
-  // as long as the legs reach, so the feet do not slide
   const stepLength = 2 * LEG_LENGTH * characterLook(gender, { age }).heightShare * Math.sin(radians(stepSwing));
   return {
     walkSpeed,
@@ -95,21 +100,29 @@ export function personGait(gender: Gender, age: number): PersonGait {
   };
 }
 
-export function radians(degrees: number): number {
-  return (Math.PI * degrees) / 180;
+export function radians(angle: number): number {
+  return (Math.PI * angle) / 180;
+}
+
+function degrees(angle: number): number {
+  return (180 * angle) / Math.PI;
 }
 
 function walkingLimbs(walkedMs: number, { stepMs, stepSwing }: PersonGait): Limbs {
-  const phase = (Math.PI * walkedMs) / stepMs;
+  const steps = walkedMs / stepMs;
+  const phase = Math.PI * steps;
   const arm = (upper: number): LimbPose => ({ upper, lower: upper + ELBOW_BEND });
   const leg = (upper: number, forwardShare: number): LimbPose => ({
     upper,
     lower: upper - (KNEE_BEND * stepSwing * Math.max(0, forwardShare)) / LARGEST_SWING,
   });
   const swing = stepSwing * Math.cos(phase);
+  // the foot on the floor goes back as fast as the person walks, so it does not slide
+  const standing: LimbPose = leg(degrees(Math.asin(Math.sin(radians(stepSwing)) * (1 - 2 * (steps % 1)))), 0);
+  const isRightStanding = Math.floor(steps) % 2 === 0;
   return {
     arms: { left: arm(swing), right: arm(-swing) },
-    legs: { left: leg(-swing, Math.sin(phase)), right: leg(swing, -Math.sin(phase)) },
+    legs: isRightStanding ? { left: leg(-swing, Math.sin(phase)), right: standing } : { left: standing, right: leg(swing, -Math.sin(phase)) },
   };
 }
 
@@ -120,16 +133,18 @@ function mixLimbs(from: Limbs, to: Limbs, share: number): Limbs {
   return { arms: mixPair(from.arms, to.arms), legs: mixPair(from.legs, to.legs) };
 }
 
-export function personPose({ walkedMs, jumpedMs, direction }: PersonMotion, gait: PersonGait): PersonPose {
+// how much of the jump pose shows: 0 on the floor, 1 at the top
+export function jumpPoseShare({ jumpedMs }: PersonMotion, { jumpMs }: PersonGait): number {
+  return jumpedMs === undefined ? 0 : Math.sin((Math.PI * jumpedMs) / jumpMs);
+}
+
+export function personPose(motion: PersonMotion, gait: PersonGait): PersonPose {
+  const { walkedMs, jumpedMs, direction } = motion;
   if (direction === 0 && jumpedMs === undefined) {
     return STANDING;
   }
   const onFloor: Limbs = direction === 0 ? STANDING : walkingLimbs(walkedMs, gait);
-  const limbs =
-    jumpedMs === undefined
-      ? onFloor
-      : mixLimbs(onFloor, direction === 0 ? FRONT_JUMP : SIDE_JUMP, Math.sin((Math.PI * jumpedMs) / gait.jumpMs));
-  return { turn: direction, moving: true, ...limbs };
+  return { turn: direction, moving: true, ...mixLimbs(onFloor, direction === 0 ? FRONT_JUMP : SIDE_JUMP, jumpPoseShare(motion, gait)) };
 }
 
 export function startJump(motion: PersonMotion): PersonMotion {
@@ -152,10 +167,13 @@ export function moveOn(motion: PersonMotion, { direction, deltaMs, gait }: MoveP
   };
 }
 
-export function heightAboveFloor({ walkedMs, jumpedMs }: PersonMotion, { jumpHeight, jumpMs, stepMs, stepSwing }: PersonGait): number {
-  if (jumpedMs === undefined) {
-    return ((STEP_HEIGHT * stepSwing) / LARGEST_SWING) * Math.abs(Math.sin((Math.PI * walkedMs) / stepMs));
-  }
-  const share = jumpedMs / jumpMs;
-  return 4 * jumpHeight * share * (1 - share);
+// how far a step lifts the body over its feet; a jump takes it over without a break
+export function stepLift(motion: PersonMotion, gait: PersonGait): number {
+  const lift = ((STEP_HEIGHT * gait.stepSwing) / LARGEST_SWING) * Math.abs(Math.sin((Math.PI * motion.walkedMs) / gait.stepMs));
+  return lift * (1 - jumpPoseShare(motion, gait));
+}
+
+export function heightAboveFloor(motion: PersonMotion, gait: PersonGait): number {
+  const share = motion.jumpedMs === undefined ? 0 : motion.jumpedMs / gait.jumpMs;
+  return stepLift(motion, gait) + 4 * gait.jumpHeight * share * (1 - share);
 }

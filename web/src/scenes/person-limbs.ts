@@ -1,10 +1,7 @@
 import type * as Phaser from 'phaser';
 
 import type { Gender } from '../character';
-import { type LimbPose, type PersonPose, radians } from '../person-motion';
-
-// the square frame in which every picture of a person is drawn
-export const PERSON_FRAME = 400;
+import { type LimbPose, PERSON_FRAME, type PersonPose, radians, SHIN, THIGH } from '../person-motion';
 
 type Point = { readonly x: number; readonly y: number };
 
@@ -25,8 +22,6 @@ const HIP_X = 23;
 const HIP_Y = 250;
 const UPPER_ARM = 64;
 const FOREARM = 52;
-const THIGH = 58;
-const SHIN = 58;
 const SOLE_UNDER_ANKLE = SOLE_Y - HIP_Y - THIGH - SHIN;
 
 const ARM_WIDTH = 22;
@@ -66,9 +61,11 @@ export type LimbDrawing = {
 export type LimbParams = {
   readonly gender: Gender;
   readonly pose: PersonPose;
-  // how far the frame of the person is above the floor, in its own units
+  // how far the frame of the person is above the floor, in its own units, and the part of it that a step lifts
   readonly height: number;
-  readonly inJump: boolean;
+  readonly stepLift: number;
+  // 0 on the floor, 1 at the top of a jump
+  readonly jumpPoseShare: number;
 };
 
 function toward({ x, y }: Point, angle: number, length: number, side: Side): Point {
@@ -113,7 +110,7 @@ function drawLeg(graphics: Phaser.GameObjects.Graphics, [hip, knee, ankle]: Join
 }
 
 // in the frame of the person, like its pictures: the caller puts both drawings where the pictures are
-export function drawLimbs({ behind, inFront }: LimbDrawing, { gender, pose, height, inJump }: LimbParams): void {
+export function drawLimbs({ behind, inFront }: LimbDrawing, { gender, pose, height, stepLift, jumpPoseShare }: LimbParams): void {
   behind.clear();
   inFront.clear();
   if (!pose.moving) {
@@ -143,7 +140,7 @@ export function drawLimbs({ behind, inFront }: LimbDrawing, { gender, pose, heig
   const farLeg = leg(MIDDLE_X, legs[farSide], turn);
   // spread legs reach less deep: the hips go down under the T-shirt until the lower foot is on the floor
   const lowestSole = Math.max(nearLeg[2].y, farLeg[2].y) + SOLE_UNDER_ANKLE;
-  const sink = inJump ? 0 : SOLE_Y + height - lowestSole;
+  const sink = (1 - jumpPoseShare) * (SOLE_Y - lowestSole) + stepLift;
   const sunk = ([hip, knee, ankle]: Joints): Joints => [
     { x: hip.x, y: hip.y + sink },
     { x: knee.x, y: knee.y + sink },
