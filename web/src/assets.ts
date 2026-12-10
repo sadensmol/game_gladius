@@ -145,6 +145,24 @@ export const PET_CAT_SITTING: { readonly key: string; readonly url: string } = {
 
 export const PET_DOG_SITTING: { readonly key: string; readonly url: string } = { key: 'pet-dog-sitting', url: petDogSittingUrl };
 
+export const BEDSIDE_TABLE_OPEN: { readonly key: string; readonly url: string } = { key: 'bedside-table-open', url: '' };
+
+export const BED_BLANKET: { readonly key: string; readonly url: string } = { key: 'bed-blanket', url: '' };
+
+export const BED_BOY_BLANKET: { readonly key: string; readonly url: string } = { key: 'bed-boy-blanket', url: '' };
+
+export const BED_GIRL_BLANKET: { readonly key: string; readonly url: string } = { key: 'bed-girl-blanket', url: '' };
+
+export const GIRL_SITTING: { readonly key: string; readonly url: string } = { key: 'girl-sitting', url: '' };
+
+export const GIRL_HOME_CLOTHES_SITTING: { readonly key: string; readonly url: string } = { key: 'girl-home-clothes-sitting', url: '' };
+
+export const BOY_SITTING: { readonly key: string; readonly url: string } = { key: 'boy-sitting', url: '' };
+
+export const BOY_HOME_CLOTHES_SITTING: { readonly key: string; readonly url: string } = { key: 'boy-home-clothes-sitting', url: '' };
+
+export const HEART: { readonly key: string; readonly url: string } = { key: 'heart', url: '' };
+
 export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; readonly url: string; readonly durationMs: number }>> = {
   ka: { key: 'trainer-welcome-ka', url: trainerWelcomeKaUrl, durationMs: 4401 },
   ru: { key: 'trainer-welcome-ru', url: trainerWelcomeRuUrl, durationMs: 3518 },

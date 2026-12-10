@@ -56,6 +56,8 @@ export type RoomLayout = {
 
 export type ButtonName = 'left' | 'right' | 'up';
 
+export type HandPart = 'door' | 'bedsideTable' | 'bed' | 'sofa' | 'pet';
+
 type RoomButtonName = ButtonName | 'settings';
 
 // the centre and the radius of a round button, in window pixels
@@ -264,6 +266,10 @@ export function buttonLayout(width: number, height: number): Readonly<Record<Roo
 export function handButtonPlace(width: number, height: number): ButtonPlace {
   const scale = roomScale(width, height);
   return { x: (BUTTON_INSET + BUTTON_PITCH) * scale, y: BUTTON_INSET * scale, radius: BUTTON_RADIUS * scale };
+}
+
+export function handPlace(_part: HandPart, _width: number, _height: number): ButtonPlace {
+  return { x: 0, y: 0, radius: 0 };
 }
 
 export class TrainingScene extends Phaser.Scene {
