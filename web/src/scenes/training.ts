@@ -29,6 +29,7 @@ export type RoomLayout = {
   readonly floor: Box;
   readonly bedsideTable: Box;
   readonly bed: Box;
+  readonly emblem: Box;
 };
 
 type RoomPart = Exclude<keyof RoomLayout, 'room'>;
@@ -47,6 +48,7 @@ const ROOM_BOXES: Readonly<Record<RoomPart, Box>> = {
   floor: { x: 0, y: 420, width: ROOM_WIDTH, height: 180 },
   bedsideTable: { x: 24, y: 370, width: 165, height: 180 },
   bed: { x: 195, y: 280, width: 540, height: 270 },
+  emblem: { x: 267, y: 57, width: 266, height: 266 },
 };
 
 const PERSON_SIZE = 460;
@@ -127,6 +129,7 @@ export function roomLayout(width: number, height: number): RoomLayout {
     floor: cover(ROOM_BOXES.floor, wallHeight, height - wallHeight),
     bedsideTable: stand(ROOM_BOXES.bedsideTable),
     bed: stand(ROOM_BOXES.bed),
+    emblem: { x: 0, y: 0, width: 0, height: 0 },
   };
 }
 
