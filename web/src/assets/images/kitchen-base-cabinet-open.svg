@@ -12,4 +12,6 @@
   <polygon points="212,22 194,30 194,118 212,118" fill="#C08A55"/>
   <circle cx="22" cy="70" r="3" fill="#5C3A1E"/>
   <circle cx="198" cy="70" r="3" fill="#5C3A1E"/>
+  <rect x="-4" y="-14" width="228" height="16" rx="3" fill="#6E4524"/>
+  <rect x="52" y="-14" width="116" height="24" rx="6" fill="#CFDBE6"/>
 </svg>
