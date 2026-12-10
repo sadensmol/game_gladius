@@ -30,11 +30,28 @@ the character is in front of that thing. In front of two things, both hands show
 | door, left or right | opens, and leads to its room | – |
 | bed | the character lies in it, with its head on the pillow and the blanket over it | the character stands where it stood before |
 | bedside table | opens, and stays open until the player leaves the room | closes |
+| kitchen cabinet: on the wall, or under the sink | opens, and stays open until the player leaves the room | closes |
+| thing in open furniture | the character takes it | goes back to its place |
 | sofa | the character sits on its left seat, beside the pet | the character stands where it stood before |
 | pet | strokes it for about a second: the pet moves, and hearts rise | strokes it again |
 
 While the character lies or sits, only the hand of that bed or sofa shows. Only that hand makes it get
 up: the arrows and the doors do nothing. The settings button works.
+
+## Things to take
+
+| Furniture | Thing |
+|---|---|
+| bedside table | a jiu-jitsu uniform in the kimono color of the player, white for "no kimono" |
+| kitchen cabinet on the wall | a plate |
+| kitchen cabinet under the sink | a mug |
+
+- The thing shows only in open furniture, with its own hand on it. The hand stays on its place while the
+  character carries the thing.
+- The character carries the thing in its hand, on a walk, in a jump and to the other rooms. On the sofa the
+  thing lies on its lap; in the bed it does not show. The character carries the uniform and does not wear it.
+- It carries one thing. When it takes another one, the first one is back in its place.
+- After the character settings every thing is back in its place.
 
 ## Hall
 
@@ -46,4 +63,5 @@ up: the arrows and the doors do nothing. The settings button works.
 ## Kitchen
 
 - Walls and floor: yellow wallpaper and grey-blue tiles, over the whole window.
-- Furniture: one row with a fridge, a stove and a sink, in the middle of the window.
+- Furniture: one row with a fridge, a stove and a sink, in the middle of the window. A wooden cabinet is on
+  the wall above the sink, and one is under it.

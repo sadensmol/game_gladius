@@ -31,7 +31,7 @@ import {
   ROOM_WALLPAPER,
   ROOM_WALLPAPER_BLUE,
 } from '../assets';
-import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender } from '../character';
+import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender, KIMONO_COLORS } from '../character';
 import { type AgeDetail, characterLook } from '../character-look';
 import { DETAIL_PICTURES } from '../character-pictures';
 import {
@@ -52,7 +52,7 @@ import {
 } from '../person-motion';
 import { HALL_SIZES, hallLayout, type HallPart, hallPictures } from './hall';
 import { KITCHEN_SIZES, kitchenLayout, type KitchenPart, kitchenPictures } from './kitchen';
-import { drawLimbs } from './person-limbs';
+import { carriedPoint, drawLimbs } from './person-limbs';
 import { NECK, type RestPart, type RestPlace, restPlace } from './person-rest';
 import { petStroke, STROKE_MS } from './pet-stroke';
 import {
@@ -70,6 +70,7 @@ import {
   wallpaperAndFloor,
 } from './room-geometry';
 import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
+import { CABINET_PARTS, cabinetBox, type CabinetPart, CABINETS, type HolderPart, ITEM_PARTS, type ItemPart, ITEMS } from './storage';
 
 export { TRAINING_SCENE_KEY };
 
@@ -91,6 +92,8 @@ export type ButtonName = 'left' | 'right' | 'up';
 
 export type HandPart = DoorPart | 'bedsideTable' | 'bed' | 'sofa' | 'pet';
 
+type HandName = HandPart | CabinetPart | ItemPart;
+
 type RoomButtonName = ButtonName | 'settings';
 
 // the centre and the radius of a round button, in window pixels
@@ -104,14 +107,22 @@ type DoorPart = 'door' | 'leftDoor';
 
 type RoomDoor = { readonly part: DoorPart; readonly leadsTo: RoomName };
 
-// the room to show, and the room the character comes from
-type RoomData = { readonly room?: RoomName; readonly from?: RoomName };
+// the room to show, the room the character comes from and the thing in its hand
+type RoomData = { readonly room?: RoomName; readonly from?: RoomName; readonly carried?: ItemPart };
 
 type Button = { readonly circle: Phaser.GameObjects.Arc; readonly icon: Phaser.GameObjects.Triangle | Phaser.GameObjects.Graphics };
 
 type Picture = { readonly key: string; readonly url: string };
 
-type Hand = { readonly part: HandPart; readonly circle: Phaser.GameObjects.Arc; readonly drawing: Phaser.GameObjects.Graphics };
+type Hand = { readonly part: HandName; readonly circle: Phaser.GameObjects.Arc; readonly drawing: Phaser.GameObjects.Graphics };
+
+type StoredItem = { readonly item: ItemPart; readonly image: Phaser.GameObjects.Image; readonly hand: Hand };
+
+type OpenHolder = {
+  // over the closed cabinet in the picture of the kitchen furniture
+  readonly cabinet: Phaser.GameObjects.Image | undefined;
+  readonly items: readonly StoredItem[];
+};
 
 type RoomPicture = {
   readonly part: PicturePart;
@@ -138,6 +149,8 @@ const DEPTHS: Readonly<Record<PicturePart, number>> = {
 };
 // a person between the furniture and the pet, and the blanket
 const BEHIND_PET_DEPTH = -1;
+// in front of a thing that the character takes later
+const BUTTON_DEPTH = 1;
 
 // the left door leads one room back, the right door one room on
 const DOORS: Readonly<Record<RoomName, readonly RoomDoor[]>> = {
@@ -186,13 +199,18 @@ const BLACK_COLOR = 0x000000;
 // the arrow is drawn pointing up
 const ARROW_ANGLES: Readonly<Record<ButtonName, number>> = { left: -90, right: 90, up: 0 };
 // the middle of each hand, as a share of the width and the height of its thing
-const HAND_SHARES: Readonly<Record<HandPart, { readonly x: number; readonly y: number }>> = {
+const HAND_SHARES: Readonly<Record<HandName, { readonly x: number; readonly y: number }>> = {
   door: { x: 0.5, y: 0.5 },
   leftDoor: { x: 0.5, y: 0.5 },
-  bedsideTable: { x: 0.5, y: 0.15 },
+  bedsideTable: { x: 0.2, y: 0.15 },
+  gi: { x: 0.82, y: 0.15 },
   bed: { x: 0.6, y: 0.62 },
   sofa: { x: 0.8, y: 0.65 },
   pet: { x: 0.5, y: 0.5 },
+  wallCabinet: { x: 0.25, y: 0.5 },
+  plate: { x: 0.75, y: 0.5 },
+  baseCabinet: { x: 0.25, y: 0.5 },
+  mug: { x: 0.75, y: 0.5 },
 };
 const HEART_SIZE = 40;
 // where each heart starts: right of the middle of the pet, and above its ears
@@ -281,7 +299,7 @@ type LayerPlace = 'clothes' | 'face' | 'back-of-head' | 'head';
 type PersonLayer = { readonly picture: Picture; readonly tint?: number; readonly place: LayerPlace };
 
 // where the frame of a person is: a standing one stands there, and a jump lifts it
-type PersonPlace = RestPlace & { readonly size: number; readonly rest: RestPart | undefined };
+type PersonPlace = RestPlace & { readonly size: number; readonly rest: RestPart | undefined; readonly carried: ItemPart | undefined };
 
 type RoomPerson = {
   readonly gait: PersonGait;
@@ -323,6 +341,11 @@ function roomPictures(room: RoomName, character: Character | undefined): readonl
 // own keys: the setup screen has loaded the same pictures smaller, and Phaser never loads a key twice
 function roomKey({ key }: Picture): string {
   return `room-${key}`;
+}
+
+function itemTint(item: ItemPart, kimono: Character['kimono']): number {
+  const color = item === 'gi' ? KIMONO_COLORS.find(({ key }) => key === kimono) : undefined;
+  return color?.hex ?? WHITE_COLOR;
 }
 
 // the blanket is flat, so the body of a lying person must not show around it
@@ -382,7 +405,7 @@ function walkLimits(width: number, height: number, heightShare: number): WalkLim
 
 // any part of the drawn person is in front of the thing
 function isInFrontOf(
-  part: HandPart,
+  part: HandName,
   { width, height, heightShare, offset }: Size & { readonly heightShare: number; readonly offset: number },
 ): boolean {
   const drawn = drawnPerson(width, height, heightShare);
@@ -440,7 +463,15 @@ function isHandPart(part: PicturePart): part is HandPart {
   return part in HAND_SHARES;
 }
 
-function handPartBox(part: HandPart, width: number, height: number): Box {
+function isItem(part: HandName): part is ItemPart {
+  return part in ITEMS;
+}
+
+// of a thing that the character can take: the furniture that holds it
+function handPartBox(part: HandName, width: number, height: number): Box {
+  if (isItem(part)) {
+    return handPartBox(ITEMS[part].holder, width, height);
+  }
   switch (part) {
     case 'door':
     case 'leftDoor':
@@ -451,10 +482,13 @@ function handPartBox(part: HandPart, width: number, height: number): Box {
     case 'sofa':
     case 'pet':
       return hallLayout(width, height)[part];
+    case 'wallCabinet':
+    case 'baseCabinet':
+      return cabinetBox(part, width, height);
   }
 }
 
-export function handPlace(part: HandPart, width: number, height: number): ButtonPlace {
+export function handPlace(part: HandName, width: number, height: number): ButtonPlace {
   const box = handPartBox(part, width, height);
   const share = HAND_SHARES[part];
   return { x: box.x + share.x * box.width, y: box.y + share.y * box.height, radius: BUTTON_RADIUS * roomScale(width, height) };
@@ -488,9 +522,15 @@ export class TrainingScene extends Phaser.Scene {
     loadAt(BEDSIDE_TABLE_OPEN, ROOM_BOXES.bedsideTable);
     loadAt(bedPictures(character).blanket, ROOM_BOXES.bed);
     loadAt(HEART, { width: HEART_SIZE, height: HEART_SIZE });
+    for (const { openPicture, box } of Object.values(CABINETS)) {
+      loadAt(openPicture, box);
+    }
+    for (const { picture, size } of Object.values(ITEMS)) {
+      loadAt({ key: roomKey(picture), url: picture.url }, { width: size, height: size });
+    }
   }
 
-  create({ room = 'bedroom', from }: RoomData = {}): void {
+  create({ room = 'bedroom', from, carried: broughtItem }: RoomData = {}): void {
     const character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
     const pictures = roomPictures(room, character).map(({ part, asset, place }) => ({
       part,
@@ -500,7 +540,8 @@ export class TrainingScene extends Phaser.Scene {
     const heightShare = character === undefined ? 1 : characterLook(character.gender, character).heightShare;
     const person = character === undefined ? undefined : this.addPerson(character);
     const buttons = character === undefined ? [] : BUTTON_NAMES.map((name) => ({ name, ...this.addButton(name) }));
-    const handParts = character === undefined ? [] : pictures.map(({ part }) => part).filter(isHandPart);
+    const handParts: readonly HandName[] =
+      character === undefined ? [] : [...pictures.map(({ part }) => part).filter(isHandPart), ...(room === 'kitchen' ? CABINET_PARTS : [])];
     const hands: readonly Hand[] = handParts.map((part) => ({ part, ...this.addHandButton() }));
     const held = { left: new Set<Phaser.Input.Pointer>(), right: new Set<Phaser.Input.Pointer>() };
     const { width: startWidth, height: startHeight } = this.scale;
@@ -513,7 +554,8 @@ export class TrainingScene extends Phaser.Scene {
     let rest: RestPart | undefined;
     // only while the person lies in the bed
     let blanket: Phaser.GameObjects.Image | undefined;
-    let isTableOpen = false;
+    const openHolders = new Map<HolderPart, OpenHolder>();
+    let carried = broughtItem;
     // only while the pet is stroked
     let strokedMs: number | undefined;
     let hearts: readonly Phaser.GameObjects.Image[] = [];
@@ -521,9 +563,12 @@ export class TrainingScene extends Phaser.Scene {
     let opened: { readonly door: RoomDoor; readonly ms: number } | undefined;
     const imageOf = (part: PicturePart): Phaser.GameObjects.Image | undefined => pictures.find((picture) => picture.part === part)?.image;
 
-    const isHandShown = (part: HandPart): boolean => {
+    const isHandShown = (part: HandName): boolean => {
+      if (rest !== undefined) {
+        return part === rest;
+      }
       const { width, height } = this.scale;
-      return rest === undefined ? isInFrontOf(part, { width, height, heightShare, offset: motion.offset }) : part === rest;
+      return isInFrontOf(part, { width, height, heightShare, offset: motion.offset });
     };
     const openDoor = (part: DoorPart): void => {
       const door = DOORS[room].find((own) => own.part === part);
@@ -547,10 +592,34 @@ export class TrainingScene extends Phaser.Scene {
       orderPerson();
       placePerson(this.scale.width, this.scale.height);
     };
-    const toggleTable = (): void => {
-      isTableOpen = !isTableOpen;
-      imageOf('bedsideTable')?.setTexture(isTableOpen ? BEDSIDE_TABLE_OPEN.key : BEDSIDE_TABLE.key);
+    const toggleHolder = (part: HolderPart): void => {
+      const openHolder = openHolders.get(part);
+      if (part === 'bedsideTable') {
+        imageOf(part)?.setTexture(openHolder === undefined ? BEDSIDE_TABLE_OPEN.key : BEDSIDE_TABLE.key);
+      }
+      if (openHolder === undefined) {
+        const added = this.addOpenHolder(part, character);
+        openHolders.set(part, added);
+        for (const { item, hand } of added.items) {
+          hand.circle.on('pointerdown', uses[item]);
+        }
+      } else {
+        openHolders.delete(part);
+        openHolder.cabinet?.destroy();
+        for (const { image, hand } of openHolder.items) {
+          image.destroy();
+          hand.circle.destroy();
+          hand.drawing.destroy();
+        }
+      }
+      layOut(this.scale.width, this.scale.height);
     };
+    const toggleItem = (item: ItemPart): void => {
+      carried = carried === item ? undefined : item;
+      layOut(this.scale.width, this.scale.height);
+    };
+    const storedItems = (): readonly StoredItem[] => [...openHolders.values()].flatMap(({ items }) => items);
+    const allHands = (): readonly Hand[] => [...hands, ...storedItems().map(({ hand }) => hand)];
     const strokePet = (): void => {
       if (strokedMs !== undefined) {
         return;
@@ -560,12 +629,17 @@ export class TrainingScene extends Phaser.Scene {
       hearts = HEART_STARTS.map(() => this.add.image(0, 0, HEART.key));
       placePet(this.scale.width, this.scale.height);
     };
-    const uses: Readonly<Record<HandPart, () => void>> = {
+    const uses: Readonly<Record<HandName, () => void>> = {
       door: () => openDoor('door'),
       leftDoor: () => openDoor('leftDoor'),
       bed: () => toggleRest('bed'),
       sofa: () => toggleRest('sofa'),
-      bedsideTable: toggleTable,
+      bedsideTable: () => toggleHolder('bedsideTable'),
+      wallCabinet: () => toggleHolder('wallCabinet'),
+      baseCabinet: () => toggleHolder('baseCabinet'),
+      gi: () => toggleItem('gi'),
+      plate: () => toggleItem('plate'),
+      mug: () => toggleItem('mug'),
       pet: strokePet,
     };
     for (const { part, circle } of hands) {
@@ -615,10 +689,10 @@ export class TrainingScene extends Phaser.Scene {
         rest === undefined
           ? { x: box.x + scale * motion.offset, y: box.y, angle: 0 }
           : restPlace(rest, handPartBox(rest, width, height), box.width);
-      person.show({ ...place, size: box.width, rest }, motion, scale);
+      person.show({ ...place, size: box.width, rest, carried }, motion, scale);
       const bed = handPartBox('bed', width, height);
       blanket?.setPosition(bed.x, bed.y).setDisplaySize(bed.width, bed.height);
-      for (const { part, circle, drawing } of hands) {
+      for (const { part, circle, drawing } of allHands()) {
         const isShown = isHandShown(part);
         circle.setVisible(isShown);
         drawing.setVisible(isShown);
@@ -644,6 +718,19 @@ export class TrainingScene extends Phaser.Scene {
         const box = place(width, height);
         image.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
       }
+      for (const [part, { cabinet }] of openHolders) {
+        const box = handPartBox(part, width, height);
+        cabinet?.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
+      }
+      for (const { item, image } of storedItems()) {
+        const { place, size } = ITEMS[item];
+        const box = handPartBox(item, width, height);
+        const side = roomScale(width, height) * size;
+        image
+          .setPosition(box.x + place.x * box.width, box.y + place.y * box.height)
+          .setDisplaySize(side, side)
+          .setVisible(item !== carried);
+      }
       placePerson(width, height);
       const places = buttonLayout(width, height);
       for (const { name, circle, icon } of buttons) {
@@ -651,7 +738,7 @@ export class TrainingScene extends Phaser.Scene {
         circle.setPosition(x, y).setDisplaySize(2 * radius, 2 * radius);
         icon.setPosition(x, y).setScale(radius / BUTTON_RADIUS);
       }
-      for (const { part, circle, drawing } of hands) {
+      for (const { part, circle, drawing } of allHands()) {
         const { x, y, radius } = handPlace(part, width, height);
         circle.setPosition(x, y).setDisplaySize(2 * radius, 2 * radius);
         drawing.setPosition(x, y).setScale(radius / BUTTON_RADIUS);
@@ -689,7 +776,7 @@ export class TrainingScene extends Phaser.Scene {
       const { door, ms } = opened;
       opened = { door, ms: ms + deltaMs };
       if (ms < DOOR_OPENS_MS && opened.ms >= DOOR_OPENS_MS) {
-        this.scene.restart({ room: door.leadsTo, from: room } satisfies RoomData);
+        this.scene.restart({ room: door.leadsTo, from: room, carried } satisfies RoomData);
       }
     };
 
@@ -713,8 +800,10 @@ export class TrainingScene extends Phaser.Scene {
       return { place, image: tint === undefined ? image : image.setTint(tint) };
     });
     const inFront = this.add.graphics();
+    let carriedImage: Phaser.GameObjects.Image | undefined;
+    let personDepth = 0;
 
-    const show = ({ x, y: floorY, angle, size, rest }: PersonPlace, motion: PersonMotion, scale: number): void => {
+    const show = ({ x, y: floorY, angle, size, rest, carried }: PersonPlace, motion: PersonMotion, scale: number): void => {
       const pose = personPose(motion, gait);
       const y = floorY - scale * heightAboveFloor(motion, gait);
       const frameScale = size / PERSON_FRAME;
@@ -754,13 +843,41 @@ export class TrainingScene extends Phaser.Scene {
           jumpPoseShare: jumpPoseShare(motion, gait),
         },
       );
+      if (carried === undefined) {
+        carriedImage?.destroy();
+        carriedImage = undefined;
+        return;
+      }
+      const point = carriedPoint(gender, pose, rest === 'sofa');
+      const side = scale * ITEMS[carried].size;
+      carriedImage ??= this.add.image(0, 0, roomKey(ITEMS[carried].picture)).setDepth(personDepth);
+      carriedImage
+        .setTexture(roomKey(ITEMS[carried].picture))
+        .setTint(itemTint(carried, character.kimono))
+        .setPosition(x + frameScale * point.x, y + frameScale * point.y)
+        .setDisplaySize(side, side)
+        .setVisible(rest !== 'bed');
     };
     const setDepth = (depth: number): void => {
       for (const object of [behind, body, ...layers.map(({ image }) => image), inFront]) {
         object.setDepth(depth);
       }
+      personDepth = depth;
+      carriedImage?.setDepth(depth);
     };
     return { gait, show, setDepth };
+  }
+
+  private addOpenHolder(part: HolderPart, character: Character | undefined): OpenHolder {
+    const addImage = (key: string): Phaser.GameObjects.Image => this.add.image(0, 0, key).setDepth(DEPTHS.furniture);
+    return {
+      cabinet: part === 'bedsideTable' ? undefined : addImage(CABINETS[part].openPicture.key).setOrigin(0),
+      items: ITEM_PARTS.filter((item) => ITEMS[item].holder === part).map((item) => ({
+        item,
+        image: addImage(roomKey(ITEMS[item].picture)).setTint(itemTint(item, character?.kimono ?? 'none')),
+        hand: { part: item, ...this.addHandButton() },
+      })),
+    };
   }
 
   private addButton(name: RoomButtonName): Button {
@@ -771,6 +888,7 @@ export class TrainingScene extends Phaser.Scene {
         : this.add
             .triangle(0, 0, 0, ARROW_HEIGHT, ARROW_WIDTH / 2, 0, ARROW_WIDTH, ARROW_HEIGHT, BLACK_COLOR)
             .setAngle(ARROW_ANGLES[name]);
+    icon.setDepth(BUTTON_DEPTH);
     return { circle, icon };
   }
 
@@ -796,7 +914,7 @@ export class TrainingScene extends Phaser.Scene {
 
   private addHandButton(): { readonly circle: Phaser.GameObjects.Arc; readonly drawing: Phaser.GameObjects.Graphics } {
     const circle = this.addRoundButton();
-    const drawing = this.add.graphics();
+    const drawing = this.add.graphics().setDepth(BUTTON_DEPTH);
     drawing.fillStyle(BLACK_COLOR).fillRoundedRect(-17, -2, 36, 32, 12);
     for (const [x, y] of HAND_FINGERS) {
       drawing.fillRoundedRect(x, y, 8, 8 - y, 4);
@@ -809,6 +927,7 @@ export class TrainingScene extends Phaser.Scene {
     return this.add
       .circle(0, 0, BUTTON_RADIUS, WHITE_COLOR, BUTTON_ALPHA)
       .setStrokeStyle(BUTTON_BORDER_WIDTH, BLACK_COLOR)
+      .setDepth(BUTTON_DEPTH)
       .setInteractive();
   }
 }
