@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BELT_WHITE, BOY, GIRL, KIMONO, PET_CAT, PET_DOG } from '../assets';
 import { KIMONO_COLORS } from '../character';
 import { CharacterSetupScene } from './character-setup';
+import { clockStripHeight } from './clock-place';
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
@@ -527,15 +528,19 @@ function expectColumnFits(screen: FakeScreen, size: WindowSize): void {
   const height = COLUMN_HEIGHT * scale;
   const at = `window ${size.width}x${size.height}, column at (${x.toFixed(1)}, ${y.toFixed(1)}) scale ${scale.toFixed(3)}`;
 
+  // the clock takes a strip at the top of the window
+  const strip = clockStripHeight(size.width, size.height);
+
+  expect(strip, `${at}: place for the clock`).toBeGreaterThan(0);
   expect(x, `${at}: left edge inside`).toBeGreaterThanOrEqual(-PLACE_TOLERANCE);
-  expect(y, `${at}: top edge inside`).toBeGreaterThanOrEqual(-PLACE_TOLERANCE);
+  expect(y, `${at}: top edge below the clock`).toBeGreaterThanOrEqual(strip - PLACE_TOLERANCE);
   expect(x + width, `${at}: right edge inside`).toBeLessThanOrEqual(size.width + PLACE_TOLERANCE);
   expect(y + height, `${at}: bottom edge inside`).toBeLessThanOrEqual(size.height + PLACE_TOLERANCE);
   expect(Math.abs(x - (size.width - x - width)), `${at}: centred across`).toBeLessThanOrEqual(PLACE_TOLERANCE);
-  expect(Math.abs(y - (size.height - y - height)), `${at}: centred up and down`).toBeLessThanOrEqual(PLACE_TOLERANCE);
+  expect(Math.abs(y - strip - (size.height - y - height)), `${at}: centred up and down below the clock`).toBeLessThanOrEqual(PLACE_TOLERANCE);
   expect(
-    Math.min(Math.abs(width - size.width), Math.abs(height - size.height)),
-    `${at}: the column fills the window across or up and down`,
+    Math.min(Math.abs(width - size.width), Math.abs(height - (size.height - strip))),
+    `${at}: the column fills the window below the clock across or up and down`,
   ).toBeLessThanOrEqual(PLACE_TOLERANCE);
 }
 

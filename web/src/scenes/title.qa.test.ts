@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FIGHTER, LOGO } from '../assets';
+import { clockStripHeight } from './clock-place';
 import { TitleScene } from './title';
 
 vi.mock('phaser', () => ({
@@ -286,16 +287,20 @@ describe('TitleScene', () => {
     });
 
     expect(fake.images.map((i) => i.key)).toContain(FIGHTER_KEY);
-    // the column fills the canvas height
-    const scale = CANVAS_HEIGHT / COLUMN_HEIGHT;
+    // the column fills the canvas height below the clock
+    const top = clockStripHeight(CANVAS_WIDTH, CANVAS_HEIGHT);
+    expect(top, 'place for the clock').toBeGreaterThan(0);
+    const scale = (CANVAS_HEIGHT - top) / COLUMN_HEIGHT;
     const logo = imageNamed(fake, LOGO_KEY);
-    expect({ x: logo.x, width: logo.width, height: logo.height }).toEqual({ x: 640, width: LOGO_SIZE * scale, height: LOGO_SIZE * scale });
-    expect(logo.y).toBeCloseTo(scale * (LOGO_TOP + LOGO_SIZE / 2), 5);
+    expect(logo.x).toBe(640);
+    expect(logo.width).toBeCloseTo(LOGO_SIZE * scale, 5);
+    expect(logo.height).toBeCloseTo(LOGO_SIZE * scale, 5);
+    expect(logo.y).toBeCloseTo(top + scale * (LOGO_TOP + LOGO_SIZE / 2), 5);
     expect(textNamed(fake, TITLE)).toMatchObject({ x: 640, originX: 0.5, originY: 0.5 });
-    expect(textNamed(fake, TITLE).y).toBeCloseTo(scale * TITLE_Y, 5);
+    expect(textNamed(fake, TITLE).y).toBeCloseTo(top + scale * TITLE_Y, 5);
     expect(textNamed(fake, TITLE).fontSize).toBeCloseTo(64 * scale, 5);
     expect(textNamed(fake, SUBTITLE)).toMatchObject({ x: 640, originX: 0.5, originY: 0.5 });
-    expect(textNamed(fake, SUBTITLE).y).toBeCloseTo(scale * SUBTITLE_Y, 5);
+    expect(textNamed(fake, SUBTITLE).y).toBeCloseTo(top + scale * SUBTITLE_Y, 5);
     expect(textNamed(fake, SUBTITLE).fontSize).toBeCloseTo(24 * scale, 5);
     expect(textNamed(fake, BUILD)).toMatchObject({ x: 1268, y: 708, fontSize: 12, originX: 1, originY: 1 });
   });

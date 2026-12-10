@@ -6,7 +6,7 @@ The game speaks Georgian, Russian, Ukrainian or English.
 
 - The intro screen shows four language buttons in one row above the logo: ქართული, Русский, Українська, English. Each name is written in its own language.
 - The chosen language has a black frame. On a first launch Georgian is chosen.
-- A tap on a button chooses that language at once: the intro texts and the browser tab title change, and the choice is saved on this device.
+- A tap on a button chooses that language at once: the intro texts, the clock and the browser tab title change, and the choice is saved on this device.
 - After a tap on the fighter, the language buttons do nothing until the next screen opens. The greeting speaks the language that was chosen at the tap.
 - Every screen opens in the saved language. A saved value that is not one of the four languages gives Georgian.
 - A text that is too wide for its place gets a smaller font. The layout does not move.
@@ -27,6 +27,14 @@ The game speaks Georgian, Russian, Ukrainian or English.
 | Kimono question | რომელი კიმონო? | Какое кимоно? | Яке кімоно? | Which kimono? |
 | Pet name question | რა ჰქვია შენს ცხოველს? | Как зовут питомца? | Як звати улюбленця? | What is your pet's name? |
 | Ready button | მზადაა | Готово | Готово | Done |
+| Clock: Monday | ორშაბათი | Понедельник | Понеділок | Monday |
+| Clock: Tuesday | სამშაბათი | Вторник | Вівторок | Tuesday |
+| Clock: Wednesday | ოთხშაბათი | Среда | Середа | Wednesday |
+| Clock: Thursday | ხუთშაბათი | Четверг | Четвер | Thursday |
+| Clock: Friday | პარასკევი | Пятница | П'ятниця | Friday |
+| Clock: Saturday | შაბათი | Суббота | Субота | Saturday |
+| Clock: Sunday | კვირა | Воскресенье | Неділя | Sunday |
+| Clock: training | ვარჯიში | Тренировка | Тренування | Training |
 
 ## Trainer's greeting
 

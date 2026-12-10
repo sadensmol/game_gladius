@@ -35,7 +35,7 @@ the character is in front of that thing. In front of two things, both hands show
 | Thing | Tap | Next tap |
 |---|---|---|
 | door, also of the toilet and the lift | opens, and leads to its room | – |
-| bed | the character lies in it, with its head on the pillow and the blanket over it | the character stands where it stood before |
+| bed | the character lies in it, with its head on the pillow and the blanket over it, and sleeps until 8:00 the next day: [clock.md](clock.md), *Bed* | the character stands where it stood before |
 | bedside table | opens, and stays open until the player leaves the room | closes |
 | kitchen cabinet: on the wall, or under the sink | opens, and stays open until the player leaves the room | closes |
 | thing in open furniture | the character takes it | goes back to its place |

@@ -1,0 +1,31 @@
+# Clock
+
+The day of the week and the time show at the top of every screen, in the middle. One clock lies over
+all screens, so a new screen or room shows it without work. A screen that fits its content to the
+window keeps the strip under the clock free; a room keeps its wallpaper there.
+
+## Time
+
+- The game starts on Monday at 8:00, when the character wakes up. A new launch starts there again.
+- In the rooms one real second is one minute of the game. On the intro screen and the character setup
+  screen the time stands still.
+- The time has 24 hours, without a zero before the hour: "8:05", "17:00".
+
+## Trainings
+
+| Day | Time |
+|---|---|
+| Tuesday | 10:00 |
+| Thursday | 10:00 |
+| Saturday | 17:00 |
+
+On these days the clock also names the training: "Tuesday, 8:05 · Training 10:00". Nothing starts at
+that time yet.
+
+## Bed
+
+- When the character lies down in the bed, it sleeps until 8:00 of the next day, also when it lies down
+  after midnight. The clock is seen running fast: a whole day takes four seconds.
+- After 8:00 the time runs as usual again. The character stays in the bed until the next tap on the hand.
+- When the character gets up or the player opens the settings before the night ends, it is 8:00 of the next day
+  at once.
