@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { BED, BEDSIDE_TABLE, EMBLEM, ROOM_FLOOR, ROOM_WALLPAPER } from '../assets';
+import { BED, BEDSIDE_TABLE, DOOR, EMBLEM, ROOM_FLOOR, ROOM_WALLPAPER } from '../assets';
 import { roomLayout, TRAINING_SCENE_KEY, TrainingScene } from './training';
 
 const constructed = vi.hoisted(() => ({ configs: [] as unknown[] }));
@@ -40,8 +40,8 @@ const ROOM_PIECES: readonly RoomPiece[] = [
   { name: 'bedside table', asset: BEDSIDE_TABLE, box: { x: 24, y: 370, width: 165, height: 180 } },
   { name: 'bed', asset: BED, box: { x: 195, y: 280, width: 540, height: 270 } },
 ];
-// the emblem hangs in front of the other room pictures, its place is checked in training-room.qa.test.ts
-const ROOM_KEYS: readonly string[] = [...ROOM_PIECES.map((piece) => piece.asset.key), EMBLEM.key];
+// the place of the emblem is checked in training-room.qa.test.ts, the place of the door in training-door.qa.test.ts
+const ROOM_KEYS: readonly string[] = [...ROOM_PIECES.map((piece) => piece.asset.key), EMBLEM.key, DOOR.key];
 
 type ShownImage = {
   key: string;
@@ -263,7 +263,7 @@ function shownBox(image: ShownImage): LogicalBox {
 function expectRoomShownFor(fake: FakeScene, window: WindowSize): void {
   expect(
     fake.images.map((image) => image.key),
-    'room pictures added back to front',
+    'room pictures in the order they are added',
   ).toEqual(ROOM_KEYS);
   ROOM_PIECES.forEach((piece, index) => {
     const image = fake.images[index];
