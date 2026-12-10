@@ -1,0 +1,759 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  BEDSIDE_TABLE,
+  GIRL,
+  GIRL_MOVING_FRONT,
+  GIRL_MOVING_SIDE,
+  GIRL_SITTING,
+  KIMONO,
+  KITCHEN_BASE_CABINET_OPEN,
+  KITCHEN_FURNITURE,
+  KITCHEN_WALL_CABINET_OPEN,
+  MUG,
+  PLATE,
+  SOFA,
+} from '../assets';
+import type { Character, Kimono } from '../character';
+import { kitchenLayout } from './kitchen';
+import type { CabinetPart, ItemPart } from './storage';
+import { type Box as ThingBox, type ButtonName, buttonLayout, type ButtonPlace, type HandPart, handPlace, roomLayout, type RoomName, TrainingScene } from './training';
+
+vi.mock('phaser', () => ({
+  Scale: { Events: { RESIZE: 'resize' } },
+  Scenes: { Events: { SHUTDOWN: 'shutdown' } },
+  Scene: class {},
+}));
+
+const CHARACTER_KEY = 'character';
+const ROOM_WIDTH = 800;
+const ROOM_HEIGHT = 600;
+const FURNITURE_WIDTH = 460;
+// in the 400x400 frame of a person the drawing is 240 wide
+const DRAWN_WIDTH_SHARE = 240 / 400;
+const HAND_RADIUS = 50;
+const TOLERANCE = 0.5;
+const FRAME_MS = 16;
+const FINGER = { id: 1, pointerId: 11 };
+
+// longer than a walk through the widest window, in frames that keep the test fast
+const LONG_WALK_MS = 30_000;
+const LONG_FRAME_MS = 50;
+const SHORT_MS = 300;
+const IN_AIR_MS = 160;
+const JUMP_MS = 2_000;
+// longer than the door takes to open
+const DOOR_TIME_MS = 1_000;
+
+const CHILD_AGE = 3;
+const ADULT_AGE = 30;
+const WHITE = 0xffffff;
+
+type WindowSize = { readonly width: number; readonly height: number };
+type Point = { readonly x: number; readonly y: number };
+type Picture = { readonly key: string; readonly url: string };
+type RoomData = { readonly room?: RoomName };
+type Part = HandPart | CabinetPart | ItemPart;
+type PointerEvent = 'pointerdown' | 'pointerup' | 'pointerout';
+type Handler = (...args: unknown[]) => void;
+type Listener = { readonly event: string; readonly handler: Handler; readonly context: unknown };
+
+type Shown = {
+  readonly kind: 'image' | 'circle' | 'triangle' | 'graphics';
+  key: string;
+  x: number;
+  y: number;
+  originX: number;
+  originY: number;
+  displayWidth: number;
+  displayHeight: number;
+  depth: number;
+  alpha: number;
+  tint: number | undefined;
+  visible: boolean;
+  interactive: boolean;
+  readonly listeners: Listener[];
+};
+
+type Game = {
+  // what the player sees, back to front
+  readonly shown: () => readonly Shown[];
+  readonly pictures: (picture: Picture) => readonly Shown[];
+  readonly window: () => WindowSize;
+  readonly run: (ms: number, frameMs?: number) => void;
+  readonly tap: (place: Point) => void;
+  readonly press: (name: ButtonName) => void;
+  readonly lift: (name: ButtonName) => void;
+  readonly resize: (size: WindowSize) => void;
+  // another screen starts this one
+  readonly start: (data: RoomData) => void;
+};
+
+const IPAD_LANDSCAPE: WindowSize = { width: 1180, height: 820 };
+const IPAD_PORTRAIT: WindowSize = { width: 820, height: 1180 };
+const LANDSCAPE_DESKTOP: WindowSize = { width: 1280, height: 720 };
+const VERY_WIDE: WindowSize = { width: 3840, height: 480 };
+const VERY_TALL: WindowSize = { width: 320, height: 2160 };
+const WIDE: WindowSize = { width: 2400, height: 800 };
+
+const CABINETS: readonly CabinetPart[] = ['wallCabinet', 'baseCabinet'];
+const KITCHEN_PARTS: readonly Part[] = ['leftDoor', 'wallCabinet', 'baseCabinet', 'plate', 'mug'];
+const BEDROOM_PARTS: readonly Part[] = ['door', 'bed', 'bedsideTable', 'gi'];
+
+// in the 460x310 picture of the kitchen furniture
+const CABINET_BOXES: Readonly<Record<CabinetPart, ThingBox>> = {
+  wallCabinet: { x: 252, y: 6, width: 204, height: 92 },
+  baseCabinet: { x: 236, y: 170, width: 220, height: 126 },
+};
+const OPEN_PICTURES: Readonly<Record<CabinetPart, Picture>> = { wallCabinet: KITCHEN_WALL_CABINET_OPEN, baseCabinet: KITCHEN_BASE_CABINET_OPEN };
+const ITEM_PICTURES: Readonly<Record<ItemPart, Picture>> = { gi: KIMONO, plate: PLATE, mug: MUG };
+const HOLDERS: Readonly<Record<ItemPart, 'bedsideTable' | CabinetPart>> = { gi: 'bedsideTable', plate: 'wallCabinet', mug: 'baseCabinet' };
+const BODY_URLS: readonly string[] = [GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE, GIRL_SITTING].map(({ url }) => url);
+
+function player({ age = ADULT_AGE, kimono = 'white' }: { readonly age?: number; readonly kimono?: Kimono } = {}): Character {
+  return { gender: 'girl', name: 'Nika', age, belt: 'white', floor: 1, kimono, pet: 'none' };
+}
+
+// any method this test does not check returns the same object, so a chain of calls goes on
+function withFallback<T extends object>(handle: T): T {
+  const self: T = new Proxy(handle, {
+    get: (target, property) => (property in target || property === 'then' ? Reflect.get(target, property) : () => self),
+  });
+  return self;
+}
+
+// a picture or a shape as in Phaser: its origin is the middle, a scale multiplies its own size, and a new texture keeps the scale
+function gameObject(shown: Shown, sizes: ReadonlyMap<string, WindowSize>, remove: () => void): object {
+  const { displayWidth: startWidth, displayHeight: startHeight } = shown;
+  const ownSize = (key: string): WindowSize => sizes.get(key) ?? { width: startWidth, height: startHeight };
+  const set = (changes: Partial<Shown>): object => Object.assign(shown, changes) && self;
+  const self: object = withFallback(
+    Object.assign(shown, {
+      setOrigin: (originX = 0.5, originY = originX) => set({ originX, originY }),
+      setPosition: (x = 0, y = x) => set({ x, y }),
+      setX: (x = 0) => set({ x }),
+      setY: (y = 0) => set({ y }),
+      setDisplaySize: (displayWidth: number, displayHeight: number) => set({ displayWidth, displayHeight }),
+      setScale: (x: number, y = x) => set({ displayWidth: x * ownSize(shown.key).width, displayHeight: y * ownSize(shown.key).height }),
+      setDepth: (depth = 0) => set({ depth }),
+      setAlpha: (alpha = 1) => set({ alpha }),
+      setTint: (tint: number) => set({ tint }),
+      clearTint: () => set({ tint: undefined }),
+      setVisible: (visible: boolean) => set({ visible }),
+      setInteractive: () => set({ interactive: true }),
+      disableInteractive: () => set({ interactive: false }),
+      setTexture: (key: string) => {
+        const now = ownSize(shown.key);
+        const next = ownSize(key);
+        return set({ key, displayWidth: (shown.displayWidth * next.width) / now.width, displayHeight: (shown.displayHeight * next.height) / now.height });
+      },
+      on: (event: string, handler: Handler, context?: unknown) => shown.listeners.push({ event, handler, context }) && self,
+      destroy: remove,
+    }),
+  );
+  return self;
+}
+
+// the training screen as Phaser runs it: a restart takes effect after the frame, and gives its data to the screen
+function openGame(character: Character, size: WindowSize, first: RoomData): Game {
+  const scene = new TrainingScene();
+  const urls = new Map<string, string>();
+  const sizes = new Map<string, WindowSize>();
+  let data = first;
+  let restarting = false;
+  let objects: Shown[] = [];
+  let resizeListeners: Listener[] = [];
+  let sceneListeners: Listener[] = [];
+  let now = 1_000;
+
+  const draw = (kind: Shown['kind'], x: number, y: number, { width, height }: WindowSize, key = ''): object => {
+    const shown: Shown = {
+      kind,
+      key,
+      x,
+      y,
+      originX: 0.5,
+      originY: 0.5,
+      displayWidth: width,
+      displayHeight: height,
+      depth: 0,
+      alpha: 1,
+      tint: undefined,
+      visible: true,
+      interactive: false,
+      listeners: [],
+    };
+    objects.push(shown);
+    return gameObject(shown, sizes, () => {
+      objects = objects.filter((other) => other !== shown);
+    });
+  };
+  const scale = withFallback({
+    width: size.width,
+    height: size.height,
+    on: (event: string, handler: Handler, context?: unknown) => event === 'resize' && resizeListeners.push({ event, handler, context }),
+    off: (_event: string, handler: Handler) => {
+      resizeListeners = resizeListeners.filter((listener) => listener.handler !== handler);
+    },
+  });
+  const listen = (event: string, handler: Handler, context?: unknown): unknown => sceneListeners.push({ event, handler, context });
+
+  const open = (): void => {
+    objects = [];
+    Object.assign(scene, {
+      scale,
+      events: withFallback({ on: listen, once: listen }),
+      add: withFallback({
+        image: (x: number, y: number, key: string) => draw('image', x, y, sizes.get(key) ?? { width: 32, height: 32 }, key),
+        circle: (x = 0, y = 0, radius = 128) => draw('circle', x, y, { width: 2 * radius, height: 2 * radius }),
+        triangle: (x = 0, y = 0) => draw('triangle', x, y, { width: 1, height: 1 }),
+        graphics: () => draw('graphics', 0, 0, { width: 1, height: 1 }),
+      }),
+      load: withFallback({
+        // Phaser never loads a key twice
+        svg: (key: string, url: string, raster?: { readonly width?: number; readonly height?: number }) => {
+          if (!urls.has(key)) {
+            urls.set(key, url);
+            sizes.set(key, { width: raster?.width ?? 0, height: raster?.height ?? 0 });
+          }
+        },
+      }),
+      input: withFallback({}),
+      scene: withFallback({
+        restart: (next?: RoomData) => {
+          data = next ?? data;
+          restarting = true;
+        },
+      }),
+      registry: { get: (key: string) => (key === CHARACTER_KEY ? character : undefined), has: (key: string) => key === CHARACTER_KEY },
+    });
+    scene.preload();
+    scene.create(data);
+  };
+  const reopen = (): void => {
+    const leaving = sceneListeners.filter(({ event }) => event === 'shutdown');
+    sceneListeners = [];
+    for (const { handler, context } of leaving) {
+      handler.call(context);
+    }
+    open();
+  };
+  open();
+
+  const visible = (): readonly Shown[] => objects.filter((shown) => shown.visible && shown.alpha > 0).sort((a, b) => a.depth - b.depth);
+  // as in Phaser, only the top object takes a touch, and a hidden one takes none
+  const touched = (place: Point): Shown | undefined =>
+    visible()
+      .filter((shown) => shown.interactive && covers(shown, place))
+      .at(-1);
+  const fire = (target: Shown | undefined, event: PointerEvent): void => {
+    for (const { handler, context } of target?.listeners.filter((listener) => listener.event === event) ?? []) {
+      handler.call(context, FINGER, 0, 0, { stopPropagation: () => undefined });
+    }
+  };
+  const button = (name: ButtonName): Shown | undefined => {
+    const found = touched(buttonLayout(scale.width, scale.height)[name]);
+    expect(found, `a button "${name}" to tap`).toBeDefined();
+    return found;
+  };
+
+  return {
+    shown: visible,
+    pictures: ({ url }) => visible().filter(({ kind, key }) => kind === 'image' && url !== '' && urls.get(key) === url),
+    window: () => ({ width: scale.width, height: scale.height }),
+    run: (ms, frameMs = FRAME_MS) => {
+      for (let passed = 0; passed < ms; passed += frameMs) {
+        now += frameMs;
+        scene.update(now, frameMs);
+        if (restarting) {
+          restarting = false;
+          reopen();
+        }
+      }
+    },
+    tap: (place) => {
+      const target = touched(place);
+      fire(target, 'pointerdown');
+      fire(target, 'pointerup');
+      fire(target, 'pointerout');
+    },
+    press: (name) => fire(button(name), 'pointerdown'),
+    lift: (name) => {
+      const released = button(name);
+      fire(released, 'pointerup');
+      fire(released, 'pointerout');
+    },
+    resize: ({ width, height }) => {
+      Object.assign(scale, { width, height });
+      for (const { handler, context } of [...resizeListeners]) {
+        handler.call(context, { width, height });
+      }
+    },
+    start: (next) => {
+      data = next;
+      reopen();
+    },
+  };
+}
+
+function boxOf({ x, y, originX, originY, displayWidth: width, displayHeight: height }: Shown): ThingBox {
+  return { x: x - originX * width, y: y - originY * height, width, height };
+}
+
+function isInside({ x, y }: Point, box: ThingBox): boolean {
+  return x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height;
+}
+
+function middleOf(shown: Shown): Point {
+  const { x, y, width, height } = boxOf(shown);
+  return { x: x + width / 2, y: y + height / 2 };
+}
+
+function covers(shown: Shown, place: Point): boolean {
+  return shown.kind === 'image' ? isInside(place, boxOf(shown)) : Math.hypot(place.x - shown.x, place.y - shown.y) <= shown.displayWidth / 2;
+}
+
+function scaleOf({ width, height }: WindowSize): number {
+  return Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);
+}
+
+function expectNear(actual: number, expected: number, label: string): void {
+  expect(Math.abs(actual - expected), `${label}: ${actual} against ${expected}`).toBeLessThanOrEqual(TOLERANCE);
+}
+
+function only(game: Game, picture: Picture, label: string): Shown {
+  const found = game.pictures(picture);
+  const [shown] = found;
+  expect(found, `${label}: one picture "${picture.key}"`).toHaveLength(1);
+  if (shown === undefined) {
+    throw new Error(`${label}: no picture "${picture.key}"`);
+  }
+  return shown;
+}
+
+function bodyOf(game: Game): Shown {
+  const body = BODY_URLS.flatMap((url) => game.pictures({ key: 'body', url }))[0];
+  expect(body, 'the character in the room').toBeDefined();
+  if (body === undefined) {
+    throw new Error('no character in the room');
+  }
+  return body;
+}
+
+function openKitchen({ age = ADULT_AGE, size = IPAD_LANDSCAPE }: { readonly age?: number; readonly size?: WindowSize } = {}): Game {
+  return openGame(player({ age }), size, { room: 'kitchen' });
+}
+
+function openBedroom(kimono: Kimono = 'white'): Game {
+  return openGame(player({ kimono }), IPAD_LANDSCAPE, { room: 'bedroom' });
+}
+
+function hold(game: Game, name: ButtonName, ms: number, frameMs = FRAME_MS): void {
+  game.press(name);
+  game.run(ms, frameMs);
+  game.lift(name);
+  game.run(FRAME_MS);
+}
+
+function walk(game: Game, name: 'left' | 'right'): void {
+  hold(game, name, LONG_WALK_MS, LONG_FRAME_MS);
+}
+
+function tapHand(game: Game, part: Part): void {
+  const { width, height } = game.window();
+  game.tap(handPlace(part, width, height));
+  game.run(FRAME_MS);
+}
+
+// in this window the right edge is in front of the cabinets, and the left edge is at the left door
+function goToCabinets(game: Game): void {
+  walk(game, 'right');
+}
+
+// walks to the door and through it
+function leaveBy(game: Game, door: 'leftDoor' | 'door', landmark: Picture): void {
+  walk(game, door === 'leftDoor' ? 'left' : 'right');
+  tapHand(game, door);
+  game.run(DOOR_TIME_MS);
+  only(game, landmark, `the room behind the ${door}`);
+}
+
+function cabinetBoxOf(game: Game, part: CabinetPart): ThingBox {
+  const furniture = boxOf(only(game, KITCHEN_FURNITURE, 'the kitchen'));
+  const scale = furniture.width / FURNITURE_WIDTH;
+  const { x, y, width, height } = CABINET_BOXES[part];
+  return { x: furniture.x + scale * x, y: furniture.y + scale * y, width: scale * width, height: scale * height };
+}
+
+function holderBoxOf(game: Game, item: ItemPart): ThingBox {
+  const holder = HOLDERS[item];
+  const { width, height } = game.window();
+  return holder === 'bedsideTable' ? roomLayout(width, height).bedsideTable : cabinetBoxOf(game, holder);
+}
+
+// the things whose hand shows; a round button in any other place is named by its place
+function handsOf(game: Game, parts: readonly Part[]): readonly string[] {
+  const { width, height } = game.window();
+  const isAt = (shown: Shown, { x, y, radius }: ButtonPlace): boolean =>
+    Math.hypot(shown.x - x, shown.y - y) <= TOLERANCE && Math.abs(shown.displayWidth - 2 * radius) <= TOLERANCE;
+  const buttons = Object.values(buttonLayout(width, height));
+  const doors: readonly Part[] = ['leftDoor', 'door'];
+  return game
+    .shown()
+    .filter((shown) => shown.kind === 'circle' && shown.interactive && !buttons.some((place) => isAt(shown, place)))
+    .map((circle) => [...parts, ...doors].find((part) => isAt(circle, handPlace(part, width, height))) ?? `button at ${circle.x}, ${circle.y}`)
+    .filter((name) => !doors.some((door) => door === name))
+    .sort();
+}
+
+function expectHands(game: Game, parts: readonly Part[], expected: readonly Part[], label: string): void {
+  expect(handsOf(game, parts), `${label}: hands, without the doors`).toEqual([...expected].sort());
+}
+
+// undefined while the standing character only touches the edge of one
+function cabinetsInReach(game: Game): readonly CabinetPart[] | undefined {
+  const body = boxOf(bodyOf(game));
+  const left = body.x + (body.width * (1 - DRAWN_WIDTH_SHARE)) / 2;
+  const right = left + body.width * DRAWN_WIDTH_SHARE;
+  const boxes = CABINETS.map((part) => ({ part, box: cabinetBoxOf(game, part) }));
+  if (boxes.some(({ box }) => Math.abs(right - box.x) <= TOLERANCE || Math.abs(left - box.x - box.width) <= TOLERANCE)) {
+    return undefined;
+  }
+  return boxes.filter(({ box }) => right > box.x && left < box.x + box.width).map(({ part }) => part);
+}
+
+function expectHandsOnWalk(age: number, steps: number): void {
+  const game = openKitchen({ age, size: WIDE });
+  const reached: string[] = [];
+  walk(game, 'left');
+  for (let step = 0; step < steps; step += 1) {
+    const parts = cabinetsInReach(game);
+    if (parts !== undefined) {
+      expectHands(game, KITCHEN_PARTS, parts, `age ${age}, step ${step}`);
+      reached.push(parts.length === 0 ? 'none' : parts.length === CABINETS.length ? 'both' : 'one');
+    }
+    hold(game, 'right', LONG_FRAME_MS, LONG_FRAME_MS);
+  }
+  expect(reached[0], `age ${age}: cabinets at the left edge`).toBe('none');
+  expect(reached, `age ${age}: cabinets on the way`).toContain('both');
+  expect(reached.at(-1), `age ${age}: cabinets at the right edge`).toBe('none');
+}
+
+function expectCabinet(game: Game, part: CabinetPart, isOpen: boolean, label: string): void {
+  const picture = OPEN_PICTURES[part];
+  only(game, KITCHEN_FURNITURE, label);
+  if (!isOpen) {
+    expect(game.pictures(picture), `${label}: the ${part} is closed`).toEqual([]);
+    return;
+  }
+  const shown = only(game, picture, `${label}: the ${part} is open`);
+  const box = cabinetBoxOf(game, part);
+  const actual = boxOf(shown);
+  for (const side of ['x', 'y', 'width', 'height'] as const) {
+    expectNear(actual[side], box[side], `${label}: ${side} of the open ${part}`);
+  }
+  const order = game.shown();
+  expect(order.indexOf(shown), `${label}: the open ${part} over the furniture`).toBeGreaterThan(order.indexOf(only(game, KITCHEN_FURNITURE, label)));
+  expect(order.indexOf(shown), `${label}: the open ${part} behind the character`).toBeLessThan(order.indexOf(bodyOf(game)));
+}
+
+function expectInPlace(game: Game, item: ItemPart, label: string): Point {
+  const shown = only(game, ITEM_PICTURES[item], label);
+  const middle = middleOf(shown);
+  const order = game.shown();
+  expect(isInside(middle, holderBoxOf(game, item)), `${label}: the ${item} in the ${HOLDERS[item]}`).toBe(true);
+  expect(order.indexOf(shown), `${label}: the ${item} behind the character`).toBeLessThan(order.indexOf(bodyOf(game)));
+  return middle;
+}
+
+function expectNotShown(game: Game, item: ItemPart, label: string): void {
+  expect(game.pictures(ITEM_PICTURES[item]), `${label}: the ${item}`).toEqual([]);
+}
+
+// one picture of the thing, in the frame of the character and behind the buttons
+function expectInHand(game: Game, item: ItemPart, label: string): Point {
+  const shown = only(game, ITEM_PICTURES[item], label);
+  const order = game.shown();
+  const middle = middleOf(shown);
+  expect(isInside(middle, boxOf(bodyOf(game))), `${label}: the ${item} at the character`).toBe(true);
+  expect(order.indexOf(shown), `${label}: the ${item} behind the buttons`).toBeLessThan(order.findIndex(({ kind }) => kind === 'circle'));
+  return middle;
+}
+
+// a thing that only lies behind the character does not move with it
+function expectCarried(game: Game, item: ItemPart, away: 'left' | 'right', label: string): void {
+  const start = expectInHand(game, item, `${label}, before a walk`);
+  hold(game, away, SHORT_MS);
+  const end = expectInHand(game, item, `${label}, after a walk to the ${away}`);
+  expect(away === 'left' ? start.x - end.x : end.x - start.x, `${label}: way of the ${item} to the ${away}`).toBeGreaterThan(1);
+}
+
+// every hand whole in the window, on its thing, and apart from every other hand and button
+function expectHandPlaces(size: WindowSize): void {
+  const { width, height } = size;
+  const bedroom = roomLayout(width, height);
+  const kitchen = kitchenLayout(width, height);
+  const scale = scaleOf(size);
+  const cabinet = (part: CabinetPart): ThingBox => {
+    const box = CABINET_BOXES[part];
+    return { x: kitchen.furniture.x + scale * box.x, y: kitchen.furniture.y + scale * box.y, width: scale * box.width, height: scale * box.height };
+  };
+  const boxes: Partial<Record<Part, ThingBox>> = {
+    ...bedroom,
+    gi: bedroom.bedsideTable,
+    leftDoor: kitchen.leftDoor,
+    wallCabinet: cabinet('wallCabinet'),
+    plate: cabinet('wallCabinet'),
+    baseCabinet: cabinet('baseCabinet'),
+    mug: cabinet('baseCabinet'),
+  };
+  const buttons = Object.entries(buttonLayout(width, height)).map(([name, place]) => ({ name, ...place }));
+  for (const parts of [BEDROOM_PARTS, KITCHEN_PARTS]) {
+    const hands = parts.map((part) => ({ name: part, ...handPlace(part, width, height) }));
+    for (const { name, x, y, radius } of hands) {
+      const label = `${width}x${height}, hand of the ${name}`;
+      expectNear(radius, HAND_RADIUS * scale, `${label}: radius`);
+      expect(x - radius, `${label}: left edge`).toBeGreaterThanOrEqual(0);
+      expect(y - radius, `${label}: top edge`).toBeGreaterThanOrEqual(0);
+      expect(x + radius, `${label}: right edge`).toBeLessThanOrEqual(width);
+      expect(y + radius, `${label}: bottom edge`).toBeLessThanOrEqual(height);
+      const box = boxes[name];
+      expect(box !== undefined && isInside({ x, y }, box), `${label}: on its thing`).toBe(true);
+      for (const other of [...hands, ...buttons].filter((place) => place.name !== name)) {
+        expect(Math.hypot(x - other.x, y - other.y), `${label}: clear of "${other.name}"`).toBeGreaterThanOrEqual(radius + other.radius);
+      }
+    }
+  }
+}
+
+describe('the kitchen cabinets', () => {
+  it('show a hand each in every step of a walk, only while the character is in front of them (AC1)', () => {
+    expectHandsOnWalk(ADULT_AGE, 250);
+  });
+
+  it('show their hands to a child of 3, which is narrow, only while it is in front of them (AC1)', () => {
+    expectHandsOnWalk(CHILD_AGE, 400);
+  });
+
+  it('open on their own hand, with a plate in the wall cabinet and a mug in the other, and close on the next tap (AC2)', () => {
+    const game = openKitchen();
+    goToCabinets(game);
+
+    for (const [part, item, other, otherItem] of [
+      ['wallCabinet', 'plate', 'baseCabinet', 'mug'],
+      ['baseCabinet', 'mug', 'wallCabinet', 'plate'],
+    ] as const) {
+      expectCabinet(game, part, false, 'before the first tap');
+      expectNotShown(game, item, 'before the first tap');
+
+      tapHand(game, part);
+      expectCabinet(game, part, true, 'after the first tap');
+      expectInPlace(game, item, 'after the first tap');
+      expectCabinet(game, other, false, `with the ${part} open`);
+      expectNotShown(game, otherItem, `with the ${part} open`);
+
+      tapHand(game, part);
+      expectCabinet(game, part, false, 'after the second tap');
+      expectNotShown(game, item, 'after the second tap');
+    }
+  });
+
+  it('react to no tap from far away, stay open while the character walks away, and are closed when it comes back from the hall (AC2)', () => {
+    const game = openKitchen();
+    tapHand(game, 'wallCabinet');
+    expectCabinet(game, 'wallCabinet', false, 'a tap from the door');
+
+    goToCabinets(game);
+    tapHand(game, 'wallCabinet');
+    expectCabinet(game, 'wallCabinet', true, 'a tap in front of it');
+    walk(game, 'left');
+    tapHand(game, 'wallCabinet');
+    expectCabinet(game, 'wallCabinet', true, 'a second tap from the door');
+
+    leaveBy(game, 'leftDoor', SOFA);
+    leaveBy(game, 'door', KITCHEN_FURNITURE);
+    expectCabinet(game, 'wallCabinet', false, 'back from the hall');
+  });
+});
+
+describe('the uniform in the bedside table', () => {
+  it('shows in the chosen kimono color, only while the table is open (AC3)', () => {
+    for (const [kimono, color] of [
+      ['blue', 0x1f4fb4],
+      ['pink', 0xf08cc8],
+    ] as const) {
+      const game = openBedroom(kimono);
+      walk(game, 'left');
+      expectNotShown(game, 'gi', `${kimono}, table closed`);
+
+      tapHand(game, 'bedsideTable');
+      expectInPlace(game, 'gi', `${kimono}, table open`);
+      expect(only(game, KIMONO, kimono).tint, `${kimono}: color of the uniform`).toBe(color);
+
+      tapHand(game, 'bedsideTable');
+      expectNotShown(game, 'gi', `${kimono}, table closed again`);
+    }
+  });
+
+  it('is white for a player with no kimono (AC3)', () => {
+    const game = openBedroom('none');
+    walk(game, 'left');
+
+    tapHand(game, 'bedsideTable');
+
+    expectInPlace(game, 'gi', 'no kimono');
+    expect(only(game, KIMONO, 'no kimono').tint ?? WHITE, 'color of the uniform').toBe(WHITE);
+  });
+});
+
+describe('the hand of a thing', () => {
+  it('lies on the uniform, the plate and the mug in open furniture, and a tap gives the thing to the character (AC4)', () => {
+    for (const { item, game, parts, others, away } of [
+      { item: 'gi', game: openBedroom(), parts: BEDROOM_PARTS, others: ['bed', 'bedsideTable'], away: 'right' },
+      { item: 'plate', game: openKitchen(), parts: KITCHEN_PARTS, others: CABINETS, away: 'left' },
+      { item: 'mug', game: openKitchen(), parts: KITCHEN_PARTS, others: CABINETS, away: 'left' },
+    ] as const) {
+      walk(game, away === 'left' ? 'right' : 'left');
+      tapHand(game, HOLDERS[item]);
+      expectHands(game, parts, [...others, item], `the ${item} in open furniture`);
+      const place = expectInPlace(game, item, 'before the tap');
+      const hand = handPlace(item, IPAD_LANDSCAPE.width, IPAD_LANDSCAPE.height);
+      expect(Math.hypot(hand.x - place.x, hand.y - place.y), `the hand on the ${item}`).toBeLessThanOrEqual(hand.radius);
+
+      tapHand(game, item);
+
+      const carried = expectInHand(game, item, 'after the tap');
+      expect(Math.hypot(carried.x - place.x, carried.y - place.y), `the ${item} out of its place`).toBeGreaterThan(TOLERANCE);
+      expectHands(game, parts, [...others, item], `the ${item} in the hand`);
+      expectCarried(game, item, away, 'after the tap');
+    }
+  });
+
+  it('goes away, and takes nothing, with the furniture closed, from far away and in the bed (AC4)', () => {
+    const game = openBedroom();
+    walk(game, 'left');
+    tapHand(game, 'gi');
+    expectHands(game, BEDROOM_PARTS, ['bed', 'bedsideTable'], 'table closed');
+    expectNotShown(game, 'gi', 'table closed');
+
+    tapHand(game, 'bedsideTable');
+    expectHands(game, BEDROOM_PARTS, ['bed', 'bedsideTable', 'gi'], 'table open');
+    const place = expectInPlace(game, 'gi', 'table open');
+
+    tapHand(game, 'bed');
+    tapHand(game, 'gi');
+    expectHands(game, BEDROOM_PARTS, ['bed'], 'in the bed');
+    expect(expectInPlace(game, 'gi', 'in the bed'), 'place of the uniform').toEqual(place);
+    tapHand(game, 'bed');
+
+    walk(game, 'right');
+    tapHand(game, 'gi');
+    expect(handsOf(game, BEDROOM_PARTS), 'hands far away').not.toContain('gi');
+    expect(expectInPlace(game, 'gi', 'far away'), 'place of the uniform').toEqual(place);
+  });
+});
+
+describe('a carried thing', () => {
+  it('stays in the hand in each step of a walk, in a jump and in the next rooms (AC5)', () => {
+    const game = openKitchen();
+    goToCabinets(game);
+    tapHand(game, 'wallCabinet');
+    tapHand(game, 'plate');
+
+    game.press('left');
+    for (let step = 0; step < 30; step += 1) {
+      game.run(LONG_FRAME_MS, LONG_FRAME_MS);
+      expectInHand(game, 'plate', `step ${step} to the left`);
+    }
+    game.lift('left');
+    game.run(FRAME_MS);
+
+    const standing = expectInHand(game, 'plate', 'standing');
+    hold(game, 'up', IN_AIR_MS);
+    expect(expectInHand(game, 'plate', 'in the air').y, 'height of the plate in the air').toBeLessThan(standing.y - 1);
+    game.run(JUMP_MS);
+    expect(expectInHand(game, 'plate', 'after the jump'), 'the plate after the jump').toEqual(standing);
+
+    leaveBy(game, 'leftDoor', SOFA);
+    expectCarried(game, 'plate', 'left', 'in the hall');
+    leaveBy(game, 'leftDoor', BEDSIDE_TABLE);
+    expectCarried(game, 'plate', 'left', "in the player's room");
+  });
+
+  it('follows the character through resizes, is not in the cabinet a second time, and is gone after the settings (AC5)', () => {
+    const game = openKitchen();
+    goToCabinets(game);
+    tapHand(game, 'wallCabinet');
+    tapHand(game, 'plate');
+    for (const size of [IPAD_PORTRAIT, VERY_WIDE, VERY_TALL, IPAD_LANDSCAPE]) {
+      game.resize(size);
+      expectInHand(game, 'plate', `${size.width}x${size.height}`);
+    }
+
+    leaveBy(game, 'leftDoor', SOFA);
+    leaveBy(game, 'door', KITCHEN_FURNITURE);
+    goToCabinets(game);
+    tapHand(game, 'wallCabinet');
+    expectCabinet(game, 'wallCabinet', true, 'back in the kitchen');
+    expectCarried(game, 'plate', 'left', 'back in the kitchen');
+
+    game.start({ room: 'bedroom' });
+    game.run(FRAME_MS);
+    expectNotShown(game, 'plate', 'after the settings');
+  });
+
+  it('goes back to its place on the next tap, and when the character takes another thing (AC6)', () => {
+    const game = openKitchen();
+    goToCabinets(game);
+    tapHand(game, 'wallCabinet');
+    tapHand(game, 'baseCabinet');
+    const plate = expectInPlace(game, 'plate', 'at first');
+    const mug = expectInPlace(game, 'mug', 'at first');
+
+    tapHand(game, 'plate');
+    expect(expectInHand(game, 'plate', 'taken'), 'the plate in the hand').not.toEqual(plate);
+    tapHand(game, 'plate');
+    expect(expectInPlace(game, 'plate', 'put back'), 'place of the plate').toEqual(plate);
+
+    tapHand(game, 'plate');
+    tapHand(game, 'mug');
+    expect(expectInPlace(game, 'plate', 'after the swap'), 'place of the plate').toEqual(plate);
+    expect(expectInHand(game, 'mug', 'after the swap'), 'the mug in the hand').not.toEqual(mug);
+    expectCarried(game, 'mug', 'left', 'after the swap');
+  });
+
+  it('from another room goes back there when the character takes a thing here (AC6)', () => {
+    const game = openBedroom();
+    walk(game, 'left');
+    tapHand(game, 'bedsideTable');
+    tapHand(game, 'gi');
+    leaveBy(game, 'door', SOFA);
+    leaveBy(game, 'door', KITCHEN_FURNITURE);
+    goToCabinets(game);
+    expectInHand(game, 'gi', 'in the kitchen');
+
+    tapHand(game, 'baseCabinet');
+    tapHand(game, 'mug');
+    expectNotShown(game, 'gi', 'in the kitchen, after the swap');
+
+    leaveBy(game, 'leftDoor', SOFA);
+    leaveBy(game, 'leftDoor', BEDSIDE_TABLE);
+    walk(game, 'left');
+    expectNotShown(game, 'gi', 'table closed');
+    tapHand(game, 'bedsideTable');
+    expectInPlace(game, 'gi', 'table open');
+    expectInHand(game, 'mug', "in the player's room");
+  });
+});
+
+describe("the hands of the player's room and the kitchen", () => {
+  it('are whole and clear of each other and of the buttons on an iPad (AC7)', () => {
+    expectHandPlaces(IPAD_LANDSCAPE);
+  });
+
+  it('are whole and clear of each other and of the buttons in every other window shape (AC7)', () => {
+    for (const size of [IPAD_PORTRAIT, LANDSCAPE_DESKTOP, WIDE, VERY_WIDE, VERY_TALL]) {
+      expectHandPlaces(size);
+    }
+  });
+});
