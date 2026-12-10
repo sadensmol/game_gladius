@@ -675,7 +675,8 @@ describe('the hand button', () => {
       const steps = { atLeft: 0, between: 0, atRight: 0 };
       walk(game, 'left');
 
-      for (let step = 0; step < 200; step += 1) {
+      // enough for a child, which is slow, to walk to the other edge
+      for (let step = 0; step < 300; step += 1) {
         game.hold('right', LONG_FRAME_MS, LONG_FRAME_MS);
         const { left, right } = personOf(game);
         const fromLeftDoor = left - (leftDoor.left + leftDoor.width);
