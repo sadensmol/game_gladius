@@ -18,18 +18,22 @@ const BIGGER = 1.5;
 const OLD_TABLE = { width: 110, height: 120 };
 const OLD_BED = { width: 360, height: 180 };
 const FLOOR_LINE_SHARE = 550 / 600;
+// the pillow of the adult bed is the highest bedding, 46 of 180 down the bed picture
+const BEDDING_TOP_SHARE = 46 / 180;
 const PRECISION = 1e-6;
 const SHAPE_DIGITS = 6;
 
 type WindowSize = { readonly width: number; readonly height: number };
 
 const SAFARI_LANDSCAPE_IPAD: WindowSize = { width: 1180, height: 740 };
+const IPAD_PORTRAIT: WindowSize = { width: 820, height: 1180 };
 const FULL_HD: WindowSize = { width: 1920, height: 1080 };
 const PORTRAIT_PHONE: WindowSize = { width: 720, height: 1280 };
 
 const WINDOW_SHAPES: readonly WindowSize[] = [
   { width: 1024, height: 768 },
   SAFARI_LANDSCAPE_IPAD,
+  IPAD_PORTRAIT,
   { width: 768, height: 1024 },
   PORTRAIT_PHONE,
   FULL_HD,
@@ -152,6 +156,24 @@ function expectBiggerFurnitureInPlace(window: WindowSize): void {
   expectFurnitureAtLeftOnFloor(window);
 }
 
+function expectEmblemInMiddle(window: WindowSize): void {
+  const { emblem } = roomLayout(window.width, window.height);
+  const label = labelOf(window);
+
+  expect(emblem.width, `${label}: emblem width`).toBeGreaterThan(0);
+  expect(emblem.x + emblem.width / 2, `${label}: middle of the emblem from left to right`).toBeCloseTo(window.width / 2, SHAPE_DIGITS);
+}
+
+function expectEmblemWholeOnWall(window: WindowSize): void {
+  const { emblem, bed } = roomLayout(window.width, window.height);
+  const label = labelOf(window);
+
+  expectWholeInWindow('emblem', emblem, window, label);
+  expect(emblem.width, `${label}: the emblem stays round`).toBeCloseTo(emblem.height, SHAPE_DIGITS);
+  expect(bottom(emblem), `${label}: the emblem ends above the floor`).toBeLessThanOrEqual(WALL_SHARE * window.height + PRECISION);
+  expect(bottom(emblem), `${label}: the emblem ends above the bedding`).toBeLessThanOrEqual(bed.y + BEDDING_TOP_SHARE * bed.height + PRECISION);
+}
+
 describe('roomLayout', () => {
   it('covers the whole landscape iPad window in Safari with the room, with no white stripe (AC8)', () => {
     expectNoWhiteStripe(SAFARI_LANDSCAPE_IPAD);
@@ -210,6 +232,19 @@ describe('roomLayout', () => {
   it('keeps the bigger table and bed whole, side by side and on the floor in windows of every shape (TECH-110 AC3)', () => {
     for (const window of WINDOW_SHAPES) {
       expectBiggerFurnitureInPlace(window);
+    }
+  });
+
+  it('hangs the emblem in the middle between the left and right edges of an iPad, in landscape and portrait (TECH-114 AC1)', () => {
+    for (const window of [SAFARI_LANDSCAPE_IPAD, IPAD_PORTRAIT]) {
+      expectEmblemInMiddle(window);
+    }
+  });
+
+  it('keeps the emblem in the middle, round and whole on the wall above the bed in windows of every shape (TECH-114 AC2)', () => {
+    for (const window of WINDOW_SHAPES) {
+      expectEmblemInMiddle(window);
+      expectEmblemWholeOnWall(window);
     }
   });
 });
