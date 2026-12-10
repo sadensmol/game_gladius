@@ -32,6 +32,11 @@ export type RoomLayout = {
   readonly bed: Box;
 };
 
+export type ButtonName = 'left' | 'right' | 'up';
+
+// the centre and the radius of a round button, in window pixels
+export type ButtonPlace = { readonly x: number; readonly y: number; readonly radius: number };
+
 type RoomPart = Exclude<keyof RoomLayout, 'room'>;
 
 type Picture = { readonly key: string; readonly url: string };
@@ -129,6 +134,11 @@ export function roomLayout(width: number, height: number): RoomLayout {
   };
 }
 
+export function buttonLayout(_width: number, _height: number): Readonly<Record<ButtonName, ButtonPlace>> {
+  const place: ButtonPlace = { x: 0, y: 0, radius: 0 };
+  return { left: place, right: place, up: place };
+}
+
 export class TrainingScene extends Phaser.Scene {
   constructor() {
     super(TRAINING_SCENE_KEY);
@@ -173,4 +183,6 @@ export class TrainingScene extends Phaser.Scene {
     this.scale.on('resize', onResize);
     this.events.once('shutdown', () => this.scale.off('resize', onResize));
   }
+
+  override update(_time: number, _delta: number): void {}
 }
