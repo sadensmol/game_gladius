@@ -207,6 +207,8 @@ function startScreen(size: WindowSize = { width: WINDOW_WIDTH, height: WINDOW_HE
     load: { svg: () => undefined, image: () => undefined },
     scale: windowScale,
     events: evented,
+    input: evented,
+    tweens: { add: () => undefined, killTweensOf: () => undefined },
     registry: { set: (key: string, value: unknown) => registry.set(key, value), get: (key: string) => registry.get(key) },
     scene: { start: (key: string) => starts.push(key) },
   });
@@ -363,6 +365,14 @@ function blueTint(): number {
   return blue.hex;
 }
 
+// the rows a new player still has to answer by hand: the other rows have a default answer
+function answerRowsWithoutDefault(screen: FakeScreen): void {
+  screen.tapImage(GIRL.key);
+  screen.type(NAME_LABEL, NAME);
+  screen.tapImage(PET_CAT.key);
+  screen.type(PET_NAME_LABEL, PET_NAME);
+}
+
 function answerEveryRowExceptKimono(screen: FakeScreen): void {
   screen.tapImage(GIRL.key);
   screen.type(NAME_LABEL, NAME);
@@ -376,6 +386,8 @@ function answerEveryRowExceptKimono(screen: FakeScreen): void {
 describe('CharacterSetupScene the ready button', () => {
   beforeEach(() => {
     vi.stubGlobal('document', { createElement: () => inputElement() });
+    // a device that keeps nothing, so every screen opens as on a first launch
+    vi.stubGlobal('localStorage', undefined);
   });
 
   afterEach(() => {
@@ -424,14 +436,62 @@ describe('CharacterSetupScene the ready button', () => {
     expect(screen.starts, 'screen changes').toEqual([TRAINING_KEY]);
   });
 
-  it('keeps nothing and stays on the screen while one row has no answer', () => {
+  it('opens the training screen with the untouched defaults once gender, name and a named pet are answered (AC5)', () => {
     const screen = startScreen();
-    answerEveryRowExceptKimono(screen);
+    answerRowsWithoutDefault(screen);
+
+    screen.tapText(READY);
+
+    expect(screen.registry.get(REGISTRY_KEY)).toStrictEqual({
+      gender: 'girl',
+      name: NAME,
+      age: 8,
+      belt: 'white',
+      floor: 1,
+      pet: 'cat',
+      petName: PET_NAME,
+      kimono: 'black',
+    });
+    expect(screen.starts).toEqual([TRAINING_KEY]);
+  });
+
+  it('needs no pet name after "no pet", and keeps an answer the player gave in place of a default (AC5)', () => {
+    const screen = startScreen();
+    screen.tapImage(BOY.key);
+    screen.type(NAME_LABEL, NAME);
+    screen.tapText(NONE_MARK, { y: screen.imageY(PET_CAT.key) });
+    screen.tapFloor(5);
+
+    screen.tapText(READY);
+
+    expect(screen.registry.get(REGISTRY_KEY)).toStrictEqual({
+      gender: 'boy',
+      name: NAME,
+      age: 8,
+      belt: 'white',
+      floor: 5,
+      pet: 'none',
+      kimono: 'black',
+    });
+    expect(screen.starts).toEqual([TRAINING_KEY]);
+  });
+
+  it('keeps nothing and stays on the screen while the gender has no answer, then works with the defaults after a tap on the girl (AC5)', () => {
+    const screen = startScreen();
+    screen.type(NAME_LABEL, NAME);
+    screen.tapImage(PET_CAT.key);
+    screen.type(PET_NAME_LABEL, PET_NAME);
 
     screen.tapText(READY);
 
     expect(screen.registry.has(REGISTRY_KEY), 'no character is kept').toBe(false);
     expect(screen.starts, 'the screen does not change').toEqual([]);
+
+    screen.tapImage(GIRL.key);
+    screen.tapText(READY);
+
+    expect(screen.registry.get(REGISTRY_KEY), 'the character after a tap on the girl').toMatchObject({ gender: 'girl', age: 8, belt: 'white', floor: 1, kimono: 'black' });
+    expect(screen.starts, 'the screen changes').toEqual([TRAINING_KEY]);
   });
 
   it('keeps the last of two taps in a row: boy, then girl gives a girl', () => {

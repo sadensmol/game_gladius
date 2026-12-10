@@ -143,6 +143,8 @@ function playScreen(scene: PlayableScene, fields: readonly TextField[], order: P
     load: { image: () => undefined, svg: () => undefined, audio: () => undefined },
     scale: { width: WINDOW_WIDTH, height: WINDOW_HEIGHT, ...evented },
     events: evented,
+    input: evented,
+    tweens: { add: () => undefined, killTweensOf: () => undefined },
     cache: { audio: { exists: () => false } },
     sound: { play: () => true },
     time: {
