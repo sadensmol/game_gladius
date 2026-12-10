@@ -17,6 +17,8 @@ const WALL_HEIGHT = 420;
 const FLOOR_HEIGHT = 180;
 const FLOOR_LINE = 550;
 const RASTER_SCALE = 2;
+// left, right and up
+const BUTTONS = 3;
 const BED_SHAPE = 360 / 180;
 const TOLERANCE = 0.5;
 
@@ -342,7 +344,7 @@ describe('the training room of the player', () => {
     }
   });
 
-  it('keeps the four places, the sharp pictures, no text and no button for every kind of player (AC7)', () => {
+  it('keeps the four places and the sharp pictures, with no text and only the three buttons to tap, for every kind of player (TECH-113 AC7)', () => {
     expectOtherPicture(wallpaper('boy', CHILD_AGE), ROOM_WALLPAPER, 'walls of a boy');
     for (const [gender, age] of [
       ['boy', CHILD_AGE],
@@ -361,9 +363,22 @@ describe('the training room of the player', () => {
         expect(rasterSize(svg?.config, 'width'), `${label}: ${part} raster width`).toBeGreaterThanOrEqual(RASTER_SCALE * box.width);
         expect(rasterSize(svg?.config, 'height'), `${label}: ${part} raster height`).toBeGreaterThanOrEqual(RASTER_SCALE * box.height);
       });
+      const drawn = room.otherCalls.filter((call) => /^(add|make)\.\w+$/.test(call));
       expect(
-        room.otherCalls.filter((call) => /^(add|make)\.|^scene\.(start|launch|switch|run|restart)/.test(call)),
-        `${label}: texts, shapes or other screens`,
+        drawn.filter((call) => call === 'add.circle'),
+        `${label}: the three round buttons`,
+      ).toHaveLength(BUTTONS);
+      expect(
+        drawn.filter((call) => call !== 'add.circle' && call !== 'add.triangle'),
+        `${label}: texts or other shapes than the buttons and their arrows`,
+      ).toEqual([]);
+      expect(
+        room.otherCalls.filter((call) => /^(add|make)\..*\.setInteractive$/.test(call)),
+        `${label}: shapes that react to a tap`,
+      ).toHaveLength(BUTTONS);
+      expect(
+        room.otherCalls.filter((call) => /^scene\.(start|launch|switch|run|restart)/.test(call)),
+        `${label}: other screens`,
       ).toEqual([]);
       expect(
         room.images.filter((image) => image.interactive),
