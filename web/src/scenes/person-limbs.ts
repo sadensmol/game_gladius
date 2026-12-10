@@ -3,7 +3,7 @@ import type * as Phaser from 'phaser';
 import type { Gender } from '../character';
 import { type LimbPose, PERSON_FRAME, type PersonPose, radians, SHIN, THIGH } from '../person-motion';
 
-type Point = { readonly x: number; readonly y: number };
+export type Point = { readonly x: number; readonly y: number };
 
 // the joint at the body, the knee or elbow, and the ankle or wrist
 type Joints = readonly [Point, Point, Point];
@@ -34,6 +34,9 @@ const OUTLINE = 4;
 const FOOT_WIDTH = 50;
 const FOOT_HEIGHT = 18;
 const TOES = 12;
+// the hand on the right of the window of a standing person, as its picture shows it
+const STANDING_HANDS: Readonly<Record<Gender, Point>> = { girl: { x: 288, y: 272 }, boy: { x: 266, y: 258 } };
+const LAP: Point = { x: MIDDLE_X, y: 250 };
 const SHADOW_Y = 384;
 const SHADOW_WIDTH = 230;
 const SHADOW_HEIGHT = 18;
@@ -81,6 +84,22 @@ function joints(start: Point, { upper, lower }: LimbPose, side: Side, lengths: r
   return [start, middle, toward(middle, lower, lengths[1], side)];
 }
 
+function armJoints(x: number, limb: LimbPose, side: Side): Joints {
+  return joints({ x, y: SHOULDER_Y }, limb, side, [UPPER_ARM, FOREARM]);
+}
+
+// the middle of a thing that the person carries, in the frame of the person
+export function carriedPoint(gender: Gender, { moving, turn, arms }: PersonPose, isSitting: boolean): Point {
+  if (isSitting) {
+    return LAP;
+  }
+  if (!moving) {
+    return STANDING_HANDS[gender];
+  }
+  const [, , wrist] = turn === 0 ? armJoints(MIDDLE_X + SHOULDER_X, arms.left, 1) : armJoints(MIDDLE_X, arms[turn === 1 ? 'right' : 'left'], turn);
+  return wrist;
+}
+
 function drawStroke(graphics: Phaser.GameObjects.Graphics, points: readonly Point[], width: number, color: number): void {
   graphics.lineStyle(width, color).fillStyle(color);
   points.forEach((point, i) => {
@@ -119,7 +138,6 @@ export function drawLimbs({ behind, inFront }: LimbDrawing, { gender, pose, heig
   behind.fillStyle(SHADOW_COLOR, SHADOW_ALPHA).fillEllipse(MIDDLE_X, SHADOW_Y + height, SHADOW_WIDTH, SHADOW_HEIGHT);
 
   const { arms, legs, turn } = pose;
-  const arm = (x: number, limb: LimbPose, side: Side): Joints => joints({ x, y: SHOULDER_Y }, limb, side, [UPPER_ARM, FOREARM]);
   const leg = (x: number, limb: LimbPose, side: Side): Joints => joints({ x, y: HIP_Y }, limb, side, [THIGH, SHIN]);
   const near = NEAR_COLORS[gender];
   if (turn === 0) {
@@ -129,7 +147,7 @@ export function drawLimbs({ behind, inFront }: LimbDrawing, { gender, pose, heig
       ['right', -1],
     ] as const) {
       drawLeg(behind, leg(MIDDLE_X + side * HIP_X, legs[own], side), side, near);
-      drawArm(inFront, arm(MIDDLE_X + side * SHOULDER_X, arms[own], side), near);
+      drawArm(inFront, armJoints(MIDDLE_X + side * SHOULDER_X, arms[own], side), near);
     }
     return;
   }
@@ -146,8 +164,8 @@ export function drawLimbs({ behind, inFront }: LimbDrawing, { gender, pose, heig
     { x: knee.x, y: knee.y + sink },
     { x: ankle.x, y: ankle.y + sink },
   ];
-  drawArm(behind, arm(MIDDLE_X, arms[farSide], turn), far);
+  drawArm(behind, armJoints(MIDDLE_X, arms[farSide], turn), far);
   drawLeg(behind, sunk(farLeg), turn, far);
   drawLeg(behind, sunk(nearLeg), turn, near);
-  drawArm(inFront, arm(MIDDLE_X, arms[nearSide], turn), near);
+  drawArm(inFront, armJoints(MIDDLE_X, arms[nearSide], turn), near);
 }
