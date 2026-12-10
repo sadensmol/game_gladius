@@ -20,9 +20,12 @@ const ACTION_MS = 2_500;
 const TOLERANCE = 0.5;
 const PLAYER: Character = { gender: 'girl', name: 'Nika', age: 30, belt: 'white', floor: 1, kimono: 'white', pet: 'cat', petName: 'Мурка' };
 // one real second is one game minute
-const HOUR_MS = 60_000;
+const MINUTE_MS = 1_000;
+const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 const TUESDAY_MORNING = 'tuesday 8:00';
+// longer than any night
+const NIGHT_MS = 10_000;
 
 type Point = { readonly x: number; readonly y: number };
 type PointerEvent = 'pointerdown' | 'pointerup';
@@ -46,17 +49,21 @@ class Room {
     [GAME_CLOCK_KEY, this.clock],
   ]);
   private circles: Circle[] = [];
+  private leaving: Handler[] = [];
   private next: RoomData | undefined;
+  private isLeaving = false;
 
   constructor() {
     this.open({});
   }
 
   private open(data: RoomData): void {
+    this.leave();
     this.circles = [];
+    const listen = (event: string, handler: Handler): unknown => event === 'shutdown' && this.leaving.push(handler);
     Object.assign(this.scene, {
       scale: withFallback({ ...WINDOW }),
-      events: withFallback({}),
+      events: withFallback({ on: listen, once: listen }),
       input: withFallback({}),
       add: withFallback({ circle: () => this.addCircle() }),
       registry: { get: (key: string) => this.registry.get(key), has: (key: string) => this.registry.has(key) },
@@ -64,9 +71,21 @@ class Room {
         restart: (next?: RoomData) => {
           this.next = next ?? {};
         },
+        start: () => {
+          this.isLeaving = true;
+        },
       }),
     });
     this.scene.create(data);
+  }
+
+  // as Phaser closes a screen
+  private leave(): void {
+    const handlers = this.leaving;
+    this.leaving = [];
+    for (const handler of handlers) {
+      handler();
+    }
   }
 
   private addCircle(): object {
@@ -121,6 +140,14 @@ class Room {
     this.touch(this.hand(part), 'pointerdown', `the hand on ${part}`);
   }
 
+  // the screen closes after the frame, and then the setup screen is open
+  openSettings(): void {
+    this.touch(this.circleAt(buttonLayout(WINDOW.width, WINDOW.height).settings), 'pointerdown', 'settings');
+    this.run(FRAME_MS);
+    expect(this.isLeaving, 'the player leaves the room').toBe(true);
+    this.leave();
+  }
+
   moment(): string {
     const { hour, minute } = this.clock.time();
     return `${this.clock.weekday()} ${hour}:${String(minute).padStart(2, '0')}`;
@@ -128,30 +155,92 @@ class Room {
 }
 
 describe('TrainingScene, the bed and the time', () => {
+  // the red proof keeps this name: the character that lies down and at once gets up again makes the clock jump
   it('jumps to 8:00 of the next day at once when the character lies down, and keeps the time when it gets up', () => {
     const room = new Room();
     room.clock.run(5 * HOUR_MS);
+    expect(room.moment(), 'before the night').toBe('monday 13:00');
 
     room.use('bed', 'left');
-    expect(room.moment(), 'in the bed').toBe(TUESDAY_MORNING);
-
-    room.run(ACTION_MS);
-    expect(room.moment(), 'some time later in the bed').toBe(TUESDAY_MORNING);
+    room.tapHand('bed');
+    expect(room.moment(), 'up before the night has ended').toBe(TUESDAY_MORNING);
 
     room.tapHand('bed');
-    expect(room.moment(), 'after getting up').toBe(TUESDAY_MORNING);
+    room.clock.run(NIGHT_MS);
+    room.tapHand('bed');
+    expect(room.moment(), 'up after the night has ended').toBe('wednesday 8:00');
+  });
+
+  it('runs the clock fast from the moment the character lies down, until 8:00 of the next day, and as usual while it lies on', () => {
+    const room = new Room();
+    room.clock.run(5 * HOUR_MS);
+    expect(room.moment(), 'before the night').toBe('monday 13:00');
+
+    room.use('bed', 'left');
+    expect(room.moment(), 'right after lying down').toBe('monday 13:00');
+
+    room.clock.run(1_000);
+    expect(room.moment(), 'a second later').toBe('monday 19:00');
+
+    room.clock.run(1_000);
+    expect(room.moment(), 'another second later').toBe('tuesday 1:00');
+
+    room.clock.run(NIGHT_MS);
+    expect(room.moment(), 'at the end of the night').toBe(TUESDAY_MORNING);
+
+    room.clock.run(MINUTE_MS);
+    room.run(ACTION_MS);
+    expect(room.moment(), 'in the bed in the morning').toBe('tuesday 8:01');
+
+    room.tapHand('bed');
+    expect(room.moment(), 'after getting up').toBe('tuesday 8:01');
   });
 
   it('passes one night each time the character lies down, also from Sunday to Monday', () => {
     const room = new Room();
     room.clock.run(5 * DAY_MS);
+    expect(room.moment(), 'before the first night').toBe('saturday 8:00');
 
     room.use('bed', 'left');
-    expect(room.moment(), 'the first night').toBe('sunday 8:00');
+    room.clock.run(NIGHT_MS);
+    room.tapHand('bed');
+    expect(room.moment(), 'after the first night').toBe('sunday 8:00');
 
     room.tapHand('bed');
-    room.tapHand('bed');
-    expect(room.moment(), 'the second night').toBe('monday 8:00');
+    room.clock.run(NIGHT_MS);
+    expect(room.moment(), 'after the second night').toBe('monday 8:00');
+  });
+
+  it('ends the night at 8:00 of the next day at once when the player opens the settings', () => {
+    const room = new Room();
+    room.clock.run(5 * HOUR_MS);
+    expect(room.moment(), 'before the night').toBe('monday 13:00');
+    room.use('bed', 'left');
+    room.clock.run(1_000);
+    expect(room.moment(), 'in the night').toBe('monday 19:00');
+
+    room.openSettings();
+
+    expect(room.moment(), 'on the setup screen').toBe(TUESDAY_MORNING);
+    room.clock.run(MINUTE_MS);
+    expect(room.moment(), 'a second later in the room').toBe('tuesday 8:01');
+  });
+
+  it('keeps the time when the player opens the settings after the night, in the bed or out of it', () => {
+    for (const place of ['in the bed', 'out of it']) {
+      const room = new Room();
+      expect(room.moment(), `${place}: before the night`).toBe('monday 8:00');
+      room.use('bed', 'left');
+      room.clock.run(NIGHT_MS);
+      room.clock.run(5 * MINUTE_MS);
+      if (place === 'out of it') {
+        room.tapHand('bed');
+      }
+
+      room.openSettings();
+
+      expect(room.moment(), `${place}: on the setup screen`).toBe('tuesday 8:05');
+    }
   });
 
   it('keeps the time at the bedside table and the doors', () => {
@@ -184,11 +273,14 @@ describe('TrainingScene, the bed and the time', () => {
 
     room.use('sofa', 'right');
     expect(room.moment(), 'on the sofa').toBe(TUESDAY_MORNING);
+    // the sofa starts no night: a second is still one minute
+    room.clock.run(MINUTE_MS);
+    expect(room.moment(), 'a second later on the sofa').toBe('tuesday 8:01');
     room.tapHand('sofa');
-    expect(room.moment(), 'up from the sofa').toBe(TUESDAY_MORNING);
+    expect(room.moment(), 'up from the sofa').toBe('tuesday 8:01');
 
     room.use('pet', 'right');
     room.run(ACTION_MS);
-    expect(room.moment(), 'after stroking the pet').toBe(TUESDAY_MORNING);
+    expect(room.moment(), 'after stroking the pet').toBe('tuesday 8:01');
   });
 });

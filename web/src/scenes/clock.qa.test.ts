@@ -20,6 +20,8 @@ const MINUTE_MS = 1_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 const FRAME_MS = 16;
+// a frame of the night: an hour and a half of the game
+const NIGHT_FRAME_MS = 250;
 const FULL_HD: WindowSize = { width: 1920, height: 1080 };
 const DESKTOP: WindowSize = { width: 1280, height: 720 };
 const PHONE: WindowSize = { width: 390, height: 844 };
@@ -322,10 +324,45 @@ describe('ClockScene', () => {
     screen.open('training');
     screen.run(MINUTE_MS);
 
-    screen.clock().sleepUntilMorning();
-    screen.run(FRAME_MS, FRAME_MS);
+    screen.clock().fallAsleep();
+    screen.run(FRAME_MS, 60_000);
 
     expect(screen.words()).toBe('Tuesday, 8:00 · Training 10:00');
+  });
+
+  it('runs fast over the room while the character sleeps, hour after hour until 8:00, and then a minute a second', () => {
+    const screen = startClock();
+    expect(screen.words(), 'before the night').toBe('Monday, 8:00');
+    screen.open('training');
+    screen.clock().fallAsleep();
+
+    const night: string[] = [];
+    for (let frame = 0; frame < 16; frame += 1) {
+      screen.run(NIGHT_FRAME_MS, NIGHT_FRAME_MS);
+      night.push(screen.words());
+    }
+
+    expect(night).toEqual([
+      'Monday, 9:30',
+      'Monday, 11:00',
+      'Monday, 12:30',
+      'Monday, 14:00',
+      'Monday, 15:30',
+      'Monday, 17:00',
+      'Monday, 18:30',
+      'Monday, 20:00',
+      'Monday, 21:30',
+      'Monday, 23:00',
+      'Tuesday, 0:30 · Training 10:00',
+      'Tuesday, 2:00 · Training 10:00',
+      'Tuesday, 3:30 · Training 10:00',
+      'Tuesday, 5:00 · Training 10:00',
+      'Tuesday, 6:30 · Training 10:00',
+      'Tuesday, 8:00 · Training 10:00',
+    ]);
+    // half a second over, so the frame that ends the night cannot decide the minute
+    screen.run(1.5 * MINUTE_MS, NIGHT_FRAME_MS);
+    expect(screen.words(), 'in the morning').toBe('Tuesday, 8:01 · Training 10:00');
   });
 
   it('opens in the language saved on the device', () => {

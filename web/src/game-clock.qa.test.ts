@@ -18,6 +18,12 @@ function clockAfter(realMs: number): GameClock {
   return clock;
 }
 
+// one frame, longer than any night
+function sleepThrough(clock: GameClock): void {
+  clock.fallAsleep();
+  clock.run(60_000);
+}
+
 function momentOf(clock: GameClock): Moment {
   return { day: clock.weekday(), time: clock.time() };
 }
@@ -94,30 +100,103 @@ describe('GameClock', () => {
 
   it('sleeps until 8:00 of the next day, from the morning and from the last minute of a day', () => {
     const morning = new GameClock();
-    morning.sleepUntilMorning();
+    expect(momentOf(morning), 'before the night').toEqual({ day: 'monday', time: MORNING });
+    sleepThrough(morning);
     expect(momentOf(morning), 'from Monday 8:00').toEqual({ day: 'tuesday', time: MORNING });
 
     const night = clockAfter(16 * HOUR_MS - MINUTE_MS);
-    night.sleepUntilMorning();
+    sleepThrough(night);
     expect(momentOf(night), 'from Monday 23:59').toEqual({ day: 'tuesday', time: MORNING });
   });
 
   it('sleeps until the next calendar day after midnight too, and from Sunday to Monday', () => {
     const afterMidnight = clockAfter(16 * HOUR_MS + 30 * MINUTE_MS);
-    afterMidnight.sleepUntilMorning();
+    expect(momentOf(afterMidnight), 'before the night').toEqual({ day: 'tuesday', time: { hour: 0, minute: 30 } });
+    sleepThrough(afterMidnight);
     expect(momentOf(afterMidnight), 'from Tuesday 0:30').toEqual({ day: 'wednesday', time: MORNING });
 
     const sunday = clockAfter(6 * DAY_MS);
-    sunday.sleepUntilMorning();
+    sleepThrough(sunday);
     expect(momentOf(sunday), 'from Sunday 8:00').toEqual({ day: 'monday', time: MORNING });
   });
 
   it('runs on from 8:00 after the night', () => {
     const clock = clockAfter(5 * HOUR_MS);
-    clock.sleepUntilMorning();
+    expect(momentOf(clock), 'before the night').toEqual({ day: 'monday', time: { hour: 13, minute: 0 } });
+    sleepThrough(clock);
 
     clock.run(15 * MINUTE_MS);
 
     expect(momentOf(clock)).toEqual({ day: 'tuesday', time: { hour: 8, minute: 15 } });
+  });
+
+  it('runs six hours on each real second of the night, through midnight, and does not jump', () => {
+    const clock = new GameClock();
+    expect(momentOf(clock), 'before the night').toEqual({ day: 'monday', time: MORNING });
+
+    clock.fallAsleep();
+    expect(momentOf(clock), 'right after it fell asleep').toEqual({ day: 'monday', time: MORNING });
+
+    for (const [day, hour] of [
+      ['monday', 14],
+      ['monday', 20],
+      ['tuesday', 2],
+      ['tuesday', 8],
+    ] as const) {
+      clock.run(1_000);
+      expect(momentOf(clock)).toEqual({ day, time: { hour, minute: 0 } });
+    }
+  });
+
+  it('ends the night exactly at 8:00, also in short frames, and then runs a minute a second', () => {
+    const clock = clockAfter(37 * MINUTE_MS);
+    expect(momentOf(clock), 'before the night').toEqual({ day: 'monday', time: { hour: 8, minute: 37 } });
+
+    clock.fallAsleep();
+    // 23 hours and 23 minutes take 3.9 seconds, so the night ends in the middle of a frame
+    for (let frame = 0; frame < 3.95 * FRAMES_PER_SECOND; frame += 1) {
+      clock.run(1_000 / FRAMES_PER_SECOND);
+    }
+    expect(momentOf(clock), 'at the end of the night').toEqual({ day: 'tuesday', time: MORNING });
+
+    clock.run(90 * MINUTE_MS);
+    expect(momentOf(clock), 'in the morning').toEqual({ day: 'tuesday', time: { hour: 9, minute: 30 } });
+  });
+
+  it('wakes up at 8:00 of the next day at once during the night, and then runs a minute a second', () => {
+    const clock = new GameClock();
+    expect(momentOf(clock), 'before the night').toEqual({ day: 'monday', time: MORNING });
+    clock.fallAsleep();
+    clock.run(1_000);
+
+    clock.wakeUp();
+    expect(momentOf(clock), 'awake').toEqual({ day: 'tuesday', time: MORNING });
+
+    clock.run(MINUTE_MS);
+    expect(momentOf(clock), 'a second later').toEqual({ day: 'tuesday', time: { hour: 8, minute: 1 } });
+  });
+
+  it('wakes up in the morning of the same night when it is past midnight', () => {
+    const clock = new GameClock();
+    expect(momentOf(clock), 'before the night').toEqual({ day: 'monday', time: MORNING });
+    clock.fallAsleep();
+    clock.run(3_000);
+    expect(momentOf(clock), 'past midnight').toEqual({ day: 'tuesday', time: { hour: 2, minute: 0 } });
+
+    clock.wakeUp();
+
+    expect(momentOf(clock), 'awake').toEqual({ day: 'tuesday', time: MORNING });
+  });
+
+  it('keeps the time when it wakes up after the night has ended, and a second time', () => {
+    const clock = new GameClock();
+    expect(momentOf(clock), 'before the night').toEqual({ day: 'monday', time: MORNING });
+    sleepThrough(clock);
+    clock.run(5 * MINUTE_MS);
+
+    for (const time of ['the first time', 'the second time']) {
+      clock.wakeUp();
+      expect(momentOf(clock), `awake ${time}`).toEqual({ day: 'tuesday', time: { hour: 8, minute: 5 } });
+    }
   });
 });
