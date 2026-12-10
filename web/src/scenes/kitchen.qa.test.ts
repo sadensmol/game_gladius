@@ -14,6 +14,7 @@ import {
   ROOM_WALLPAPER,
   ROOM_WALLPAPER_BLUE,
   SOFA,
+  TOILET_DOOR,
 } from '../assets';
 import type { Character } from '../character';
 import { type ButtonName, buttonLayout, type RoomName, TrainingScene } from './training';
@@ -96,7 +97,7 @@ const NO_SIZE: WindowSize = { width: 0, height: 0 };
 const EVERY_WINDOW = [IPAD_LANDSCAPE, IPAD_PORTRAIT, FOUR_TO_THREE, VERY_WIDE, VERY_TALL];
 
 const ROOM_URLS: ReadonlySet<string> = new Set(
-  [ROOM_WALLPAPER, ROOM_FLOOR, BEDSIDE_TABLE, BED, EMBLEM, DOOR, KITCHEN_WALLPAPER, KITCHEN_FLOOR, KITCHEN_FURNITURE].map(({ url }) => url),
+  [ROOM_WALLPAPER, ROOM_FLOOR, BEDSIDE_TABLE, BED, EMBLEM, DOOR, TOILET_DOOR, KITCHEN_WALLPAPER, KITCHEN_FLOOR, KITCHEN_FURNITURE].map(({ url }) => url),
 );
 
 function player(age: number = ADULT_AGE): Character {

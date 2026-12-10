@@ -23,9 +23,11 @@ import {
   ROOM_WALLPAPER,
   ROOM_WALLPAPER_BLUE,
   SOFA,
+  TOILET_DOOR,
+  TOILET_DOOR_OPEN,
 } from '../assets';
 import type { Character, Gender, Pet } from '../character';
-import { type Box as ThingBox, type ButtonName, buttonLayout, type ButtonPlace, type HandPart, handPlace, roomLayout, type RoomName, TrainingScene } from './training';
+import { type Box as ThingBox, type ButtonName, buttonLayout, type ButtonPlace, handPlace, roomLayout, type RoomName, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
@@ -55,6 +57,7 @@ const SHAPES = ['fillCircle', 'fillEllipse', 'fillRoundedRect', 'fillPath', 'lin
 const CHILD_AGE = 3;
 const ADULT_AGE = 30;
 
+type Part = Parameters<typeof handPlace>[0];
 type WindowSize = { readonly width: number; readonly height: number };
 type Point = { readonly x: number; readonly y: number };
 type Box = { readonly left: number; readonly top: number; readonly width: number; readonly height: number };
@@ -139,15 +142,18 @@ const ROOM_URLS: ReadonlySet<string> = new Set(
     HEART,
     DOOR,
     DOOR_OPEN,
+    TOILET_DOOR,
+    TOILET_DOOR_OPEN,
   ].map(({ url }) => url),
 );
 
-const HALL_PARTS: readonly HandPart[] = ['leftDoor', 'door', 'sofa', 'pet'];
-const BEDROOM_PARTS: readonly HandPart[] = ['door', 'bed', 'bedsideTable'];
+const HALL_PARTS: readonly Part[] = ['leftDoor', 'door', 'sofa', 'pet'];
+const BEDROOM_PARTS: readonly Part[] = ['door', 'toiletDoor', 'bed', 'bedsideTable'];
 
-const PART_PICTURES: Readonly<Record<HandPart, readonly Picture[]>> = {
+const PART_PICTURES: Readonly<Record<Part, readonly Picture[]>> = {
   leftDoor: [DOOR, DOOR_OPEN],
   door: [DOOR, DOOR_OPEN],
+  toiletDoor: [TOILET_DOOR, TOILET_DOOR_OPEN],
   bed: [BED, BED_BOY, BED_GIRL],
   bedsideTable: [BEDSIDE_TABLE, BEDSIDE_TABLE_OPEN],
   sofa: [SOFA],
@@ -449,13 +455,13 @@ function walk(game: Game, name: 'left' | 'right'): void {
   hold(game, name, LONG_WALK_MS, LONG_FRAME_MS);
 }
 
-function tapHand(game: Game, part: HandPart): void {
+function tapHand(game: Game, part: Part): void {
   const { width, height } = game.window();
   game.tap(handPlace(part, width, height));
 }
 
 // the pictures of one thing; the same picture of a door is at both ends of a wall
-function thingPictures(game: Game, part: HandPart): readonly Shown[] {
+function thingPictures(game: Game, part: Part): readonly Shown[] {
   const isLeft = (shown: Shown): boolean => boxOf(shown).left < game.window().width / 2;
   const found = PART_PICTURES[part].flatMap((picture) => game.pictures(picture));
   switch (part) {
@@ -470,7 +476,7 @@ function thingPictures(game: Game, part: HandPart): readonly Shown[] {
 
 // on the hand of each door and near a corner, far from the hand
 function tapDoors(game: Game): void {
-  for (const part of ['leftDoor', 'door'] as const) {
+  for (const part of ['leftDoor', 'door', 'toiletDoor'] as const) {
     for (const shown of thingPictures(game, part)) {
       const { left, top, width, height } = boxOf(shown);
       game.tap({ x: left + 0.9 * width, y: top + 0.1 * height });
@@ -479,7 +485,7 @@ function tapDoors(game: Game): void {
   }
 }
 
-function partsOf(game: Game): readonly HandPart[] {
+function partsOf(game: Game): readonly Part[] {
   return game.room() === 'hall' ? HALL_PARTS : BEDROOM_PARTS;
 }
 
@@ -516,7 +522,7 @@ function handsOf(game: Game): readonly string[] {
 }
 
 // the things that the standing character is in front of; undefined while it only touches the edge of one
-function partsInReach(game: Game): readonly HandPart[] | undefined {
+function partsInReach(game: Game): readonly Part[] | undefined {
   const { left, right } = personOf(game);
   const boxes = partsOf(game).flatMap((part) =>
     thingPictures(game, part).map((shown) => ({ part, start: boxOf(shown).left, end: boxOf(shown).left + shown.displayWidth })),
@@ -530,14 +536,14 @@ function partsInReach(game: Game): readonly HandPart[] | undefined {
     .sort();
 }
 
-function expectHands(game: Game, parts: readonly HandPart[], label: string): void {
+function expectHands(game: Game, parts: readonly Part[], label: string): void {
   const { width, height } = game.window();
   expect(handsOf(game), `${label} in ${width}x${height}: hands`).toEqual([...parts].sort());
 }
 
 // walks in short steps and checks the hands at each one
-function walkAndExpectHands(game: Game, name: 'left' | 'right', steps: number, label: string): ReadonlySet<HandPart> {
-  const reached = new Set<HandPart>();
+function walkAndExpectHands(game: Game, name: 'left' | 'right', steps: number, label: string): ReadonlySet<Part> {
+  const reached = new Set<Part>();
   for (let step = 0; step < steps; step += 1) {
     hold(game, name, LONG_FRAME_MS, LONG_FRAME_MS);
     const parts = partsInReach(game);
@@ -552,7 +558,7 @@ function walkAndExpectHands(game: Game, name: 'left' | 'right', steps: number, l
 }
 
 // every hand whole in the window, on its thing, and apart from every other button
-function expectHandPlaces(parts: readonly HandPart[], size: WindowSize, boxes: Readonly<Partial<Record<HandPart, ThingBox>>>): void {
+function expectHandPlaces(parts: readonly Part[], size: WindowSize, boxes: Readonly<Partial<Record<Part, ThingBox>>>): void {
   const { width, height } = size;
   const places = parts.map((part) => ({ name: part, ...handPlace(part, width, height) }));
   const buttons = Object.entries(buttonLayout(width, height)).map(([name, place]) => ({ name, ...place }));
@@ -597,7 +603,7 @@ const SLEEPERS: readonly Sleeper[] = [
   WOMAN,
 ];
 
-// in this window the character starts in front of the bed and the door
+// in this window the character starts in front of the bed and the two doors
 function openBedroom({ gender, age }: { readonly gender: Gender; readonly age: number } = WOMAN, size: WindowSize = IPAD_LANDSCAPE): Game {
   return openGame(player({ gender, age }), size);
 }
@@ -648,7 +654,7 @@ describe("the hands of the player's room", () => {
       const onTheRight = walkAndExpectHands(game, 'right', 300, `age ${age}`);
 
       expect([...onTheLeft].sort(), `age ${age}: things on the way to the left`).toEqual(['bed', 'bedsideTable']);
-      expect([...onTheRight].sort(), `age ${age}: things on the way to the right`).toEqual(['bed', 'bedsideTable', 'door']);
+      expect([...onTheRight].sort(), `age ${age}: things on the way to the right`).toEqual(['bed', 'bedsideTable', 'door', 'toiletDoor']);
     }
   });
 
@@ -759,7 +765,7 @@ describe('the hand of the bedside table', () => {
 describe('a character that lies in the bed', () => {
   it('does not move on the arrows, opens no door and shows only the hand of the bed, until it gets up (AC8)', () => {
     const game = openBedroom();
-    expectHands(game, ['bed', 'door'], 'before the first tap');
+    expectHands(game, ['bed', 'door', 'toiletDoor'], 'before the first tap');
     tapHand(game, 'bed');
     game.run(FRAME_MS);
     expectInBed(game, WOMAN, 'after the first tap');
@@ -777,7 +783,7 @@ describe('a character that lies in the bed', () => {
 
     tapHand(game, 'bed');
     game.run(FRAME_MS);
-    expectHands(game, ['bed', 'door'], 'after it gets up');
+    expectHands(game, ['bed', 'door', 'toiletDoor'], 'after it gets up');
     const standing = personOf(game);
     hold(game, 'left', SHORT_MS);
     expect(personOf(game).left, 'a walk after it gets up').toBeLessThan(standing.left - 1);

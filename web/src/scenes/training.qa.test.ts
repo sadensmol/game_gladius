@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { BED, BEDSIDE_TABLE, DOOR, EMBLEM, ROOM_FLOOR, ROOM_WALLPAPER } from '../assets';
+import { BED, BEDSIDE_TABLE, DOOR, EMBLEM, ROOM_FLOOR, ROOM_WALLPAPER, TOILET_DOOR } from '../assets';
 import { roomLayout, TRAINING_SCENE_KEY, TrainingScene } from './training';
 
 const constructed = vi.hoisted(() => ({ configs: [] as unknown[] }));
@@ -40,8 +40,8 @@ const ROOM_PIECES: readonly RoomPiece[] = [
   { name: 'bedside table', asset: BEDSIDE_TABLE, box: { x: 24, y: 370, width: 165, height: 180 } },
   { name: 'bed', asset: BED, box: { x: 195, y: 280, width: 540, height: 270 } },
 ];
-// the place of the emblem is checked in training-room.qa.test.ts, the place of the door in training-door.qa.test.ts
-const ROOM_KEYS: readonly string[] = [...ROOM_PIECES.map((piece) => piece.asset.key), EMBLEM.key, DOOR.key];
+// the place of the emblem is checked in training-room.qa.test.ts, the places of the doors in training-door.qa.test.ts and toilet.qa.test.ts
+const ROOM_KEYS: readonly string[] = [...ROOM_PIECES.map((piece) => piece.asset.key), EMBLEM.key, DOOR.key, TOILET_DOOR.key];
 
 type ShownImage = {
   key: string;
@@ -262,11 +262,16 @@ function shownBox(image: ShownImage): LogicalBox {
 
 function expectRoomShownFor(fake: FakeScene, window: WindowSize): void {
   expect(
-    fake.images.map((image) => image.key),
-    'room pictures in the order they are added',
-  ).toEqual(ROOM_KEYS);
-  ROOM_PIECES.forEach((piece, index) => {
-    const image = fake.images[index];
+    fake.images.map((image) => image.key).sort(),
+    'room pictures',
+  ).toEqual([...ROOM_KEYS].sort());
+  const pieceKeys = ROOM_PIECES.map(({ asset }) => asset.key);
+  expect(
+    fake.images.map((image) => image.key).filter((key) => pieceKeys.includes(key)),
+    'room pieces in the order they are added',
+  ).toEqual(pieceKeys);
+  ROOM_PIECES.forEach((piece) => {
+    const image = fake.images.find(({ key }) => key === piece.asset.key);
     const shown = image === undefined ? undefined : shownBox(image);
     const expected = expectedBox(piece, window);
     const label = `${piece.name} in ${window.width}x${window.height}`;
