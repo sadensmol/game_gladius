@@ -74,7 +74,7 @@ type Point = { readonly x: number; readonly y: number };
 type Box = { readonly left: number; readonly top: number; readonly width: number; readonly height: number };
 type Picture = { readonly key: string; readonly url: string };
 type Texture = { readonly url: string; readonly width: number; readonly height: number };
-type RoomData = { readonly room?: RoomName; readonly from?: RoomName };
+type RoomData = { readonly room?: RoomName; readonly from?: RoomName; readonly kimonoOn?: boolean };
 // the end of the wall where a door stands
 type End = 'left' | 'right';
 type Handler = (...args: unknown[]) => void;
@@ -140,6 +140,9 @@ const TRIP: readonly Step[] = [
   { takes: 'left', room: 'hall', comesOut: 'right' },
   { takes: 'left', room: 'bedroom', comesOut: 'right' },
 ];
+
+// the door to the corridor opens only for a character that wears the kimono
+const KITCHEN_IN_KIMONO: RoomData = { room: 'kitchen', kimonoOn: true };
 
 // from the kitchen to the corridor and back, twice
 const CORRIDOR_TRIP: readonly Step[] = [
@@ -688,7 +691,7 @@ describe('the hand button', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
     for (const { room, end, leadsTo } of DOORS) {
       for (const corner of [0, 1, 2, 3]) {
         const label = `${end} door of the ${room}, corner ${corner}`;
-        const game = openGame(player(), IPAD_LANDSCAPE, { room });
+        const game = openGame(player(), IPAD_LANDSCAPE, { room, kimonoOn: room === 'kitchen' });
         walk(game, end);
         const point = doorPoints(game, end)[corner];
 
@@ -847,7 +850,7 @@ describe('the hand button', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
       { room: 'kitchen', from: 'corridor', end: 'right', away: 'left' },
       { room: 'corridor', from: 'kitchen', end: 'left', away: 'right' },
     ] as const) {
-      const game = openGame(player(CHILD_AGE), IPAD_LANDSCAPE, { room, from });
+      const game = openGame(player(CHILD_AGE), IPAD_LANDSCAPE, { room, from, kimonoOn: from === 'corridor' });
       const label = `the ${end} door of the ${room}`;
       game.hold(end, STEP_IN_MS);
       expectHandButton(game, end, true, `a step in front of ${label}`);
@@ -898,7 +901,7 @@ describe('the hand button', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
   it('opens the right door of the kitchen, and the corridor within a second, with the character beside its left door (TECH-122 AC2)', () => {
     const taps: readonly ((game: Game) => void)[] = [(game) => tapHand(game, 'right'), (game) => tapDoor(game, 'right')];
     for (const tap of taps) {
-      const game = openGame(player(), IPAD_LANDSCAPE, { room: 'kitchen' });
+      const game = openGame(player(), IPAD_LANDSCAPE, KITCHEN_IN_KIMONO);
       walk(game, 'right');
       expectHandButton(game, 'right', true, 'at the right door of the kitchen');
 
@@ -914,7 +917,7 @@ describe('the hand button', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
   });
 
   it('opens the corridor once after several taps at the right door of the kitchen, and the player stays there (TECH-122 AC2)', () => {
-    const game = openGame(player(), IPAD_LANDSCAPE, { room: 'kitchen' });
+    const game = openGame(player(), IPAD_LANDSCAPE, KITCHEN_IN_KIMONO);
     walk(game, 'right');
 
     for (let tap = 0; tap < 20; tap += 1) {
@@ -928,13 +931,13 @@ describe('the hand button', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
   });
 
   it('leaves the character beside the door it came through, on the way to the corridor and back (TECH-122 AC4)', () => {
-    expectTrip(openGame(player(), IPAD_LANDSCAPE, { room: 'kitchen' }), 'a grown-up', CORRIDOR_TRIP);
+    expectTrip(openGame(player(), IPAD_LANDSCAPE, KITCHEN_IN_KIMONO), 'a grown-up', CORRIDOR_TRIP);
   });
 
   it('leaves a child and a grown-up beside the doors of the corridor and the kitchen in every window shape (TECH-122 AC4)', () => {
     for (const size of EVERY_WINDOW) {
       for (const age of [CHILD_AGE, ADULT_AGE]) {
-        expectTrip(openGame(player(age), size, { room: 'kitchen' }), `age ${age}`, CORRIDOR_TRIP);
+        expectTrip(openGame(player(age), size, KITCHEN_IN_KIMONO), `age ${age}`, CORRIDOR_TRIP);
       }
     }
   });
