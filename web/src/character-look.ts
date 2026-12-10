@@ -1,6 +1,6 @@
 import { ADULT_AGE, AGE_MIN, type Belt, type CharacterDraft, type Gender, type Kimono } from './character';
 
-export type AgeDetail = 'cheeks' | 'tooth-gap' | 'headband' | 'laugh-lines' | 'stubble' | 'beard' | 'braids' | 'ponytail' | 'bun';
+export type AgeDetail = 'cheeks' | 'smile' | 'tooth-gap' | 'headband' | 'laugh-lines' | 'stubble' | 'beard' | 'braids' | 'ponytail' | 'bun';
 
 export type CharacterLook = {
   readonly outfit: Kimono;
