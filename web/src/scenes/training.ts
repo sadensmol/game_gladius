@@ -176,13 +176,14 @@ export function roomLayout(width: number, height: number): RoomLayout {
   };
 }
 
-export function buttonLayout(width: number, height: number): Readonly<Record<ButtonName, ButtonPlace>> {
+export function buttonLayout(width: number, height: number): Readonly<Record<ButtonName | 'settings', ButtonPlace>> {
   const scale = roomScale(width, height);
   const place = (x: number): ButtonPlace => ({ x, y: height - BUTTON_INSET * scale, radius: BUTTON_RADIUS * scale });
   return {
     left: place(BUTTON_INSET * scale),
     right: place((BUTTON_INSET + BUTTON_PITCH) * scale),
     up: place(width - BUTTON_INSET * scale),
+    settings: { x: 0, y: 0, radius: 0 },
   };
 }
 
