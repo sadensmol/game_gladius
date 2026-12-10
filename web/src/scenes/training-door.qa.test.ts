@@ -49,6 +49,8 @@ const FINGER = { id: 1, pointerId: 11 };
 const LONG_WALK_MS = 40_000;
 const WALK_FRAME_MS = 500;
 const LONG_FRAME_MS = 50;
+// the long walks take seconds of pure calculation, and several times longer on a busy machine
+const LONG_WALKS_TIMEOUT_MS = 60_000;
 // the next room opens within this time after the tap on the hand
 const DOOR_TIME_MS = 1_000;
 // from beside a door to in front of it, and then clear of it before the next room opens
@@ -602,7 +604,7 @@ describe('the door of a room', () => {
   });
 });
 
-describe('the hand button', () => {
+describe('the hand button', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
   it('shows a hand and no text in front of the door, goes away after a walk to the left and comes back after a walk to the right (AC3)', () => {
     const game = openGame(player(), IPAD_LANDSCAPE);
 

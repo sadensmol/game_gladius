@@ -27,6 +27,8 @@ const JUMP_AND_LANDING_MS = 800;
 const JUMP_AND_STEP_MS = 1_500;
 // longer than a walk through the widest window
 const LONG_WALK_MS = 60_000;
+// the long walks take seconds of pure calculation, and several times longer on a busy machine
+const LONG_WALKS_TIMEOUT_MS = 60_000;
 const YOUNGEST_AGE = 3;
 const ADULT_AGE = 30;
 const OLDEST_AGE = 50;
@@ -358,7 +360,7 @@ function svgText(url: string): string {
   return path === undefined ? '' : (IMAGE_SVG_TEXTS[path] ?? '');
 }
 
-describe('the moving player in the training room', () => {
+describe('the moving player in the training room', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
   it('swings its arms and legs while it walks, and hides them when it stands (AC1)', () => {
     const room = openRoom('boy', ADULT_AGE);
     const standing = lookOf(room);

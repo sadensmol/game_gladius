@@ -63,8 +63,8 @@ The room of the training screen follows the gender and the age.
 - Bed: below 18 a boy's bed (blue bedding with stars) or a girl's bed (lilac bedding with
   hearts). From age 18 an adult's bed with two pillows, the same for a man and a woman.
 - Emblem: the Gladius emblem hangs on the wall above the bed, in the middle between the left and
-  right edges of the window, for every player. The character stands in front of it. No door covers it: in a
-  narrow window it is smaller, or hangs above the toilet door.
+  right edges of the window, for every player. The character stands in front of it. No door and
+  no clock covers it: in a narrow window it is smaller, or hangs above the toilet door.
 - Character: after "Готово" it starts on the floor in front of the furniture, right of the bed. Without
   free space there it starts in front of the foot of the bed. On the way back from another room it comes
   out beside the door: [rooms.md](rooms.md), *Doors*.

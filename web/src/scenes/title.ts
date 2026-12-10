@@ -5,6 +5,7 @@ import { wakeAudio } from '../audio';
 import { type Language, LANGUAGES, loadLanguage, saveLanguage } from '../language';
 import { fitTextWidth, showPageLanguage, TEXTS } from '../texts';
 import { fetchVersion } from '../version';
+import { clockStripHeight } from './clock-place';
 import { CHARACTER_SETUP_SCENE_KEY } from './scene-keys';
 
 export const TITLE_SCENE_KEY = 'title';
@@ -58,9 +59,10 @@ type TitleItems = {
 };
 
 function layOut(items: TitleItems, width: number, height: number): void {
-  const usableHeight = width < NARROW_WINDOW_WIDTH ? height - VERSION_STRIP : height;
+  const clockStrip = clockStripHeight(width, height);
+  const usableHeight = height - clockStrip - (width < NARROW_WINDOW_WIDTH ? VERSION_STRIP : 0);
   const scale = Math.min(width / COLUMN_WIDTH, usableHeight / COLUMN_HEIGHT, MAX_SCALE);
-  const top = (usableHeight - COLUMN_HEIGHT * scale) / 2;
+  const top = clockStrip + (usableHeight - COLUMN_HEIGHT * scale) / 2;
   const centerX = width / 2;
   const left = centerX - (COLUMN_WIDTH * scale) / 2;
   const logoBottom = LOGO_TOP + LOGO_SIZE;

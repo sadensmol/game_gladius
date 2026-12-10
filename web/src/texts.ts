@@ -1,5 +1,6 @@
 import type * as Phaser from 'phaser';
 
+import type { Weekday } from './game-clock';
 import type { Language } from './language';
 
 export type Texts = {
@@ -14,6 +15,8 @@ export type Texts = {
   readonly kimonoQuestion: string;
   readonly petNameQuestion: string;
   readonly ready: string;
+  readonly weekdays: Readonly<Record<Weekday, string>>;
+  readonly training: string;
 };
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
@@ -29,6 +32,16 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     kimonoQuestion: 'რომელი კიმონო?',
     petNameQuestion: 'რა ჰქვია შენს ცხოველს?',
     ready: 'მზადაა',
+    weekdays: {
+      monday: 'ორშაბათი',
+      tuesday: 'სამშაბათი',
+      wednesday: 'ოთხშაბათი',
+      thursday: 'ხუთშაბათი',
+      friday: 'პარასკევი',
+      saturday: 'შაბათი',
+      sunday: 'კვირა',
+    },
+    training: 'ვარჯიში',
   },
   ru: {
     languageName: 'Русский',
@@ -42,6 +55,16 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     kimonoQuestion: 'Какое кимоно?',
     petNameQuestion: 'Как зовут питомца?',
     ready: 'Готово',
+    weekdays: {
+      monday: 'Понедельник',
+      tuesday: 'Вторник',
+      wednesday: 'Среда',
+      thursday: 'Четверг',
+      friday: 'Пятница',
+      saturday: 'Суббота',
+      sunday: 'Воскресенье',
+    },
+    training: 'Тренировка',
   },
   uk: {
     languageName: 'Українська',
@@ -55,6 +78,16 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     kimonoQuestion: 'Яке кімоно?',
     petNameQuestion: 'Як звати улюбленця?',
     ready: 'Готово',
+    weekdays: {
+      monday: 'Понеділок',
+      tuesday: 'Вівторок',
+      wednesday: 'Середа',
+      thursday: 'Четвер',
+      friday: "П'ятниця",
+      saturday: 'Субота',
+      sunday: 'Неділя',
+    },
+    training: 'Тренування',
   },
   en: {
     languageName: 'English',
@@ -68,6 +101,16 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     kimonoQuestion: 'Which kimono?',
     petNameQuestion: "What is your pet's name?",
     ready: 'Done',
+    weekdays: {
+      monday: 'Monday',
+      tuesday: 'Tuesday',
+      wednesday: 'Wednesday',
+      thursday: 'Thursday',
+      friday: 'Friday',
+      saturday: 'Saturday',
+      sunday: 'Sunday',
+    },
+    training: 'Training',
   },
 };
 
