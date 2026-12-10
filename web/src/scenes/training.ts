@@ -27,6 +27,10 @@ import {
   GIRL_MOVING_SIDE,
   GIRL_SITTING,
   HEART,
+  KITCHEN_BASE_CABINET_OPEN,
+  KITCHEN_WALL_CABINET_OPEN,
+  MUG,
+  PLATE,
   ROOM_FLOOR,
   ROOM_WALLPAPER,
   ROOM_WALLPAPER_BLUE,
@@ -70,6 +74,7 @@ import {
   wallpaperAndFloor,
 } from './room-geometry';
 import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
+import type { CabinetPart, ItemPart } from './storage';
 
 export { TRAINING_SCENE_KEY };
 
@@ -454,7 +459,15 @@ function handPartBox(part: HandPart, width: number, height: number): Box {
   }
 }
 
-export function handPlace(part: HandPart, width: number, height: number): ButtonPlace {
+export function handPlace(part: HandPart | CabinetPart | ItemPart, width: number, height: number): ButtonPlace {
+  switch (part) {
+    case 'wallCabinet':
+    case 'baseCabinet':
+    case 'gi':
+    case 'plate':
+    case 'mug':
+      return { x: 0, y: 0, radius: 0 };
+  }
   const box = handPartBox(part, width, height);
   const share = HAND_SHARES[part];
   return { x: box.x + share.x * box.width, y: box.y + share.y * box.height, radius: BUTTON_RADIUS * roomScale(width, height) };
@@ -488,6 +501,10 @@ export class TrainingScene extends Phaser.Scene {
     loadAt(BEDSIDE_TABLE_OPEN, ROOM_BOXES.bedsideTable);
     loadAt(bedPictures(character).blanket, ROOM_BOXES.bed);
     loadAt(HEART, { width: HEART_SIZE, height: HEART_SIZE });
+    loadAt(KITCHEN_WALL_CABINET_OPEN, { width: 204, height: 92 });
+    loadAt(KITCHEN_BASE_CABINET_OPEN, { width: 220, height: 126 });
+    loadAt(PLATE, { width: 60, height: 60 });
+    loadAt(MUG, { width: 60, height: 60 });
   }
 
   create({ room = 'bedroom', from }: RoomData = {}): void {

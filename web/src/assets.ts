@@ -45,14 +45,18 @@ import gladiusLogoUrl from './assets/images/gladius-logo.png';
 import hallWallpaperUrl from './assets/images/hall-wallpaper.svg';
 import heartUrl from './assets/images/heart.svg';
 import kimonoUrl from './assets/images/kimono.svg';
+import kitchenBaseCabinetOpenUrl from './assets/images/kitchen-base-cabinet-open.svg';
 import kitchenFloorUrl from './assets/images/kitchen-floor.svg';
 import kitchenFurnitureUrl from './assets/images/kitchen-furniture.svg';
+import kitchenWallCabinetOpenUrl from './assets/images/kitchen-wall-cabinet-open.svg';
 import kitchenWallpaperUrl from './assets/images/kitchen-wallpaper.svg';
+import mugUrl from './assets/images/mug.svg';
 import petCatSittingUrl from './assets/images/pet-cat-sitting.svg';
 import petCatUrl from './assets/images/pet-cat.svg';
 import petDogSittingUrl from './assets/images/pet-dog-sitting.svg';
 import petDogUrl from './assets/images/pet-dog.svg';
 import petRabbitUrl from './assets/images/pet-rabbit.svg';
+import plateUrl from './assets/images/plate.svg';
 import roomFloorUrl from './assets/images/room-floor.svg';
 import roomWallpaperBlueUrl from './assets/images/room-wallpaper-blue.svg';
 import roomWallpaperUrl from './assets/images/room-wallpaper.svg';
@@ -204,6 +208,14 @@ export const KITCHEN_WALLPAPER: { readonly key: string; readonly url: string } =
 export const KITCHEN_FLOOR: { readonly key: string; readonly url: string } = { key: 'kitchen-floor', url: kitchenFloorUrl };
 
 export const KITCHEN_FURNITURE: { readonly key: string; readonly url: string } = { key: 'kitchen-furniture', url: kitchenFurnitureUrl };
+
+export const KITCHEN_WALL_CABINET_OPEN: { readonly key: string; readonly url: string } = { key: 'kitchen-wall-cabinet-open', url: kitchenWallCabinetOpenUrl };
+
+export const KITCHEN_BASE_CABINET_OPEN: { readonly key: string; readonly url: string } = { key: 'kitchen-base-cabinet-open', url: kitchenBaseCabinetOpenUrl };
+
+export const PLATE: { readonly key: string; readonly url: string } = { key: 'plate', url: plateUrl };
+
+export const MUG: { readonly key: string; readonly url: string } = { key: 'mug', url: mugUrl };
 
 export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; readonly url: string; readonly durationMs: number }>> = {
   ka: { key: 'trainer-welcome-ka', url: trainerWelcomeKaUrl, durationMs: 4401 },
