@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { BELT_WHITE, BOY, GIRL, KIMONO, PET_CAT, PET_DOG } from '../assets';
+import { BELT_GREY_WHITE, BELT_WHITE, BOY, GIRL, KIMONO, PET_CAT, PET_DOG } from '../assets';
 import { KIMONO_COLORS, NAME_MAX_LENGTH } from '../character';
 import { CharacterSetupScene } from './character-setup';
 
@@ -28,7 +28,7 @@ const AGE = 7;
 const OLDEST = 50;
 const AGE_MARK_MIN = '3';
 const AGE_MARK_MAX = '50';
-const NO_AGE = '?';
+const DEFAULT_AGE = 8;
 const NONE_MARK = 'Ø';
 // the screen speaks Georgian on a first launch
 const NAME_LABEL = 'რა გქვია?';
@@ -232,6 +232,8 @@ function openScreen(): FakeScreen {
     load: { svg: () => undefined, image: () => undefined },
     scale: { width: WINDOW_WIDTH, height: WINDOW_HEIGHT, ...evented },
     events: evented,
+    input: evented,
+    tweens: { add: () => undefined, killTweensOf: () => undefined },
     registry: { set: (key: string, value: unknown) => registry.set(key, value), get: (key: string) => registry.get(key) },
     scene: { start: (key: string) => starts.push(key) },
   });
@@ -361,12 +363,27 @@ function openScreen(): FakeScreen {
   };
 }
 
-function blueTint(): number {
-  const blue = KIMONO_COLORS.find((c) => c.key === 'blue');
-  if (blue === undefined) {
-    throw new Error('the kimono colors have no blue');
+function tintOf(key: 'blue' | 'black'): number {
+  const color = KIMONO_COLORS.find((c) => c.key === key);
+  if (color === undefined) {
+    throw new Error(`the kimono colors have no ${key}`);
   }
-  return blue.hex;
+  return color.hex;
+}
+
+function blueTint(): number {
+  return tintOf('blue');
+}
+
+function expectFirstLaunch(screen: FakeScreen): void {
+  expect(screen.framedImage(BELT_WHITE.key), 'white belt marked').toBe(true);
+  expect(screen.framedImage(KIMONO.key, tintOf('black')), 'black kimono marked').toBe(true);
+  expect(screen.framedFloor(1), 'floor 1 marked').toBe(true);
+  expect(screen.shownAge(), 'age 8 shown').toBe(String(DEFAULT_AGE));
+  expect(screen.knob().visible, 'knob shown').toBe(true);
+  expect(screen.frameCount(), 'only the belt, the kimono and the floor are marked').toBe(3);
+  expect(screen.field(NAME_LABEL).value, 'no name').toBe('');
+  expect(screen.fieldShown(PET_NAME_LABEL), 'no pet name field').toBe(false);
 }
 
 function answerEveryRow(screen: FakeScreen): void {
@@ -399,6 +416,44 @@ describe('CharacterSetupScene saved answers', () => {
     vi.restoreAllMocks();
   });
 
+  it('opens for a new player with a white belt, a black kimono, floor 1 and age 8 chosen, and no gender, name or pet (AC3)', () => {
+    const screen = openScreen();
+
+    expectFirstLaunch(screen);
+    expect(screen.framedImage(GIRL.key), 'girl not marked').toBe(false);
+    expect(screen.framedImage(BOY.key), 'boy not marked').toBe(false);
+    expect(screen.framedImage(PET_CAT.key), 'cat not marked').toBe(false);
+    expect(screen.framedText(NONE_MARK, petNone(screen)), '"no pet" not marked').toBe(false);
+  });
+
+  it('keeps "no belt" and "no kimono" of an earlier opening and fills only the other rows with defaults (AC4)', () => {
+    storage.setItem(STORAGE_KEY, JSON.stringify({ belt: 'none', kimono: 'none' }));
+
+    const screen = openScreen();
+
+    expect(screen.framedText(NONE_MARK, { y: BELT_Y }), '"no belt" marked').toBe(true);
+    expect(screen.framedImage(BELT_WHITE.key), 'white belt not marked').toBe(false);
+    expect(screen.framedText(NONE_MARK, { y: KIMONO_TOP_Y }), '"no kimono" marked').toBe(true);
+    expect(screen.framedImage(KIMONO.key, tintOf('black')), 'black kimono not marked').toBe(false);
+    expect(screen.framedFloor(1), 'floor 1 marked').toBe(true);
+    expect(screen.shownAge(), 'age').toBe(String(DEFAULT_AGE));
+  });
+
+  it('keeps the answers a player put in place of the defaults when the screen opens again (AC4)', () => {
+    const first = openScreen();
+    first.tapImage(BELT_GREY_WHITE.key);
+    first.tapFloor(5);
+
+    const screen = openScreen();
+
+    expect(screen.framedImage(BELT_GREY_WHITE.key), 'grey-white belt marked').toBe(true);
+    expect(screen.framedImage(BELT_WHITE.key), 'white belt not marked').toBe(false);
+    expect(screen.framedFloor(5), 'floor 5 marked').toBe(true);
+    expect(screen.framedFloor(1), 'floor 1 not marked').toBe(false);
+    expect(screen.framedImage(KIMONO.key, tintOf('black')), 'black kimono marked').toBe(true);
+    expect(screen.shownAge(), 'age').toBe(String(DEFAULT_AGE));
+  });
+
   it('shows every answer of an earlier opening when the screen opens again, without a tap on the ready button', () => {
     answerEveryRow(openScreen());
 
@@ -418,7 +473,7 @@ describe('CharacterSetupScene saved answers', () => {
     expect(screen.frameCount(), 'one mark in each of the five rows of choices').toBe(5);
   });
 
-  it('saves each answer as soon as it is given: after two changed answers the next opening shows the last ones and nothing else', () => {
+  it('saves each answer as soon as it is given: after two changed answers the next opening shows the last ones and the defaults', () => {
     const first = openScreen();
     first.tapImage(GIRL.key);
     first.type(NAME_LABEL, NAME);
@@ -430,8 +485,8 @@ describe('CharacterSetupScene saved answers', () => {
     expect(screen.framedImage(BOY.key), 'boy marked').toBe(true);
     expect(screen.framedImage(GIRL.key), 'girl not marked').toBe(false);
     expect(screen.field(NAME_LABEL).value, 'name').toBe(OTHER_NAME);
-    expect(screen.frameCount(), 'only the gender row is marked').toBe(1);
-    expect(screen.shownAge(), 'no age').toBe(NO_AGE);
+    expect(screen.frameCount(), 'the gender and the three default answers are marked').toBe(4);
+    expect(screen.shownAge(), 'default age').toBe(String(DEFAULT_AGE));
     expect(screen.fieldShown(PET_NAME_LABEL), 'no pet name field').toBe(false);
     screen.tapText(READY);
     expect(screen.starts, 'the ready button does not work with unanswered rows').toEqual([]);
@@ -481,7 +536,7 @@ describe('CharacterSetupScene saved answers', () => {
     expect(Math.abs(screen.knob().x - screen.ageMarkX(AGE_MARK_MAX)), 'knob at the 50 mark').toBeLessThanOrEqual(PLACE_TOLERANCE);
   });
 
-  it('fills in only the valid answers of a saved record with out-of-range values, and answering still works', () => {
+  it('puts the defaults in place of the out-of-range values of a saved record, and answering still works (AC4)', () => {
     storage.setItem(
       STORAGE_KEY,
       JSON.stringify({
@@ -503,14 +558,12 @@ describe('CharacterSetupScene saved answers', () => {
     expect(screen.framedText(NONE_MARK, petNone(screen)), '"no pet" marked').toBe(true);
     expect(screen.framedImage(KIMONO.key, blueTint()), 'blue kimono marked').toBe(true);
     expect(screen.field(NAME_LABEL).value, 'a too long name is dropped').toBe('');
-    expect(screen.shownAge(), 'age 99 is dropped').toBe(NO_AGE);
-    expect(screen.knob().visible, 'no knob without an age').toBe(false);
-    expect(screen.framedText(NONE_MARK, { y: BELT_Y }) || screen.framedImage(BELT_WHITE.key), 'an unknown belt is dropped').toBe(false);
-    expect(screen.frameCount(), 'four rows marked').toBe(4);
+    expect(screen.shownAge(), 'age 99 becomes the default age').toBe(String(DEFAULT_AGE));
+    expect(screen.framedImage(BELT_WHITE.key), 'an unknown belt becomes the white belt').toBe(true);
+    expect(screen.frameCount(), 'five rows marked').toBe(5);
 
     screen.type(NAME_LABEL, NAME);
     screen.tapAge(AGE);
-    screen.tapImage(BELT_WHITE.key);
     screen.tapText(READY);
 
     expect(screen.registry.get(REGISTRY_KEY)).toStrictEqual({
@@ -524,7 +577,7 @@ describe('CharacterSetupScene saved answers', () => {
     });
   });
 
-  it('drops saved answers of the wrong type and keeps the valid ones', () => {
+  it('puts the defaults in place of saved answers of the wrong type and keeps the valid ones (AC4)', () => {
     storage.setItem(
       STORAGE_KEY,
       JSON.stringify({
@@ -546,19 +599,19 @@ describe('CharacterSetupScene saved answers', () => {
     expect(screen.framedImage(PET_DOG.key), 'dog marked').toBe(true);
     expect(screen.field(PET_NAME_LABEL).value, 'pet name').toBe(DOG_NAME);
     expect(screen.field(NAME_LABEL).value, 'a number is not a name').toBe('');
-    expect(screen.shownAge(), 'a text is not an age').toBe(NO_AGE);
+    expect(screen.shownAge(), 'a text is not an age').toBe(String(DEFAULT_AGE));
     expect(screen.framedFloor(3), 'a text is not a floor').toBe(false);
-    expect(screen.framedText(NONE_MARK, { y: KIMONO_TOP_Y }), 'an unknown kimono is dropped').toBe(false);
-    expect(screen.frameCount(), 'three rows marked').toBe(3);
+    expect(screen.framedFloor(1), 'floor 1 marked instead').toBe(true);
+    expect(screen.framedImage(KIMONO.key, tintOf('black')), 'an unknown kimono becomes the black one').toBe(true);
+    expect(screen.frameCount(), 'five rows marked').toBe(5);
   });
 
-  it('opens empty over a damaged record and saves new answers over it', () => {
+  it('opens with the defaults over a damaged record and saves new answers over it (AC4)', () => {
     storage.setItem(STORAGE_KEY, '{"gender":"girl",');
 
     const first = openScreen();
 
-    expect(first.frameCount(), 'no row marked').toBe(0);
-    expect(first.field(NAME_LABEL).value, 'no name').toBe('');
+    expectFirstLaunch(first);
     first.tapImage(GIRL.key);
     first.type(NAME_LABEL, NAME);
 
@@ -568,13 +621,13 @@ describe('CharacterSetupScene saved answers', () => {
     expect(screen.field(NAME_LABEL).value, 'name').toBe(NAME);
   });
 
-  it('opens empty and still saves the answers when the storage refuses to be read', () => {
+  it('opens with the defaults and still saves the answers when the storage refuses to be read (AC4)', () => {
     const blocked = new ReadBlockedStorage();
     vi.stubGlobal('localStorage', blocked);
 
     const first = openScreen();
 
-    expect(first.frameCount(), 'no row marked').toBe(0);
+    expectFirstLaunch(first);
     first.tapImage(BOY.key);
     first.tapText(READY);
     expect(first.starts, 'the ready button does not work with unanswered rows').toEqual([]);

@@ -19,10 +19,12 @@ The screen speaks the chosen language. The labels below are the Russian texts; a
 
 Rules:
 
-- Every row needs an answer. Nothing is preselected. "No belt", "no pet" and "no kimono" are answers, drawn as a box with "Ø".
+- Every row needs an answer. Belt, kimono, floor and age start with a default: a white belt, a
+  black kimono, floor 1 and age 8. Gender, name and pet start empty. "No belt", "no pet" and "no kimono" are answers, drawn as a box with "Ø".
 - The pet name field shows only while a pet is selected. Choosing "no pet" hides it and clears it.
 - "Готово" works only when every row is answered. It keeps the character in the game's memory for later screens.
-- Every answer is saved on this device as soon as it is given. When the screen opens again, also after a reload, it shows the saved answers. A saved answer that does not fit these rules is dropped, and its row stays empty.
+- Every answer is saved on this device as soon as it is given. When the screen opens again, also after a reload, it shows the saved answers. A saved answer always wins over a default. A saved answer that does not fit these rules is dropped: its row gets its default, or stays empty when it has none.
+- The on-screen keyboard opens only for the two name fields. A tap on anything else closes it, and the typed text stays.
 
 ## Picture
 
@@ -33,10 +35,21 @@ plain picture: a white kimono, no belt, full height, own hair, and braids for th
   and shorts. With no kimono answer the kimono is white.
 - Belt: the white or the grey-white belt is worn on the waist, also over the rash guard.
   "No belt" and no belt answer show no belt.
-- Grown-up from age 18: the girl has no braids, the boy has a beard. Below 18 the girl wears
-  braids and the boy has no beard.
-- Grey hair: hair and beard keep their own color up to age 30, turn grey step by step after
-  it, and are fully grey at 50.
+- Age groups: the person shows other details in each of six age groups.
+
+  | Age | Both | Boy / man | Girl / woman |
+  |---|---|---|---|
+  | 3–5 | rosy cheeks | – | braids |
+  | 6–12 | a smile with a missing tooth | – | braids |
+  | 13–17 | a red headband | – | braids |
+  | 18–29 | – | stubble | a ponytail |
+  | 30–44 | – | a beard | a bun |
+  | 45–50 | laugh lines | a beard | a bun |
+
+- Hop: when the player moves the age into another group, the chosen person hops once and lands
+  on the same place.
+- Grey hair: the hair keeps its own color up to age 40, turns grey step by step after it, and is
+  fully grey at 50. The beard keeps its own color up to 45 and is half grey at 50.
 - Height: a 3-year-old is 60 % of the full height. The person grows evenly to the full
   height at 18 and stays at it. The feet stay on the same line. With no age answer the
   person is full height.
@@ -52,7 +65,7 @@ The room of the training screen follows the gender and the age.
   there it starts in front of the foot of the bed.
 - Clothes: a white T-shirt and blue trousers for a boy and a girl, at any age and with any kimono
   and belt answer. No kimono and no belt shows.
-- Height, hair color, beard and braids follow the age, as in *Picture*.
+- Height, the details of the age group and the grey hair and beard follow the age, as in *Picture*.
 - Buttons: left and right in the bottom-left corner, up in the bottom-right corner, with arrows
   and no text.
 - Left and right: the character walks while the button is held and never leaves the window.

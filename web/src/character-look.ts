@@ -1,19 +1,43 @@
 import { ADULT_AGE, AGE_MIN, type Belt, type CharacterDraft, type Gender, type Kimono } from './character';
 
+export type AgeDetail = 'cheeks' | 'tooth-gap' | 'headband' | 'laugh-lines' | 'stubble' | 'beard' | 'braids' | 'ponytail' | 'bun';
+
 export type CharacterLook = {
   readonly outfit: Kimono;
   readonly belt: Belt;
   readonly hairColor: number;
-  readonly beard: boolean;
-  readonly braids: boolean;
+  readonly beardColor: number;
+  readonly details: readonly AgeDetail[];
   readonly heightShare: number;
 };
 
-const GREYING_START_AGE = 30;
+const HAIR_GREYING_START_AGE = 40;
+const BEARD_GREYING_START_AGE = 45;
 const FULL_GREY_AGE = 50;
+// the beard greys last: it is only half grey when the hair is fully grey
+const BEARD_FULL_GREY_SHARE = 0.5;
 const YOUNGEST_HEIGHT_SHARE = 0.6;
 const GREY_HAIR = 0xb8b8b8;
 const OWN_HAIR: Readonly<Record<Gender, number>> = { girl: 0x7a4a26, boy: 0x3b2a1e };
+
+type AgeGroup = { readonly firstAge: number } & Readonly<Record<Gender, readonly AgeDetail[]>>;
+
+const NO_AGE_DETAILS: Readonly<Record<Gender, readonly AgeDetail[]>> = { girl: ['braids'], boy: [] };
+
+// oldest first
+const AGE_GROUPS: readonly AgeGroup[] = [
+  { firstAge: 45, girl: ['bun', 'laugh-lines'], boy: ['beard', 'laugh-lines'] },
+  { firstAge: 30, girl: ['bun'], boy: ['beard'] },
+  { firstAge: ADULT_AGE, girl: ['ponytail'], boy: ['stubble'] },
+  { firstAge: 13, girl: ['braids', 'headband'], boy: ['headband'] },
+  { firstAge: 6, girl: ['braids', 'tooth-gap'], boy: ['tooth-gap'] },
+  { firstAge: AGE_MIN, girl: ['braids', 'cheeks'], boy: ['cheeks'] },
+];
+
+function ageDetails(gender: Gender, age: number | undefined): readonly AgeDetail[] {
+  const group = age === undefined ? undefined : AGE_GROUPS.find(({ firstAge }) => age >= firstAge);
+  return (group ?? NO_AGE_DETAILS)[gender];
+}
 
 function mixColors(from: number, to: number, share: number): number {
   let mixed = 0;
@@ -25,17 +49,15 @@ function mixColors(from: number, to: number, share: number): number {
   return mixed;
 }
 
-function hairColor(gender: Gender, age: number | undefined): number {
-  if (age === undefined || age <= GREYING_START_AGE) {
-    return OWN_HAIR[gender];
+function greyingShare(age: number | undefined, startAge: number): number {
+  if (age === undefined || age <= startAge) {
+    return 0;
   }
-  const greyShare = Math.min(age - GREYING_START_AGE, FULL_GREY_AGE - GREYING_START_AGE) / (FULL_GREY_AGE - GREYING_START_AGE);
-  return mixColors(OWN_HAIR[gender], GREY_HAIR, greyShare);
+  return Math.min(age - startAge, FULL_GREY_AGE - startAge) / (FULL_GREY_AGE - startAge);
 }
 
 export function characterLook(gender: Gender, draft: CharacterDraft): CharacterLook {
   const { age } = draft;
-  const grown = age !== undefined && age >= ADULT_AGE;
   const heightShare =
     age === undefined
       ? 1
@@ -43,9 +65,9 @@ export function characterLook(gender: Gender, draft: CharacterDraft): CharacterL
   return {
     outfit: draft.kimono ?? 'white',
     belt: draft.belt ?? 'none',
-    hairColor: hairColor(gender, age),
-    beard: gender === 'boy' && grown,
-    braids: gender === 'girl' && !grown,
+    hairColor: mixColors(OWN_HAIR[gender], GREY_HAIR, greyingShare(age, HAIR_GREYING_START_AGE)),
+    beardColor: mixColors(OWN_HAIR[gender], GREY_HAIR, BEARD_FULL_GREY_SHARE * greyingShare(age, BEARD_GREYING_START_AGE)),
+    details: ageDetails(gender, age),
     heightShare,
   };
 }

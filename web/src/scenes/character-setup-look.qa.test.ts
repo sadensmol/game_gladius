@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  AGE_CHEEKS,
+  AGE_HEADBAND,
+  AGE_LAUGH_LINES,
+  AGE_TOOTH_GAP,
   BELT_GREY_WHITE,
   BELT_WHITE,
   BOY,
@@ -8,11 +12,14 @@ import {
   BOY_GI,
   BOY_HAIR,
   BOY_NO_GI,
+  BOY_STUBBLE,
   GIRL,
   GIRL_BRAIDS,
+  GIRL_BUN,
   GIRL_GI,
   GIRL_HAIR,
   GIRL_NO_GI,
+  GIRL_PONYTAIL,
   KIMONO,
   WORN_BELT_GREY_WHITE,
   WORN_BELT_WHITE,
@@ -48,11 +55,44 @@ const WHITE = 0xffffff;
 const BLUE = 0x1f4fb4;
 const BOY_HAIR_COLOR = 0x3b2a1e;
 const GREY_HAIR = 0xb8b8b8;
+// half of the way from 0x3B2A1E (59, 42, 30) to 0xB8B8B8 (184, 184, 184), each half rounded up or down
+const HALF_GREY_BEARD = [0x79716b, 0x7a716b];
+const GIRL_HAIR_COLOR = 0x7a4a26;
+const LAST_OWN_HAIR_AGE = 40;
 const CHILD = 10;
 const ADULT = 30;
 const YOUNGEST = 3;
 const GROWN = 18;
 const OLDEST = 50;
+
+// an age inside each age group, with the pictures of the age that the person then shows and no others
+const BOY_AGE_PICTURES: readonly (readonly [number, readonly string[]])[] = [
+  [4, [AGE_CHEEKS.key]],
+  [8, [AGE_TOOTH_GAP.key]],
+  [15, [AGE_HEADBAND.key]],
+  [20, [BOY_STUBBLE.key]],
+  [35, [BOY_BEARD.key]],
+  [47, [BOY_BEARD.key, AGE_LAUGH_LINES.key]],
+];
+const GIRL_AGE_PICTURES: readonly (readonly [number, readonly string[]])[] = [
+  [4, [GIRL_BRAIDS.key, AGE_CHEEKS.key]],
+  [8, [GIRL_BRAIDS.key, AGE_TOOTH_GAP.key]],
+  [15, [GIRL_BRAIDS.key, AGE_HEADBAND.key]],
+  [20, [GIRL_PONYTAIL.key]],
+  [35, [GIRL_BUN.key]],
+  [47, [GIRL_BUN.key, AGE_LAUGH_LINES.key]],
+];
+const AGE_PICTURES: readonly string[] = [
+  AGE_CHEEKS,
+  AGE_TOOTH_GAP,
+  AGE_HEADBAND,
+  AGE_LAUGH_LINES,
+  BOY_STUBBLE,
+  BOY_BEARD,
+  GIRL_BRAIDS,
+  GIRL_PONYTAIL,
+  GIRL_BUN,
+].map((asset) => asset.key);
 
 type Handler = (...args: unknown[]) => unknown;
 type Shown = {
@@ -235,6 +275,8 @@ function openScreen(): FakeScreen {
     load: { svg: () => undefined, image: () => undefined },
     scale: { width: WINDOW_WIDTH, height: WINDOW_HEIGHT, ...evented },
     events: evented,
+    input: evented,
+    tweens: { add: () => undefined, killTweensOf: () => undefined },
     registry: { set: () => undefined, get: () => undefined },
     scene: { start: () => undefined },
   });
@@ -316,6 +358,14 @@ function shownLayer(screen: FakeScreen, person: Person, texture: string): Shown 
   return layer;
 }
 
+function agePictures(screen: FakeScreen, person: Person): string[] {
+  return screen
+    .pictures(person)
+    .map((picture) => picture.texture ?? '')
+    .filter((texture) => AGE_PICTURES.includes(texture))
+    .sort();
+}
+
 function feetY(picture: Shown): number {
   return picture.y + (1 - picture.originY) * picture.height;
 }
@@ -393,13 +443,64 @@ describe('CharacterSetupScene look of the chosen person', () => {
     expect(screen.layer('girl', GIRL_BRAIDS.key), 'no braids at 30').toBeUndefined();
   });
 
-  it('colors the hair and the beard of a 50-year-old man fully grey', () => {
+  it('colors the hair of a 50-year-old man fully grey and his beard half grey (AC6)', () => {
     const screen = openScreen();
     screen.tapImage(BOY.key);
     screen.tapAge(OLDEST);
 
     expect(shownLayer(screen, 'boy', BOY_HAIR.key).tint, 'hair').toBe(GREY_HAIR);
-    expect(shownLayer(screen, 'boy', BOY_BEARD.key).tint, 'beard').toBe(GREY_HAIR);
+    expect(HALF_GREY_BEARD, 'colors of a half-grey beard').toContain(shownLayer(screen, 'boy', BOY_BEARD.key).tint);
+  });
+
+  it('keeps the own color of the hair, the beard and the bun at 40, and greys the bun with the hair at 50 (AC6)', () => {
+    const screen = openScreen();
+    screen.tapImage(BOY.key);
+    screen.tapAge(LAST_OWN_HAIR_AGE);
+
+    expect(shownLayer(screen, 'boy', BOY_HAIR.key).tint, 'hair of the man at 40').toBe(BOY_HAIR_COLOR);
+    expect(shownLayer(screen, 'boy', BOY_BEARD.key).tint, 'beard at 40').toBe(BOY_HAIR_COLOR);
+
+    screen.tapImage(GIRL.key);
+
+    expect(shownLayer(screen, 'girl', GIRL_BUN.key).tint, 'bun at 40').toBe(GIRL_HAIR_COLOR);
+
+    screen.tapAge(OLDEST);
+
+    expect(shownLayer(screen, 'girl', GIRL_BUN.key).tint, 'bun at 50').toBe(GREY_HAIR);
+  });
+
+  it('shows on the chosen boy the pictures of each age group and no other (AC7)', () => {
+    const screen = openScreen();
+    screen.tapImage(BOY.key);
+
+    for (const [age, pictures] of BOY_AGE_PICTURES) {
+      screen.tapAge(age);
+
+      expect(agePictures(screen, 'boy'), `boy at ${age}`).toEqual([...pictures].sort());
+    }
+  });
+
+  it('shows on the chosen girl the pictures of each age group and no other (AC7)', () => {
+    const screen = openScreen();
+    screen.tapImage(GIRL.key);
+
+    for (const [age, pictures] of GIRL_AGE_PICTURES) {
+      screen.tapAge(age);
+
+      expect(agePictures(screen, 'girl'), `girl at ${age}`).toEqual([...pictures].sort());
+    }
+  });
+
+  it('moves the pictures of the age to the other person on a switch of gender (AC7)', () => {
+    const screen = openScreen();
+    screen.tapImage(BOY.key);
+    screen.tapAge(OLDEST);
+    expect(agePictures(screen, 'boy'), 'old man').toEqual([BOY_BEARD.key, AGE_LAUGH_LINES.key].sort());
+
+    screen.tapImage(GIRL.key);
+
+    expect(agePictures(screen, 'girl'), 'old woman').toEqual([GIRL_BUN.key, AGE_LAUGH_LINES.key].sort());
+    expect(agePictures(screen, 'boy'), 'the boy is plain again').toEqual([]);
   });
 
   it('draws a 3-year-old at 60 % of the full height with the feet on the same line', () => {

@@ -6,11 +6,9 @@ import {
   BED_GIRL,
   BEDSIDE_TABLE,
   BOY,
-  BOY_BEARD,
   BOY_HAIR,
   BOY_HOME_CLOTHES,
   GIRL,
-  GIRL_BRAIDS,
   GIRL_HAIR,
   GIRL_HOME_CLOTHES,
   ROOM_FLOOR,
@@ -19,6 +17,7 @@ import {
 } from '../assets';
 import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender } from '../character';
 import { characterLook } from '../character-look';
+import { DETAIL_PICTURES } from '../character-pictures';
 import { AT_REST, heightAboveFloor, keepInside, moveOn, startJump, type WalkLimits } from '../person-motion';
 
 export const TRAINING_SCENE_KEY = 'training';
@@ -104,13 +103,15 @@ function personPictures(character: Character | undefined): readonly { readonly k
   }
   const { body, clothes, hair } = PERSONS[character.gender];
   const look = characterLook(character.gender, character);
-  return [
+  const pictures: readonly { readonly asset: Picture; readonly tint?: number }[] = [
     { asset: body },
     { asset: clothes },
     { asset: hair, tint: look.hairColor },
-    ...(look.braids ? [{ asset: GIRL_BRAIDS }] : []),
-    ...(look.beard ? [{ asset: BOY_BEARD, tint: look.hairColor }] : []),
-  ].map(({ asset, tint }) => ({ key: `room-${asset.key}`, url: asset.url, tint }));
+    ...DETAIL_PICTURES[character.gender]
+      .filter(({ detail }) => look.details.includes(detail))
+      .map(({ asset, tint }) => ({ asset, tint: tint && look[tint] })),
+  ];
+  return pictures.map(({ asset, tint }) => ({ key: `room-${asset.key}`, url: asset.url, tint }));
 }
 
 function roomScale(width: number, height: number): number {

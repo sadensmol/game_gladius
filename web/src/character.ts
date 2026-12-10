@@ -85,3 +85,13 @@ export function completeCharacter(draft: CharacterDraft): Character | undefined 
   const petName = typedName(draft.petName);
   return petName === undefined ? undefined : { ...answers, pet, petName };
 }
+
+export function withDefaultAnswers(draft: CharacterDraft): CharacterDraft {
+  return {
+    ...draft,
+    belt: draft.belt ?? 'white',
+    kimono: draft.kimono ?? 'black',
+    floor: draft.floor ?? 1,
+    age: draft.age ?? 8,
+  };
+}

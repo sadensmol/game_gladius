@@ -1,3 +1,7 @@
+import ageCheeksUrl from './assets/images/age-cheeks.svg';
+import ageHeadbandUrl from './assets/images/age-headband.svg';
+import ageLaughLinesUrl from './assets/images/age-laugh-lines.svg';
+import ageToothGapUrl from './assets/images/age-tooth-gap.svg';
 import bedBoyUrl from './assets/images/bed-boy.svg';
 import bedGirlUrl from './assets/images/bed-girl.svg';
 import bedUrl from './assets/images/bed.svg';
@@ -12,12 +16,15 @@ import boyGiUrl from './assets/images/boy-gi.svg';
 import boyHairUrl from './assets/images/boy-hair.svg';
 import boyHomeClothesUrl from './assets/images/boy-home-clothes.svg';
 import boyNoGiUrl from './assets/images/boy-no-gi.svg';
+import boyStubbleUrl from './assets/images/boy-stubble.svg';
 import boyUrl from './assets/images/boy.svg';
 import girlBraidsUrl from './assets/images/girl-braids.svg';
+import girlBunUrl from './assets/images/girl-bun.svg';
 import girlGiUrl from './assets/images/girl-gi.svg';
 import girlHairUrl from './assets/images/girl-hair.svg';
 import girlHomeClothesUrl from './assets/images/girl-home-clothes.svg';
 import girlNoGiUrl from './assets/images/girl-no-gi.svg';
+import girlPonytailUrl from './assets/images/girl-ponytail.svg';
 import girlUrl from './assets/images/girl.svg';
 import gladiusLogoUrl from './assets/images/gladius-logo.png';
 import kimonoUrl from './assets/images/kimono.svg';
@@ -70,6 +77,20 @@ export const BOY_NO_GI: { readonly key: string; readonly url: string } = { key: 
 export const BOY_HAIR: { readonly key: string; readonly url: string } = { key: 'boy-hair', url: boyHairUrl };
 
 export const BOY_BEARD: { readonly key: string; readonly url: string } = { key: 'boy-beard', url: boyBeardUrl };
+
+export const GIRL_PONYTAIL: { readonly key: string; readonly url: string } = { key: 'girl-ponytail', url: girlPonytailUrl };
+
+export const GIRL_BUN: { readonly key: string; readonly url: string } = { key: 'girl-bun', url: girlBunUrl };
+
+export const BOY_STUBBLE: { readonly key: string; readonly url: string } = { key: 'boy-stubble', url: boyStubbleUrl };
+
+export const AGE_CHEEKS: { readonly key: string; readonly url: string } = { key: 'age-cheeks', url: ageCheeksUrl };
+
+export const AGE_TOOTH_GAP: { readonly key: string; readonly url: string } = { key: 'age-tooth-gap', url: ageToothGapUrl };
+
+export const AGE_HEADBAND: { readonly key: string; readonly url: string } = { key: 'age-headband', url: ageHeadbandUrl };
+
+export const AGE_LAUGH_LINES: { readonly key: string; readonly url: string } = { key: 'age-laugh-lines', url: ageLaughLinesUrl };
 
 export const BOY_HOME_CLOTHES: { readonly key: string; readonly url: string } = { key: 'boy-home-clothes', url: boyHomeClothesUrl };
 
