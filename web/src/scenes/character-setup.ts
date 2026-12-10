@@ -1,6 +1,10 @@
 import * as Phaser from 'phaser';
 
 import {
+  AGE_CHEEKS,
+  AGE_HEADBAND,
+  AGE_LAUGH_LINES,
+  AGE_TOOTH_GAP,
   BELT_GREY_WHITE,
   BELT_WHITE,
   BOY,
@@ -8,11 +12,14 @@ import {
   BOY_GI,
   BOY_HAIR,
   BOY_NO_GI,
+  BOY_STUBBLE,
   GIRL,
   GIRL_BRAIDS,
+  GIRL_BUN,
   GIRL_GI,
   GIRL_HAIR,
   GIRL_NO_GI,
+  GIRL_PONYTAIL,
   KIMONO,
   PET_CAT,
   PET_DOG,
@@ -35,8 +42,9 @@ import {
   type Kimono,
   NAME_MAX_LENGTH,
   type Pet,
+  withDefaultAnswers,
 } from '../character';
-import { characterLook, type CharacterLook } from '../character-look';
+import { type AgeDetail, characterLook, type CharacterLook } from '../character-look';
 import { loadCharacterDraft, saveCharacterDraft } from '../character-memory';
 import { loadLanguage } from '../language';
 import { fitTextWidth, TEXTS } from '../texts';
@@ -60,6 +68,8 @@ const FRAME_WIDTH = 6;
 const NONE_BORDER_WIDTH = 3;
 const PICTURE_FILL = 0.85;
 const DISABLED_ALPHA = 0.35;
+const HOP_HEIGHT = 14;
+const HOP_RISE_MS = 140;
 
 const PERSON_SIZE = 250;
 const PET_SIZE = 100;
@@ -128,14 +138,44 @@ type PersonLayers = {
   readonly gi: string;
   readonly noGi: string;
   readonly hair: string;
-  readonly braids?: string;
-  readonly beard?: string;
+  // back to front
+  readonly details: readonly DetailLayer[];
 };
 
+type DetailLayer = { readonly detail: AgeDetail; readonly key: string; readonly tint?: 'hairColor' | 'beardColor' };
+
+const FACE_DETAILS: readonly DetailLayer[] = [
+  { detail: 'cheeks', key: AGE_CHEEKS.key },
+  { detail: 'tooth-gap', key: AGE_TOOTH_GAP.key },
+  { detail: 'headband', key: AGE_HEADBAND.key },
+  { detail: 'laugh-lines', key: AGE_LAUGH_LINES.key },
+];
+
 const PERSON_LAYERS: Readonly<Record<Gender, PersonLayers>> = {
-  girl: { gi: GIRL_GI.key, noGi: GIRL_NO_GI.key, hair: GIRL_HAIR.key, braids: GIRL_BRAIDS.key },
-  boy: { gi: BOY_GI.key, noGi: BOY_NO_GI.key, hair: BOY_HAIR.key, beard: BOY_BEARD.key },
+  girl: {
+    gi: GIRL_GI.key,
+    noGi: GIRL_NO_GI.key,
+    hair: GIRL_HAIR.key,
+    details: [
+      ...FACE_DETAILS,
+      { detail: 'braids', key: GIRL_BRAIDS.key },
+      { detail: 'ponytail', key: GIRL_PONYTAIL.key, tint: 'hairColor' },
+      { detail: 'bun', key: GIRL_BUN.key, tint: 'hairColor' },
+    ],
+  },
+  boy: {
+    gi: BOY_GI.key,
+    noGi: BOY_NO_GI.key,
+    hair: BOY_HAIR.key,
+    details: [
+      ...FACE_DETAILS,
+      { detail: 'stubble', key: BOY_STUBBLE.key, tint: 'beardColor' },
+      { detail: 'beard', key: BOY_BEARD.key, tint: 'beardColor' },
+    ],
+  },
 };
+
+type DrawnPerson = { readonly draw: (look: CharacterLook) => void; readonly hop: () => void };
 
 type NameInput = { readonly element: Phaser.GameObjects.DOMElement; readonly field: HTMLInputElement };
 
@@ -153,11 +193,18 @@ export class CharacterSetupScene extends Phaser.Scene {
       [GIRL_NO_GI, PERSON_SIZE, PERSON_SIZE],
       [GIRL_HAIR, PERSON_SIZE, PERSON_SIZE],
       [GIRL_BRAIDS, PERSON_SIZE, PERSON_SIZE],
+      [GIRL_PONYTAIL, PERSON_SIZE, PERSON_SIZE],
+      [GIRL_BUN, PERSON_SIZE, PERSON_SIZE],
       [BOY, PERSON_SIZE, PERSON_SIZE],
       [BOY_GI, PERSON_SIZE, PERSON_SIZE],
       [BOY_NO_GI, PERSON_SIZE, PERSON_SIZE],
       [BOY_HAIR, PERSON_SIZE, PERSON_SIZE],
+      [BOY_STUBBLE, PERSON_SIZE, PERSON_SIZE],
       [BOY_BEARD, PERSON_SIZE, PERSON_SIZE],
+      [AGE_CHEEKS, PERSON_SIZE, PERSON_SIZE],
+      [AGE_TOOTH_GAP, PERSON_SIZE, PERSON_SIZE],
+      [AGE_HEADBAND, PERSON_SIZE, PERSON_SIZE],
+      [AGE_LAUGH_LINES, PERSON_SIZE, PERSON_SIZE],
       [WORN_BELT_WHITE, PERSON_SIZE, PERSON_SIZE],
       [WORN_BELT_GREY_WHITE, PERSON_SIZE, PERSON_SIZE],
       [PET_CAT, PET_SIZE, PET_SIZE],
@@ -172,7 +219,7 @@ export class CharacterSetupScene extends Phaser.Scene {
   }
 
   create(): void {
-    let draft: CharacterDraft = loadCharacterDraft();
+    let draft: CharacterDraft = withDefaultAnswers(loadCharacterDraft());
     const texts = TEXTS[loadLanguage()];
     const column = this.add.container(0, 0);
     const label = (x: number, y: number, text: string, maxWidth: number): Phaser.GameObjects.Text => {
@@ -212,14 +259,22 @@ export class CharacterSetupScene extends Phaser.Scene {
     genderRow.mark(draft.gender);
     const persons = GENDERS.flatMap((gender) => {
       const body = genderRow.pictures.get(gender);
-      return body === undefined ? [] : [{ gender, draw: this.addPersonLayers(column, body, PERSON_LAYERS[gender]) }];
+      return body === undefined ? [] : [{ gender, ...this.addPersonLayers(column, body, PERSON_LAYERS[gender]) }];
     });
 
     label(40, 310, texts.nameQuestion, NAME_QUESTION_WIDTH);
     const nameInput = this.addNameInput(draft.name, (name) => update({ name }));
 
     label(400, 310, texts.ageQuestion, AGE_QUESTION_WIDTH);
-    this.addAgePicker(column, draft.age, (age) => update({ age }));
+    this.addAgePicker(column, draft.age, (age) => {
+      const person = persons.find(({ gender }) => gender === draft.gender);
+      const ageGroupLook = (): string | undefined => person && characterLook(person.gender, draft).details.join();
+      const before = ageGroupLook();
+      update({ age });
+      if (ageGroupLook() !== before) {
+        person?.hop();
+      }
+    });
 
     label(40, 490, texts.beltQuestion, BELT_QUESTION_WIDTH);
     const beltRow = this.addChoiceRow<Belt>(
@@ -305,6 +360,12 @@ export class CharacterSetupScene extends Phaser.Scene {
     });
     update({});
 
+    // Phaser stops the browser from moving the focus on a canvas tap, so a phone would keep its keyboard open
+    this.input.on('pointerdown', () => {
+      nameInput.field.blur();
+      petNameInput.field.blur();
+    });
+
     const inputs: readonly PlacedInput[] = [
       { element: nameInput.element, x: NAME_INPUT_X, y: NAME_INPUT_Y },
       { element: petNameInput.element, x: NAME_INPUT_X, y: PET_NAME_INPUT_Y },
@@ -369,7 +430,7 @@ export class CharacterSetupScene extends Phaser.Scene {
     column: Phaser.GameObjects.Container,
     body: Phaser.GameObjects.Image,
     layers: PersonLayers,
-  ): (look: CharacterLook) => void {
+  ): DrawnPerson {
     const layer = (key: string): Phaser.GameObjects.Image => {
       const image = this.add.image(body.x, body.y, key);
       column.add(image);
@@ -380,23 +441,36 @@ export class CharacterSetupScene extends Phaser.Scene {
     const beltWhite = layer(WORN_BELT_WHITE.key);
     const beltGreyWhite = layer(WORN_BELT_GREY_WHITE.key);
     const hair = layer(layers.hair);
-    const braids = layers.braids === undefined ? undefined : layer(layers.braids);
-    const beard = layers.beard === undefined ? undefined : layer(layers.beard);
-    const all = [body, gi, noGi, beltWhite, beltGreyWhite, hair, ...(braids === undefined ? [] : [braids]), ...(beard === undefined ? [] : [beard])];
-    return (look) => {
+    const details = layers.details.map((detailLayer) => ({ ...detailLayer, image: layer(detailLayer.key) }));
+    const all = [body, gi, noGi, beltWhite, beltGreyWhite, hair, ...details.map(({ image }) => image)];
+    const homeY = body.y;
+    const draw = (look: CharacterLook): void => {
       gi.setVisible(look.outfit !== 'none').setTint(KIMONO_COLORS.find((color) => color.key === look.outfit)?.hex ?? WHITE_COLOR);
       noGi.setVisible(look.outfit === 'none');
       beltWhite.setVisible(look.belt === 'white');
       beltGreyWhite.setVisible(look.belt === 'grey-white');
       hair.setTint(look.hairColor);
-      braids?.setVisible(look.braids);
-      beard?.setVisible(look.beard).setTint(look.hairColor);
+      for (const { detail, tint, image } of details) {
+        image.setVisible(look.details.includes(detail));
+        if (tint !== undefined) {
+          image.setTint(look[tint]);
+        }
+      }
       // a shorter person keeps the feet on the ground line: the origin moves up, the position stays at the box center
       const size = PERSON_SIZE * PICTURE_FILL * look.heightShare;
       for (const image of all) {
         image.setDisplaySize(size, size).setOrigin(0.5, 1 - 1 / (2 * look.heightShare));
       }
     };
+    const hop = (): void => {
+      // a hop that starts during the last one still starts from the ground
+      this.tweens.killTweensOf(all);
+      for (const image of all) {
+        image.setY(homeY);
+      }
+      this.tweens.add({ targets: all, y: homeY - HOP_HEIGHT, duration: HOP_RISE_MS, yoyo: true, ease: 'Sine.easeOut' });
+    };
+    return { draw, hop };
   }
 
   private addAgePicker(column: Phaser.GameObjects.Container, savedAge: number | undefined, onPick: (age: number) => void): void {

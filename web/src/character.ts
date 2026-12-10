@@ -86,6 +86,12 @@ export function completeCharacter(draft: CharacterDraft): Character | undefined 
   return petName === undefined ? undefined : { ...answers, pet, petName };
 }
 
-export function withDefaultAnswers(_draft: CharacterDraft): CharacterDraft {
-  return {};
+export function withDefaultAnswers(draft: CharacterDraft): CharacterDraft {
+  return {
+    ...draft,
+    belt: draft.belt ?? 'white',
+    kimono: draft.kimono ?? 'black',
+    floor: draft.floor ?? 1,
+    age: draft.age ?? 8,
+  };
 }
