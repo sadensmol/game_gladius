@@ -29,14 +29,14 @@ Rules:
 
 ## Picture
 
-The pictures of the girl and the boy in row 1 both show the age, also before one is chosen. The
-chosen person also wears the chosen kimono and belt; the other person wears a white kimono and
-no belt.
+The pictures of the girl and the boy in row 1 both wear the selected kimono and belt and show the
+age, also before one is chosen, from the first moment the screen opens. The frame shows who is
+chosen. A selected gender, floor or pet shows as the framed picture of its row.
 
-- Kimono: the person wears a kimono of the chosen color. "No kimono" shows a dark rash guard
-  and shorts. With no kimono answer the kimono is white.
+- Kimono: the person wears a kimono of the selected color. "No kimono" shows a dark rash guard
+  and shorts.
 - Belt: the white or the grey-white belt is worn on the waist, also over the rash guard.
-  "No belt" and no belt answer show no belt.
+  "No belt" shows no belt.
 - Age groups: the person shows other details in each of six age groups.
 
   | Age | Both | Boy / man | Girl / woman |

@@ -211,7 +211,7 @@ export class CharacterSetupScene extends Phaser.Scene {
         part.setAlpha(alpha);
       }
       for (const person of persons) {
-        person.draw(characterLook(person.gender, draft.gender === person.gender ? draft : { age: draft.age }));
+        person.draw(characterLook(person.gender, draft));
       }
     };
 
