@@ -64,8 +64,9 @@ The room of the training screen follows the gender and the age.
   hearts). From age 18 an adult's bed with two pillows, the same for a man and a woman.
 - Emblem: the Gladius emblem hangs on the wall above the bed, in the middle between the left and
   right edges of the window, for every player. The character stands in front of it.
-- Character: starts on the floor in front of the furniture, right of the bed. Without free space
-  there it starts in front of the foot of the bed.
+- Character: after "Готово" it starts on the floor in front of the furniture, right of the bed. Without
+  free space there it starts in front of the foot of the bed. On the way back from the hall it comes
+  out beside the door: [rooms.md](rooms.md), *Doors*.
 - Clothes: a white T-shirt and blue trousers for a boy and a girl, at any age and with any kimono
   and belt answer. No kimono and no belt shows.
 - Height, the details of the age group and the grey hair and beard follow the age, as in *Picture*.
@@ -80,8 +81,8 @@ The room of the training screen follows the gender and the age.
 ## Movement
 
 The age and the gender set the speed and the jump of a character, everywhere it moves. Now it
-moves in the player's room and in the hall. A new screen uses the same rules. After a change in the
-character settings the character moves by its new age and gender.
+moves in the player's room, the hall and the kitchen. A new screen uses the same rules. After a change
+in the character settings the character moves by its new age and gender.
 
 - Age: a 3-year-old has half the speed and half the jump of a grown-up. Both grow evenly up to 18 and
   stay up to 40. Then they fall evenly to a quarter at 50: the oldest characters barely walk.

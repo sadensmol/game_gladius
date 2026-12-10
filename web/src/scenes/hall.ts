@@ -1,6 +1,6 @@
 import { DOOR, HALL_WALLPAPER, PET_CAT_SITTING, PET_DOG_SITTING, PET_RABBIT, ROOM_FLOOR, SOFA } from '../assets';
 import type { Pet } from '../character';
-import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, FURNITURE_FLOOR_LINE, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallpaperAndFloor } from './room-geometry';
+import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, FURNITURE_FLOOR_LINE, leftDoorBox, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallpaperAndFloor } from './room-geometry';
 
 export type HallLayout = {
   readonly room: Box;
@@ -9,6 +9,7 @@ export type HallLayout = {
   readonly sofa: Box;
   readonly pet: Box;
   readonly door: Box;
+  readonly leftDoor: Box;
 };
 
 export type HallPart = Exclude<keyof HallLayout, 'room'>;
@@ -25,6 +26,7 @@ export const HALL_SIZES: Readonly<Record<HallPart, Size>> = {
   sofa: { width: 440, height: 230 },
   pet: { width: 170, height: 170 },
   door: DOOR_BOX,
+  leftDoor: DOOR_BOX,
 };
 
 const SITTING_PETS: Readonly<Record<Exclude<Pet, 'none'>, Picture>> = {
@@ -43,6 +45,7 @@ export function hallPictures(pet: Pet): readonly { readonly part: HallPart; read
     { part: 'sofa', asset: SOFA },
     ...sittingPet,
     { part: 'door', asset: DOOR },
+    { part: 'leftDoor', asset: DOOR },
   ];
 }
 
@@ -61,5 +64,6 @@ export function hallLayout(width: number, height: number): HallLayout {
     sofa,
     pet: inMiddle(HALL_SIZES.pet, sofa.y + SEAT_SHARE * sofa.height),
     door: doorBox(width, height),
+    leftDoor: leftDoorBox(width, height),
   };
 }
