@@ -21,6 +21,8 @@ opens the player's room. Its walls, furniture and character are in [character.md
 - The player's room has one more door, left of the right one: a smaller, light green door with a toilet sign.
   It leads to the toilet room. The emblem never hangs behind it.
 
+- The door from the kitchen to the corridor leads out of the flat. It opens only while the character wears the
+  kimono from the wardrobe. Without it a tap changes nothing.
 - While the hand shows on a door, a tap on the hand or anywhere on the door opens it. Half a second
   later its room opens. More taps change nothing.
 - The character comes out beside the door it came through, not in front of it, with the look, the movement
@@ -38,7 +40,9 @@ the character is in front of that thing. In front of two things, both hands show
 | bed | the character lies in it, with its head on the pillow and the blanket over it | the character stands where it stood before |
 | bedside table | opens, and stays open until the player leaves the room | closes |
 | kitchen cabinet: on the wall, or under the sink | opens, and stays open until the player leaves the room | closes |
+| wardrobe | opens, and stays open until the player leaves the room | closes |
 | thing in open furniture | the character takes it | goes back to its place |
+| kimono in the open wardrobe | the character puts it on | goes back to its place |
 | sofa | the character sits on its left seat, beside the pet | the character stands where it stood before |
 | pet | strokes it for about a second: the pet moves, and hearts rise | strokes it again |
 
@@ -60,6 +64,15 @@ up: the arrows and the doors do nothing. The settings button works.
 - It carries one thing. When it takes another one, the first one is back in its place.
 - After the character settings every thing is back in its place.
 
+## Wardrobe
+
+- It stands in the toilet room, at the right end. The kimono that the player chose hangs in it, white for
+  "no kimono".
+- The character wears the kimono in place of the T-shirt and the trousers, with no belt. Its hand stays on its
+  place in the open wardrobe.
+- The kimono stays on in every room. After the character settings it is back in the wardrobe.
+- The character can carry a thing while it wears the kimono.
+
 ## Hall
 
 - Walls and floor: blue wallpaper, stronger than the light blue of a boy's room, and the wooden floor of
@@ -79,7 +92,7 @@ up: the arrows and the doors do nothing. The settings button works.
 - Walls and floor: light green tiles with a row of flowers, and white and turquoise tiles with a pattern, over
   the whole window.
 - Furniture: in the middle of the window, a toilet, a shelf with plants, a washbasin under a gold mirror with two
-  lamps, a towel, and a vase with flowers.
+  lamps, a towel, and a vase with flowers. At the right end, the wooden wardrobe: *Wardrobe*.
 
 ## Corridor and lift
 
