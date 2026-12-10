@@ -27,13 +27,16 @@ import {
   TOILET_DOOR_OPEN,
 } from '../assets';
 import type { Character, Gender, Pet } from '../character';
-import { type Box as ThingBox, type ButtonName, buttonLayout, type ButtonPlace, handPlace, roomLayout, type RoomName, TrainingScene } from './training';
+import { type Box as ThingBox, type ButtonName, buttonLayout, type ButtonPlace, type HandPart as Part, handPlace, roomLayout, type RoomName, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
   Scenes: { Events: { SHUTDOWN: 'shutdown' } },
   Scene: class {},
 }));
+
+// these tests draw thousands of frames, so a busy machine needs more than the usual 5 seconds
+vi.setConfig({ testTimeout: 30_000 });
 
 const CHARACTER_KEY = 'character';
 const ROOM_WIDTH = 800;
@@ -57,7 +60,6 @@ const SHAPES = ['fillCircle', 'fillEllipse', 'fillRoundedRect', 'fillPath', 'lin
 const CHILD_AGE = 3;
 const ADULT_AGE = 30;
 
-type Part = Parameters<typeof handPlace>[0];
 type WindowSize = { readonly width: number; readonly height: number };
 type Point = { readonly x: number; readonly y: number };
 type Box = { readonly left: number; readonly top: number; readonly width: number; readonly height: number };
