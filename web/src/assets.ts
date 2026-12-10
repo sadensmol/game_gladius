@@ -205,6 +205,28 @@ export const KITCHEN_FLOOR: { readonly key: string; readonly url: string } = { k
 
 export const KITCHEN_FURNITURE: { readonly key: string; readonly url: string } = { key: 'kitchen-furniture', url: kitchenFurnitureUrl };
 
+export const CORRIDOR_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'corridor-wallpaper', url: '' };
+
+export const LIFT_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'lift-wallpaper', url: '' };
+
+export const LIFT_FLOOR: { readonly key: string; readonly url: string } = { key: 'lift-floor', url: '' };
+
+export const LIFT_DOORS: { readonly key: string; readonly url: string } = { key: 'lift-doors', url: '' };
+
+export const LIFT_DOORS_OPEN: { readonly key: string; readonly url: string } = { key: 'lift-doors-open', url: '' };
+
+export const LIFT_LANDING: { readonly key: string; readonly url: string } = { key: 'lift-landing', url: '' };
+
+export const TOILET_DOOR: { readonly key: string; readonly url: string } = { key: 'toilet-door', url: '' };
+
+export const TOILET_DOOR_OPEN: { readonly key: string; readonly url: string } = { key: 'toilet-door-open', url: '' };
+
+export const TOILET_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'toilet-wallpaper', url: '' };
+
+export const TOILET_FLOOR: { readonly key: string; readonly url: string } = { key: 'toilet-floor', url: '' };
+
+export const TOILET_FURNITURE: { readonly key: string; readonly url: string } = { key: 'toilet-furniture', url: '' };
+
 export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; readonly url: string; readonly durationMs: number }>> = {
   ka: { key: 'trainer-welcome-ka', url: trainerWelcomeKaUrl, durationMs: 4401 },
   ru: { key: 'trainer-welcome-ru', url: trainerWelcomeRuUrl, durationMs: 3518 },

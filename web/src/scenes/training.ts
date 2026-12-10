@@ -102,10 +102,12 @@ type PicturePart = RoomPart | HallPart | KitchenPart;
 
 type DoorPart = 'door' | 'leftDoor';
 
+type NewRoomName = 'corridor' | 'lift' | 'ground' | 'toilet';
+
 type RoomDoor = { readonly part: DoorPart; readonly leadsTo: RoomName };
 
 // the room to show, and the room the character comes from
-type RoomData = { readonly room?: RoomName; readonly from?: RoomName };
+type RoomData = { readonly room?: RoomName | NewRoomName; readonly from?: RoomName | NewRoomName };
 
 type Button = { readonly circle: Phaser.GameObjects.Arc; readonly icon: Phaser.GameObjects.Triangle | Phaser.GameObjects.Graphics };
 
@@ -140,13 +142,17 @@ const DEPTHS: Readonly<Record<PicturePart, number>> = {
 const BEHIND_PET_DEPTH = -1;
 
 // the left door leads one room back, the right door one room on
-const DOORS: Readonly<Record<RoomName, readonly RoomDoor[]>> = {
+const DOORS: Readonly<Record<RoomName | NewRoomName, readonly RoomDoor[]>> = {
   bedroom: [{ part: 'door', leadsTo: 'hall' }],
   hall: [
     { part: 'leftDoor', leadsTo: 'bedroom' },
     { part: 'door', leadsTo: 'kitchen' },
   ],
   kitchen: [{ part: 'leftDoor', leadsTo: 'hall' }],
+  corridor: [],
+  lift: [],
+  ground: [],
+  toilet: [],
 };
 
 const DOOR_PLACES: Readonly<Record<DoorPart, (width: number, height: number) => Box>> = { door: doorBox, leftDoor: leftDoorBox };
@@ -309,7 +315,7 @@ function placedPictures<Part extends PicturePart>(
   return pictures.map(({ part, asset }) => ({ part, asset, size: sizes[part], place: (width, height) => layout(width, height)[part] }));
 }
 
-function roomPictures(room: RoomName, character: Character | undefined): readonly RoomPicture[] {
+function roomPictures(room: RoomName | NewRoomName, character: Character | undefined): readonly RoomPicture[] {
   switch (room) {
     case 'bedroom':
       return placedPictures(bedroomPictures(character), ROOM_BOXES, roomLayout);
@@ -317,6 +323,11 @@ function roomPictures(room: RoomName, character: Character | undefined): readonl
       return placedPictures(hallPictures(character?.pet ?? 'none'), HALL_SIZES, hallLayout);
     case 'kitchen':
       return placedPictures(kitchenPictures(), KITCHEN_SIZES, kitchenLayout);
+    case 'corridor':
+    case 'lift':
+    case 'ground':
+    case 'toilet':
+      return [];
   }
 }
 
@@ -454,7 +465,10 @@ function handPartBox(part: HandPart, width: number, height: number): Box {
   }
 }
 
-export function handPlace(part: HandPart, width: number, height: number): ButtonPlace {
+export function handPlace(part: HandPart | 'toiletDoor', width: number, height: number): ButtonPlace {
+  if (part === 'toiletDoor') {
+    return { x: 0, y: 0, radius: 0 };
+  }
   const box = handPartBox(part, width, height);
   const share = HAND_SHARES[part];
   return { x: box.x + share.x * box.width, y: box.y + share.y * box.height, radius: BUTTON_RADIUS * roomScale(width, height) };
