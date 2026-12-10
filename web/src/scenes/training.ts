@@ -741,7 +741,9 @@ export class TrainingScene extends Phaser.Scene {
     const gameClock = (): GameClock | undefined => this.registry.get(GAME_CLOCK_KEY);
     const toggleRest = (part: RestPart): void => {
       rest = rest === undefined ? part : undefined;
-      if (rest === 'bed') {
+      if (rest === 'bed' && kimonoOn) {
+        gameClock()?.nap();
+      } else if (rest === 'bed') {
         gameClock()?.fallAsleep();
       } else if (part === 'bed') {
         gameClock()?.wakeUp();
