@@ -19,6 +19,7 @@ import {
 import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender } from '../character';
 import { characterLook } from '../character-look';
 import { DETAIL_PICTURES } from '../character-pictures';
+import { AT_REST, heightAboveFloor, keepInside, moveOn, startJump, type WalkLimits } from '../person-motion';
 
 export const TRAINING_SCENE_KEY = 'training';
 
@@ -33,7 +34,14 @@ export type RoomLayout = {
   readonly emblem: Box;
 };
 
+export type ButtonName = 'left' | 'right' | 'up';
+
+// the centre and the radius of a round button, in window pixels
+export type ButtonPlace = { readonly x: number; readonly y: number; readonly radius: number };
+
 type RoomPart = Exclude<keyof RoomLayout, 'room'>;
+
+type Button = { readonly circle: Phaser.GameObjects.Arc; readonly arrow: Phaser.GameObjects.Triangle };
 
 type Picture = { readonly key: string; readonly url: string };
 
@@ -61,6 +69,20 @@ const EMBLEM_WALL_SHARE = 0.7;
 const EMBLEM_MAX_WIDTH_SHARE = 0.5;
 // the drawing of a person takes the middle 60 % of its square picture
 const PERSON_DRAWN_SHARE = 0.6;
+
+const BUTTON_RADIUS = 50;
+// from the middle of a corner button to both edges of the window
+const BUTTON_INSET = 70;
+const BUTTON_PITCH = 120;
+const BUTTON_ALPHA = 0.6;
+const BUTTON_BORDER_WIDTH = 4;
+const ARROW_WIDTH = 48;
+const ARROW_HEIGHT = 40;
+const WHITE_COLOR = 0xffffff;
+const BLACK_COLOR = 0x000000;
+// the arrow is drawn pointing up
+const ARROW_ANGLES: Readonly<Record<ButtonName, number>> = { left: -90, right: 90, up: 0 };
+const BUTTON_NAMES: readonly ButtonName[] = ['left', 'right', 'up'];
 
 const WALLPAPERS: Readonly<Record<Gender, Picture>> = { girl: ROOM_WALLPAPER, boy: ROOM_WALLPAPER_BLUE };
 
@@ -100,8 +122,12 @@ function personPictures(character: Character | undefined): readonly { readonly k
   return pictures.map(({ asset, tint }) => ({ key: `room-${asset.key}`, url: asset.url, tint }));
 }
 
+function roomScale(width: number, height: number): number {
+  return Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);
+}
+
 function personBox(width: number, height: number, heightShare: number): Box {
-  const scale = Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);
+  const scale = roomScale(width, height);
   const size = PERSON_SIZE * heightShare * scale;
   const drawnWidth = PERSON_DRAWN_SHARE * size;
   return {
@@ -113,6 +139,14 @@ function personBox(width: number, height: number, heightShare: number): Box {
   };
 }
 
+// the drawing of a person never leaves the window
+function walkLimits(width: number, height: number, heightShare: number): WalkLimits {
+  const scale = roomScale(width, height);
+  const box = personBox(width, height, heightShare);
+  const margin = ((1 - PERSON_DRAWN_SHARE) / 2) * box.width;
+  return { min: -(box.x + margin) / scale, max: (width - (box.x + box.width - margin)) / scale };
+}
+
 export function roomLayout(width: number, height: number): RoomLayout {
   const wallHeight = (height * ROOM_BOXES.floor.y) / ROOM_HEIGHT;
   // wallpaper and floor scale evenly to cover their part of the window; what does not fit is cut at the edge or hidden under the floor
@@ -121,7 +155,7 @@ export function roomLayout(width: number, height: number): RoomLayout {
     return { x: 0, y: top, width: scale * box.width, height: scale * box.height };
   };
   // the furniture fits the window, so the table and the bed are never cut off
-  const scale = Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);
+  const scale = roomScale(width, height);
   const floorLine = (height * FURNITURE_FLOOR_LINE) / ROOM_HEIGHT;
   const stand = (box: Box): Box => ({
     x: scale * box.x,
@@ -142,7 +176,19 @@ export function roomLayout(width: number, height: number): RoomLayout {
   };
 }
 
+export function buttonLayout(width: number, height: number): Readonly<Record<ButtonName, ButtonPlace>> {
+  const scale = roomScale(width, height);
+  const place = (x: number): ButtonPlace => ({ x, y: height - BUTTON_INSET * scale, radius: BUTTON_RADIUS * scale });
+  return {
+    left: place(BUTTON_INSET * scale),
+    right: place((BUTTON_INSET + BUTTON_PITCH) * scale),
+    up: place(width - BUTTON_INSET * scale),
+  };
+}
+
 export class TrainingScene extends Phaser.Scene {
+  private onFrame: (delta: number) => void = () => undefined;
+
   constructor() {
     super(TRAINING_SCENE_KEY);
   }
@@ -169,21 +215,78 @@ export class TrainingScene extends Phaser.Scene {
       const image = this.add.image(0, 0, key).setOrigin(0);
       return tint === undefined ? image : image.setTint(tint);
     });
+    const buttons = character === undefined ? [] : BUTTON_NAMES.map((name) => ({ name, ...this.addButton(name) }));
+    const held = { left: new Set<Phaser.Input.Pointer>(), right: new Set<Phaser.Input.Pointer>() };
+    let motion = AT_REST;
+    for (const { name, circle } of buttons) {
+      if (name === 'up') {
+        circle.on('pointerdown', () => {
+          motion = startJump(motion);
+        });
+        continue;
+      }
+      const fingers = held[name];
+      const release = (pointer: Phaser.Input.Pointer): unknown => fingers.delete(pointer);
+      circle
+        .on('pointerdown', (pointer: Phaser.Input.Pointer) => fingers.add(pointer))
+        .on('pointerup', release)
+        .on('pointerout', release);
+    }
+
+    const placePerson = (width: number, height: number): void => {
+      const scale = roomScale(width, height);
+      // a window with no size has no limits: they would be NaN, and the character would never come back
+      if (scale > 0) {
+        motion = keepInside(motion, walkLimits(width, height, heightShare));
+      }
+      const box = personBox(width, height, heightShare);
+      for (const image of person) {
+        image
+          .setPosition(box.x + scale * motion.offset, box.y - scale * heightAboveFloor(motion))
+          .setDisplaySize(box.width, box.height);
+      }
+    };
     const layOut = (width: number, height: number): void => {
       const layout = roomLayout(width, height);
       for (const { part, image } of pictures) {
         const box = layout[part];
         image.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
       }
-      const { x, y, width: personWidth, height: personHeight } = personBox(width, height, heightShare);
-      for (const image of person) {
-        image.setPosition(x, y).setDisplaySize(personWidth, personHeight);
+      placePerson(width, height);
+      const places = buttonLayout(width, height);
+      for (const { name, circle, arrow } of buttons) {
+        const { x, y, radius } = places[name];
+        circle.setPosition(x, y).setDisplaySize(2 * radius, 2 * radius);
+        arrow.setPosition(x, y).setScale(radius / BUTTON_RADIUS);
       }
     };
     layOut(this.scale.width, this.scale.height);
 
+    this.onFrame = (delta) => {
+      const left = held.left.size > 0;
+      const right = held.right.size > 0;
+      const direction = left === right ? 0 : right ? 1 : -1;
+      motion = moveOn(motion, direction, delta);
+      placePerson(this.scale.width, this.scale.height);
+    };
+
     const onResize = (gameSize: Phaser.Structs.Size): void => layOut(gameSize.width, gameSize.height);
     this.scale.on('resize', onResize);
     this.events.once('shutdown', () => this.scale.off('resize', onResize));
+  }
+
+  override update(_time: number, delta: number): void {
+    this.onFrame(delta);
+  }
+
+  private addButton(name: ButtonName): Button {
+    const circle = this.add
+      .circle(0, 0, BUTTON_RADIUS, WHITE_COLOR, BUTTON_ALPHA)
+      .setStrokeStyle(BUTTON_BORDER_WIDTH, BLACK_COLOR)
+      .setInteractive();
+    const arrow = this.add
+      .triangle(0, 0, 0, ARROW_HEIGHT, ARROW_WIDTH / 2, 0, ARROW_WIDTH, ARROW_HEIGHT, BLACK_COLOR)
+      .setAngle(ARROW_ANGLES[name]);
+    return { circle, arrow };
   }
 }
