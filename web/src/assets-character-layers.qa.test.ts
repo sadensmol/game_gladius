@@ -2,16 +2,23 @@ import { describe, expect, it } from 'vitest';
 
 import * as assets from './assets';
 import {
+  AGE_CHEEKS,
+  AGE_HEADBAND,
+  AGE_LAUGH_LINES,
+  AGE_TOOTH_GAP,
   BOY,
   BOY_BEARD,
   BOY_GI,
   BOY_HAIR,
   BOY_NO_GI,
+  BOY_STUBBLE,
   GIRL,
   GIRL_BRAIDS,
+  GIRL_BUN,
   GIRL_GI,
   GIRL_HAIR,
   GIRL_NO_GI,
+  GIRL_PONYTAIL,
   WORN_BELT_GREY_WHITE,
   WORN_BELT_WHITE,
 } from './assets';
@@ -29,6 +36,13 @@ const LAYERS: readonly (readonly [string, ImageAsset])[] = [
   ['BOY_NO_GI', BOY_NO_GI],
   ['BOY_HAIR', BOY_HAIR],
   ['BOY_BEARD', BOY_BEARD],
+  ['GIRL_PONYTAIL', GIRL_PONYTAIL],
+  ['GIRL_BUN', GIRL_BUN],
+  ['BOY_STUBBLE', BOY_STUBBLE],
+  ['AGE_CHEEKS', AGE_CHEEKS],
+  ['AGE_TOOTH_GAP', AGE_TOOTH_GAP],
+  ['AGE_HEADBAND', AGE_HEADBAND],
+  ['AGE_LAUGH_LINES', AGE_LAUGH_LINES],
   ['WORN_BELT_WHITE', WORN_BELT_WHITE],
   ['WORN_BELT_GREY_WHITE', WORN_BELT_GREY_WHITE],
 ];
