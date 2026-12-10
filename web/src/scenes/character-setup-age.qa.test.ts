@@ -32,7 +32,10 @@ const FEET_Y = 256.25;
 const HEIGHT_AT_3 = 127.5;
 const HEIGHT_AT_8 = 155.833;
 const HEIGHT_AT_18 = 212.5;
-const GLIDE_MS = 250;
+// the 250 ms of a glide at 60 frames a second
+const FRAME_MS = 1000 / 60;
+const GLIDE_FRAMES = 15;
+const HALF_GLIDE = 7;
 const PERSONS: readonly Person[] = ['girl', 'boy'];
 // the number settings of a tween that are not a property of its target
 const TWEEN_SETTINGS: readonly string[] = ['duration', 'delay', 'hold', 'repeat', 'repeatDelay'];
@@ -55,22 +58,19 @@ type TweenConfig = {
   targets: Record<string, unknown> | Record<string, unknown>[];
   duration: number;
   yoyo?: boolean;
+  onActive?: (tween: Tween) => void;
   onUpdate?: () => void;
   onComplete?: () => void;
 };
-type Tween = {
-  config: TweenConfig;
-  elapsed: number;
-  values: { target: Record<string, unknown>; property: string; from: number; to: number }[] | undefined;
-};
+type Tween = { config: TweenConfig; update: (ms: number) => void };
 type FakeScreen = {
   tapImage: (texture: string) => void;
   tapAge: (age: number) => void;
   dragAge: (age: number) => void;
   // every shown picture of the person: the body and its layers
   pictures: (person: Person) => Shown[];
-  // plays the running tweens for so long
-  play: (ms: number) => void;
+  // plays the running tweens for so many frames
+  play: (frames: number) => void;
 };
 
 class DeviceStorage {
@@ -159,27 +159,40 @@ function openScreen(): FakeScreen {
     return self;
   };
 
-  // as in Phaser, a tween takes its start values when it starts to play, not when it is added
-  const start = (config: TweenConfig): Tween['values'] =>
-    [config.targets].flat().flatMap((target) =>
-      Object.entries(config).flatMap(([property, to]) =>
-        typeof to === 'number' && !TWEEN_SETTINGS.includes(property) ? [{ target, property, from: Number(target[property]), to }] : [],
-      ),
-    );
-  const play = (ms: number): void => {
-    for (const tween of running) {
-      const { config } = tween;
-      tween.values ??= start(config);
-      tween.elapsed += ms;
-      const way = tween.elapsed / config.duration;
-      const share = config.yoyo === true ? Math.max(0, way <= 1 ? way : 2 - way) : Math.min(way, 1);
-      for (const { target, property, from, to } of tween.values ?? []) {
-        target[property] = share === 1 ? to : from + (to - from) * share;
-      }
-      config.onUpdate?.();
-      if (way >= (config.yoyo === true ? 2 : 1)) {
-        running = running.filter((other) => other !== tween);
-        config.onComplete?.();
+  // as in Phaser 4.2.1, the first update of a tween only takes the start values: it moves nothing and reports no update
+  const newTween = (config: TweenConfig): Tween => {
+    let values: { target: Record<string, unknown>; property: string; from: number; to: number }[] | undefined;
+    let elapsed = 0;
+    const tween: Tween = {
+      config,
+      update: (ms) => {
+        if (values === undefined) {
+          values = [config.targets].flat().flatMap((target) =>
+            Object.entries(config).flatMap(([property, to]) =>
+              typeof to === 'number' && !TWEEN_SETTINGS.includes(property) ? [{ target, property, from: Number(target[property]), to }] : [],
+            ),
+          );
+          return;
+        }
+        elapsed += ms;
+        const way = elapsed / config.duration;
+        const share = config.yoyo === true ? Math.max(0, way <= 1 ? way : 2 - way) : Math.min(way, 1);
+        for (const { target, property, from, to } of values) {
+          target[property] = share === 1 ? to : from + (to - from) * share;
+        }
+        config.onUpdate?.();
+        if (way >= (config.yoyo === true ? 2 : 1)) {
+          running = running.filter((other) => other !== tween);
+          config.onComplete?.();
+        }
+      },
+    };
+    return tween;
+  };
+  const play = (frames: number): void => {
+    for (let frame = 0; frame < frames; frame++) {
+      for (const tween of running) {
+        tween.update(FRAME_MS);
       }
     }
   };
@@ -202,7 +215,9 @@ function openScreen(): FakeScreen {
     input: evented,
     tweens: {
       add: (config: TweenConfig) => {
-        running.push({ config, elapsed: 0, values: undefined });
+        const tween = newTween(config);
+        config.onActive?.(tween);
+        running.push(tween);
       },
       killTweensOf: (targets: unknown) => {
         const stopped = [targets].flat();
@@ -282,11 +297,11 @@ describe('CharacterSetupScene the size on a change of age', () => {
     screen.tapAge(3);
 
     expect(heightOfBoth(screen), 'right after the tap').toBeCloseTo(HEIGHT_AT_8, 2);
-    screen.play(GLIDE_MS / 2);
+    screen.play(HALF_GLIDE);
     const middle = heightOfBoth(screen);
     expect(middle, 'in the middle').toBeLessThan(HEIGHT_AT_8);
     expect(middle, 'in the middle').toBeGreaterThan(HEIGHT_AT_3);
-    screen.play(GLIDE_MS / 2);
+    screen.play(GLIDE_FRAMES - HALF_GLIDE + 1);
     expect(heightOfBoth(screen), 'at the end').toBeCloseTo(HEIGHT_AT_3, 2);
   });
 
@@ -297,11 +312,11 @@ describe('CharacterSetupScene the size on a change of age', () => {
     screen.tapAge(18);
 
     expect(heightOfBoth(screen), 'right after the tap').toBeCloseTo(HEIGHT_AT_8, 2);
-    screen.play(GLIDE_MS / 2);
+    screen.play(HALF_GLIDE);
     const middle = heightOfBoth(screen);
     expect(middle, 'in the middle').toBeGreaterThan(HEIGHT_AT_8);
     expect(middle, 'in the middle').toBeLessThan(HEIGHT_AT_18);
-    screen.play(GLIDE_MS / 2);
+    screen.play(GLIDE_FRAMES - HALF_GLIDE + 1);
     expect(heightOfBoth(screen), 'at the end').toBeCloseTo(HEIGHT_AT_18, 2);
   });
 
@@ -311,7 +326,7 @@ describe('CharacterSetupScene the size on a change of age', () => {
 
     for (const age of [13, 18, 30, 45, 5]) {
       screen.dragAge(age);
-      screen.play(GLIDE_MS / 2);
+      screen.play(HALF_GLIDE);
 
       for (const picture of screen.pictures('girl')) {
         expect(picture.y, `place of ${picture.texture} at ${age}`).toBe(HOME_Y);
@@ -327,22 +342,40 @@ describe('CharacterSetupScene the size on a change of age', () => {
     for (const age of [10, 20, 47, 12, 4, 3]) {
       screen.dragAge(age);
       expect(heightOfBoth(screen), `right after the drag to ${age}`).toBeCloseTo(shown, 2);
-      screen.play(GLIDE_MS / 5);
+      screen.play(3);
       shown = heightOfBoth(screen);
     }
     expect(shown, 'still on the way at the last age').toBeGreaterThan(HEIGHT_AT_3);
-    screen.play(GLIDE_MS);
+    screen.play(GLIDE_FRAMES + 1);
 
     expect(heightOfBoth(screen), 'at the end').toBeCloseTo(HEIGHT_AT_3, 2);
+  });
+
+  it('moves the size on every frame of a drag with a new age on each frame (TECH-114 bug 1 AC5)', () => {
+    const screen = openScreen();
+    let shown = heightOfBoth(screen);
+    expect(shown, 'at the opening').toBeCloseTo(HEIGHT_AT_8, 2);
+
+    for (const age of [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 3, 18, 3, 18]) {
+      screen.dragAge(age);
+      screen.play(1);
+
+      const height = heightOfBoth(screen);
+      expect(Math.abs(height - shown), `px moved in the frame of the age ${age}`).toBeGreaterThan(0.05);
+      shown = height;
+    }
+    screen.play(GLIDE_FRAMES + 1);
+
+    expect(heightOfBoth(screen), 'at the end').toBeCloseTo(HEIGHT_AT_18, 2);
   });
 
   it('returns to the first size when the age comes back in the middle of a change (TECH-114 bug 1 AC5)', () => {
     const screen = openScreen();
     screen.dragAge(3);
-    screen.play(GLIDE_MS / 2);
+    screen.play(HALF_GLIDE);
 
     screen.dragAge(8);
-    screen.play(GLIDE_MS);
+    screen.play(GLIDE_FRAMES + 1);
 
     expect(heightOfBoth(screen)).toBeCloseTo(HEIGHT_AT_8, 2);
   });
@@ -350,14 +383,14 @@ describe('CharacterSetupScene the size on a change of age', () => {
   it('ends a change of age on time when the player gives other answers during it (TECH-114 bug 1 AC5)', () => {
     const screen = openScreen();
     screen.tapAge(3);
-    screen.play(GLIDE_MS / 2);
+    screen.play(HALF_GLIDE);
     const middle = heightOfBoth(screen);
 
     screen.tapImage(PET_CAT.key);
     screen.tapImage(GIRL.key);
 
     expect(heightOfBoth(screen), 'right after the other answers').toBeCloseTo(middle, 2);
-    screen.play(GLIDE_MS / 2);
+    screen.play(GLIDE_FRAMES - HALF_GLIDE + 1);
     expect(heightOfBoth(screen), 'at the end').toBeCloseTo(HEIGHT_AT_3, 2);
   });
 
@@ -367,7 +400,7 @@ describe('CharacterSetupScene the size on a change of age', () => {
     const screen = openScreen();
 
     expect(heightOfBoth(screen), 'at the opening').toBeCloseTo(HEIGHT_AT_3, 2);
-    screen.play(GLIDE_MS);
+    screen.play(GLIDE_FRAMES + 1);
     expect(heightOfBoth(screen), 'later').toBeCloseTo(HEIGHT_AT_3, 2);
   });
 });
