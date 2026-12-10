@@ -19,6 +19,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The intro screen is always the first screen of the game. A new screen never goes in front of it and never replaces it.
 - The training screen shows the player's room over the whole window, with no white stripes at the edges: wallpaper, a wooden floor, a bedside table in the bottom-left corner and a bed next to it. The wallpaper is light blue for a boy and pink for a girl; the bed suits a boy, a girl or an adult. Rules: [docs/character.md](docs/character.md).
 - The player's character stands in the room of the training screen. It wears a white T-shirt and blue trousers there, not the kimono and the belt. Rules: [docs/character.md](docs/character.md).
+- The training screen has three buttons: up makes the character jump, left and right make it walk. Rules: [docs/character.md](docs/character.md).
 
 ## Style
 
