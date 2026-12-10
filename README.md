@@ -5,7 +5,8 @@ a single page with sprites, text, sound and music.
 
 - `web/`: the game, TypeScript on [Phaser](https://phaser.io), built with Vite. Images live
   in `web/src/assets/images/` and sounds in `web/src/assets/sounds/`; screens load them by
-  their shared key from `web/src/assets.ts`.
+  their shared key from `web/src/assets.ts`. The build puts every SVG drawing into the game
+  code, so a lost connection never leaves a later screen without its pictures.
 - `cmd/`, `internal/`: a Go server. It serves the built game and answers `/version`
   and `/healthz`. The game files are embedded in the binary.
 

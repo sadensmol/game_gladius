@@ -24,6 +24,7 @@ import {
   WORN_BELT_GREY_WHITE,
   WORN_BELT_WHITE,
 } from '../assets';
+import { type Belt, KIMONO_COLORS, type Kimono } from '../character';
 import { CharacterSetupScene } from './character-setup';
 
 vi.mock('phaser', () => ({
@@ -54,6 +55,7 @@ const FEET_Y = 256.25;
 const YOUNGEST_HEIGHT = 0.6 * FULL_HEIGHT;
 const WHITE = 0xffffff;
 const BLUE = 0x1f4fb4;
+const BLACK = 0x2a2a2a;
 const BOY_HAIR_COLOR = 0x3b2a1e;
 const GREY_HAIR = 0xb8b8b8;
 // half of the way from 0x3B2A1E (59, 42, 30) to 0xB8B8B8 (184, 184, 184), each half rounded up or down
@@ -106,9 +108,12 @@ const LOOK_AT_AGE: readonly { age: number; height: number; girl: readonly string
   { age: 50, height: 212.5, girl: [GIRL_BUN.key, AGE_LAUGH_LINES.key], boy: [BOY_BEARD.key, AGE_LAUGH_LINES.key] },
 ];
 const PERSONS = [
-  { person: 'girl', body: GIRL.key, hair: GIRL_HAIR.key, hairColor: GIRL_HAIR_COLOR },
-  { person: 'boy', body: BOY.key, hair: BOY_HAIR.key, hairColor: BOY_HAIR_COLOR },
+  { person: 'girl', body: GIRL.key, hair: GIRL_HAIR.key, hairColor: GIRL_HAIR_COLOR, gi: GIRL_GI.key, noGi: GIRL_NO_GI.key },
+  { person: 'boy', body: BOY.key, hair: BOY_HAIR.key, hairColor: BOY_HAIR_COLOR, gi: BOY_GI.key, noGi: BOY_NO_GI.key },
 ] as const;
+const EVERY_BELT: readonly Belt[] = ['none', 'white', 'grey-white'];
+const EVERY_KIMONO: readonly Kimono[] = ['none', ...KIMONO_COLORS.map((color) => color.key)];
+const EVERY_GENDER: readonly (Person | undefined)[] = [undefined, 'girl', 'boy'];
 // the number settings of a tween that are not a property of its target
 const TWEEN_SETTINGS: readonly string[] = ['duration', 'delay', 'hold', 'repeat', 'repeatDelay'];
 
@@ -138,6 +143,10 @@ type FakeScreen = {
   layer: (person: Person, texture: string) => Shown | undefined;
   // every shown picture of the person: the body and its layers
   pictures: (person: Person) => Shown[];
+  // the persons with a frame around their picture
+  framedPersons: () => Person[];
+  // how many pictures were still moving or growing when the screen opened
+  movingAtOpening: number;
   // the URL that the screen loads for this picture, or undefined when it loads none
   loadedUrl: (texture: string) => string | undefined;
 };
@@ -329,6 +338,7 @@ function openScreen(): FakeScreen {
   });
   scene.preload();
   scene.create();
+  const movingAtOpening = running.length;
   finishTweens();
 
   const one = (items: Shown[], what: string): Shown => {
@@ -395,6 +405,15 @@ function openScreen(): FakeScreen {
     },
     layer: (person, texture) => personRowImages(person).find((s) => s.texture === texture),
     pictures: (person) => personRowImages(person),
+    framedPersons: () =>
+      PERSONS.filter(({ person, body }) => {
+        const picture = one(
+          shown.filter((s) => s.kind === 'image' && s.texture === body),
+          `the ${person}`,
+        );
+        return shown.some((s) => s.kind === 'rectangle' && !s.interactive && isShown(s) && s.x === picture.x && s.y === picture.y);
+      }).map(({ person }) => person),
+    movingAtOpening,
     loadedUrl: (texture) => loadedUrls.get(texture),
   };
 }
@@ -436,10 +455,48 @@ function expectBothAtAge(screen: FakeScreen, age: number): void {
   }
 }
 
-function expectPlainClothes(screen: FakeScreen, person: Person): void {
-  expect(shownLayer(screen, person, person === 'girl' ? GIRL_GI.key : BOY_GI.key).tint ?? WHITE, `white kimono of the ${person}`).toBe(WHITE);
-  expect(screen.layer(person, WORN_BELT_GREY_WHITE.key), `no grey-white belt on the ${person}`).toBeUndefined();
-  expect(screen.layer(person, WORN_BELT_WHITE.key), `no white belt on the ${person}`).toBeUndefined();
+function kimonoColor(kimono: Kimono): number {
+  const color = KIMONO_COLORS.find(({ key }) => key === kimono);
+  if (color === undefined) {
+    throw new Error(`the game has no ${kimono} kimono`);
+  }
+  return color.hex;
+}
+
+function expectBothWear(screen: FakeScreen, kimono: number | 'none', belt: Belt): void {
+  for (const { person, gi, noGi } of PERSONS) {
+    expect(screen.layer(person, noGi) !== undefined, `the ${person} in a rash guard and shorts`).toBe(kimono === 'none');
+    if (kimono === 'none') {
+      expect(screen.layer(person, gi), `no kimono on the ${person}`).toBeUndefined();
+    } else {
+      expect(shownLayer(screen, person, gi).tint ?? WHITE, `kimono color of the ${person}`).toBe(kimono);
+    }
+    expect(screen.layer(person, WORN_BELT_WHITE.key) !== undefined, `white belt on the ${person}`).toBe(belt === 'white');
+    expect(screen.layer(person, WORN_BELT_GREY_WHITE.key) !== undefined, `grey-white belt on the ${person}`).toBe(belt === 'grey-white');
+  }
+}
+
+function tapKimono(screen: FakeScreen, kimono: Kimono): void {
+  if (kimono === 'none') {
+    screen.tapText(NONE_MARK, { y: KIMONO_TOP_Y });
+  } else {
+    screen.tapImage(KIMONO.key, kimonoColor(kimono));
+  }
+}
+
+function tapBelt(screen: FakeScreen, belt: Belt): void {
+  if (belt === 'none') {
+    screen.tapText(NONE_MARK, { y: BELT_Y });
+  } else {
+    screen.tapImage(belt === 'white' ? BELT_WHITE.key : BELT_GREY_WHITE.key);
+  }
+}
+
+// every picture of both persons, with its color, place and size
+function looks(screen: FakeScreen): unknown[] {
+  return PERSONS.map(({ person }) =>
+    screen.pictures(person).map(({ texture, tint, x, y, width, height, originY }) => ({ texture, tint, x, y, width, height, originY })),
+  );
 }
 
 describe('CharacterSetupScene look of the chosen person', () => {
@@ -679,39 +736,134 @@ describe('CharacterSetupScene look of the chosen person', () => {
     }
   });
 
-  it('dresses only the chosen person in the chosen kimono and belt, while both show the age (TECH-114 bug 1 AC4)', () => {
+  it('opens on a first launch with both persons in a black kimono and a white belt at 8, with nothing still moving (TECH-114 bug 2 AC1)', () => {
     const screen = openScreen();
-    screen.tapImage(KIMONO.key, BLUE);
-    screen.tapImage(BELT_GREY_WHITE.key);
+
+    expect(screen.movingAtOpening, 'pictures that move at the opening').toBe(0);
+    expectBothWear(screen, BLACK, 'white');
+    expectBothAtAge(screen, DEFAULT_AGE);
+    expect(screen.framedPersons(), 'nobody is chosen').toEqual([]);
+  });
+
+  it('opens with both persons in every saved kimono and belt at the saved age, with nobody, the girl or the boy saved (TECH-114 bug 2 AC2)', () => {
+    let opening = 0;
+    for (const kimono of EVERY_KIMONO) {
+      for (const belt of EVERY_BELT) {
+        const gender = EVERY_GENDER[opening % EVERY_GENDER.length];
+        const age = LOOK_AT_AGE[Math.floor(opening / EVERY_GENDER.length) % LOOK_AT_AGE.length]?.age ?? DEFAULT_AGE;
+        opening += 1;
+        storage.setItem(STORAGE_KEY, JSON.stringify({ gender, kimono, belt, age }));
+
+        const screen = openScreen();
+
+        expect(screen.movingAtOpening, 'pictures that move at the opening').toBe(0);
+        expectBothWear(screen, kimono === 'none' ? 'none' : kimonoColor(kimono), belt);
+        expectBothAtAge(screen, age);
+        expect(screen.framedPersons(), 'the chosen person').toEqual(gender === undefined ? [] : [gender]);
+      }
+    }
+  });
+
+  it('opens with both persons in the saved answers and the defaults of the other rows (TECH-114 bug 2 AC3)', () => {
+    for (const { saved, kimono, belt, age } of [
+      { saved: { kimono: 'blue' }, kimono: BLUE, belt: 'white', age: DEFAULT_AGE },
+      { saved: { belt: 'grey-white', gender: 'girl' }, kimono: BLACK, belt: 'grey-white', age: DEFAULT_AGE },
+      { saved: { age: OLDEST, gender: 'boy' }, kimono: BLACK, belt: 'white', age: OLDEST },
+      { saved: { kimono: 'none', gender: 'boy' }, kimono: 'none', belt: 'white', age: DEFAULT_AGE },
+      { saved: { belt: 'none', age: YOUNGEST }, kimono: BLACK, belt: 'none', age: YOUNGEST },
+    ] as const) {
+      storage.setItem(STORAGE_KEY, JSON.stringify(saved));
+
+      const screen = openScreen();
+
+      expectBothWear(screen, kimono, belt);
+      expectBothAtAge(screen, age);
+    }
+  });
+
+  it('opens with both persons in the default of each damaged answer and keeps the good ones (TECH-114 bug 2 AC3)', () => {
+    for (const { saved, kimono, belt, age } of [
+      { saved: '{"gender":"girl",', kimono: BLACK, belt: 'white', age: DEFAULT_AGE },
+      { saved: 'null', kimono: BLACK, belt: 'white', age: DEFAULT_AGE },
+      { saved: '{"gender":"girl","kimono":"purple","belt":"grey-white","age":50}', kimono: BLACK, belt: 'grey-white', age: OLDEST },
+      { saved: '{"gender":"boy","kimono":"blue","belt":7,"age":"50"}', kimono: BLUE, belt: 'white', age: DEFAULT_AGE },
+      { saved: '{"gender":"dragon","kimono":null,"belt":"none","age":99}', kimono: BLACK, belt: 'none', age: DEFAULT_AGE },
+    ] as const) {
+      storage.setItem(STORAGE_KEY, saved);
+
+      const screen = openScreen();
+
+      expectBothWear(screen, kimono, belt);
+      expectBothAtAge(screen, age);
+    }
+  });
+
+  it('dresses both persons in each tapped kimono and belt with nobody chosen (TECH-114 bug 2 AC4)', () => {
+    const screen = openScreen();
+
+    for (const kimono of EVERY_KIMONO) {
+      tapKimono(screen, kimono);
+
+      expectBothWear(screen, kimono === 'none' ? 'none' : kimonoColor(kimono), 'white');
+    }
+    tapKimono(screen, 'blue');
+    for (const belt of EVERY_BELT) {
+      tapBelt(screen, belt);
+
+      expectBothWear(screen, BLUE, belt);
+    }
     screen.tapAge(OLDEST);
-    expectPlainClothes(screen, 'girl');
-    expectPlainClothes(screen, 'boy');
 
-    screen.tapImage(GIRL.key);
-
-    expect(shownLayer(screen, 'girl', GIRL_GI.key).tint, 'the chosen girl in blue').toBe(BLUE);
-    expect(screen.layer('girl', WORN_BELT_GREY_WHITE.key), 'belt of the chosen girl').toBeDefined();
-    expectPlainClothes(screen, 'boy');
-    expectBothAtAge(screen, OLDEST);
-
-    screen.tapImage(BOY.key);
-
-    expect(shownLayer(screen, 'boy', BOY_GI.key).tint, 'the chosen boy in blue').toBe(BLUE);
-    expect(screen.layer('boy', WORN_BELT_GREY_WHITE.key), 'belt of the chosen boy').toBeDefined();
-    expectPlainClothes(screen, 'girl');
+    expectBothWear(screen, BLUE, 'grey-white');
     expectBothAtAge(screen, OLDEST);
   });
 
-  it('moves the look to the other person on a switch of gender', () => {
+  it('dresses both persons in each tapped kimono and belt with the girl or the boy chosen (TECH-114 bug 2 AC4)', () => {
+    for (const { person, body } of PERSONS) {
+      const screen = openScreen();
+      screen.tapImage(body);
+
+      for (const belt of EVERY_BELT) {
+        tapBelt(screen, belt);
+        for (const kimono of EVERY_KIMONO) {
+          tapKimono(screen, kimono);
+
+          expectBothWear(screen, kimono === 'none' ? 'none' : kimonoColor(kimono), belt);
+        }
+      }
+      screen.tapAge(YOUNGEST);
+
+      expectBothAtAge(screen, YOUNGEST);
+      expect(screen.framedPersons(), 'the chosen person').toEqual([person]);
+    }
+  });
+
+  it('moves only the frame on a choice of the girl or the boy (TECH-114 bug 2 AC5)', () => {
     const screen = openScreen();
-    screen.tapImage(GIRL.key);
-    screen.tapImage(KIMONO.key, BLUE);
-    expect(shownLayer(screen, 'girl', GIRL_GI.key).tint, 'girl in blue first').toBe(BLUE);
+    tapKimono(screen, 'blue');
+    tapBelt(screen, 'grey-white');
+    screen.tapAge(OLDEST);
+    const before = looks(screen);
 
-    screen.tapImage(BOY.key);
+    for (const { person, body } of [...PERSONS, ...PERSONS].reverse()) {
+      screen.tapImage(body);
 
-    expect(shownLayer(screen, 'boy', BOY_GI.key).tint, 'boy in blue').toBe(BLUE);
-    expect(shownLayer(screen, 'girl', GIRL_GI.key).tint ?? WHITE, 'girl back in white').toBe(WHITE);
+      expect(screen.framedPersons(), 'the chosen person').toEqual([person]);
+      expect(looks(screen), `the pictures after a tap on the ${person}`).toEqual(before);
+    }
+  });
+
+  it('keeps both persons without a kimono and a belt on a switch of a saved gender (TECH-114 bug 2 AC5)', () => {
+    storage.setItem(STORAGE_KEY, JSON.stringify({ gender: 'girl', kimono: 'none', belt: 'none', age: YOUNGEST }));
+    const screen = openScreen();
+
+    for (const body of [GIRL.key, BOY.key, BOY.key]) {
+      screen.tapImage(body);
+
+      expectBothWear(screen, 'none', 'none');
+      expectBothAtAge(screen, YOUNGEST);
+    }
+    expect(screen.framedPersons(), 'the chosen person').toEqual(['boy']);
   });
 
   it('shows the same look of the saved answers when the screen opens again', () => {
@@ -723,10 +875,8 @@ describe('CharacterSetupScene look of the chosen person', () => {
 
     const screen = openScreen();
 
-    expect(shownLayer(screen, 'girl', GIRL_GI.key).tint, 'blue kimono').toBe(BLUE);
-    expect(screen.layer('girl', WORN_BELT_WHITE.key), 'white belt worn').toBeDefined();
+    expectBothWear(screen, BLUE, 'white');
     expect(shownLayer(screen, 'girl', GIRL_HAIR.key).tint, 'grey hair').toBe(GREY_HAIR);
     expect(screen.layer('girl', GIRL_BRAIDS.key), 'no braids').toBeUndefined();
-    expect(shownLayer(screen, 'boy', BOY_GI.key).tint ?? WHITE, 'the boy keeps the white kimono').toBe(WHITE);
   });
 });
