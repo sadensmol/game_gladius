@@ -6,6 +6,8 @@ export const DEFAULT_LANGUAGE: Language = 'ka';
 
 const STORAGE_KEY = 'gladius.language';
 
+const changeListeners: ((language: Language) => void)[] = [];
+
 export function loadLanguage(): Language {
   let saved: string | null;
   try {
@@ -31,6 +33,11 @@ export function saveLanguage(language: Language): void {
   } catch (error) {
     console.warn('cannot save the language', error);
   }
+  for (const listener of changeListeners) {
+    listener(language);
+  }
 }
 
-export function onLanguageChange(_listener: (language: Language) => void): void {}
+export function onLanguageChange(listener: (language: Language) => void): void {
+  changeListeners.push(listener);
+}

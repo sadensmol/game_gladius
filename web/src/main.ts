@@ -3,6 +3,8 @@ import * as Phaser from 'phaser';
 import { allowSoundInSilentMode } from './audio';
 import { loadLanguage } from './language';
 import { CharacterSetupScene } from './scenes/character-setup';
+import { ClockScene } from './scenes/clock';
+import { CLOCK_SCENE_KEY } from './scenes/scene-keys';
 import { TitleScene } from './scenes/title';
 import { TrainingScene } from './scenes/training';
 import { showPageLanguage } from './texts';
@@ -21,4 +23,10 @@ new Phaser.Game({
   // the name fields are HTML inputs, so a phone opens its keyboard for them
   dom: { createContainer: true },
   scene: [TitleScene, CharacterSetupScene, TrainingScene],
+  callbacks: {
+    // a scene added after the screens lies over them
+    postBoot: (game) => {
+      game.scene.add(CLOCK_SCENE_KEY, ClockScene, true);
+    },
+  },
 });

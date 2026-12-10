@@ -10,6 +10,9 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - On a first launch the setup screen has a white belt, a black kimono, floor 1 and age 8 already chosen. A saved answer always wins. Rules: [docs/character.md](docs/character.md).
 - The pictures of the girl and the boy on the setup screen follow the answers: both wear the selected kimono color and belt and show the age — a smaller body, a child's details and a smile with all teeth for a child, stubble and then a beard for a man, no braids for a grown woman. Hair turns grey only after 40, a beard only after 45. Rules: [docs/character.md](docs/character.md).
 - Every option selected on the setup screen, from a saved previous run or from a default, shows on the pictures from the first moment the screen opens, on the girl and the boy alike. They change together and without a jump. Rules: [docs/character.md](docs/character.md).
+- The current time and the day of the week show at the top of every screen, also of a new one. Rules: [docs/clock.md](docs/clock.md).
+- The game starts when the character wakes up at 8:00. When the character lies down in the bed, the night passes and it wakes up at 8:00 the next day. Rules: [docs/clock.md](docs/clock.md).
+- Trainings are on Tuesday and Thursday at 10:00 and on Saturday at 17:00. Rules: [docs/clock.md](docs/clock.md).
 - Every character with an age and a gender moves by them, on every screen: an adult walks faster and jumps higher than a child, a grandmother barely walks, a boy jumps higher than a girl, and a girl walks faster than a boy. Rules: [docs/character.md](docs/character.md).
 
 ## Platform

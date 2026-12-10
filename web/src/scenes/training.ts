@@ -34,6 +34,7 @@ import {
 import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender } from '../character';
 import { type AgeDetail, characterLook } from '../character-look';
 import { DETAIL_PICTURES } from '../character-pictures';
+import { GAME_CLOCK_KEY, type GameClock } from '../game-clock';
 import {
   AT_REST,
   heightAboveFloor,
@@ -540,6 +541,10 @@ export class TrainingScene extends Phaser.Scene {
     };
     const toggleRest = (part: RestPart): void => {
       rest = rest === undefined ? part : undefined;
+      if (rest === 'bed') {
+        const clock: GameClock | undefined = this.registry.get(GAME_CLOCK_KEY);
+        clock?.sleepUntilMorning();
+      }
       // a jump ends, and the person gets up where it stood
       motion = { ...AT_REST, offset: motion.offset };
       blanket?.destroy();

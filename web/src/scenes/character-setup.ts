@@ -49,6 +49,7 @@ import { loadCharacterDraft, saveCharacterDraft } from '../character-memory';
 import { DETAIL_PICTURES, type DetailPicture } from '../character-pictures';
 import { loadLanguage } from '../language';
 import { fitTextWidth, TEXTS } from '../texts';
+import { clockStripHeight } from './clock-place';
 import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
 import type { RoomName } from './training';
 
@@ -331,9 +332,11 @@ export class CharacterSetupScene extends Phaser.Scene {
       { element: petNameInput.element, x: NAME_INPUT_X, y: PET_NAME_INPUT_Y },
     ];
     const layOut = (width: number, height: number): void => {
-      const scale = Math.min(width / COLUMN_WIDTH, height / COLUMN_HEIGHT, MAX_SCALE);
+      const clockStrip = clockStripHeight(width, height);
+      const usableHeight = height - clockStrip;
+      const scale = Math.min(width / COLUMN_WIDTH, usableHeight / COLUMN_HEIGHT, MAX_SCALE);
       const left = (width - COLUMN_WIDTH * scale) / 2;
-      const top = (height - COLUMN_HEIGHT * scale) / 2;
+      const top = clockStrip + (usableHeight - COLUMN_HEIGHT * scale) / 2;
       column.setPosition(left, top).setScale(scale);
       for (const input of inputs) {
         input.element.setPosition(left + scale * input.x, top + scale * input.y).setScale(scale);
