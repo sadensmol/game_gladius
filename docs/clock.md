@@ -24,8 +24,10 @@ that time yet.
 
 ## Bed
 
-- When the character lies down in the bed, it sleeps until 8:00 of the next day, also when it lies down
-  after midnight. The clock is seen running fast: a whole day takes four seconds.
-- After 8:00 the time runs as usual again. The character stays in the bed until the next tap on the hand.
+- When the character lies down in the bed without the kimono, it sleeps until 8:00 of the next day, also when
+  it lies down after midnight. The clock is seen running fast: a whole day takes four seconds.
+- In the kimono from the wardrobe it rests only one hour, each time it lies down. The clock is seen running
+  fast: the hour takes one second. A uniform in its hand does not count: the character does not wear it.
+- After 8:00, or after the hour, the time runs as usual again. The character stays in the bed until the next tap on the hand.
 - When the character gets up or the player opens the settings before the night ends, it is 8:00 of the next day
-  at once.
+  at once. In the kimono the whole hour has passed at once.

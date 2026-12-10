@@ -16,6 +16,8 @@ const DAY_MS = 24 * HOUR_MS;
 const MORNING_MS = 8 * HOUR_MS;
 // asleep, a real second is six hours
 const NIGHT_SPEED = 360;
+// in a nap, a real second is an hour
+const NAP_SPEED = 60;
 
 const TRAININGS: Readonly<Partial<Record<Weekday, ClockTime>>> = {
   tuesday: { hour: 10, minute: 0 },
@@ -36,8 +38,8 @@ export function timeText({ hour, minute }: ClockTime): string {
 export class GameClock {
   // since the midnight before the first Monday
   private passedMs = MORNING_MS;
-  // when the night ends; undefined while the character is awake
-  private wakeUpMs: number | undefined;
+  // undefined while the character is awake
+  private sleep: { readonly endMs: number; readonly speed: number } | undefined;
 
   weekday(): Weekday {
     return WEEKDAYS[Math.floor(this.passedMs / DAY_MS) % WEEKDAYS.length] ?? 'monday';
@@ -57,24 +59,29 @@ export class GameClock {
   }
 
   run(realMs: number): void {
-    if (this.wakeUpMs === undefined) {
+    if (this.sleep === undefined) {
       this.passedMs += realMs;
       return;
     }
-    this.passedMs += NIGHT_SPEED * realMs;
-    if (this.passedMs >= this.wakeUpMs) {
+    this.passedMs += this.sleep.speed * realMs;
+    if (this.passedMs >= this.sleep.endMs) {
       this.wakeUp();
     }
   }
 
   // until the morning of the next calendar day, also after midnight
   fallAsleep(): void {
-    this.wakeUpMs = (Math.floor(this.passedMs / DAY_MS) + 1) * DAY_MS + MORNING_MS;
+    this.sleep = { endMs: (Math.floor(this.passedMs / DAY_MS) + 1) * DAY_MS + MORNING_MS, speed: NIGHT_SPEED };
   }
 
-  // the night always ends in the morning, however early the player ends it
+  // for one hour
+  nap(): void {
+    this.sleep = { endMs: this.passedMs + HOUR_MS, speed: NAP_SPEED };
+  }
+
+  // a night or a nap always passes whole, however early the player ends it
   wakeUp(): void {
-    this.passedMs = this.wakeUpMs ?? this.passedMs;
-    this.wakeUpMs = undefined;
+    this.passedMs = this.sleep?.endMs ?? this.passedMs;
+    this.sleep = undefined;
   }
 }
