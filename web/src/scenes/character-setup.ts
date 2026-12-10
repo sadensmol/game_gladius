@@ -49,9 +49,7 @@ import { loadCharacterDraft, saveCharacterDraft } from '../character-memory';
 import { DETAIL_PICTURES, type DetailPicture } from '../character-pictures';
 import { loadLanguage } from '../language';
 import { fitTextWidth, TEXTS } from '../texts';
-import { TRAINING_SCENE_KEY } from './training';
-
-export const CHARACTER_SETUP_SCENE_KEY = 'character-setup';
+import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
 
 // a portrait column laid out like the owner's drawing; it scales as a whole to fit the window
 const COLUMN_WIDTH = 720;
