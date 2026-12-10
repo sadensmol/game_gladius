@@ -8,7 +8,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The player makes a character first: girl or boy, name, age 3–50, belt, floor 1–5, pet and its name, kimono color. Rules: [docs/character.md](docs/character.md).
 - The game remembers every answer of the character setup screen on this device, in the browser. On a later launch the setup screen opens with the saved answers filled in.
 - On a first launch the setup screen has a white belt, a black kimono, floor 1 and age 8 already chosen. A saved answer always wins. Rules: [docs/character.md](docs/character.md).
-- The picture of the chosen character on the setup screen follows the answers: it wears the chosen kimono color and belt and shows the age — a smaller body and a child's details for a child, stubble and then a beard for a man, no braids for a grown woman. Hair turns grey only after 40, a beard only after 45. Rules: [docs/character.md](docs/character.md).
+- The picture of the chosen character on the setup screen follows the answers: it wears the chosen kimono color and belt and shows the age — a smaller body, a child's details and a smile with all teeth for a child, stubble and then a beard for a man, no braids for a grown woman. Hair turns grey only after 40, a beard only after 45. Rules: [docs/character.md](docs/character.md).
 
 ## Platform
 

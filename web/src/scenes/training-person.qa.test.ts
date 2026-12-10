@@ -4,7 +4,7 @@ import {
   AGE_CHEEKS,
   AGE_HEADBAND,
   AGE_LAUGH_LINES,
-  AGE_TOOTH_GAP,
+  AGE_SMILE,
   BELT_GREY_WHITE,
   BELT_WHITE,
   BOY,
@@ -49,6 +49,8 @@ const TOLERANCE = 0.5;
 
 const YOUNGEST_AGE = 3;
 const CHILD_AGE = 10;
+const LAST_SMILE_AGE = 12;
+const TEENAGER_AGE = 13;
 const ADULT_AGE = 30;
 const OLDEST_AGE = 50;
 const WHITE_TINT = 0xffffff;
@@ -82,7 +84,7 @@ const OWN_LOOK_URLS = [
   BOY_STUBBLE,
   BOY_BEARD,
   AGE_CHEEKS,
-  AGE_TOOTH_GAP,
+  AGE_SMILE,
   AGE_HEADBAND,
   AGE_LAUGH_LINES,
 ].map(({ url }) => url);
@@ -422,16 +424,16 @@ describe('the player in the training room', () => {
     const plain = (picture: { readonly url: string }) => ({ url: picture.url, tint: WHITE_TINT });
     const tinted = (picture: { readonly url: string }, tint: number) => ({ url: picture.url, tint });
     for (const { gender, age, hair, extras } of [
-      { gender: 'girl', age: 3, hair: ownGirl, extras: [plain(AGE_CHEEKS), plain(GIRL_BRAIDS)] },
-      { gender: 'girl', age: 10, hair: ownGirl, extras: [plain(AGE_TOOTH_GAP), plain(GIRL_BRAIDS)] },
+      { gender: 'girl', age: 3, hair: ownGirl, extras: [plain(AGE_CHEEKS), plain(AGE_SMILE), plain(GIRL_BRAIDS)] },
+      { gender: 'girl', age: 10, hair: ownGirl, extras: [plain(AGE_SMILE), plain(GIRL_BRAIDS)] },
       { gender: 'girl', age: 17, hair: ownGirl, extras: [plain(AGE_HEADBAND), plain(GIRL_BRAIDS)] },
       { gender: 'girl', age: 18, hair: ownGirl, extras: [tinted(GIRL_PONYTAIL, ownGirl)] },
       { gender: 'girl', age: 30, hair: ownGirl, extras: [tinted(GIRL_BUN, ownGirl)] },
       { gender: 'girl', age: 40, hair: ownGirl, extras: [tinted(GIRL_BUN, ownGirl)] },
       { gender: 'girl', age: 45, hair: halfGreyGirl, extras: [plain(AGE_LAUGH_LINES), tinted(GIRL_BUN, halfGreyGirl)] },
       { gender: 'girl', age: 50, hair: grey, extras: [plain(AGE_LAUGH_LINES), tinted(GIRL_BUN, grey)] },
-      { gender: 'boy', age: 3, hair: ownBoy, extras: [plain(AGE_CHEEKS)] },
-      { gender: 'boy', age: 10, hair: ownBoy, extras: [plain(AGE_TOOTH_GAP)] },
+      { gender: 'boy', age: 3, hair: ownBoy, extras: [plain(AGE_CHEEKS), plain(AGE_SMILE)] },
+      { gender: 'boy', age: 10, hair: ownBoy, extras: [plain(AGE_SMILE)] },
       { gender: 'boy', age: 17, hair: ownBoy, extras: [plain(AGE_HEADBAND)] },
       { gender: 'boy', age: 18, hair: ownBoy, extras: [tinted(BOY_STUBBLE, ownBoy)] },
       { gender: 'boy', age: 30, hair: ownBoy, extras: [tinted(BOY_BEARD, ownBoy)] },
@@ -445,6 +447,13 @@ describe('the player in the training room', () => {
         look.map(({ url, tint }) => ({ url, tint: tint ?? WHITE_TINT })),
         `${gender} of ${age}: body, hair and what the age adds, back to front, in their colours`,
       ).toEqual([{ url: BODY_URL[gender], tint: WHITE_TINT }, { url: HAIR_URL[gender], tint: hair }, ...extras]);
+    }
+  });
+
+  it('wears the smile of a child up to 12, and not from 13 (AC4)', () => {
+    for (const gender of GENDERS) {
+      expect(urlsOf(personOf({ gender, age: LAST_SMILE_AGE })), `a ${gender} of 12`).toContain(AGE_SMILE.url);
+      expect(urlsOf(personOf({ gender, age: TEENAGER_AGE })), `a ${gender} of 13`).not.toContain(AGE_SMILE.url);
     }
   });
 
