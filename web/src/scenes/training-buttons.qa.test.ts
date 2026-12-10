@@ -16,6 +16,8 @@ const BED_RIGHT = 735;
 const PERSON_FLOOR_LINE = 580;
 // in the 400x400 frame of a person the drawing is 240 wide
 const DRAWN_WIDTH_SHARE = 240 / 400;
+// the face of a person turned to its side moves 16 of the 400 aside
+const FACE_SHIFT_SHARE = 16 / 400;
 const TOLERANCE = 0.5;
 
 const YOUNGEST_AGE = 3;
@@ -220,7 +222,9 @@ function trainingScreen(): (character: Character, size: WindowSize) => Room {
         }
         const box = drawnBox(body);
         for (const image of rest) {
-          expect(drawnBox(image), 'every picture of the person in one place').toEqual(box);
+          const { left, ...place } = drawnBox(image);
+          expect({ ...place, left: box.left }, 'every picture of the person in one place').toEqual(box);
+          expect(Math.abs(left - box.left), 'a face beside its head').toBeLessThanOrEqual(FACE_SHIFT_SHARE * box.width + TOLERANCE);
         }
         const side = (box.width * (1 - DRAWN_WIDTH_SHARE)) / 2;
         return { left: box.left + side, right: box.left + box.width - side, feet: box.top + box.height };

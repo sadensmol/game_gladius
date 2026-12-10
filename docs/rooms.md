@@ -16,8 +16,9 @@ opens the player's room. Its walls, furniture and character are in [character.md
 
 - While the hand shows on a door, a tap on the hand or anywhere on the door opens it. Half a second
   later its room opens. More taps change nothing.
-- The character comes out beside the door it came through, not in front of it, with the look and the buttons
-  of the player's room. So no hand shows on that door, and a fast tapper does not fall straight back.
+- The character comes out beside the door it came through, not in front of it, with the look, the movement
+  and the buttons of the player's room. So no hand shows on that door, and a fast tapper does not fall
+  straight back.
 
 ## The hand
 

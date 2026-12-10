@@ -370,7 +370,7 @@ describe('the training room of the player', () => {
       ).toHaveLength(BUTTONS);
       expect(
         drawn.filter((call) => !['add.circle', 'add.triangle', 'add.graphics'].includes(call)),
-        `${label}: texts or other shapes than the buttons and their icons`,
+        `${label}: texts or other shapes than the buttons, their icons and the arms and legs of the player`,
       ).toEqual([]);
       expect(
         room.otherCalls.filter((call) => /^(add|make)\..*\.setInteractive$/.test(call)),

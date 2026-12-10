@@ -10,6 +10,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - On a first launch the setup screen has a white belt, a black kimono, floor 1 and age 8 already chosen. A saved answer always wins. Rules: [docs/character.md](docs/character.md).
 - The pictures of the girl and the boy on the setup screen follow the answers: both wear the selected kimono color and belt and show the age — a smaller body, a child's details and a smile with all teeth for a child, stubble and then a beard for a man, no braids for a grown woman. Hair turns grey only after 40, a beard only after 45. Rules: [docs/character.md](docs/character.md).
 - Every option selected on the setup screen, from a saved previous run or from a default, shows on the pictures from the first moment the screen opens, on the girl and the boy alike. They change together and without a jump. Rules: [docs/character.md](docs/character.md).
+- Every character with an age and a gender moves by them, on every screen: an adult walks faster and jumps higher than a child, a grandmother barely walks, a boy jumps higher than a girl, and a girl walks faster than a boy. Rules: [docs/character.md](docs/character.md).
 
 ## Platform
 
@@ -22,7 +23,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The intro screen is always the first screen of the game. A new screen never goes in front of it and never replaces it.
 - The training screen shows the player's room over the whole window, with no white stripes at the edges: wallpaper, a wooden floor, a bedside table in the bottom-left corner and a bed next to it. The wallpaper is light blue for a boy and pink for a girl; the bed suits a boy, a girl or an adult. A Gladius emblem hangs on the wall, in the middle of the screen. Rules: [docs/character.md](docs/character.md).
 - The player's character stands in the room of the training screen. It wears a white T-shirt and blue trousers there, not the kimono and the belt. Rules: [docs/character.md](docs/character.md).
-- The training screen has four buttons: up makes the character jump, left and right make it walk, and the one in the top-left corner opens the character setup screen, so the player can change the character during the game. Rules: [docs/character.md](docs/character.md).
+- The training screen has four buttons: up makes the character jump, left and right make it walk, and the one in the top-left corner opens the character setup screen, so the player can change the character during the game. The character moves naturally: it swings its arms and legs and turns to the side it walks to. Rules: [docs/character.md](docs/character.md).
 - The player's room has a door on the right. When the character comes to a door, a hand appears right on the door; a tap on the hand or on the door opens it and leads to the next room. Rules: [docs/rooms.md](docs/rooms.md).
 - The next room is the hall: blue wallpaper, a wooden floor and a big blue sofa with the player's pet sitting on it. It has two doors: the left one leads back to the player's room, the right one to the kitchen. Rules: [docs/rooms.md](docs/rooms.md).
 - Behind the hall is the kitchen. Its door, on the left, leads back to the hall. Rules: [docs/rooms.md](docs/rooms.md).
