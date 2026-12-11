@@ -81,7 +81,10 @@ class Thing {
   alpha = 1;
   visible = true;
   interactive = false;
-  // of the colors in which it is drawn
+  // of the fill and of the border of a round button
+  fillAlpha: number | undefined;
+  borderAlpha: number | undefined;
+  // of the colors of a drawing
   readonly colorAlphas: number[] = [];
   readonly colors: number[] = [];
   readonly handlers: { readonly event: string; readonly handler: Handler }[] = [];
@@ -102,9 +105,9 @@ class Thing {
     return x >= left && x <= left + this.width && y >= top && y <= top + this.height;
   }
 
-  // how much each color hides of what is behind it
+  // how much the fill, the border and each color hide of what is behind them
   opacities(): readonly number[] {
-    return this.colorAlphas.map((alpha) => alpha * this.alpha);
+    return [this.fillAlpha, this.borderAlpha, ...this.colorAlphas].filter((alpha) => alpha !== undefined).map((alpha) => alpha * this.alpha);
   }
 }
 
@@ -135,7 +138,8 @@ function phaserObject(thing: Thing, remove: () => void): object {
     setTexture: (key: string) => set({ key }),
     fillStyle: paint,
     lineStyle: (_width: number, color: number, alpha?: number) => paint(color, alpha),
-    setStrokeStyle: (_width: number, color: number, alpha?: number) => paint(color, alpha),
+    setFillStyle: (_color: number, fillAlpha = 1) => set({ fillAlpha }),
+    setStrokeStyle: (_width: number, _color: number, borderAlpha = 1) => set({ borderAlpha }),
     on: (event: string, handler: Handler) => thing.handlers.push({ event, handler }) && self,
     destroy: remove,
   });
@@ -166,7 +170,8 @@ class Game {
       load: withFallback({}),
       add: withFallback({
         image: (_x: number, _y: number, key: string) => this.add(new Thing('image', 0, 0, key)),
-        circle: (_x: number, _y: number, radius: number) => this.add(new Thing('circle', 2 * radius, 2 * radius)),
+        circle: (_x: number, _y: number, radius: number, _color: number, fillAlpha = 1) =>
+          this.add(Object.assign(new Thing('circle', 2 * radius, 2 * radius), { fillAlpha })),
         triangle: () => this.add(new Thing('triangle', 0, 0)),
         graphics: () => this.add(new Thing('graphics', 0, 0)),
       }),
@@ -304,6 +309,14 @@ function expectHandWidths(game: Game, room: RoomName, width: number): void {
   }
 }
 
+function expectHalfTransparent({ circle, drawing }: { readonly circle: Thing; readonly drawing: Thing }, label: string): void {
+  expect(circle.opacities(), `${label}: the fill and the border`).toHaveLength(2);
+  expect(drawing.opacities().length, `${label}: the colors of the drawing`).toBeGreaterThan(0);
+  for (const opacity of [...circle.opacities(), ...drawing.opacities()]) {
+    expect(opacity, `${label}: opacity`).toBeCloseTo(HALF, 2);
+  }
+}
+
 // the doors with a crossed-out hand
 function crossedDoors(kimonoOn: boolean): readonly string[] {
   return ROOMS.flatMap((room) => {
@@ -348,11 +361,8 @@ describe('a hand', () => {
       const game = new Game({ data: { room } });
       for (const part of HANDS[room] ?? []) {
         const hand = game.hand(part);
-        if (hand === undefined) {
-          continue;
-        }
-        for (const opacity of [...hand.circle.opacities(), ...hand.drawing.opacities()]) {
-          expect(opacity, `${room}: opacity of the hand on "${part}"`).toBeCloseTo(HALF, 2);
+        if (hand !== undefined) {
+          expectHalfTransparent(hand, `${room}, the hand on "${part}"`);
         }
       }
       const { left, right, up, settings } = buttonLayout(game.window.width, game.window.height);
@@ -372,8 +382,8 @@ describe('a hand', () => {
 
     const plate = game.hand('plate');
     expect(plate, 'the hand on the plate').toBeDefined();
-    for (const opacity of [...(plate?.circle.opacities() ?? []), ...(plate?.drawing.opacities() ?? [])]) {
-      expect(opacity, 'opacity of the hand on the plate').toBeCloseTo(HALF, 2);
+    if (plate !== undefined) {
+      expectHalfTransparent(plate, 'the hand on the plate');
     }
   });
 
