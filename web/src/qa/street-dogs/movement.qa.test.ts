@@ -55,6 +55,7 @@ describe('street dog movement', () => {
     const start = game.bodyMiddle();
     game.holdButton('right', 400);
     expect(game.bodyMiddle().x).toBeGreaterThan(start.x);
+    game.run(20);
     const standing = game.bodyMiddle();
     game.holdButton('up', 160);
     expect(game.bodyMiddle().y).toBeLessThan(standing.y);

@@ -51,7 +51,7 @@ describe('street dog populations', () => {
     expect(meeting.sent.length).toBeGreaterThan(0);
     for (const { place, character } of meeting.sent) {
       expect(place).toBe('samgoriStreet');
-      expect(character).toEqual({ x: expect.any(Number), pose: 'stand', gender: 'girl', age: 30, kimono: 'none' });
+      expect(character).toEqual({ x: expect.any(Number), pose: 'stand', gender: 'girl', age: 30, kimono: 'white' });
     }
     meeting.players = [];
     game.run(20);
