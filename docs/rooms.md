@@ -52,9 +52,10 @@ A round button with a hand and no text. It lies right on the thing that it uses.
 | thing in open furniture | the character takes it | goes back to its place |
 | kimono in the open wardrobe | the character puts it on | goes back to its place |
 | sofa | the character sits on its left seat, beside the pet | the character stands where it stood before |
+| free seat in a train | the character sits on it, and the time runs faster: [metro.md](metro.md), *Seats* | the character stands where it stood before |
 | pet | strokes it for about a second: the pet moves, and hearts rise | strokes it again |
 
-While the character lies or sits, only the hand of that bed or sofa shows. Only that hand makes it get
+While the character lies or sits, only the hand of that bed, sofa or seat shows. Only that hand makes it get
 up: the arrows and the doors do nothing. The settings button works.
 
 ## Things to take
@@ -66,8 +67,8 @@ up: the arrows and the doors do nothing. The settings button works.
 
 - The thing shows only in open furniture, with its own hand on it. The hand stays on its place while the
   character carries the thing.
-- The character carries the thing in its hand, on a walk, in a jump and to the other rooms. On the sofa the
-  thing lies on its lap; in the bed it does not show.
+- The character carries the thing in its hand, on a walk, in a jump and to the other rooms. On the sofa and on
+  a seat in a train the thing lies on its lap; in the bed it does not show.
 - It carries one thing. When it takes another one, the first one is back in its place.
 - After the character settings every thing is back in its place.
 - The bedside table opens and closes, and it is empty.
