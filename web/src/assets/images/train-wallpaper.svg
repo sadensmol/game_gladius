@@ -1,18 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="420" viewBox="0 0 800 420">
-  <path d="M0 0 H800 V420 H0 Z M25 128 h110 a10 10 0 0 1 10 10 v104 a10 10 0 0 1 -10 10 h-110 a10 10 0 0 1 -10 -10 v-104 a10 10 0 0 1 10 -10 Z M185 128 h110 a10 10 0 0 1 10 10 v104 a10 10 0 0 1 -10 10 h-110 a10 10 0 0 1 -10 -10 v-104 a10 10 0 0 1 10 -10 Z M345 128 h110 a10 10 0 0 1 10 10 v104 a10 10 0 0 1 -10 10 h-110 a10 10 0 0 1 -10 -10 v-104 a10 10 0 0 1 10 -10 Z M505 128 h110 a10 10 0 0 1 10 10 v104 a10 10 0 0 1 -10 10 h-110 a10 10 0 0 1 -10 -10 v-104 a10 10 0 0 1 10 -10 Z M665 128 h110 a10 10 0 0 1 10 10 v104 a10 10 0 0 1 -10 10 h-110 a10 10 0 0 1 -10 -10 v-104 a10 10 0 0 1 10 -10 Z" fill="#EFE8D6" fill-rule="evenodd"/>
+  <path d="M0 0 H800 V420 H0 Z M25 128 h110 a10 10 0 0 1 10 10 v104 a10 10 0 0 1 -10 10 h-110 a10 10 0 0 1 -10 -10 v-104 a10 10 0 0 1 10 -10 Z M185 128 h110 a10 10 0 0 1 10 10 v104 a10 10 0 0 1 -10 10 h-110 a10 10 0 0 1 -10 -10 v-104 a10 10 0 0 1 10 -10 Z M505 128 h110 a10 10 0 0 1 10 10 v104 a10 10 0 0 1 -10 10 h-110 a10 10 0 0 1 -10 -10 v-104 a10 10 0 0 1 10 -10 Z M665 128 h110 a10 10 0 0 1 10 10 v104 a10 10 0 0 1 -10 10 h-110 a10 10 0 0 1 -10 -10 v-104 a10 10 0 0 1 10 -10 Z" fill="#EFE8D6" fill-rule="evenodd"/>
   <rect x="0" y="96" width="800" height="4" fill="#CFC5AC"/>
   <rect x="0" y="100" width="800" height="8" fill="#DDD4BD"/>
   <rect x="15" y="128" width="130" height="124" rx="10" fill="none" stroke="#8B99A5" stroke-width="7"/>
   <rect x="175" y="128" width="130" height="124" rx="10" fill="none" stroke="#8B99A5" stroke-width="7"/>
-  <rect x="335" y="128" width="130" height="124" rx="10" fill="none" stroke="#8B99A5" stroke-width="7"/>
   <rect x="495" y="128" width="130" height="124" rx="10" fill="none" stroke="#8B99A5" stroke-width="7"/>
   <rect x="655" y="128" width="130" height="124" rx="10" fill="none" stroke="#8B99A5" stroke-width="7"/>
   <rect x="0" y="408" width="800" height="12" fill="#9AA5AE"/>
   <rect x="0" y="270" width="800" height="4" fill="#D5CBB3"/>
   <rect x="-4" y="108" width="8" height="300" rx="4" fill="#F2C063"/>
   <rect x="156" y="108" width="8" height="300" rx="4" fill="#F2C063"/>
-  <rect x="316" y="108" width="8" height="300" rx="4" fill="#F2C063"/>
-  <rect x="476" y="108" width="8" height="300" rx="4" fill="#F2C063"/>
   <rect x="636" y="108" width="8" height="300" rx="4" fill="#F2C063"/>
   <rect x="796" y="108" width="8" height="300" rx="4" fill="#F2C063"/>
 </svg>

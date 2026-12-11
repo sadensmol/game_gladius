@@ -5,8 +5,8 @@ Use BJJ techniques and combat rules only. Never add strikes.
 
 ## The lesson
 
-Practice becomes available in the club after the trainer's greeting finishes.
-A late player completes all hundred push-ups and the following greeting first.
+Practice becomes available after the full club warm-up and the trainer's final start phrase finish.
+A late player completes all hundred push-ups before the greeting starts that same warm-up.
 The player starts the lesson explicitly with Practice; arrival does not start it automatically.
 
 The orange-kimono coach demonstrates these three solo movements in order:
@@ -40,6 +40,7 @@ Watch again stops only the current lesson speech and repeats the same demonstrat
 Close resets the lesson and restores the ordinary club controls and coach pose.
 Success also restores the ordinary controls. Practice can then start another fresh lesson.
 During an active lesson, Close remains available and the movement arrows stay hidden.
+An exit tap shows the global notification asking the player to close practice first: [notices.md](notices.md).
 
 The character settings button pauses the current lesson and opens the existing character setup screen without destroying the club.
 Done returns to that same lesson with its elapsed time and answers intact, using the changed character.
@@ -60,8 +61,8 @@ The top clock strip stays clear. The five choices use picture-and-name touch but
 
 ## Shared club preparation and settings
 
-The practice readiness condition belongs after the club's complete preparation.
-When the club includes group warm-up, readiness must wait for its final trainer phrase and leave classmates in place.
-Practice and Watch again must never restart arrival or warm-up.
-Independent game and character settings must preserve this lesson's state through their shared return hooks.
-Location audio and music remain outside the lesson's ownership.
+The practice readiness condition follows the integrated group warm-up and its final trainer phrase.
+Classmates remain in place. Practice and Watch again never restart arrival or warm-up.
+The lesson uses the existing character setup return path and shared audio wake hook.
+Independent game/character settings and location music are not part of this version's shared services.
+When those services are added, their return hooks must preserve this lesson's state and retain their own audio ownership.

@@ -37,6 +37,8 @@ const CLOCK_SHARE = 0.15;
 // in the 400x400 frame of a person the drawing is 240 wide
 const DRAWN_WIDTH_SHARE = 240 / 400;
 const TOLERANCE = 0.5;
+// two pieces of a wall or a floor may lie over each other by this many pixels, so that no line shows between them
+const SEAM = 2;
 const FRAME_MS = 10;
 const FINGER = { id: 1, pointerId: 11 };
 
@@ -409,23 +411,30 @@ function only(game: Game, picture: Picture, label: string): Shown {
   return shown;
 }
 
-function expectWallsAndFloor(game: Game, wallpaperPicture: Picture, floorPicture: Picture, label: string): void {
+function expectPresent(game: Game, picture: Picture, label: string): void {
+  expect(game.pictures(picture).length, `${label}: pictures ${picture.key}`).toBeGreaterThan(0);
+}
+
+// pieces in the shape of the picture, side by side over the whole width of the window, each from its top down to its end
+function expectCovered(pieces: readonly Box[], size: { readonly width: number; readonly top: number; readonly bottom: number; readonly shape: number }, label: string): void {
+  expect(pieces.length, `${label}: pieces`).toBeGreaterThan(0);
+  let right = 0;
+  for (const piece of [...pieces].sort((a, b) => a.left - b.left)) {
+    expect(piece.left, `${label}: no gap`).toBeLessThanOrEqual(right + TOLERANCE);
+    right = Math.max(right, piece.left + piece.width);
+    expect(Math.abs(piece.top - size.top), `${label}: top ${piece.top} against ${size.top}`).toBeLessThanOrEqual(SEAM);
+    expect(piece.top + piece.height, `${label}: down to its end`).toBeGreaterThanOrEqual(size.bottom - TOLERANCE);
+    expect(Math.abs(piece.height - piece.width / size.shape), `${label}: shape`).toBeLessThanOrEqual(SEAM);
+  }
+  expect(right, `${label}: up to the right edge`).toBeGreaterThanOrEqual(size.width - TOLERANCE);
+}
+
+function expectWallsAndFloor(game: Game, wallpaper: Picture, floor: Picture, label: string): void {
   const { width, height } = game.window();
   const where = `${label} in ${width}x${height}`;
-  const wallpaper = boxOf(only(game, wallpaperPicture, label));
-  const floor = boxOf(only(game, floorPicture, label));
   const floorTop = (height * FLOOR_TOP) / ROOM_HEIGHT;
-
-  expectNear(wallpaper.left, 0, `${where}: left edge of the wallpaper`);
-  expectNear(wallpaper.top, 0, `${where}: top of the wallpaper`);
-  expect(wallpaper.width, `${where}: the wallpaper up to the right edge`).toBeGreaterThanOrEqual(width - TOLERANCE);
-  expect(wallpaper.height, `${where}: the wallpaper down to the floor`).toBeGreaterThanOrEqual(floorTop - TOLERANCE);
-  expect(wallpaper.width / wallpaper.height, `${where}: shape of the wallpaper`).toBeCloseTo(800 / 420, 3);
-  expectNear(floor.left, 0, `${where}: left edge of the floor`);
-  expectNear(floor.top, floorTop, `${where}: top of the floor`);
-  expect(floor.width, `${where}: the floor up to the right edge`).toBeGreaterThanOrEqual(width - TOLERANCE);
-  expect(floor.top + floor.height, `${where}: the floor down to the bottom`).toBeGreaterThanOrEqual(height - TOLERANCE);
-  expect(floor.width / floor.height, `${where}: shape of the floor`).toBeCloseTo(800 / 180, 3);
+  expectCovered(game.pictures(wallpaper).map(boxOf), { width, top: 0, bottom: floorTop, shape: 800 / 420 }, `${where}: the wallpaper`);
+  expectCovered(game.pictures(floor).map(boxOf), { width, top: floorTop, bottom: height, shape: 800 / 180 }, `${where}: the floor`);
 }
 
 function expectDoorBox(game: Game, picture: Picture, end: 'left' | 'right', label: string): void {
@@ -491,7 +500,7 @@ function expectBeside(game: Game, picture: Picture, side: 'left' | 'right', labe
 
 // the character has the look of the player's room, walks, jumps and opens the settings
 function expectPlayable(game: Game, picture: Picture, away: 'left' | 'right', label: string): void {
-  only(game, picture, label);
+  expectPresent(game, picture, label);
   expect(lookOf(game), `${label}: look of the character`).toEqual(lookOf(openGame({ room: 'bedroom' }, game.window())));
   const start = personOf(game);
   game.hold('up', 160);
@@ -510,12 +519,13 @@ function expectPlayable(game: Game, picture: Picture, away: 'left' | 'right', la
 // the player sees only the wall and the settings button there
 function expectTopFree(game: Game, wallpaper: Picture, label: string): void {
   const { width, height } = game.window();
-  const wall = only(game, wallpaper, label);
+  expectPresent(game, wallpaper, label);
+  const walls = game.pictures(wallpaper);
   const { settings } = buttonLayout(width, height);
   const person = game.person();
   const above = game
     .shown()
-    .filter((shown) => shown.kind !== 'graphics' && shown !== wall && !person.includes(shown) && Math.hypot(shown.x - settings.x, shown.y - settings.y) > TOLERANCE)
+    .filter((shown) => shown.kind !== 'graphics' && !walls.includes(shown) && !person.includes(shown) && Math.hypot(shown.x - settings.x, shown.y - settings.y) > TOLERANCE)
     .filter((shown) => seenBoxOf(game, shown).top < CLOCK_SHARE * height - TOLERANCE);
   expect(
     above.map(({ kind, key, text, y }) => `${kind} ${key}${text} at ${y}`),
@@ -589,12 +599,12 @@ function expectToiletRoom(game: Game, label: string): void {
   expectNear(furniture.width, FURNITURE_WIDTH * scale, `${where}: width of the furniture`);
   expectNear(furniture.height, FURNITURE_HEIGHT * scale, `${where}: height of the furniture`);
   expectNear(furniture.left + furniture.width / 2, width / 2, `${where}: the furniture in the middle`);
-  expectNear(furniture.top + furniture.height, (height * FURNITURE_FLOOR_LINE) / ROOM_HEIGHT, `${where}: the furniture on the floor`);
+  expectNear(furniture.top + furniture.height, (height * FLOOR_TOP) / ROOM_HEIGHT + (FURNITURE_FLOOR_LINE - FLOOR_TOP) * scale, `${where}: from the wall to the bottom of the furniture`);
 
   const order = game.shown();
-  const layers = [TOILET_WALLPAPER, TOILET_FLOOR, TOILET_FURNITURE].map((own) => order.indexOf(only(game, own, label)));
-  layers.push(Math.min(...game.person().map((shown) => order.indexOf(shown))));
-  expect(layers, `${where}: wallpaper, floor, furniture and character back to front`).toEqual([...layers].sort((a, b) => a - b));
+  const behind = [TOILET_WALLPAPER, TOILET_FLOOR].flatMap((own) => game.pictures(own).map((shown) => order.indexOf(shown)));
+  const layers = [Math.max(...behind), order.indexOf(picture), Math.min(...game.person().map((shown) => order.indexOf(shown)))];
+  expect(layers, `${where}: wallpaper and floor, furniture and character back to front`).toEqual([...layers].sort((a, b) => a - b));
   for (const other of [ROOM_WALLPAPER, ROOM_FLOOR, BEDSIDE_TABLE, BED, EMBLEM, HALL_WALLPAPER, TOILET_DOOR]) {
     expect(game.pictures(other), `${where}: ${other.key} of another room`).toEqual([]);
   }
@@ -658,7 +668,7 @@ describe('the toilet door', () => {
       expect(game.pictures(TOILET_DOOR), 'the closed toilet door after the tap').toEqual([]);
       only(game, DOOR, 'the first door, closed');
       game.run(DOOR_TIME_MS);
-      only(game, TOILET_WALLPAPER, 'the toilet room');
+      expectPresent(game, TOILET_WALLPAPER, 'the toilet room');
       expectBeside(game, DOOR, 'right', 'the toilet room');
       expect(isHandShown(game, 'leftDoor'), 'the hand beside the left door').toBe(false);
     }
@@ -680,7 +690,7 @@ describe('the toilet door', () => {
     }
 
     expect(roomsOpened(game), 'rooms opened').toEqual(['toilet']);
-    only(game, TOILET_WALLPAPER, 'the toilet room');
+    expectPresent(game, TOILET_WALLPAPER, 'the toilet room');
   });
 });
 
@@ -736,7 +746,7 @@ describe('the toilet room', () => {
   it('keeps a child and a grown-up in the window from edge to edge (TECH-122 AC17)', () => {
     for (const age of [CHILD_AGE, ADULT_AGE]) {
       const game = openGame(TOILET, WIDE, { ...PLAYER, age });
-      only(game, TOILET_WALLPAPER, `age ${age}`);
+      expectPresent(game, TOILET_WALLPAPER, `age ${age}`);
 
       walk(game, 'left');
       expectNear(personOf(game).left, 0, `age ${age}: left edge of the character`);

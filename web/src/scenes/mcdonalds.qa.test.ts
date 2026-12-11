@@ -47,6 +47,8 @@ const HOUSE_DOORS: Box = { x: 156, y: 178, width: 88, height: 102 };
 const DRAWN_WIDTH_SHARE = 240 / 400;
 const MOUTH_SHARE = 118 / 400;
 const TOLERANCE = 0.5;
+// two pieces of a wall or a floor may lie over each other by this many pixels, so that no line shows between them
+const SEAM = 2;
 
 const FRAME_MS = 10;
 const STEP_MS = 20;
@@ -566,20 +568,30 @@ function expectMenuFits(game: Game): void {
   expectDishCards(game, 'ka');
 }
 
+// pieces in the shape of the picture, side by side over the whole width of the window, each from its top down to its end
+function expectCovered(pieces: readonly Box[], size: { readonly width: number; readonly top: number; readonly bottom: number; readonly shape: number }, label: string): void {
+  expect(pieces.length, `${label}: pieces`).toBeGreaterThan(0);
+  let right = 0;
+  for (const piece of [...pieces].sort((a, b) => a.x - b.x)) {
+    expect(piece.x, `${label}: no gap`).toBeLessThanOrEqual(right + TOLERANCE);
+    right = Math.max(right, piece.x + piece.width);
+    expect(Math.abs(piece.y - size.top), `${label}: top ${piece.y} against ${size.top}`).toBeLessThanOrEqual(SEAM);
+    expect(piece.y + piece.height, `${label}: down to its end`).toBeGreaterThanOrEqual(size.bottom - TOLERANCE);
+    expect(Math.abs(piece.height - piece.width / size.shape), `${label}: shape`).toBeLessThanOrEqual(SEAM);
+  }
+  expect(right, `${label}: up to the right edge`).toBeGreaterThanOrEqual(size.width - TOLERANCE);
+}
+
 // the wall and the floor over the whole window, the furniture in it, and only the settings button under the clock
 function expectRoomFits(game: Game): void {
   const { width, height } = game.window();
   const label = `McDonald's in ${width}x${height}`;
   const floorTop = (height * FLOOR_TOP) / ROOM_HEIGHT;
-  for (const { picture, top, bottom } of [
-    { picture: MCDONALDS_WALLPAPER, top: 0, bottom: floorTop },
-    { picture: MCDONALDS_FLOOR, top: floorTop, bottom: height },
+  for (const { picture, ...place } of [
+    { picture: MCDONALDS_WALLPAPER, top: 0, bottom: floorTop, shape: 800 / 420 },
+    { picture: MCDONALDS_FLOOR, top: floorTop, bottom: height, shape: 800 / 180 },
   ]) {
-    const box = boxOf(onlyPicture(game, picture));
-    expectNear(box.x, 0, `${label}: left edge of ${picture.key}`);
-    expectNear(box.y, top, `${label}: top of ${picture.key}`);
-    expect(box.width, `${label}: ${picture.key} up to the right edge`).toBeGreaterThanOrEqual(width - TOLERANCE);
-    expect(box.y + box.height, `${label}: ${picture.key} down to its end`).toBeGreaterThanOrEqual(bottom - TOLERANCE);
+    expectCovered(game.pictures(picture).map(boxOf), { width, ...place }, `${label}: ${picture.key}`);
   }
   const furniture = [MCDONALDS_DOOR, MCDONALDS_COUNTER, MCDONALDS_TABLE].map((picture) => boxOf(onlyPicture(game, picture)));
   for (const [index, box] of furniture.entries()) {
@@ -591,10 +603,10 @@ function expectRoomFits(game: Game): void {
     }
   }
   const { settings } = buttonLayout(width, height);
-  const wall = onlyPicture(game, MCDONALDS_WALLPAPER);
+  const walls = game.pictures(MCDONALDS_WALLPAPER);
   const underClock = game
     .shown()
-    .filter((shown) => shown !== wall && shown.kind !== 'graphics' && (shown.kind !== 'text' || shown.text !== ''))
+    .filter((shown) => !walls.includes(shown) && shown.kind !== 'graphics' && (shown.kind !== 'text' || shown.text !== ''))
     .filter((shown) => Math.hypot(shown.x - settings.x, shown.y - settings.y) > TOLERANCE)
     .filter((shown) => boxOf(shown).y < clockStripHeight(width, height) - TOLERANCE);
   expect(underClock.map(({ kind, key, text }) => `${kind} ${key}${text}`), `${label}: under the clock`).toEqual([]);
