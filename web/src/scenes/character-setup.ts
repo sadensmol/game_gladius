@@ -187,7 +187,7 @@ export class CharacterSetupScene extends Phaser.Scene {
     }
   }
 
-  create(): void {
+  create(_data?: { readonly resumeTraining?: boolean }): void {
     let draft: CharacterDraft = withDefaultAnswers(loadCharacterDraft());
     const texts = TEXTS[loadLanguage()];
     const column = this.add.container(0, 0);
