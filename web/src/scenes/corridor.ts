@@ -1,5 +1,5 @@
 import { CORRIDOR_WALLPAPER, DOOR, HOUSE_DOOR, KITCHEN_FLOOR, LIFT_DOORS, LIFT_FLOOR, LIFT_WALLPAPER } from '../assets';
-import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, leftDoorBox, roomScale, type Size, WALLPAPER_BOX, wallpaperAndFloor } from './room-geometry';
+import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, leftDoorBox, roomScale, type Size, WALLPAPER_BOX, wallAndFloorTiles } from './room-geometry';
 
 // the rooms with a lift: the corridor of the player's floor, the cabin and the ground floor
 export type LiftRoomName = 'corridor' | 'lift' | 'ground';
@@ -46,7 +46,7 @@ export function corridorPictures(room: LiftRoomName): readonly PlacedPicture[] {
 export function corridorLayout(width: number, height: number): CorridorLayout {
   return {
     room: { x: 0, y: 0, width, height },
-    ...wallpaperAndFloor(width, height),
+    ...wallAndFloorTiles(width, height),
     door: doorBox(width, height),
     leftDoor: leftDoorBox(width, height),
   };

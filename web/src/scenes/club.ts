@@ -14,7 +14,7 @@ import {
   roomScale,
   type Size,
   WALLPAPER_BOX,
-  wallpaperAndFloor,
+  wallAndFloorTiles,
 } from './room-geometry';
 
 export type ClubPart = 'wallpaper' | 'floor' | 'emblem' | 'trainer' | 'door';
@@ -74,8 +74,8 @@ export function clubLayout(width: number, height: number): Readonly<Record<ClubP
   const { width: trainerWidth, height: trainerHeight } = CLUB_SIZES.trainer;
   const trainer = { x: TRAINER_X, y: FURNITURE_FLOOR_LINE - trainerHeight, width: trainerWidth, height: trainerHeight };
   return {
-    ...wallpaperAndFloor(width, height),
-    emblem: inMiddle(EMBLEM_BOX, FLOOR_BOX.y),
+    ...wallAndFloorTiles(width, height),
+    emblem: { ...inMiddle(EMBLEM_BOX, FLOOR_BOX.y), y: (height * (EMBLEM_BOX.y + EMBLEM_BOX.height / 2)) / ROOM_HEIGHT - scale * EMBLEM_BOX.height / 2 },
     trainer: inMiddle(trainer, FURNITURE_FLOOR_LINE),
     door: doorBox(width, height),
   };
