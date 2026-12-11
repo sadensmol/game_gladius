@@ -5,12 +5,31 @@ import { CHARACTER_REGISTRY_KEY, type Character } from '../../character';
 import { GameClock, GAME_CLOCK_KEY } from '../../game-clock';
 import { type Meeting, MEETING_KEY } from '../../meet/meeting';
 import { type SchoolTime } from '../../school-day';
+import { TRAINING_SCENE_KEY } from '../../scenes/scene-keys';
 import { buttonLayout, handPlace, TrainingScene } from '../../scenes/training';
 import { boxOf, type Shown } from '../club-entrance/fake-game';
 
 type Handler = (...args: unknown[]) => void;
 type Data = NonNullable<Parameters<TrainingScene['create']>[0]>;
 type Texture = { readonly url: string; readonly width: number; readonly height: number };
+type RuntimeScene = {
+  init?(data: unknown): void;
+  preload?(): void;
+  create?(data: unknown): void;
+  update?(time: number, delta: number): void;
+};
+type SceneState = {
+  readonly key: string;
+  readonly instance: RuntimeScene;
+  objects: Shown[];
+  readonly listeners: Map<string, { readonly handler: Handler; readonly context: unknown; readonly once: boolean }[]>;
+  resizing: { readonly handler: Handler; readonly context: unknown }[];
+  timers: { readonly at: number; readonly call: () => void }[];
+  elapsed: number;
+  started: boolean;
+  active: boolean;
+  visible: boolean;
+};
 const PLAYER: Character = { gender: 'girl', name: 'Nika', age: 30, belt: 'white', floor: 3, kimono: 'white', pet: 'none', homeStop: 'varketili' };
 
 function chain<T extends object>(target: T): T {
@@ -39,12 +58,15 @@ export class SchoolGame {
   readonly opened: (Data['room'])[] = [];
   readonly launched: string[] = [];
   readonly scale = { width: 1180, height: 820 };
-  paused = false;
-  private objects: Shown[] = [];
+  private readonly room: SceneState = {
+    key: TRAINING_SCENE_KEY, instance: this.scene, objects: [], listeners: new Map(), resizing: [], timers: [],
+    elapsed: 0, started: false, active: false, visible: false,
+  };
+  private readonly scenes = new Map<string, SceneState>([[TRAINING_SCENE_KEY, this.room]]);
+  private readonly sceneOrder = [TRAINING_SCENE_KEY];
+  private readonly operations: (() => void)[] = [];
+  private processing = false;
   private readonly textures = new Map<string, Texture>();
-  private readonly listeners = new Map<string, Handler[]>();
-  private readonly resizing: Handler[] = [];
-  private timers: { readonly at: number; readonly call: () => void }[] = [];
   private next: Data | undefined;
   private elapsed = 0;
 
@@ -55,7 +77,7 @@ export class SchoolGame {
     this.open();
   }
 
-  private draw(kind: Shown['kind'], own: Partial<Shown>): object {
+  private draw(kind: Shown['kind'], own: Partial<Shown>, state: SceneState): object {
     const shown: Shown = { kind, key: '', text: '', fontSize: 16, x: 0, y: 0, originX: 0.5, originY: 0.5, displayWidth: 1, displayHeight: 1,
       angle: 0, alpha: 1, depth: 0, visible: true, interactive: false, colors: [], listeners: [], ...own };
     const width = shown.displayWidth;
@@ -83,34 +105,143 @@ export class SchoolGame {
     }));
     Object.defineProperty(self, 'width', { get: () => shown.displayWidth });
     Object.defineProperty(self, 'height', { get: () => shown.displayHeight });
-    this.objects.push(shown);
+    state.objects.push(shown);
     return self;
   }
 
   private open(): void {
-    this.objects = [];
-    this.timers = [];
-    const after = (delay: number, call: () => void): object => {
-      const timer = { at: this.elapsed + delay, call };
-      this.timers.push(timer);
-      return { remove: () => { this.timers = this.timers.filter((other) => other !== timer); } };
+    this.attach(this.room);
+    this.scene.preload();
+    this.scene.create(this.data);
+    this.flush();
+  }
+
+  private emit(state: SceneState, event: string, ...args: unknown[]): void {
+    const listeners = state.listeners.get(event) ?? [];
+    state.listeners.set(event, listeners.filter((listener) => !listener.once));
+    for (const { handler, context } of listeners) handler.apply(context, args);
+  }
+
+  private flush(): void {
+    if (this.processing) return;
+    this.processing = true;
+    try {
+      let count = 0;
+      while (this.operations.length > 0) {
+        assert(count++ < 1_000, 'scene lifecycle operations must settle');
+        this.operations.shift()?.();
+      }
+    } finally {
+      this.processing = false;
+    }
+  }
+
+  private stop(state: SceneState): void {
+    if (!state.started) return;
+    this.emit(state, 'shutdown');
+    state.objects = [];
+    state.timers = [];
+    state.listeners.clear();
+    state.resizing = [];
+    state.started = false;
+    state.active = false;
+    state.visible = false;
+  }
+
+  private start(state: SceneState, data: unknown = {}): void {
+    this.stop(state);
+    this.attach(state);
+    state.instance.init?.(data);
+    state.instance.preload?.();
+    state.instance.create?.(data);
+  }
+
+  private plugin(owner: SceneState): object {
+    const find = (key = owner.key): SceneState | undefined => this.scenes.get(key);
+    const plugin: object = {
+      add: (key: string, config: RuntimeScene | (new () => RuntimeScene), autoStart = false, data: unknown = {}) => {
+        assert(!this.scenes.has(key), `scene ${key} must have a unique key`);
+        const state: SceneState = {
+          key, instance: typeof config === 'function' ? new config() : config,
+          objects: [], listeners: new Map(), resizing: [], timers: [], elapsed: 0, started: false, active: false, visible: false,
+        };
+        this.scenes.set(key, state);
+        this.sceneOrder.push(key);
+        if (autoStart) this.operations.push(() => this.start(state, data));
+        return state.instance;
+      },
+      get: (key: string) => find(key)?.instance ?? null,
+      isActive: (key = owner.key) => { const state = find(key); return state === undefined ? null : state.started && state.active; },
+      isVisible: (key = owner.key) => { const state = find(key); return state === undefined ? null : state.started && state.visible; },
+      launch: (key: string, data: unknown = {}) => {
+        this.launched.push(key);
+        if (key !== owner.key) this.operations.push(() => { const state = find(key); if (state) this.start(state, data); });
+        return plugin;
+      },
+      pause: (key = owner.key) => {
+        const state = find(key);
+        if (state?.started && state.active) { state.active = false; this.emit(state, 'pause'); }
+        return plugin;
+      },
+      resume: (key = owner.key) => {
+        const state = find(key);
+        if (state?.started && !state.active) { state.active = true; this.emit(state, 'resume'); }
+        return plugin;
+      },
+      setVisible: (visible: boolean, key = owner.key) => { const state = find(key); if (state) state.visible = visible; return plugin; },
+      stop: (key = owner.key) => { this.operations.push(() => { const state = find(key); if (state) this.stop(state); }); return plugin; },
+      bringToTop: (key = owner.key) => {
+        if (find(key)) { this.sceneOrder.splice(this.sceneOrder.indexOf(key), 1); this.sceneOrder.push(key); }
+        return plugin;
+      },
+      restart: (next: Data = this.data) => {
+        if (owner === this.room) this.next = next;
+        else this.operations.push(() => this.start(owner, next));
+        return plugin;
+      },
+      start: (key: string, data: unknown = {}) => {
+        this.launched.push(key);
+        this.operations.push(() => { const state = find(key); if (state) { this.stop(owner); this.start(state, data); } });
+        return plugin;
+      },
     };
-    Object.assign(this.scene, {
+    return plugin;
+  }
+
+  private attach(state: SceneState): void {
+    state.objects = [];
+    state.timers = [];
+    state.elapsed = 0;
+    state.started = true;
+    state.active = true;
+    state.visible = true;
+    const after = (delay: number, call: () => void): object => {
+      const timer = { at: state.elapsed + delay, call };
+      state.timers.push(timer);
+      return { remove: () => { state.timers = state.timers.filter((other) => other !== timer); } };
+    };
+    const events = {
+      on: (event: string, handler: Handler, context?: unknown) => { state.listeners.set(event, [...(state.listeners.get(event) ?? []), { handler, context, once: false }]); return events; },
+      once: (event: string, handler: Handler, context?: unknown) => { state.listeners.set(event, [...(state.listeners.get(event) ?? []), { handler, context, once: true }]); return events; },
+      off: (event: string, handler?: Handler) => { state.listeners.set(event, (state.listeners.get(event) ?? []).filter((listener) => handler !== undefined && listener.handler !== handler)); return events; },
+      emit: (event: string, ...args: unknown[]) => { this.emit(state, event, ...args); return events; },
+    };
+    const size = this.scale;
+    Object.assign(state.instance, {
       registry: { get: (key: string) => this.registry.get(key), has: (key: string) => this.registry.has(key), set: (key: string, value: unknown) => this.registry.set(key, value) },
-      scale: chain({ ...this.scale, on: (_event: string, handler: Handler) => this.resizing.push(handler), off: () => undefined }),
-      events: chain({
-        on: (event: string, handler: Handler) => this.listeners.set(event, [...(this.listeners.get(event) ?? []), handler]),
-        once: (event: string, handler: Handler) => this.listeners.set(event, [...(this.listeners.get(event) ?? []), handler]),
-        off: (event: string, handler: Handler) => this.listeners.set(event, (this.listeners.get(event) ?? []).filter((other) => other !== handler)),
+      scale: chain({ get width() { return size.width; }, get height() { return size.height; },
+        on: (event: string, handler: Handler, context?: unknown) => { if (event === 'resize') state.resizing.push({ handler, context }); },
+        off: (_event: string, handler: Handler) => { state.resizing = state.resizing.filter((listener) => listener.handler !== handler); },
       }),
+      events,
       add: chain({
-        image: (x: number, y: number, key: string) => { const size = this.textures.get(key); return this.draw('image', { x, y, key, displayWidth: size?.width ?? 1, displayHeight: size?.height ?? 1 }); },
-        circle: (x = 0, y = 0, radius = 128) => this.draw('circle', { x, y, displayWidth: radius * 2, displayHeight: radius * 2 }),
-        rectangle: (x = 0, y = 0, displayWidth = 1, displayHeight = 1) => this.draw('rectangle', { x, y, displayWidth, displayHeight }),
-        triangle: (x = 0, y = 0) => this.draw('triangle', { x, y }), graphics: () => this.draw('graphics', {}),
+        image: (x: number, y: number, key: string) => { const size = this.textures.get(key); return this.draw('image', { x, y, key, displayWidth: size?.width ?? 1, displayHeight: size?.height ?? 1 }, state); },
+        circle: (x = 0, y = 0, radius = 128) => this.draw('circle', { x, y, displayWidth: radius * 2, displayHeight: radius * 2 }, state),
+        rectangle: (x = 0, y = 0, displayWidth = 1, displayHeight = 1) => this.draw('rectangle', { x, y, displayWidth, displayHeight }, state),
+        triangle: (x = 0, y = 0) => this.draw('triangle', { x, y }, state), graphics: () => this.draw('graphics', {}, state),
         text: (x: number, y: number, text: string | number, style?: { readonly fontSize?: string | number }) => {
           const fontSize = Number.parseFloat(String(style?.fontSize ?? 16));
-          return this.draw('text', { x, y, text: String(text), originX: 0, originY: 0, fontSize, displayWidth: String(text).length * fontSize * 0.6, displayHeight: fontSize * 1.2 });
+          return this.draw('text', { x, y, text: String(text), originX: 0, originY: 0, fontSize, displayWidth: String(text).length * fontSize * 0.6, displayHeight: fontSize * 1.2 }, state);
         },
       }),
       load: chain({ svg: (key: string, url: string, size?: { readonly width?: number; readonly height?: number }) => this.textures.set(key, { url, width: size?.width ?? 1, height: size?.height ?? 1 }), audio: () => undefined }),
@@ -118,13 +249,19 @@ export class SchoolGame {
       sound: chain({ play: () => false }), input: chain({}), tweens: chain({}),
       time: chain({ delayedCall: after, addEvent: ({ delay, callback }: { readonly delay: number; readonly callback: () => void }) => after(delay, callback) }),
       textures: { exists: (key: string) => this.textures.has(key) },
-      scene: chain({ restart: (next: Data) => { this.next = next; }, launch: (key: string) => this.launched.push(key), pause: () => { this.paused = true; }, start: (key: string) => this.launched.push(key) }),
+      scene: this.plugin(state),
     });
-    this.scene.preload();
-    this.scene.create(this.data);
   }
 
-  shown(): readonly Shown[] { return this.objects.filter((object) => object.visible && object.alpha > 0).sort((a, b) => a.depth - b.depth); }
+  get paused(): boolean { return !this.room.active; }
+
+  shown(): readonly Shown[] {
+    this.flush();
+    return this.sceneOrder.flatMap((key) => {
+      const state = this.scenes.get(key);
+      return state?.started && state.visible ? state.objects.filter((object) => object.visible && object.alpha > 0).sort((a, b) => a.depth - b.depth) : [];
+    });
+  }
   texts(): string { return this.shown().filter(({ kind }) => kind === 'text').map(({ text }) => text).join('\n'); }
 
   canTap(pattern: RegExp): boolean {
@@ -143,23 +280,25 @@ export class SchoolGame {
 
   run(ms: number): void {
     for (let passed = 0; passed < ms; passed += 20) {
-      if (!this.paused) {
-        this.elapsed += 20;
-        const due = this.timers.filter((timer) => timer.at <= this.elapsed);
-        this.timers = this.timers.filter((timer) => !due.includes(timer));
+      this.flush();
+      this.elapsed += 20;
+      for (const state of [...this.scenes.values()]) {
+        if (!state.started || !state.active) continue;
+        state.elapsed += 20;
+        const due = state.timers.filter((timer) => timer.at <= state.elapsed);
+        state.timers = state.timers.filter((timer) => !due.includes(timer));
         for (const timer of due) timer.call();
-        this.scene.update(this.elapsed, 20);
+        state.instance.update?.(this.elapsed, 20);
       }
       if (this.next) {
         const next = this.next;
         this.next = undefined;
-        for (const handler of [...(this.listeners.get('shutdown') ?? [])]) handler();
-        this.listeners.clear();
-        this.resizing.length = 0;
+        this.stop(this.room);
         this.data = next;
         this.opened.push(next.room);
         this.open();
       }
+      this.flush();
     }
   }
 
@@ -178,7 +317,7 @@ export class SchoolGame {
     for (const listener of target?.listeners.filter((listener) => listener.event === event) ?? []) listener.handler.call(listener.context, { id: 1, pointerId: 11 });
   }
 
-  tapPoint({ x, y }: { readonly x: number; readonly y: number }): void { this.fire(x, y, 'pointerdown'); this.fire(x, y, 'pointerup'); this.fire(x, y, 'pointerout'); }
+  tapPoint({ x, y }: { readonly x: number; readonly y: number }): void { this.fire(x, y, 'pointerdown'); this.fire(x, y, 'pointerup'); this.fire(x, y, 'pointerout'); this.flush(); }
 
   tap(pattern: RegExp): void {
     const label = this.shown().find((shown) => shown.kind === 'text' && pattern.test(shown.text));
@@ -212,8 +351,18 @@ export class SchoolGame {
     const current: unknown = this.registry.get(CHARACTER_REGISTRY_KEY);
     assert(current !== undefined && typeof current === 'object');
     this.registry.set(CHARACTER_REGISTRY_KEY, { ...current, ...player });
-    this.paused = false;
-    for (const handler of [...(this.listeners.get('resume') ?? [])]) handler();
+    this.room.active = true;
+    this.room.visible = true;
+    this.emit(this.room, 'resume');
+    this.flush();
+  }
+
+  resize(size: { readonly width: number; readonly height: number }): void {
+    Object.assign(this.scale, size);
+    for (const state of this.scenes.values()) {
+      for (const { handler, context } of [...state.resizing]) handler.call(context, { ...size });
+    }
+    this.flush();
   }
 }
 
