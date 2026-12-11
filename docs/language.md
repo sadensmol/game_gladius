@@ -61,6 +61,8 @@ The game speaks Georgian, Russian, Ukrainian or English.
 | Trainer: hello | გამარჯობა! მოდი ვარჯიშზე! | Привет! Приходи на тренировку! | Привіт! Приходь на тренування! | Hi! Come to training! |
 | Trainer: late, to a boy | დაიგვიანე! ასი აჯიმანია გააკეთე! | Ты опоздал! Отожмись сто раз! | Ти запізнився! Віджмися сто разів! | You are late! Do a hundred push-ups! |
 | Trainer: late, to a girl | დაიგვიანე! ასი აჯიმანია გააკეთე! | Ты опоздала! Отожмись сто раз! | Ти запізнилася! Віджмися сто разів! | You are late! Do a hundred push-ups! |
+| Trainer: start | ვიწყებთ ვარჯიშს! | Начинаем тренировку! | Починаємо тренування! | Let's start the training! |
+| Notification: finish the warm-up | ჯერ გახურება დაასრულე! | Сначала закончи разминку! | Спочатку закінчи розминку! | Finish the warm-up first! |
 | Notification: put on the kimono | ჯერ კიმონო ჩაიცვი! ის საპირფარეშოს კარადაშია. | Сначала надень кимоно! Оно в шкафу в туалете. | Спочатку одягни кімоно! Воно в шафі в туалеті. | Put on the kimono first! It is in the wardrobe in the toilet room. |
 | Notification: no training today | დღეს ვარჯიში არ არის. მოდი სამშაბათს ან ხუთშაბათს 10:00-ზე ან შაბათს 17:00-ზე. | Сегодня нет тренировки. Приходи во вторник или в четверг в 10:00 или в субботу в 17:00. | Сьогодні немає тренування. Приходь у вівторок або четвер о 10:00 чи в суботу о 17:00. | No training today. Come on Tuesday or Thursday at 10:00 or on Saturday at 17:00. |
 | Notification: do the push-ups | ჯერ ასი აჯიმანია გააკეთე! | Сначала отожмись сто раз! | Спочатку віджмися сто разів! | Do the hundred push-ups first! |
@@ -85,4 +87,4 @@ A tap on the fighter plays a recording of the greeting in the chosen language.
 | Ukrainian | Ласкаво просимо до Гладіуса! Я ваш тренер. | piper `uk_UA-oleksa-high` |
 | English | Welcome to Gladius! I am your trainer. | piper `en_US-joe-medium` |
 
-In the club the trainer speaks the texts *Trainer: hello* and *Trainer: late* with the same voices.
+In the club the trainer speaks *Trainer: hello*, *Trainer: late* and *Trainer: start* with the same voices.

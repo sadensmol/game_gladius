@@ -34,6 +34,7 @@ export type Texts = {
   readonly trainerHello: string;
   // to a girl and to a boy
   readonly trainerLate: Readonly<Record<Gender, string>>;
+  readonly trainerStart: string;
   readonly notices: Readonly<Record<Notice, string>>;
 };
 
@@ -89,7 +90,9 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
     trainerHello: 'გამარჯობა! მოდი ვარჯიშზე!',
     trainerLate: { girl: 'დაიგვიანე! ასი აჯიმანია გააკეთე!', boy: 'დაიგვიანე! ასი აჯიმანია გააკეთე!' },
+    trainerStart: 'ვიწყებთ ვარჯიშს!',
     notices: {
+      finishWarmUp: 'ჯერ გახურება დაასრულე!',
       putOnKimono: 'ჯერ კიმონო ჩაიცვი! ის საპირფარეშოს კარადაშია.',
       noTraining: 'დღეს ვარჯიში არ არის. მოდი სამშაბათს ან ხუთშაბათს 10:00-ზე ან შაბათს 17:00-ზე.',
       doPushUps: 'ჯერ ასი აჯიმანია გააკეთე!',
@@ -155,7 +158,9 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
     trainerHello: 'Привет! Приходи на тренировку!',
     trainerLate: { girl: 'Ты опоздала! Отожмись сто раз!', boy: 'Ты опоздал! Отожмись сто раз!' },
+    trainerStart: 'Начинаем тренировку!',
     notices: {
+      finishWarmUp: 'Сначала закончи разминку!',
       putOnKimono: 'Сначала надень кимоно! Оно в шкафу в туалете.',
       noTraining: 'Сегодня нет тренировки. Приходи во вторник или в четверг в 10:00 или в субботу в 17:00.',
       doPushUps: 'Сначала отожмись сто раз!',
@@ -221,7 +226,9 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
     trainerHello: 'Привіт! Приходь на тренування!',
     trainerLate: { girl: 'Ти запізнилася! Віджмися сто разів!', boy: 'Ти запізнився! Віджмися сто разів!' },
+    trainerStart: 'Починаємо тренування!',
     notices: {
+      finishWarmUp: 'Спочатку закінчи розминку!',
       putOnKimono: 'Спочатку одягни кімоно! Воно в шафі в туалеті.',
       noTraining: 'Сьогодні немає тренування. Приходь у вівторок або четвер о 10:00 чи в суботу о 17:00.',
       doPushUps: 'Спочатку віджмися сто разів!',
@@ -287,7 +294,9 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
     trainerHello: 'Hi! Come to training!',
     trainerLate: { girl: 'You are late! Do a hundred push-ups!', boy: 'You are late! Do a hundred push-ups!' },
+    trainerStart: "Let's start the training!",
     notices: {
+      finishWarmUp: 'Finish the warm-up first!',
       putOnKimono: 'Put on the kimono first! It is in the wardrobe in the toilet room.',
       noTraining: 'No training today. Come on Tuesday or Thursday at 10:00 or on Saturday at 17:00.',
       doPushUps: 'Do the hundred push-ups first!',

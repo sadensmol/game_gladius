@@ -36,7 +36,7 @@ opens the player's room. Its walls, furniture and character are in [character.md
 - A door that the character cannot enter has a crossed-out hand. A tap on the hand or on the door does not open it: a
   notification says why ([notices.md](notices.md)).
   Now these are the door out of the flat, while the character wears no kimono, and the door of the club on a day without
-  training and, from inside, during the push-ups: [metro.md](metro.md), *The club*, *Push-ups*.
+  training and, from inside, during the push-ups and warm-up: [metro.md](metro.md), *The club*, *Push-ups*, *Warm-up*.
 - While the plain hand shows on a door, a tap on the hand or anywhere on the door opens it. Half a second
   later its room opens. More taps change nothing. On the closed door of the club the player knocks first:
   [metro.md](metro.md), *The club*.

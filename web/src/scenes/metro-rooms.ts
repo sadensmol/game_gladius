@@ -1,6 +1,7 @@
 import {
   CITY_WALLPAPER,
   CLUB_DOOR,
+  EMBLEM,
   HOUSE_DOOR,
   MCDONALDS,
   METRO_ENTRANCE,
@@ -40,7 +41,7 @@ export const METRO_ROOMS = [
 
 export type MetroRoomName = (typeof METRO_ROOMS)[number];
 
-export type MetroPart = 'wallpaper' | 'floor' | 'train' | 'trainDoor' | 'benches' | 'restaurant' | 'leftDoor' | 'door';
+export type MetroPart = 'wallpaper' | 'floor' | 'train' | 'trainDoor' | 'benches' | 'restaurant' | 'leftDoor' | 'door' | 'emblem';
 
 type Picture = { readonly key: string; readonly url: string };
 
@@ -60,12 +61,18 @@ export const METRO_SIZES: Readonly<Record<MetroPart, Size>> = {
   restaurant: { width: 400, height: 280 },
   leftDoor: DOOR_BOX,
   door: DOOR_BOX,
+  // as in the player's room and in the club, which show the same picture
+  emblem: { width: 266, height: 266 },
 };
 
 // in the picture of the wall of a train, behind its windows; the speed is per millisecond
 export const TUNNEL_LIGHT = { pitch: 320, y: 168, width: 90, height: 12, speed: 0.8 };
 
 const RESTAURANT_DOORS: Box = { x: 156, y: 178, width: 88, height: 102 };
+
+// over the glass of the club door, clear of the settings button
+const EMBLEM_SIZE = 90;
+const EMBLEM_UNDER_DOOR_TOP = 30;
 
 const SIGN_FONT_SIZE = 22;
 // between the clock and the sign
@@ -122,7 +129,7 @@ export function metroPictures(room: MetroRoomName): readonly PlacedPicture[] {
     case 'universityStreet':
       return [...city, { part: 'leftDoor', asset: METRO_ENTRANCE }];
     case 'clubStreet':
-      return [...city, { part: 'restaurant', asset: MCDONALDS }, { part: 'leftDoor', asset: CLUB_DOOR }];
+      return [...city, { part: 'restaurant', asset: MCDONALDS }, { part: 'leftDoor', asset: CLUB_DOOR }, { part: 'emblem', asset: EMBLEM }];
     case 'firstTrain':
     case 'secondTrain':
       return [
@@ -162,6 +169,14 @@ export function restaurantDoorBox(width: number, height: number): Box {
   };
 }
 
+// on the house of the club, in the middle over its door
+function emblemBox(width: number, height: number): Box {
+  const scale = roomScale(width, height);
+  const door = leftDoorBox(width, height);
+  const size = scale * EMBLEM_SIZE;
+  return { x: door.x + (door.width - size) / 2, y: door.y + scale * EMBLEM_UNDER_DOOR_TOP, width: size, height: size };
+}
+
 export function metroLayout(width: number, height: number, train = false): Readonly<Record<MetroPart, Box>> {
   const benches = inMiddle(METRO_SIZES.benches, width, height);
   return {
@@ -172,6 +187,7 @@ export function metroLayout(width: number, height: number, train = false): Reado
     restaurant: inMiddle(METRO_SIZES.restaurant, width, height),
     leftDoor: leftDoorBox(width, height),
     door: doorBox(width, height),
+    emblem: emblemBox(width, height),
   };
 }
 

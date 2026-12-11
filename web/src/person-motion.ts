@@ -44,6 +44,8 @@ export type PersonPose = {
 };
 
 export const PERSON_SIZE = 460;
+// a person stands on this line of the room height, nearer than the furniture
+export const PERSON_FLOOR_LINE = 580;
 // the square frame in which every picture of a person is drawn, and a thigh and a shin in its units
 export const PERSON_FRAME = 400;
 export const THIGH = 58;
@@ -73,14 +75,14 @@ const STANDING: PersonPose = {
   legs: { left: HANGING, right: HANGING },
 };
 
-type Limbs = Pick<PersonPose, 'arms' | 'legs'>;
+export type PersonLimbs = Pick<PersonPose, 'arms' | 'legs'>;
 
 // the top of a jump. the forearms go up in front of the chest, so the hands stay in the window at its edge
-const FRONT_JUMP: Limbs = {
+const FRONT_JUMP: PersonLimbs = {
   arms: { left: { upper: 130, lower: -188 }, right: { upper: 130, lower: -188 } },
   legs: { left: { upper: 28, lower: -22 }, right: { upper: 28, lower: -22 } },
 };
-const SIDE_JUMP: Limbs = {
+const SIDE_JUMP: PersonLimbs = {
   arms: { left: { upper: 112, lower: 150 }, right: { upper: 135, lower: 165 } },
   legs: { left: { upper: 10, lower: -60 }, right: { upper: 45, lower: -25 } },
 };
@@ -108,7 +110,7 @@ function degrees(angle: number): number {
   return (180 * angle) / Math.PI;
 }
 
-function walkingLimbs(walkedMs: number, { stepMs, stepSwing }: PersonGait): Limbs {
+function walkingLimbs(walkedMs: number, { stepMs, stepSwing }: PersonGait): PersonLimbs {
   const steps = walkedMs / stepMs;
   const phase = Math.PI * steps;
   const arm = (upper: number): LimbPose => ({ upper, lower: upper + ELBOW_BEND });
@@ -126,7 +128,7 @@ function walkingLimbs(walkedMs: number, { stepMs, stepSwing }: PersonGait): Limb
   };
 }
 
-function mixLimbs(from: Limbs, to: Limbs, share: number): Limbs {
+export function mixLimbs(from: PersonLimbs, to: PersonLimbs, share: number): PersonLimbs {
   const mix = (start: number, end: number): number => start + (end - start) * share;
   const mixPose = (start: LimbPose, end: LimbPose): LimbPose => ({ upper: mix(start.upper, end.upper), lower: mix(start.lower, end.lower) });
   const mixPair = (start: LimbPair, end: LimbPair): LimbPair => ({ left: mixPose(start.left, end.left), right: mixPose(start.right, end.right) });
@@ -143,7 +145,7 @@ export function personPose(motion: PersonMotion, gait: PersonGait): PersonPose {
   if (direction === 0 && jumpedMs === undefined) {
     return STANDING;
   }
-  const onFloor: Limbs = direction === 0 ? STANDING : walkingLimbs(walkedMs, gait);
+  const onFloor: PersonLimbs = direction === 0 ? STANDING : walkingLimbs(walkedMs, gait);
   return { turn: direction, moving: true, ...mixLimbs(onFloor, direction === 0 ? FRONT_JUMP : SIDE_JUMP, jumpPoseShare(motion, gait)) };
 }
 

@@ -5,6 +5,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 ## Product
 
 - Gladius is a browser game for learning Brazilian jiu-jitsu, training and teaching: one page with sprites, text, sound and music.
+- Use only Brazilian jiu-jitsu (BJJ) techniques and combat rules in the gym and on the street.
 - The player makes a character first: girl or boy, name, age 3–50, belt, floor 1–5, pet and its name, kimono color. Rules: [docs/character.md](docs/character.md).
 - On the character setup screen a hint at the top says what is missing, for example that no kimono is chosen. Rules: [docs/notices.md](docs/notices.md).
 - The game remembers every answer of the character setup screen on this device, in the browser. On a later launch the setup screen opens with the saved answers filled in.
@@ -42,6 +43,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - On the second street to the club the character can go into the McDonald's. At the counter the player chooses dishes from a menu and orders them, waits, and the character eats them at the table. Rules: [docs/mcdonalds.md](docs/mcdonalds.md).
 - On a training day the club door is open before the training. The trainer, the fighter in the orange kimono, meets the player inside and says hello, come to training. Rules: [docs/metro.md](docs/metro.md).
 - After the start of the training the club door is closed and the player must knock. The trainer says that the player is late, and the player does 100 push-ups with a push-up button. Rules: [docs/metro.md](docs/metro.md).
+- The Gladius emblem hangs outside the club, over its door. Rules: [docs/metro.md](docs/metro.md).
+- In the club, after the trainer's hello, the other people come in. All run in a circle, do forward rolls and back rolls together, and then the trainer starts the training. Rules: [docs/metro.md](docs/metro.md).
 - The hand also appears right on the bed, the bedside table, the kitchen cabinets, the sofa and the pet when the character comes to them. A tap on it: the character lies down in the bed or gets up, the bedside table or the cabinet opens or closes, the character sits down on the sofa or gets up, the pet is stroked. Rules: [docs/rooms.md](docs/rooms.md).
 - The hand is small and half transparent on every device, also on an iPad. It shows only when the character has come right up to the thing. Rules: [docs/rooms.md](docs/rooms.md).
 - On a door that the character cannot enter, the hand is crossed out. A tap does not open it: a notification says why. Rules: [docs/rooms.md](docs/rooms.md).
