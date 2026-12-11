@@ -139,8 +139,10 @@ export class FakeKeyboardGame {
   // of this frame
   private keyQueue: KeyEvent[] = [];
   private lastKeyEvent: KeyEvent | undefined;
+  private readonly player: Character;
 
-  constructor(private data: RoomData) {
+  constructor(private data: RoomData, age = PLAYER.age) {
+    this.player = { ...PLAYER, age };
     this.open();
   }
 
@@ -177,7 +179,7 @@ export class FakeKeyboardGame {
           this.isRestarting = true;
         },
       }),
-      registry: { get: (key: string) => (key === CHARACTER_REGISTRY_KEY ? PLAYER : undefined) },
+      registry: { get: (key: string) => (key === CHARACTER_REGISTRY_KEY ? this.player : undefined) },
     });
     this.scene.init(this.data);
     this.scene.preload();

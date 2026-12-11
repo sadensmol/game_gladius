@@ -28,6 +28,7 @@ The game speaks Georgian, Russian, Ukrainian or English.
 | Pet question | რომელი ცხოველი? | Какое животное? | Яка тварина? | Which pet? |
 | Kimono question | რომელი კიმონო? | Какое кимоно? | Яке кімоно? | Which kimono? |
 | Pet name question | რა ჰქვია შენს ცხოველს? | Как зовут питомца? | Як звати улюбленця? | What is your pet's name? |
+| Home stop question | რომელ გაჩერებაზე ცხოვრობ? | На какой остановке живёшь? | На якій зупинці живеш? | Which stop do you live at? |
 | Ready button | მზადაა | Готово | Готово | Done |
 | Clock: Monday | ორშაბათი | Понедельник | Понеділок | Monday |
 | Clock: Tuesday | სამშაბათი | Вторник | Вівторок | Tuesday |

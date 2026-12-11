@@ -12,9 +12,15 @@ export const FLOOR_BOX: Box = { x: 0, y: 420, width: ROOM_WIDTH, height: 180 };
 export const DOOR_BOX: Box = { x: 640, y: 90, width: 150, height: 330 };
 // next to the other door
 export const TOILET_DOOR_BOX: Box = { x: 525, y: 120, width: 110, height: 300 };
+export const BED_BOX: Box = { x: 195, y: 280, width: 540, height: 270 };
 
 export function roomScale(width: number, height: number): number {
   return Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);
+}
+
+// where a part of a picture is, when the whole picture is in this box; the part is in units of the 800x600 room
+export function partBox(whole: Box, part: Box, scale: number): Box {
+  return { x: whole.x + scale * part.x, y: whole.y + scale * part.y, width: scale * part.width, height: scale * part.height };
 }
 
 // wallpaper and floor scale evenly to cover their part of the window; what does not fit is cut at the edge or hidden under the floor

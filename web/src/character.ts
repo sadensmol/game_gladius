@@ -1,3 +1,5 @@
+import { type Station, trainStations } from './metro';
+
 export type Gender = 'girl' | 'boy';
 
 export type Belt = 'none' | 'white' | 'grey-white';
@@ -28,6 +30,9 @@ export const FLOORS: readonly Floor[] = [1, 2, 3, 4, 5];
 
 export const PETS: readonly Pet[] = ['cat', 'dog', 'rabbit', 'none'];
 
+// the stops of the metro where the player can live
+export const HOME_STOPS: readonly Station[] = [...new Set([...trainStations('firstTrain'), ...trainStations('secondTrain')])];
+
 export const KIMONO_COLORS: readonly { readonly key: KimonoColor; readonly hex: number }[] = [
   { key: 'white', hex: 0xffffff },
   { key: 'blue', hex: 0x1f4fb4 },
@@ -50,6 +55,7 @@ export type CharacterDraft = {
   readonly pet?: Pet;
   readonly kimono?: Kimono;
   readonly petName?: string;
+  readonly homeStop?: Station;
 };
 
 export type Character = {
@@ -59,6 +65,8 @@ export type Character = {
   readonly belt: Belt;
   readonly floor: Floor;
   readonly kimono: Kimono;
+  // Varketili without one
+  readonly homeStop?: Station;
 } & ({ readonly pet: 'none' } | { readonly pet: Exclude<Pet, 'none'>; readonly petName: string });
 
 function typedName(name: string | undefined): string | undefined {
@@ -67,7 +75,7 @@ function typedName(name: string | undefined): string | undefined {
 }
 
 export function completeCharacter(draft: CharacterDraft): Character | undefined {
-  const { gender, age, belt, floor, pet, kimono } = draft;
+  const { gender, age, belt, floor, pet, kimono, homeStop } = draft;
   const name = typedName(draft.name);
   if (gender === undefined || name === undefined || belt === undefined || pet === undefined || kimono === undefined) {
     return undefined;
@@ -78,12 +86,16 @@ export function completeCharacter(draft: CharacterDraft): Character | undefined 
   if (floor === undefined || !FLOORS.includes(floor)) {
     return undefined;
   }
-  const answers = { gender, name, age, belt, floor, kimono };
+  const answers = { gender, name, age, belt, floor, kimono, ...(homeStop === undefined ? {} : { homeStop }) };
   if (pet === 'none') {
     return { ...answers, pet };
   }
   const petName = typedName(draft.petName);
   return petName === undefined ? undefined : { ...answers, pet, petName };
+}
+
+export function homeStopOf({ homeStop }: { readonly homeStop?: Station }): Station {
+  return homeStop ?? 'varketili';
 }
 
 export type MissingAnswer = 'gender' | 'name' | 'pet' | 'petName';

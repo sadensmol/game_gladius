@@ -1,9 +1,10 @@
 import type * as Phaser from 'phaser';
 
 import { MCDONALDS_COUNTER, MCDONALDS_DOOR, MCDONALDS_FLOOR, MCDONALDS_TABLE, MCDONALDS_WALLPAPER } from '../assets';
-import { closeMenu, type Dish, EATING_MS, eatNext, NO_ORDER, openMenu, type Order, passTime, placeOrder, toggleDish } from '../mcdonalds-order';
+import { closeMenu, type Dish, eatNext, NO_ORDER, openMenu, type Order, passTime, placeOrder, toggleDish } from '../mcdonalds-order';
 import { showNotice } from '../notices';
 import { fitTextWidth, type McDonaldsTexts } from '../texts';
+import { leftShare } from './eating';
 import { DISH_PICTURES } from './mcdonalds-dishes';
 import { addMenu, type Menu } from './mcdonalds-menu';
 import { metroSignPlace } from './metro-rooms';
@@ -42,6 +43,8 @@ type Point = { readonly x: number; readonly y: number };
 // one visit: from the menu to the last dish
 export type McDonaldsVisit = {
   readonly isHandShown: (part: McDonaldsHandPart) => boolean;
+  // the place of the button that eats the food in the hand is free
+  readonly isFoodButtonFree: () => boolean;
   readonly openMenu: () => void;
   readonly isMenuOpen: () => boolean;
   readonly eatNext: () => void;
@@ -71,8 +74,6 @@ const TRAY_RIGHT = 170;
 const TRAY_PITCH = 40;
 const TRAY_DISH_SIZE = 40;
 const EATEN_DISH_SIZE = 60;
-// of a dish just before it is gone
-const LAST_BITE_SHARE = 0.2;
 const SIGN_DEPTH = -2;
 const SIGN_STYLE = { fontFamily: 'sans-serif', fontStyle: 'bold', color: '#ffffff', backgroundColor: '#9e1b22', padding: { x: 10, y: 4 } };
 
@@ -201,6 +202,7 @@ export function startMcDonaldsVisit(scene: Phaser.Scene, texts: McDonaldsTexts):
   };
   return {
     isHandShown: (part) => order.step === (part === 'counter' ? 'none' : 'served'),
+    isFoodButtonFree: () => order.step === 'none' || order.step === 'cooking',
     openMenu: () => change(openMenu(order)),
     isMenuOpen: () => order.step === 'choosing',
     eatNext: () => change(eatNext(order)),
@@ -211,7 +213,7 @@ export function startMcDonaldsVisit(scene: Phaser.Scene, texts: McDonaldsTexts):
         return;
       }
       const { dish, ms } = order.eating;
-      const size = roomScale(scene.scale.width, scene.scale.height) * EATEN_DISH_SIZE * (1 - (1 - LAST_BITE_SHARE) * (ms / EATING_MS));
+      const size = roomScale(scene.scale.width, scene.scale.height) * EATEN_DISH_SIZE * leftShare(ms);
       food.get(dish)?.setPosition(x, y).setDisplaySize(size, size);
     },
   };

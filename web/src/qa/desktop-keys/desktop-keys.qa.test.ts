@@ -225,7 +225,7 @@ describe('the space key', () => {
 
   it('opens no door with a crossed-out hand (TECH-133 AC3)', () => {
     const openedAtDoor = (kimonoOn: boolean): readonly (RoomName | undefined)[] => {
-      const game = inKitchen(kimonoOn);
+      const game = new FakeKeyboardGame({ room: 'kitchen', from: 'hall', kimonoOn }, 3);
       game.walkTo('door');
       game.tapKey('Space');
       game.run(DOOR_MS);
@@ -244,7 +244,7 @@ describe('the space key', () => {
     expect(baseX, 'the base cabinet is left of the wall cabinet').toBeLessThan(wallX);
 
     base.walkToX(baseX - 30);
-    wall.walkToX(wallX + 30);
+    wall.walkToX(wallX);
     for (const game of [base, wall]) {
       expect([game.isHandShown('baseCabinet'), game.isHandShown('wallCabinet')], 'both hands').toEqual([true, true]);
       game.tapKey('Space');
@@ -260,7 +260,7 @@ describe('the space key', () => {
   });
 
   it('puts the kimono in the open wardrobe on and off (TECH-133 AC4)', () => {
-    const game = new FakeKeyboardGame({ room: 'toilet', from: 'bedroom' });
+    const game = new FakeKeyboardGame({ room: 'toilet', from: 'bedroom' }, 3);
     const state = (): readonly boolean[] => {
       game.tapKey('Space');
       game.run(SHORT_MS);
@@ -269,6 +269,8 @@ describe('the space key', () => {
     game.walkTo('wardrobe');
 
     expect(state(), 'opens the wardrobe: open, the kimono in it, not worn').toEqual([true, true, false]);
+    expect(game.hand('kimono').x, 'the kimono hand ties with the wardrobe hand').toBe(game.hand('wardrobe').x);
+    expect(game.isHandShown('kimono'), 'the tied stored-item hand is available').toBe(true);
     expect(state(), 'puts the kimono on').toEqual([true, false, true]);
     expect(state(), 'puts the kimono back').toEqual([true, true, false]);
   });

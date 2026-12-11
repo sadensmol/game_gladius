@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  BATH,
   BED,
   BED_GIRL,
   BEDSIDE_TABLE,
@@ -148,6 +149,7 @@ const ROOM_URLS: ReadonlySet<string> = new Set(
     TOILET_WALLPAPER,
     TOILET_FLOOR,
     TOILET_FURNITURE,
+    BATH,
     WARDROBE,
   ].map(({ url }) => url),
 );

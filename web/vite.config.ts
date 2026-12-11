@@ -33,6 +33,7 @@ export default defineConfig({
     proxy: {
       '/version': 'http://localhost:8080',
       '/healthz': 'http://localhost:8080',
+      '/meet': { target: 'http://localhost:8080', ws: true },
     },
   },
 });

@@ -4,6 +4,7 @@ go 1.27
 
 require (
 	github.com/caarlos0/env/v11 v11.4.2
+	github.com/coder/websocket v1.8.16
 	github.com/rs/zerolog v1.35.1
 	github.com/stretchr/testify v1.12.1
 )

@@ -1,10 +1,13 @@
 import { afterEach, assert, describe, expect, it, vi } from 'vitest';
 
+import { STAR } from '../../assets';
 import { type Character, CHARACTER_REGISTRY_KEY } from '../../character';
+import type { Meeting } from '../../meet/meeting';
 import { CHARACTER_SETUP_SCENE_KEY } from '../../scenes/scene-keys';
 import { buttonLayout, TrainingScene } from '../../scenes/training';
 import { clockAt } from '../club-entrance/clock-at';
 import { boxOf, FakeGame, type Shown } from '../club-entrance/fake-game';
+import { BOY_PLAYER, FakeMeeting, meetIn, otherHands } from '../together/fake-meeting';
 
 const runtime = vi.hoisted(() => ({ scene: undefined as unknown, resume: undefined as (() => void) | undefined }));
 
@@ -57,6 +60,72 @@ function until(game: FakeGame, reached: () => boolean): void {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('existing character-settings return', () => {
+  it('announces multiplayer departure on lesson pause and shares only the changed appearance on resume (TECH-129 merge privacy)', () => {
+    const meeting = new FakeMeeting();
+    const transport: Meeting = meeting;
+    const publish = vi.spyOn(transport, 'here');
+    meetIn(transport);
+    vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'gladius.language' ? 'en' : null, setItem: () => undefined });
+    const game = new FakeGame({ room: 'club', from: 'clubStreet', kimonoOn: true }, { clock: clockAt('tuesday', 9), hasSounds: false, player: { age: 30 } });
+    const scene = runtime.scene;
+    assert(scene instanceof TrainingScene);
+    const launch = vi.fn();
+    scene.scene.launch = launch;
+    scene.scene.pause = vi.fn();
+    until(game, () => control(game, 'Practice') !== undefined);
+    const presence = meeting.sent.at(-1);
+    assert(presence !== undefined);
+    meeting.players = [{ ...BOY_PLAYER, x: presence.character.x }];
+    game.run(100);
+    tap(game, 'Practice');
+    game.run(1_800);
+    expect(meeting.sent.at(-1)).toEqual({
+      place: 'club',
+      character: { x: expect.any(Number), pose: 'stand', gender: 'girl', age: 30, kimono: 'white' },
+    });
+
+    game.tap(buttonLayout(game.window.width, game.window.height).settings);
+    expect(launch).toHaveBeenLastCalledWith(CHARACTER_SETUP_SCENE_KEY, { resumeTraining: true });
+    expect(meeting.aways, 'pause must announce departure without relying on scene shutdown').toBe(1);
+    const published = publish.mock.calls.length;
+    const lessonBeforePause = game.texts().filter((words) => words.includes('0 / 3') || words.startsWith('2.'));
+    expect(lessonBeforePause.length).toBeGreaterThan(0);
+    for (const size of [{ width: 820, height: 1180 }, { width: 800, height: 900 }, { width: 1280, height: 720 }]) {
+      meeting.comingFives = [BOY_PLAYER.id];
+      game.resize(size);
+      expect(publish.mock.calls, 'positive-size resize must not re-enter while settings remain open').toHaveLength(published);
+      game.run(1_000);
+      expect(publish.mock.calls, 'paused frame must not publish presence').toHaveLength(published);
+      expect(otherHands(game), 'paused scene must not offer a public action').toEqual([]);
+      expect(meeting.given).toEqual([]);
+      expect(game.pictures(STAR)).toEqual([]);
+      expect(game.texts().filter((words) => words.includes('0 / 3') || words.startsWith('2.'))).toEqual(lessonBeforePause);
+      expect(control(game, 'Frame')).toBeUndefined();
+    }
+
+    const changed: Character = {
+      gender: 'boy', name: 'Private Player', petName: 'Private Pet', age: 50, belt: 'grey-white', floor: 4,
+      kimono: 'black', pet: 'cat', homeStop: 'isani',
+    };
+    const get = scene.registry.get.bind(scene.registry);
+    vi.spyOn(scene.registry, 'get').mockImplementation((key) => key === CHARACTER_REGISTRY_KEY ? changed : get(key));
+    assert(runtime.resume !== undefined);
+    runtime.resume();
+    expect(publish.mock.calls.length, 'only explicit resume republishes').toBeGreaterThan(published);
+    expect(publish.mock.calls.at(-1)?.[2], 'resumed active practice stays unavailable').toBe(true);
+    expect(meeting.sent.at(-1), 'resume must publish the new appearance without names, home, pet, floor, or belt').toEqual({
+      place: 'club',
+      character: { x: expect.any(Number), pose: 'stand', gender: 'boy', age: 50, kimono: 'black' },
+    });
+    expect(meeting.aways).toBe(1);
+    expect(meeting.given).toEqual([]);
+    expect(game.pictures(STAR)).toEqual([]);
+    game.run(3_500);
+    expect(control(game, 'Frame'), 'settings resizes must not consume demonstration time').toBeUndefined();
+    game.run(100);
+    expect(control(game, 'Frame')).toBeDefined();
+  });
+
   it('preserves demonstration time and answers when the club resumes with a changed character', () => {
     vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'gladius.language' ? 'en' : null, setItem: () => undefined });
     const game = new FakeGame({ room: 'club', from: 'clubStreet', kimonoOn: true }, { clock: clockAt('tuesday', 9), hasSounds: false, player: { age: 30 } });

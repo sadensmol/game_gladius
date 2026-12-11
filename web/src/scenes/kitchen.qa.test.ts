@@ -6,8 +6,10 @@ import {
   DOOR,
   EMBLEM,
   HALL_WALLPAPER,
+  KITCHEN_CHAIRS,
   KITCHEN_FLOOR,
   KITCHEN_FURNITURE,
+  KITCHEN_TABLE,
   KITCHEN_WALLPAPER,
   PET_CAT_SITTING,
   ROOM_FLOOR,
@@ -96,8 +98,22 @@ const VERY_TALL: WindowSize = { width: 320, height: 2160 };
 const NO_SIZE: WindowSize = { width: 0, height: 0 };
 const EVERY_WINDOW = [IPAD_LANDSCAPE, IPAD_PORTRAIT, FOUR_TO_THREE, VERY_WIDE, VERY_TALL];
 
-const ROOM_URLS: ReadonlySet<string> = new Set(
-  [ROOM_WALLPAPER, ROOM_FLOOR, BEDSIDE_TABLE, BED, EMBLEM, DOOR, TOILET_DOOR, KITCHEN_WALLPAPER, KITCHEN_FLOOR, KITCHEN_FURNITURE].map(({ url }) => url),
+// the red proof runs this file on a tree that has no chairs in the kitchen yet, so a picture of it can be missing there
+const ROOM_URLS: ReadonlySet<string | undefined> = new Set(
+  [
+    ROOM_WALLPAPER,
+    ROOM_FLOOR,
+    BEDSIDE_TABLE,
+    BED,
+    EMBLEM,
+    DOOR,
+    TOILET_DOOR,
+    KITCHEN_WALLPAPER,
+    KITCHEN_FLOOR,
+    KITCHEN_FURNITURE,
+    KITCHEN_TABLE,
+    KITCHEN_CHAIRS,
+  ].map((picture: Picture | undefined) => picture?.url),
 );
 
 function player(age: number = ADULT_AGE): Character {
