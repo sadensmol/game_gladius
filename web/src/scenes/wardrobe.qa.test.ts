@@ -556,7 +556,6 @@ function openDressed(room: RoomData, character: Character): Game {
   return openGame({ ...room, kimonoOn: true }, character);
 }
 
-// near the corners of the kitchen door, far from the hand in its middle
 function tapKitchenDoor(game: Game): void {
   const { width } = game.window();
   for (const door of game.pictures(DOOR).map(boxOf).filter(({ x }) => x > width / 2)) {
@@ -639,14 +638,17 @@ describe('the wardrobe', () => {
       const game = openGame(TOILET, player({ age }));
       const steps = { away: 0, at: 0 };
       tapHand(game, 'wardrobe');
-      const { x, width } = expectClosed(game, `age ${age}, after a tap from far away`);
+      const wardrobe = expectClosed(game, `age ${age}, after a tap from far away`);
+      const { width, height } = game.window();
+      const hand = handPlace('wardrobe', width, height);
+      expect(isInside(hand, wardrobe), `age ${age}: the hand stays on the wardrobe`).toBe(true);
 
       for (let step = 0; step < 400; step += 1) {
         const body = boxOf(bodyOf(game));
-        const away = Math.abs(body.x + body.width / 2 - x - width / 2);
+        const away = Math.abs(body.x + body.width / 2 - hand.x);
         const reach = HAND_REACH * scaleOf(game.window());
         if (Math.abs(away - reach) > TOLERANCE) {
-          expect(isHandShown(game, 'wardrobe'), `age ${age}, character ${away} from the middle of the wardrobe: the hand`).toBe(away < reach);
+          expect(isHandShown(game, 'wardrobe'), `age ${age}, character ${away} from the wardrobe hand: the hand`).toBe(away < reach);
           steps[away < reach ? 'at' : 'away'] += 1;
         }
         hold(game, 'right', STEP_MS, STEP_MS);
