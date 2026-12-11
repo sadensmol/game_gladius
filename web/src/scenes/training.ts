@@ -92,7 +92,7 @@ import {
   startJump,
   stepLift,
 } from '../person-motion';
-import { addPushUp, arePushUpsOver, movePushUps, NO_PUSH_UPS, pushUpDepth, type PushUps } from '../push-ups';
+import { addPushUp, arePushUpsOver, movePushUps, NO_PUSH_UPS, PUSH_UP_MS, pushUpDepth, type PushUps } from '../push-ups';
 import { fitTextWidth, TEXTS } from '../texts';
 import { BUTTON_INSET, BUTTON_PITCH, BUTTON_RADIUS, type ButtonPlace, handRadius } from './button-place';
 import { clockStripHeight } from './clock-place';
@@ -1432,7 +1432,8 @@ export class TrainingScene extends Phaser.Scene {
       const { gender, age, kimono } = character;
       const me = { width, height, heightShare, offset: motion.offset };
       const pose: MeetingPose = isInPushUp() ? 'pushUp' : motion.jumpedMs === undefined ? 'stand' : 'jump';
-      meeting.here(room, { x: Number(walkedShare(me).toFixed(3)), pose, gender, age, kimono });
+      const pushUpMs = pose === 'pushUp' && pushUps !== undefined ? Math.round(pushUps.movedMs % PUSH_UP_MS) : 0;
+      meeting.here(room, { x: Number(walkedShare(me).toFixed(3)), pose, gender, age, kimono, ...(pushUpMs === 0 ? {} : { pushUpMs }) });
       others?.move(deltaMs, {
         me,
         isBusy: rest !== undefined || isInPushUp(),

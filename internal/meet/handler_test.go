@@ -35,10 +35,12 @@ type wirePlayer struct {
 	Gender string  `json:"gender"`
 	Age    int     `json:"age"`
 	Kimono string  `json:"kimono"`
+	PushUpMs int   `json:"pushUpMs"`
 }
 
 type wireMessage struct {
 	Type    string       `json:"type"`
+	Entry   uint64       `json:"entry"`
 	Players []wirePlayer `json:"players"`
 	From    int64        `json:"from"`
 }
@@ -200,6 +202,38 @@ func TestAnUnchangedPlayerIsNotToldAgain(t *testing.T) {
 	first.getsNothing()
 }
 
+func TestSnapshotsUseTheCurrentPlaceEntry(t *testing.T) {
+	t.Parallel()
+	c := connect(t, newServer(t))
+	c.here("samgori", 0.5)
+	assert.Zero(t, c.next(func(m wireMessage) bool { return m.Type == "players" }).Entry)
+	for _, entry := range []uint64{1, 2, 9007199254740991} {
+		c.send(fmt.Sprintf(`{"type":"here","entry":%d,"place":"samgori","x":0.5,"pose":"stand","gender":"girl","age":8,"kimono":"black"}`, entry))
+		message := c.next(func(m wireMessage) bool { return m.Type == "players" && m.Entry == entry })
+		assert.Empty(t, message.Players)
+	}
+}
+
+func TestPushUpProgressPausesAndResumes(t *testing.T) {
+	t.Parallel()
+	url := newServer(t)
+	watches, moves := connect(t, url), connect(t, url)
+	watches.here("club", 0.25)
+	watches.seesPlayers(0)
+	moves.here("club", 0.5)
+	watches.seesPlayers(1)
+	for _, progress := range []int{300, 0, 150} {
+		moves.send(fmt.Sprintf(`{"type":"here","entry":2,"place":"club","x":0.5,"pose":"pushUp","pushUpMs":%d,"gender":"girl","age":8,"kimono":"black"}`, progress))
+		message := watches.next(func(m wireMessage) bool {
+			return len(m.Players) == 1 && m.Players[0].Pose == "pushUp" && m.Players[0].PushUpMs == progress
+		})
+		assert.Zero(t, message.Entry)
+	}
+	moves.here("club", 0.5)
+	watches.next(func(m wireMessage) bool { return len(m.Players) == 1 && m.Players[0].Pose == "stand" && m.Players[0].PushUpMs == 0 })
+	watches.getsNothing()
+}
+
 func TestAFastPlayerIsToldAtMostTenTimesASecond(t *testing.T) {
 	t.Parallel()
 	url := newServer(t)
@@ -238,6 +272,84 @@ func TestAPlaceShowsSevenOthers(t *testing.T) {
 	for i := range last {
 		assert.Equal(t, last[i].ID, moved.Players[i].ID)
 	}
+}
+
+func TestNinePlayersHaveReciprocalHighFivePeers(t *testing.T) {
+	t.Parallel()
+	url := newServer(t)
+	clients := make([]*client, 9)
+	latest := make([][]wirePlayer, len(clients))
+	for i := range clients {
+		clients[i] = connect(t, url)
+		clients[i].here("club", float64(i)/10)
+	}
+
+	require.EventuallyWithT(t, func(check *assert.CollectT) {
+		for i, c := range clients {
+			for draining := true; draining; {
+				select {
+				case message := <-c.messages:
+					if message.Type == "players" {
+						latest[i] = message.Players
+					}
+				default:
+					draining = false
+				}
+			}
+		}
+		for i, peers := range latest {
+			require.GreaterOrEqual(check, len(peers), 6)
+			require.LessOrEqual(check, len(peers), 7)
+			for _, peer := range peers {
+				other := int(peer.X*10 + 0.5)
+				reciprocal := false
+				for _, back := range latest[other] {
+					if back.X == float64(i)/10 {
+						reciprocal = true
+					}
+				}
+				assert.True(check, reciprocal, "player %d sees player %d, but not conversely", i+1, other+1)
+			}
+		}
+	}, SOON, 20*time.Millisecond)
+
+	giver := clients[8]
+	target := latest[8][0]
+	takerIndex := int(target.X*10 + 0.5)
+	var giverID int64
+	for _, peer := range latest[takerIndex] {
+		if peer.X == 0.8 {
+			giverID = peer.ID
+		}
+	}
+	require.Positive(t, giverID)
+	giver.send(fmt.Sprintf(`{"type":"five","to":%d}`, target.ID))
+	assert.Equal(t, giverID, clients[takerIndex].next(func(m wireMessage) bool { return m.Type == "five" }).From)
+	clients[takerIndex].send(fmt.Sprintf(`{"type":"five","to":%d}`, giverID))
+	assert.Equal(t, target.ID, giver.next(func(m wireMessage) bool { return m.Type == "five" }).From)
+}
+
+func TestAHighFiveFollowsItsVisibilitySnapshot(t *testing.T) {
+	t.Parallel()
+	url := newServer(t)
+	takes, gives := connect(t, url), connect(t, url)
+	takes.here("club", 0.25)
+	takes.seesPlayers(0)
+	gives.here("club", 0.5)
+	target := gives.seesPlayers(1)[0]
+	gives.send(fmt.Sprintf(`{"type":"five","to":%d}`, target.ID))
+	var visible []wirePlayer
+	five := takes.next(func(m wireMessage) bool {
+		if m.Type == "players" {
+			visible = m.Players
+		}
+		return m.Type == "five"
+	})
+	ids := make([]int64, 0, len(visible))
+	for _, peer := range visible {
+		ids = append(ids, peer.ID)
+	}
+	assert.Contains(t, ids, five.From)
 }
 
 func TestAHighFive(t *testing.T) {

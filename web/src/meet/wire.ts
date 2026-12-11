@@ -1,4 +1,5 @@
 import { AGE_MAX, AGE_MIN, type Gender, GENDERS, type Kimono, KIMONO_COLORS } from '../character';
+import { PUSH_UP_MS } from '../push-ups';
 
 export type MeetingPose = 'stand' | 'jump' | 'pushUp';
 
@@ -7,6 +8,7 @@ export type SharedCharacter = {
   // the share of the way between the walls of the window, 0 at the left one and 1 at the right one
   readonly x: number;
   readonly pose: MeetingPose;
+  readonly pushUpMs?: number;
   readonly gender: Gender;
   readonly age: number;
   readonly kimono: Kimono;
@@ -18,12 +20,12 @@ export type OtherPlayer = SharedCharacter & {
 };
 
 export type ServerMessage =
-  | { readonly type: 'players'; readonly players: readonly OtherPlayer[] }
+  | { readonly type: 'players'; readonly entry?: number; readonly players: readonly OtherPlayer[] }
   // a high five of another player
-  | { readonly type: 'five'; readonly from: number };
+  | { readonly type: 'five'; readonly entry?: number; readonly from: number };
 
 export type PlayerMessage =
-  | ({ readonly type: 'here'; readonly place: string } & SharedCharacter)
+  | ({ readonly type: 'here'; readonly place: string; readonly entry?: number } & SharedCharacter)
   | { readonly type: 'away' }
   | { readonly type: 'five'; readonly to: number };
 
@@ -47,7 +49,7 @@ function readPlayer(value: unknown): OtherPlayer | undefined {
   if (!isRecord(value)) {
     return undefined;
   }
-  const { id, x, age } = value;
+  const { id, x, age, pushUpMs } = value;
   const pose = POSES.find((name) => name === value.pose);
   const gender = GENDERS.find((name) => name === value.gender);
   const kimono = KIMONOS.find((name) => name === value.kimono);
@@ -57,7 +59,10 @@ function readPlayer(value: unknown): OtherPlayer | undefined {
   if (!isId(id) || !isNumber(x, 0, 1) || !isNumber(age, AGE_MIN, AGE_MAX) || !Number.isInteger(age)) {
     return undefined;
   }
-  return { id, x, pose, gender, age, kimono };
+  if (pushUpMs !== undefined && (!isNumber(pushUpMs, 0, PUSH_UP_MS) || !Number.isInteger(pushUpMs) || (pushUpMs !== 0 && pose !== 'pushUp'))) {
+    return undefined;
+  }
+  return { id, x, pose, gender, age, kimono, ...(pushUpMs === undefined ? {} : { pushUpMs }) };
 }
 
 function parse(text: string): unknown {
@@ -74,20 +79,26 @@ export function readMessage(text: string): ServerMessage | undefined {
   if (!isRecord(message)) {
     return undefined;
   }
-  const { type, players, from } = message;
+  const { type, players, from, entry } = message;
+  if (entry !== undefined && (!isId(entry) || entry < 0)) {
+    return undefined;
+  }
   if (type === 'players' && Array.isArray(players)) {
     const right = players.map(readPlayer).filter((player) => player !== undefined);
-    return { type, players: right.slice(0, MAX_OTHERS) };
+    return { type, ...(entry === undefined ? {} : { entry }), players: right.slice(0, MAX_OTHERS) };
   }
-  return type === 'five' && isId(from) ? { type, from } : undefined;
+  return type === 'five' && isId(from) ? { type, ...(entry === undefined ? {} : { entry }), from } : undefined;
 }
 
 // only the fields that the server may know, whatever else the message holds
 function allowedFields(message: PlayerMessage): PlayerMessage {
   switch (message.type) {
     case 'here': {
-      const { type, place, x, pose, gender, age, kimono } = message;
-      return { type, place, x, pose, gender, age, kimono };
+      const { type, place, entry, x, pose, pushUpMs, gender, age, kimono } = message;
+      return {
+        type, place, ...(entry === undefined ? {} : { entry }), x, pose, gender, age, kimono,
+        ...(pushUpMs === undefined || pushUpMs === 0 ? {} : { pushUpMs }),
+      };
     }
     case 'away':
       return { type: message.type };

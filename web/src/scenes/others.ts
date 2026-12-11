@@ -40,7 +40,7 @@ type Other = {
   readonly person: RoomPerson;
   readonly heightShare: number;
   readonly motion: PersonMotion;
-  readonly pushedUpMs: number;
+  readonly positionMs: number;
   // the time since it came to the place that its player sent last
   readonly arrivedMs: number;
 };
@@ -51,6 +51,7 @@ type HighFive = { readonly ms: number; readonly x: number; readonly y: number; r
 const OTHERS_DEPTH = -1.5;
 // the next place of a player that walks on comes within this time, so its legs do not stop in between
 const WALK_ON_MS = 250;
+const POSITION_MS = 100;
 // a farther way than this share of the room is no walk
 const JUMP_SHARE = 0.5;
 // the chest, and the head and the belt for when another button is in front of the chest, in the frame of a person
@@ -82,27 +83,34 @@ function moved(other: Other, deltaMs: number, size: Size): Other {
   const offset = offsetOf(player, heightShare, size);
   const way = offset - motion.offset;
   if (player.pose === 'pushUp') {
-    return { ...other, motion: { ...AT_REST, offset }, pushedUpMs: other.pushedUpMs + deltaMs };
+    return { ...other, motion: { ...AT_REST, offset } };
   }
   if (deltaMs === 0 || Math.abs(way) > JUMP_SHARE * (max - min)) {
-    return { ...other, motion: { ...motion, offset }, pushedUpMs: 0 };
+    return { ...other, motion: { ...motion, offset } };
   }
   if (Math.abs(way) > (person.gait.walkSpeed * deltaMs) / 1000) {
-    return { ...other, motion: moveOn(motion, { direction: way > 0 ? 1 : -1, deltaMs, gait: person.gait }), pushedUpMs: 0, arrivedMs: 0 };
+    return {
+      ...other,
+      motion: {
+        ...moveOn(motion, { direction: way > 0 ? 1 : -1, deltaMs, gait: person.gait }),
+        offset: motion.offset + way * Math.min(1, deltaMs / Math.max(other.positionMs, deltaMs)),
+      },
+      positionMs: Math.max(0, other.positionMs - deltaMs),
+      arrivedMs: 0,
+    };
   }
   const direction = arrivedMs < WALK_ON_MS ? motion.direction : 0;
   return {
     ...other,
     motion: { ...moveOn(motion, { direction, deltaMs, gait: person.gait }), offset },
-    pushedUpMs: 0,
     arrivedMs: arrivedMs + deltaMs,
   };
 }
 
-function show({ player, person, heightShare, motion, pushedUpMs }: Other, { width, height }: Size): void {
+function show({ player, person, heightShare, motion }: Other, { width, height }: Size): void {
   const box = personBox(width, height, heightShare);
   const scale = roomScale(width, height);
-  const depth = player.pose === 'pushUp' ? pushUpDepth({ movedMs: pushedUpMs }) : undefined;
+  const depth = player.pose === 'pushUp' ? pushUpDepth({ movedMs: player.pushUpMs ?? 0 }) : undefined;
   const standing = { x: box.x + scale * motion.offset, y: box.y, angle: 0 };
   const button = pushUpButtonPlace(width, height);
   const place =
@@ -143,13 +151,18 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
       const known = others.get(key);
       if (known !== undefined) {
         const isJump = player.pose === 'jump' && known.player.pose !== 'jump';
-        here.set(key, { ...known, player, motion: isJump ? startJump(known.motion) : known.motion });
+        here.set(key, {
+          ...known,
+          player,
+          motion: isJump ? startJump(known.motion) : known.motion,
+          positionMs: known.player.x === player.x ? known.positionMs : POSITION_MS,
+        });
       } else if (stage.loadPerson(player)) {
         const person = stage.addPerson(player);
         person.setDepth(OTHERS_DEPTH);
         const { heightShare } = characterLook(player.gender, player);
         const motion = { ...AT_REST, offset: offsetOf(player, heightShare, size) };
-        here.set(key, { player, person, heightShare, motion, pushedUpMs: 0, arrivedMs: WALK_ON_MS });
+        here.set(key, { player, person, heightShare, motion, positionMs: 0, arrivedMs: WALK_ON_MS });
       }
     }
     for (const [key, { person }] of others) {

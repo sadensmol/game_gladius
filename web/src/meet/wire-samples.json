@@ -2,6 +2,22 @@
   "fromServer": {
     "right": [
       {
+        "name": "bounded push-up progress",
+        "message": { "type": "players", "entry": 1, "players": [{ "id": 7, "x": 0.42, "pose": "pushUp", "pushUpMs": 300, "gender": "girl", "age": 8, "kimono": "black" }] }
+      },
+      {
+        "name": "the endpoint of a push-up",
+        "message": { "type": "players", "players": [{ "id": 7, "x": 0.42, "pose": "pushUp", "pushUpMs": 600, "gender": "girl", "age": 8, "kimono": "black" }] }
+      },
+      {
+        "name": "a new place entry",
+        "message": { "type": "players", "entry": 1, "players": [] }
+      },
+      {
+        "name": "high five for the current entry",
+        "message": { "type": "five", "entry": 2, "from": 7 }
+      },
+      {
         "name": "nobody",
         "message": {
           "type": "players",
@@ -97,6 +113,36 @@
       }
     ],
     "repaired": [
+      {
+        "name": "negative push-up progress",
+        "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":-1,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
+        "message": { "type": "players", "players": [] }
+      },
+      {
+        "name": "push-up progress beyond a repetition",
+        "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":601,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
+        "message": { "type": "players", "players": [] }
+      },
+      {
+        "name": "fractional push-up progress",
+        "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":1.5,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
+        "message": { "type": "players", "players": [] }
+      },
+      {
+        "name": "null push-up progress",
+        "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":null,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
+        "message": { "type": "players", "players": [] }
+      },
+      {
+        "name": "push-up progress as text",
+        "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":\"300\",\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
+        "message": { "type": "players", "players": [] }
+      },
+      {
+        "name": "push-up progress while standing",
+        "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"stand\",\"pushUpMs\":300,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
+        "message": { "type": "players", "players": [] }
+      },
       {
         "name": "a wrong player among right ones goes",
         "text": "{\"type\": \"players\", \"players\": [{\"id\": 7, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}, {\"id\": 8, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 99, \"kimono\": \"black\"}]}",
@@ -294,6 +340,11 @@
       }
     ],
     "wrong": [
+      { "name": "a negative entry", "text": "{\"type\":\"players\",\"entry\":-1,\"players\":[]}" },
+      { "name": "a fractional entry", "text": "{\"type\":\"players\",\"entry\":1.5,\"players\":[]}" },
+      { "name": "an unsafe entry", "text": "{\"type\":\"players\",\"entry\":9007199254740992,\"players\":[]}" },
+      { "name": "a null entry", "text": "{\"type\":\"players\",\"entry\":null,\"players\":[]}" },
+      { "name": "an entry as text", "text": "{\"type\":\"five\",\"entry\":\"1\",\"from\":7}" },
       {
         "name": "nothing",
         "text": ""
@@ -347,6 +398,18 @@
   "fromPlayer": {
     "right": [
       {
+        "name": "here during a push-up",
+        "message": { "type": "here", "entry": 1, "place": "club", "x": 0.42, "pose": "pushUp", "pushUpMs": 300, "gender": "girl", "age": 8, "kimono": "black" }
+      },
+      {
+        "name": "here at the push-up endpoint",
+        "message": { "type": "here", "place": "club", "x": 0.42, "pose": "pushUp", "pushUpMs": 600, "gender": "girl", "age": 8, "kimono": "black" }
+      },
+      {
+        "name": "here on a later entry",
+        "message": { "type": "here", "entry": 1, "place": "samgori", "x": 0.42, "pose": "stand", "gender": "girl", "age": 8, "kimono": "black" }
+      },
+      {
         "name": "here",
         "message": {
           "type": "here",
@@ -397,6 +460,17 @@
       }
     ],
     "wrong": [
+      { "name": "negative push-up progress", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":-1,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "push-up progress beyond a repetition", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":601,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "fractional push-up progress", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":1.5,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "null push-up progress", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":null,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "push-up progress as text", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":\"300\",\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "push-up progress while standing", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"stand\",\"pushUpMs\":300,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "a negative entry", "text": "{\"type\":\"here\",\"entry\":-1,\"place\":\"samgori\",\"x\":0.42,\"pose\":\"stand\",\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "a fractional entry", "text": "{\"type\":\"here\",\"entry\":1.5,\"place\":\"samgori\",\"x\":0.42,\"pose\":\"stand\",\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "an unsafe entry", "text": "{\"type\":\"here\",\"entry\":9007199254740992,\"place\":\"samgori\",\"x\":0.42,\"pose\":\"stand\",\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "a null entry", "text": "{\"type\":\"here\",\"entry\":null,\"place\":\"samgori\",\"x\":0.42,\"pose\":\"stand\",\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "an entry as text", "text": "{\"type\":\"here\",\"entry\":\"1\",\"place\":\"samgori\",\"x\":0.42,\"pose\":\"stand\",\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
       {
         "name": "nothing",
         "text": ""

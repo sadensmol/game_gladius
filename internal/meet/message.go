@@ -25,27 +25,52 @@ var (
 
 type playerID int64
 
+type entryNumber uint64
+
+func (e *entryNumber) UnmarshalJSON(text []byte) error {
+	var value uint64
+	if bytes.Equal(bytes.TrimSpace(text), []byte("null")) || json.Unmarshal(text, &value) != nil || value > 1<<53-1 {
+		return errWrongMessage
+	}
+	*e = entryNumber(value)
+	return nil
+}
+
+type pushUpMillis uint16
+
+func (m *pushUpMillis) UnmarshalJSON(text []byte) error {
+	var value uint16
+	if bytes.Equal(bytes.TrimSpace(text), []byte("null")) || json.Unmarshal(text, &value) != nil || value > 600 {
+		return errWrongMessage
+	}
+	*m = pushUpMillis(value)
+	return nil
+}
+
 // character is all that another screen needs to draw a player
 type character struct {
 	// the share of the way between the two walls of the window
-	X      float64 `json:"x"`
-	Pose   string  `json:"pose"`
-	Gender string  `json:"gender"`
-	Age    int     `json:"age"`
-	Kimono string  `json:"kimono"`
+	X        float64      `json:"x"`
+	Pose     string       `json:"pose"`
+	PushUpMs pushUpMillis `json:"pushUpMs,omitempty"`
+	Gender   string       `json:"gender"`
+	Age      int          `json:"age"`
+	Kimono   string       `json:"kimono"`
 }
 
 func (c character) isRight() bool {
 	return c.X >= 0 && c.X <= 1 &&
 		slices.Contains(poses, c.Pose) &&
+		(c.Pose == "pushUp" || c.PushUpMs == 0) &&
 		slices.Contains(genders, c.Gender) &&
 		c.Age >= minAge && c.Age <= maxAge &&
 		word.MatchString(c.Kimono)
 }
 
 type hereMessage struct {
-	Type  string `json:"type"`
-	Place string `json:"place"`
+	Type  string      `json:"type"`
+	Place string      `json:"place"`
+	Entry entryNumber `json:"entry,omitempty"`
 	character
 }
 
@@ -65,12 +90,14 @@ type otherPlayer struct {
 
 type playersMessage struct {
 	Type    string        `json:"type"`
+	Entry   entryNumber   `json:"entry,omitempty"`
 	Players []otherPlayer `json:"players"`
 }
 
 type takeFiveMessage struct {
-	Type string   `json:"type"`
-	From playerID `json:"from"`
+	Type  string      `json:"type"`
+	Entry entryNumber `json:"entry,omitempty"`
+	From  playerID    `json:"from"`
 }
 
 // readMessage returns a hereMessage, an awayMessage or a giveFiveMessage

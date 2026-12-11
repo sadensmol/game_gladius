@@ -9,13 +9,21 @@ Two or more people who play at the same time, each on an own device, see each ot
 - Players meet by the place only. Each player keeps the own game clock, trains and club door. In the same train two
   players see each other at any station of their rides.
 - A place shows at most 7 other characters.
+- Visible peers are reciprocal. In a crowded place the server connects each player to nearby connection IDs in a ring.
+  Each has seven peers, or six for one member of an odd-sized crowd. A high five stays within these pairs.
 
 ## What shows
 
 - Another character has its own sex, age and kimono color, and always wears the kimono. It stands behind the own
   character. A character that sits in a train stands on the other screens.
 - A walk, a jump and push-ups of one player show to the other one within half a second.
+- Push-ups share the current repetition's progress, not a repeating remote timer. A pause stays on straight arms until another tap.
+  The local hundred-tap penalty, blocked exit, and completion rules do not change.
+- Remote positions catch up within 100 milliseconds of an update, regardless of window shape. Age and sex still control gait animation.
 - A character that goes away is gone at once.
+- Each place entry has a connection-local number. The first is zero and omits the field; every later entry increases it.
+  Snapshots and high fives carry the recipient's entry number. The game rejects previous entries, even after a rapid return.
+  Messages from an old connection cannot change the current connection's peers.
 
 ## High five
 
@@ -23,6 +31,7 @@ Two or more people who play at the same time, each on an own device, see each ot
   or on the belt.
 - A tap on the hand gives a high five. On both screens both characters jump, with stars between them. More taps within
   a second change nothing.
+- The recipient receives its current peer snapshot before the high-five event. Both follow the same entry and visibility checks.
 - Push-ups come first: there is no hand then, and the character that does them does not jump.
 
 ## Without a connection
@@ -38,5 +47,10 @@ Players can be children, and anybody can send a message to the server.
   name or a text. There is no chat.
 - The server and the game check each message and drop a wrong one. Right and wrong examples for both:
   `web/src/meet/wire-samples.json`.
+- The optional `entry` field is protocol metadata, not another character attribute. It is a whole number from zero to 9007199254740991.
+  The server echoes it only to its owner. It never shares the sender's entry number with peers.
+- `pushUpMs` shares movement only: a whole number from zero to 600 milliseconds in the current repetition.
+  Zero omits the field and means straight arms. Positive progress requires the `pushUp` pose.
+  Peers draw the received progress; they never continue a repetition on their own. No penalty count or text travels.
 - The server passes a message only to players in the same place. It takes 100 players, 20 messages a second from each
   one, and only pages of the game. It stores nothing, and its log only counts the players.

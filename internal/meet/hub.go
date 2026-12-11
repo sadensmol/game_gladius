@@ -19,12 +19,14 @@ type player struct {
 	id playerID
 	// empty while the player is in no place where players meet
 	place     string
+	entry     entryNumber
 	character character
 	gaveFive  time.Time
+	peers     map[playerID]bool
 
 	// holds one sign that the players in the place are not the ones it was told last
 	changed chan struct{}
-	fives   chan playerID
+	fives   chan takeFiveMessage
 }
 
 func (p *player) wake() {
@@ -49,7 +51,7 @@ func (h *hub) join() (*player, bool) {
 		return nil, false
 	}
 	h.lastID++
-	p := &player{id: h.lastID, changed: make(chan struct{}, 1), fives: make(chan playerID, waitingFives)}
+	p := &player{id: h.lastID, changed: make(chan struct{}, 1), fives: make(chan takeFiveMessage, waitingFives)}
 	h.players[p.id] = p
 	return p, true
 }
@@ -58,7 +60,7 @@ func (h *hub) leave(p *player) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	delete(h.players, p.id)
-	h.wakeOthers(p)
+	h.matchPeers(p.place)
 }
 
 func (h *hub) count() int {
@@ -67,17 +69,23 @@ func (h *hub) count() int {
 	return len(h.players)
 }
 
-func (h *hub) here(p *player, place string, look character) {
+func (h *hub) here(p *player, message hereMessage) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if p.place == place && p.character == look {
+	if p.place == message.Place && p.entry == message.Entry && p.character == message.character {
 		return
 	}
-	p.character = look
-	if p.place != place {
-		h.wakeOthers(p)
-		p.place = place
+	if p.entry != message.Entry {
 		p.wake()
+	}
+	p.entry = message.Entry
+	p.character = message.character
+	if p.place != message.Place {
+		previous := p.place
+		p.place = message.Place
+		h.matchPeers(previous)
+		h.matchPeers(message.Place)
+		return
 	}
 	h.wakeOthers(p)
 }
@@ -85,8 +93,10 @@ func (h *hub) here(p *player, place string, look character) {
 func (h *hub) away(p *player) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.wakeOthers(p)
+	previous := p.place
 	p.place = ""
+	p.peers = nil
+	h.matchPeers(previous)
 }
 
 func (h *hub) giveFive(p *player, to playerID) {
@@ -94,34 +104,62 @@ func (h *hub) giveFive(p *player, to playerID) {
 	defer h.mu.Unlock()
 	other, ok := h.players[to]
 	now := time.Now()
-	if !ok || !areTogether(p, other) || now.Sub(p.gaveFive) < fiveInterval {
+	if !ok || !areTogether(p, other) || !p.peers[to] || !other.peers[p.id] || now.Sub(p.gaveFive) < fiveInterval {
 		return
 	}
 	p.gaveFive = now
 	select {
-	case other.fives <- p.id:
+	case other.fives <- takeFiveMessage{Type: "five", Entry: other.entry, From: p.id}:
 	default:
 	}
 }
 
-func (h *hub) others(p *player) []otherPlayer {
+func (h *hub) others(p *player) playersMessage {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	others := []otherPlayer{}
 	for _, other := range h.players {
-		if areTogether(p, other) {
+		if p.peers[other.id] {
 			others = append(others, otherPlayer{ID: other.id, character: other.character})
 		}
 	}
 	// the same ones each time
 	slices.SortFunc(others, func(a, b otherPlayer) int { return cmp.Compare(a.ID, b.ID) })
-	return others[:min(len(others), maxOthers)]
+	return playersMessage{Type: "players", Entry: p.entry, Players: others}
+}
+
+func (h *hub) matchPeers(place string) {
+	if place == "" {
+		return
+	}
+	members := []*player{}
+	for _, p := range h.players {
+		if p.place == place {
+			members = append(members, p)
+		}
+	}
+	slices.SortFunc(members, func(a, b *player) int { return cmp.Compare(a.id, b.id) })
+	for i, p := range members {
+		p.peers = map[playerID]bool{}
+		for j, other := range members {
+			if i == j {
+				continue
+			}
+			distance := max(i, j) - min(i, j)
+			// an odd ring leaves one member with six peers to keep every edge reciprocal.
+			if len(members) <= maxOthers+1 || distance <= 3 || distance >= len(members)-3 ||
+				(distance == len(members)/2 && (len(members)%2 == 0 || i > 0 && j > 0)) {
+				p.peers[other.id] = true
+			}
+		}
+		p.wake()
+	}
 }
 
 // wakeOthers needs the lock
 func (h *hub) wakeOthers(p *player) {
 	for _, other := range h.players {
-		if areTogether(p, other) {
+		if p.peers[other.id] {
 			other.wake()
 		}
 	}

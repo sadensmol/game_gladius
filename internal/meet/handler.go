@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/coder/websocket"
@@ -99,7 +100,7 @@ func (h *hub) listen(ctx context.Context, conn *websocket.Conn, p *player) error
 		}
 		switch message := message.(type) {
 		case hereMessage:
-			h.here(p, message.Place, message.character)
+			h.here(p, message)
 		case awayMessage:
 			h.away(p)
 		case giveFiveMessage:
@@ -113,6 +114,7 @@ func (h *hub) tell(ctx context.Context, conn *websocket.Conn, p *player) error {
 	ping := time.NewTicker(pingInterval)
 	defer ping.Stop()
 	changed := p.changed
+	fives := p.fives
 	var pause <-chan time.Time
 	for {
 		var err error
@@ -121,11 +123,23 @@ func (h *hub) tell(ctx context.Context, conn *websocket.Conn, p *player) error {
 			return ctx.Err()
 		case <-changed:
 			changed, pause = nil, time.After(playersInterval)
-			err = send(ctx, conn, playersMessage{Type: "players", Players: h.others(p)})
+			fives = nil
+			err = send(ctx, conn, h.others(p))
 		case <-pause:
 			changed = p.changed
-		case from := <-p.fives:
-			err = send(ctx, conn, takeFiveMessage{Type: "five", From: from})
+			fives = p.fives
+		case five := <-fives:
+			select {
+			case <-p.changed:
+			default:
+			}
+			snapshot := h.others(p)
+			changed, pause = nil, time.After(playersInterval)
+			fives = nil
+			if err = send(ctx, conn, snapshot); err == nil && snapshot.Entry == five.Entry &&
+				slices.ContainsFunc(snapshot.Players, func(peer otherPlayer) bool { return peer.ID == five.From }) {
+				err = send(ctx, conn, five)
+			}
 		case <-ping.C:
 			pingCtx, cancel := context.WithTimeout(ctx, writeTimeout)
 			err = conn.Ping(pingCtx)

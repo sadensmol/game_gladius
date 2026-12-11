@@ -53,6 +53,8 @@ export function serverMeeting(): Meeting {
   let others: readonly OtherPlayer[] = [];
   let fives: readonly number[] = [];
   let place: string | undefined;
+  let entry = 0;
+  let hasEntered = false;
   // the newest message about this player, and the last one that the server has got
   let newest: string | undefined;
   let sent: string | undefined;
@@ -79,12 +81,12 @@ export function serverMeeting(): Meeting {
   };
   const takeMessage = ({ data }: MessageEvent<unknown>): void => {
     const message = typeof data === 'string' ? readMessage(data) : undefined;
-    if (message === undefined) {
+    if (message === undefined || place === undefined || (message.entry ?? 0) !== entry) {
       return;
     }
     retryMs = FIRST_RETRY_MS;
     if (message.type === 'players') {
-      meet(place === undefined ? [] : message.players);
+      meet(message.players);
     } else if (others.some(({ id }) => id === message.from)) {
       fives = [...fives, message.from];
     }
@@ -101,14 +103,21 @@ export function serverMeeting(): Meeting {
     retryMs = Math.min(2 * retryMs, LONGEST_RETRY_MS);
   };
   const connect = (): void => {
-    socket = openSocket(address);
-    if (socket === undefined) {
+    const opened = openSocket(address);
+    socket = opened;
+    if (opened === undefined) {
       retry();
       return;
     }
-    socket.addEventListener('open', send);
-    socket.addEventListener('message', takeMessage);
-    socket.addEventListener('close', retry);
+    opened.addEventListener('open', () => {
+      if (socket === opened) send();
+    });
+    opened.addEventListener('message', (event) => {
+      if (socket === opened) takeMessage(event);
+    });
+    opened.addEventListener('close', () => {
+      if (socket === opened) retry();
+    });
   };
   const tell = (message: PlayerMessage): void => {
     newest = writeMessage(message);
@@ -119,6 +128,8 @@ export function serverMeeting(): Meeting {
     others: () => others,
     here: (newPlace, character) => {
       if (newPlace !== place) {
+        if (hasEntered) entry += 1;
+        hasEntered = true;
         place = newPlace;
         meet([]);
       }
@@ -126,7 +137,7 @@ export function serverMeeting(): Meeting {
         hasStarted = true;
         connect();
       }
-      tell({ ...character, type: 'here', place: newPlace });
+      tell({ ...character, type: 'here', place: newPlace, entry: entry === 0 ? undefined : entry });
     },
     away: () => {
       place = undefined;
