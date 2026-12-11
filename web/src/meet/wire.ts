@@ -1,4 +1,4 @@
-import { AGE_MAX, AGE_MIN, type Gender, GENDERS, type Kimono, KIMONO_COLORS } from '../character';
+import { AGE_MAX, AGE_MIN, type Belt, type Gender, GENDERS, type Kimono, KIMONO_COLORS } from '../character';
 import { PUSH_UP_MS } from '../push-ups';
 
 export type MeetingPose = 'stand' | 'jump' | 'pushUp';
@@ -14,21 +14,47 @@ export type SharedCharacter = {
   readonly kimono: Kimono;
 };
 
-export type OtherPlayer = SharedCharacter & {
+export type SharedAppearance = SharedCharacter & {
+  readonly belt?: Belt;
+};
+
+export type OtherPlayer = SharedAppearance & {
   // of the connection, not of the person
   readonly id: number;
   readonly busy?: boolean;
 };
 
-export type ServerMessage =
+export type SessionState = {
+  readonly epoch: string;
+  readonly sequence: number;
+  readonly mode: 'solo' | 'shared';
+  readonly gameTimeMs: number;
+};
+
+type LegacyServerMessage =
   | { readonly type: 'players'; readonly entry?: number; readonly players: readonly OtherPlayer[] }
   // a high five of another player
   | { readonly type: 'five'; readonly entry?: number; readonly from: number };
 
-export type PlayerMessage =
-  | ({ readonly type: 'here'; readonly place: string; readonly entry?: number; readonly busy?: boolean } & SharedCharacter)
+export type ServerMessage = LegacyServerMessage | ({ readonly type: 'session' } & SessionState);
+
+type LegacyPlayerMessage =
+  | ({ readonly type: 'here'; readonly place: string; readonly entry?: number; readonly busy?: boolean } & SharedAppearance)
   | { readonly type: 'away' }
   | { readonly type: 'five'; readonly to: number };
+
+export type PlayerMessage =
+  | LegacyPlayerMessage
+  | { readonly type: 'join'; readonly soloTimeMs: number }
+  | { readonly type: 'solo-clock'; readonly gameTimeMs: number };
+
+export function encodePlayerMessage(_message: PlayerMessage): Uint8Array {
+  return new Uint8Array();
+}
+
+export function decodeServerMessage(_bytes: Uint8Array): ServerMessage | undefined {
+  return undefined;
+}
 
 const MAX_OTHERS = 7;
 const POSES: readonly MeetingPose[] = ['stand', 'jump', 'pushUp'];
@@ -78,7 +104,7 @@ function parse(text: string): unknown {
 }
 
 // undefined for a message that is not right
-export function readMessage(text: string): ServerMessage | undefined {
+export function readMessage(text: string): LegacyServerMessage | undefined {
   const message = parse(text);
   if (!isRecord(message)) {
     return undefined;
@@ -95,7 +121,7 @@ export function readMessage(text: string): ServerMessage | undefined {
 }
 
 // only the fields that the server may know, whatever else the message holds
-function allowedFields(message: PlayerMessage): PlayerMessage {
+function allowedFields(message: LegacyPlayerMessage): LegacyPlayerMessage {
   switch (message.type) {
     case 'here': {
       const { type, place, entry, x, pose, pushUpMs, gender, age, kimono, busy } = message;
@@ -113,5 +139,8 @@ function allowedFields(message: PlayerMessage): PlayerMessage {
 }
 
 export function writeMessage(message: PlayerMessage): string {
+  if (message.type === 'join' || message.type === 'solo-clock') {
+    return '';
+  }
   return JSON.stringify(allowedFields(message));
 }

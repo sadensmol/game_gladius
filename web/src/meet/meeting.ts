@@ -1,4 +1,5 @@
-import { type OtherPlayer, type PlayerMessage, readMessage, type SharedCharacter, writeMessage } from './wire';
+import type { GameClock } from '../game-clock';
+import { type OtherPlayer, type PlayerMessage, readMessage, type SessionState, type SharedCharacter, writeMessage } from './wire';
 
 // the key in the game registry
 export const MEETING_KEY = 'meeting';
@@ -12,6 +13,12 @@ export type Meeting = {
   readonly giveFive: (to: number) => void;
   // the ids of the players who gave a high five since the last call
   readonly takeFives: () => readonly number[];
+};
+
+export type GameSession = Meeting & {
+  readonly start: () => void;
+  readonly stop: () => void;
+  readonly session: () => SessionState | undefined;
 };
 
 export function canHighFive({ pose, busy }: Pick<OtherPlayer, 'pose' | 'busy'>): boolean {
@@ -39,16 +46,19 @@ function openSocket(address: string): WebSocket | undefined {
   }
 }
 
-const ALONE: Meeting = {
+const ALONE: GameSession = {
   others: () => [],
   here: () => undefined,
   away: () => undefined,
   giveFive: () => undefined,
   takeFives: () => [],
+  start: () => undefined,
+  stop: () => undefined,
+  session: () => undefined,
 };
 
 // connects at the first here(); without a browser connection it stays alone
-export function serverMeeting(): Meeting {
+export function serverMeeting(_clock?: GameClock): GameSession {
   const address = serverAddress();
   if (address === undefined) {
     return ALONE;
@@ -138,6 +148,9 @@ export function serverMeeting(): Meeting {
   };
 
   return {
+    start: () => undefined,
+    stop: () => undefined,
+    session: () => undefined,
     others: () => others,
     here: (newPlace, character, busy = false) => {
       isBusy = busy || character.pose === 'pushUp';

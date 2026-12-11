@@ -33,6 +33,10 @@ func Handler() http.Handler {
 	return http.HandlerFunc(h.connect)
 }
 
+func HandlerWithClock(_ func() time.Time) http.Handler {
+	return http.NotFoundHandler()
+}
+
 func (h *hub) connect(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	p, ok := h.join()

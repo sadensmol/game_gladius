@@ -9,7 +9,13 @@ export GLADIUS_BOARD_HOST
 TEST_ADDR ?= 127.0.0.1:8120
 TEST_PID := .test.pid
 
-.PHONY: web-deps web web-test build test lint image run-local run-web test-start test-stop deploy-ci secret-scan
+.PHONY: web-deps web web-test build test lint image run-local run-web test-start test-stop deploy-ci secret-scan proto proto-lint
+
+proto:
+	web/node_modules/.bin/buf generate
+
+proto-lint:
+	web/node_modules/.bin/buf lint
 
 web-deps:
 	cd web && npm ci

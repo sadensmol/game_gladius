@@ -1,3 +1,5 @@
+import type { SessionState } from './meet/wire';
+
 // the key in the game registry
 export const GAME_CLOCK_KEY = 'game-clock';
 
@@ -7,6 +9,12 @@ export type Weekday = (typeof WEEKDAYS)[number];
 
 // 24 hours
 export type ClockTime = { readonly hour: number; readonly minute: number };
+
+export type WorldTime = {
+  readonly totalMs: number;
+  readonly elapsedMs: number;
+  readonly mode: 'solo' | 'shared';
+};
 
 // in the time of the game clock
 export const MINUTE_MS = 1_000;
@@ -43,6 +51,22 @@ export class GameClock {
   private pace = 1;
   // undefined while the character is awake
   private sleep: { readonly endMs: number; readonly speed: number } | undefined;
+
+  applySession(_state: SessionState): void {}
+
+  disconnect(): void {}
+
+  shared(): boolean {
+    return false;
+  }
+
+  rebaseMs(): number {
+    return 0;
+  }
+
+  worldTime(): WorldTime {
+    return { totalMs: 0, elapsedMs: 0, mode: 'solo' };
+  }
 
   weekday(): Weekday {
     return WEEKDAYS[Math.floor(this.passedMs / DAY_MS) % WEEKDAYS.length] ?? 'monday';
