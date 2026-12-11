@@ -18,7 +18,7 @@ import {
   roomScale,
   type Size,
   WALLPAPER_BOX,
-  wallpaperAndFloor,
+  wallAndFloorTiles,
 } from './room-geometry';
 
 export { DISH_PICTURES };
@@ -98,7 +98,7 @@ export function mcdonaldsLayout(width: number, height: number): McDonaldsLayout 
   const { counter, table } = MCDONALDS_SIZES;
   const door = doorBox(width, height);
   return {
-    ...wallpaperAndFloor(width, height),
+    ...wallAndFloorTiles(width, height),
     counter: stand(counter, (width - scale * counter.width) / 2, FURNITURE_FLOOR_LINE),
     // at the right end, where the other rooms have a door
     table: stand(table, door.x + door.width - scale * table.width, TABLE_FLOOR_LINE),

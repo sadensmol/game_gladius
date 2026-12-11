@@ -22,7 +22,7 @@ import { timeText } from '../game-clock';
 import { nextTrainTime, type Station, type TrainMoment, type TrainName, trainRide } from '../metro';
 import type { Texts } from '../texts';
 import { clockPlace, clockStripHeight } from './clock-place';
-import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, FURNITURE_FLOOR_LINE, leftDoorBox, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallpaperAndFloor } from './room-geometry';
+import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, FURNITURE_FLOOR_LINE, leftDoorBox, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallAndFloorTiles } from './room-geometry';
 
 // the streets, the platforms, the passage between the two lines and the trains
 export const METRO_ROOMS = [
@@ -162,10 +162,10 @@ export function restaurantDoorBox(width: number, height: number): Box {
   };
 }
 
-export function metroLayout(width: number, height: number): Readonly<Record<MetroPart, Box>> {
+export function metroLayout(width: number, height: number, train = false): Readonly<Record<MetroPart, Box>> {
   const benches = inMiddle(METRO_SIZES.benches, width, height);
   return {
-    ...wallpaperAndFloor(width, height),
+    ...wallAndFloorTiles(width, height, train ? roomScale(width, height) : height / ROOM_HEIGHT),
     train: inMiddle(METRO_SIZES.train, width, height),
     trainDoor: trainDoorBox(width, height),
     benches: { ...benches, y: (height * FURNITURE_FLOOR_LINE) / ROOM_HEIGHT - benches.height },
@@ -212,7 +212,7 @@ export function metroSign(room: MetroRoomName, { rideMs, dayMs }: MetroMoment, {
 
 // under the clock and beside the settings button
 export function metroSignPlace(width: number, height: number): MetroSignPlace {
-  const { x, maxWidth } = clockPlace(width, height);
+  const { x, maxWidth, fontSize } = clockPlace(width, height);
   const scale = roomScale(width, height);
-  return { x, y: clockStripHeight(width, height) + SIGN_GAP * scale, fontSize: SIGN_FONT_SIZE * scale, maxWidth };
+  return { x, y: clockStripHeight(width, height) + SIGN_GAP * scale, fontSize: Math.min(SIGN_FONT_SIZE * scale, fontSize), maxWidth };
 }

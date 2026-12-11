@@ -27,6 +27,28 @@ export function wallpaperAndFloor(width: number, height: number): { readonly wal
   return { wallpaper: cover(WALLPAPER_BOX, 0, wallHeight), floor: cover(FLOOR_BOX, wallHeight, height - wallHeight) };
 }
 
+export function wallAndFloorTiles(width: number, height: number, wallScale = height / ROOM_HEIGHT): { readonly wallpaper: Box; readonly floor: Box } {
+  const floorLine = (height * FLOOR_BOX.y) / ROOM_HEIGHT;
+  return {
+    wallpaper: { x: (width - wallScale * ROOM_WIDTH) / 2, y: floorLine - wallScale * WALLPAPER_BOX.height, width: wallScale * ROOM_WIDTH, height: wallScale * WALLPAPER_BOX.height },
+    floor: { x: (width - (height / ROOM_HEIGHT) * ROOM_WIDTH) / 2, y: floorLine - 1, width: (height / ROOM_HEIGHT) * ROOM_WIDTH, height: height - floorLine + 1 },
+  };
+}
+
+export function sideTiles(box: Box, width: number): readonly (Box & { readonly flipX: boolean })[] {
+  if (width <= 0 || box.width <= 0 || box.height <= 0) {
+    return [];
+  }
+  const tiles = [{ ...box, flipX: false }];
+  const pitch = box.width - Math.min(1, box.width / 2);
+  for (let index = 1; box.x - (index - 1) * pitch > 0 || box.x + box.width + (index - 1) * pitch < width; index += 1) {
+    for (const direction of [-1, 1]) {
+      tiles.push({ ...box, x: box.x + direction * index * pitch, flipX: index % 2 === 1 });
+    }
+  }
+  return tiles;
+}
+
 // as far from the right edge of the window as in the 800x600 room, on the line where the floor starts
 function atRightEnd(box: Box, width: number, height: number): Box {
   const scale = roomScale(width, height);

@@ -50,6 +50,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 
 ## Style
 
+- Every screen looks right in every window, big or small: the walls, the floor, the doors and the things of a room have one scale and stand in their place. The door of a metro train never covers a window. Rules: [docs/rooms.md](docs/rooms.md).
 - The game fills the whole browser window, on a white background with black text. The room of the training screen covers the whole window instead.
 - Pictures are flat vector drawings in the style of the title fighter. New characters and animals use the same style.
 - The title fighter wears an orange kimono.

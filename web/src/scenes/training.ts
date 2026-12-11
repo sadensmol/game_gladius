@@ -129,6 +129,7 @@ import {
   ROOM_HEIGHT,
   ROOM_WIDTH,
   roomScale,
+  sideTiles,
   type Size,
   TOILET_DOOR_BOX,
   toiletDoorBox,
@@ -589,7 +590,7 @@ function roomPictures(room: RoomName, character: Character | undefined): readonl
     case 'technicalUniversity':
     case 'universityStreet':
     case 'clubStreet':
-      return placedPictures(metroPictures(room), METRO_SIZES, metroLayout);
+      return placedPictures(metroPictures(room), METRO_SIZES, (width, height) => metroLayout(width, height, isTrain(room)));
     case 'club':
       return placedPictures(clubPictures(), CLUB_SIZES, clubLayout);
   }
@@ -892,12 +893,16 @@ export class TrainingScene extends Phaser.Scene {
 
   create({ room = 'bedroom', from, carried: broughtItem, kimonoOn: wornKimono = false, late = false }: RoomData = {}): void {
     const character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
-    const pictures = roomPictures(room, character).map(({ part, asset, place }) => ({
-      part,
-      asset,
-      place,
-      image: this.add.image(0, 0, asset.key).setOrigin(0).setDepth(DEPTHS[part]),
-    }));
+    const pictures = roomPictures(room, character).map(({ part, asset, place }) => {
+      const tiles: Phaser.GameObjects.Image[] = [];
+      return {
+        part,
+        asset,
+        place,
+        image: this.add.image(0, 0, asset.key).setOrigin(0).setDepth(DEPTHS[part]),
+        tiles,
+      };
+    });
     const heightShare = character === undefined ? 1 : characterLook(character.gender, character).heightShare;
     const person = character === undefined ? undefined : this.addPerson(character);
     const buttons = character === undefined ? [] : BUTTON_NAMES.map((name) => ({ name, ...this.addButton(name) }));
@@ -1302,9 +1307,22 @@ export class TrainingScene extends Phaser.Scene {
       }
     };
     const layOut = (width: number, height: number): void => {
-      for (const { image, place } of pictures) {
+      for (const { part, asset, image, place, tiles } of pictures) {
         const box = place(width, height);
-        image.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
+        if (room !== 'bedroom' && room !== 'hall' && room !== 'kitchen' && (part === 'wallpaper' || part === 'floor')) {
+          const boxes = sideTiles(box, width);
+          image.setVisible(boxes.length > 0).setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
+          boxes.slice(1).forEach((tile, index) => {
+            const extra = tiles[index] ?? this.add.image(0, 0, asset.key).setOrigin(0).setDepth(DEPTHS[part]);
+            tiles[index] = extra;
+            extra.setVisible(true).setFlipX(tile.flipX).setPosition(tile.x, tile.y).setDisplaySize(tile.width, tile.height);
+          });
+          for (const spare of tiles.slice(Math.max(0, boxes.length - 1))) {
+            spare.setVisible(false);
+          }
+        } else {
+          image.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
+        }
       }
       for (const { seat, image } of passengers) {
         const box = passengerBox(seat, width, height);
@@ -1475,25 +1493,31 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   private addTunnel(): RoomTunnel {
+    const ceiling = this.add.graphics().setDepth(TUNNEL_DEPTH);
     const dark = this.add.graphics().setDepth(TUNNEL_DEPTH);
     const lights = this.add.graphics().setDepth(TUNNEL_DEPTH);
     let shown = '';
 
     const show = (rideMs: number, width: number, height: number): void => {
-      const { wallpaper, floor } = metroLayout(width, height);
+      const { wallpaper } = metroLayout(width, height, true);
       const scale = wallpaper.width / WALLPAPER_BOX.width;
       if (scale === 0) {
+        ceiling.clear();
+        dark.clear();
+        lights.clear();
+        shown = '';
         return;
       }
       const pitch = scale * TUNNEL_LIGHT.pitch;
       const size = `${width}x${height}`;
       if (size !== shown) {
         shown = size;
-        dark.clear().fillStyle(TUNNEL_COLOR).fillRect(0, 0, width, floor.y);
+        ceiling.clear().fillStyle(0xefe8d6).fillRect(0, 0, width, wallpaper.y + 1);
+        dark.clear().fillStyle(TUNNEL_COLOR).fillRect(0, wallpaper.y, width, wallpaper.height);
         lights.clear().fillStyle(TUNNEL_LIGHT_COLOR);
         // one more than the window needs, for the way to the next one
         for (let x = 0; x < width + pitch; x += pitch) {
-          lights.fillRect(x, scale * TUNNEL_LIGHT.y, scale * TUNNEL_LIGHT.width, scale * TUNNEL_LIGHT.height);
+          lights.fillRect(x, wallpaper.y + scale * TUNNEL_LIGHT.y, scale * TUNNEL_LIGHT.width, scale * TUNNEL_LIGHT.height);
         }
       }
       // the train goes to the right
