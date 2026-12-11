@@ -2,6 +2,7 @@ import { expect } from 'vitest';
 
 import { GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE, GIRL_SITTING } from '../../assets';
 import { type Character, CHARACTER_REGISTRY_KEY } from '../../character';
+import { CHARACTER_SETUP_SCENE_KEY } from '../../scenes/scene-keys';
 import { buttonLayout, handPlace, type RoomName, TrainingScene } from '../../scenes/training';
 
 export const FRAME_MS = 20;
@@ -24,7 +25,11 @@ type Listener = { readonly event: string; readonly handler: Handler; readonly co
 type Point = { readonly x: number; readonly y: number };
 type Picture = { readonly key: string; readonly url: string };
 
-export type KeyCode = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'Space';
+export type KeyCode = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'Space' | 'MetaLeft';
+
+type KeyEvent = { readonly type: 'keydown' | 'keyup'; readonly code: KeyCode };
+
+const KEY_NAMES: Readonly<Partial<Record<KeyCode, string>>> = { Space: ' ', MetaLeft: 'Meta' };
 
 export type KeyOptions = {
   // the element that has the focus
@@ -130,6 +135,10 @@ export class FakeKeyboardGame {
   private shutdownListeners: Handler[] = [];
   private passedMs = 0;
   private isRestarting = false;
+  private startedScreen: string | undefined;
+  // of this frame
+  private keyQueue: KeyEvent[] = [];
+  private lastKeyEvent: KeyEvent | undefined;
 
   constructor(private data: RoomData) {
     this.open();
@@ -159,6 +168,9 @@ export class FakeKeyboardGame {
       input: { keyboard: this.keyboard },
       game: { events: this.gameEvents },
       scene: withFallback({
+        start: (key: string) => {
+          this.startedScreen = key;
+        },
         restart: (next?: RoomData) => {
           this.opened.push(next?.room);
           this.data = next ?? this.data;
@@ -167,7 +179,7 @@ export class FakeKeyboardGame {
       }),
       registry: { get: (key: string) => (key === CHARACTER_REGISTRY_KEY ? PLAYER : undefined) },
     });
-    this.scene.init();
+    this.scene.init(this.data);
     this.scene.preload();
     this.scene.create(this.data);
   }
@@ -203,17 +215,34 @@ export class FakeKeyboardGame {
     for (let passed = 0; passed < ms; passed += FRAME_MS) {
       this.passedMs += FRAME_MS;
       this.scene.update(this.passedMs, FRAME_MS);
+      this.keyQueue = [];
       if (this.isRestarting) {
         this.isRestarting = false;
-        const leaving = this.shutdownListeners;
-        this.shutdownListeners = [];
-        for (const handler of leaving) {
-          handler();
-        }
-        this.keyboard.removeAllListeners();
+        this.shutDown();
         this.open();
       }
     }
+  }
+
+  private shutDown(): void {
+    const leaving = this.shutdownListeners;
+    this.shutdownListeners = [];
+    for (const handler of leaving) {
+      handler();
+    }
+    this.keyboard.removeAllListeners();
+  }
+
+  // opens the setup screen with its button, and comes back with "Готово"
+  visitSetup(inSetup: () => void): void {
+    this.tap(buttonLayout(WINDOW.width, WINDOW.height).settings);
+    expect(this.startedScreen, 'the screen after a tap on the settings').toBe(CHARACTER_SETUP_SCENE_KEY);
+    this.keyQueue = [];
+    this.shutDown();
+    inSetup();
+    this.keyQueue = [];
+    this.data = { room: 'bedroom' };
+    this.open();
   }
 
   // how often the character jumps in this time
@@ -262,10 +291,10 @@ export class FakeKeyboardGame {
   }
 
   private emitKey(event: 'keydown' | 'keyup', code: KeyCode, { tagName = 'BODY', ...modifiers }: KeyOptions, repeat: boolean): void {
-    this.keyboard.emit(event, {
+    const keyEvent = {
       type: event,
       code,
-      key: code === 'Space' ? ' ' : code,
+      key: KEY_NAMES[code] ?? code,
       repeat,
       altKey: false,
       ctrlKey: false,
@@ -274,7 +303,15 @@ export class FakeKeyboardGame {
       ...modifiers,
       target: { tagName },
       preventDefault: () => this.prevented.push(code),
-    });
+    };
+    // as in Phaser, each event goes through the queue of the whole frame again, and only the event given last is left out
+    this.keyQueue.push(keyEvent);
+    for (const queued of [...this.keyQueue]) {
+      if (queued !== this.lastKeyEvent) {
+        this.lastKeyEvent = queued;
+        this.keyboard.emit(queued.type, queued);
+      }
+    }
   }
 
   private shown(): readonly Shown[] {

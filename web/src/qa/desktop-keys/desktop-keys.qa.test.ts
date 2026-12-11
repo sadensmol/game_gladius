@@ -4,7 +4,7 @@ import { BED_BLANKET, GIRL_GI, GIRL_SITTING, KIMONO, KITCHEN_BASE_CABINET_OPEN, 
 import { pushUpButtonPlace } from '../../scenes/club';
 import { menuLayout } from '../../scenes/mcdonalds-menu';
 import type { RoomName } from '../../scenes/training';
-import { FakeKeyboardGame, type KeyOptions, type Place } from './fake-keyboard-game';
+import { FakeKeyboardGame, FRAME_MS, type KeyCode, type KeyOptions } from './fake-keyboard-game';
 
 vi.mock('phaser', () => ({
   Core: { Events: { BLUR: 'blur' } },
@@ -45,6 +45,8 @@ const EVERY_ROOM: readonly RoomName[] = [
   'clubStreet',
   'club',
 ];
+const KEYS: readonly KeyCode[] = ['ArrowLeft', 'ArrowUp', 'Space'];
+const PUSH_UP_BUTTON = pushUpButtonPlace(WINDOW.width, WINDOW.height);
 const FIELDS: readonly KeyOptions[] = [{ tagName: 'INPUT' }, { tagName: 'TEXTAREA' }];
 const SHORTCUTS: readonly KeyOptions[] = [{ ctrlKey: true }, { altKey: true }, { metaKey: true }];
 
@@ -117,6 +119,36 @@ describe('the arrow keys', () => {
     expectStands(game, 'both keys');
     game.keyUp('ArrowLeft');
     expectWalksRight(game, 'the key that stays down');
+  });
+
+  it('walk on in the next room when held through a door (TECH-133 AC1)', () => {
+    const game = inHall();
+
+    game.keyDown('ArrowRight');
+    game.run(LONG_MS);
+    game.tapKey('Space');
+    game.run(DOOR_MS);
+    expect(game.room).toBe('kitchen');
+    expectWalksRight(game, 'in the next room, with no new key event');
+    game.keyUp('ArrowRight');
+    expectStands(game, 'after the release');
+  });
+
+  it('let go in the setup screen do not walk on after it (TECH-133 AC1)', () => {
+    const game = inHall();
+    game.walkTo('door');
+
+    game.keyDown('ArrowLeft');
+    const before = game.place().x;
+    game.run(SHORT_MS);
+    expect(before - game.place().x, 'the walk before').toBeGreaterThan(WALKED);
+    game.visitSetup(() => game.keyUp('ArrowLeft'));
+    expect(game.room).toBe('bedroom');
+    expectStands(game, 'after the setup screen');
+
+    const start = game.place().x;
+    game.holdKey('ArrowLeft', SHORT_MS);
+    expect(start - game.place().x, 'a new press').toBeGreaterThan(WALKED);
   });
 
   it('jump once with each press of the up arrow (TECH-133 AC2)', () => {
@@ -297,24 +329,39 @@ describe('the keys in the rooms', () => {
   });
 
   it('do nothing during the push-ups (TECH-133 AC7)', () => {
-    const placeInPushUp = (pressKeys: (game: FakeKeyboardGame) => void): Place => {
+    const inFirstPushUp = (): { readonly game: FakeKeyboardGame; readonly floorY: number } => {
       const game = new FakeKeyboardGame({ room: 'club', from: 'clubStreet', kimonoOn: true, late: true });
-      const start = game.place().x;
+      const start = game.place();
       game.holdKey('ArrowLeft', SHORT_MS);
-      expect(start - game.place().x, 'a walk before the first push-up').toBeGreaterThan(WALKED);
-      game.tap(pushUpButtonPlace(WINDOW.width, WINDOW.height));
-      pressKeys(game);
-      game.run(SHORT_MS);
-      return game.place();
+      expect(start.x - game.place().x, 'a walk before the first push-up').toBeGreaterThan(WALKED);
+      game.tap(PUSH_UP_BUTTON);
+      return { game, floorY: start.y };
     };
+    const { game: untouched } = inFirstPushUp();
+    const { game, floorY } = inFirstPushUp();
 
-    const untouched = placeInPushUp(() => undefined);
-    const withKeys = placeInPushUp((game) => {
-      game.keyDown('ArrowLeft');
-      game.keyDown('ArrowUp');
-      game.keyDown('Space');
-    });
-    expect(withKeys).toEqual(untouched);
+    for (const key of KEYS) {
+      game.keyDown(key);
+    }
+    game.run(SHORT_MS);
+    untouched.run(SHORT_MS);
+    expect(game.place(), 'the place in a push-up').toEqual(untouched.place());
+    expect(game.isTextShown('1 / 100'), 'one push-up counted').toBe(true);
+
+    for (const key of KEYS) {
+      game.keyUp(key);
+    }
+    for (let done = 1; done < 100; done += 1) {
+      game.tap(PUSH_UP_BUTTON);
+    }
+    game.tapKey('ArrowUp');
+    for (let passed = 0; passed < LONG_MS && game.isTextShown('100 / 100'); passed += FRAME_MS) {
+      game.run(FRAME_MS);
+    }
+    expect(game.isTextShown('100 / 100'), 'the counter after the last push-up').toBe(false);
+    expect(game.jumpsIn(JUMP_MS, floorY), 'the up arrow pressed in a push-up').toBe(0);
+    game.tapKey('ArrowUp');
+    expect(game.jumpsIn(JUMP_MS, floorY), 'the up arrow after the push-ups').toBe(1);
   });
 
   it("do nothing behind the open menu of the McDonald's (TECH-133 AC7)", () => {
