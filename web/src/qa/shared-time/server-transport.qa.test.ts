@@ -170,8 +170,8 @@ describe('real Go binary sessions', () => {
     ['field zero', new Uint8Array([0]), 1008],
     ['truncated double', new Uint8Array([8, 1, 18, 2, 9, 0]), 1008],
     ['wrong scalar wire type', new Uint8Array([8, 1, 18, 2, 8, 1]), 1008],
-    ['duplicate payload', new Uint8Array([...clientFrame({ join: { soloTimeMs: 480_000 } }), 42, 0]), 1008],
-    ['overlong varint', new Uint8Array([8, 0x81, 0, 18, 0]), 1008],
+    ['duplicate payload', new Uint8Array([42, 0, ...clientFrame({ join: { soloTimeMs: 480_000 } })]), 1008],
+    ['overlong varint', new Uint8Array([8, 0x81, 0, ...clientFrame({ join: { soloTimeMs: 480_000 } }).subarray(2)]), 1008],
     ['oversized frame', new Uint8Array(513), 1009],
     ['legacy JSON text', '{"type":"away"}', 1008],
   ] as const)('refuses %s with the specified websocket policy status', async (_name, bytes, status) => {
