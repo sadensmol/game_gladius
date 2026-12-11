@@ -59,6 +59,18 @@ The game speaks Georgian, Russian, Ukrainian or English.
 | Trainer: hello | გამარჯობა! მოდი ვარჯიშზე! | Привет! Приходи на тренировку! | Привіт! Приходь на тренування! | Hi! Come to training! |
 | Trainer: late, to a boy | დაიგვიანე! ასი აჯიმანია გააკეთე! | Ты опоздал! Отожмись сто раз! | Ти запізнився! Віджмися сто разів! | You are late! Do a hundred push-ups! |
 | Trainer: late, to a girl | დაიგვიანე! ასი აჯიმანია გააკეთე! | Ты опоздала! Отожмись сто раз! | Ти запізнилася! Віджмися сто разів! | You are late! Do a hundred push-ups! |
+| BJJ: practice | ვარჯიში | Тренироваться | Тренуватися | Practice |
+| BJJ: replay | კიდევ მაჩვენე | Показать ещё раз | Показати ще раз | Watch again |
+| BJJ: close | დახურვა | Закрыть | Закрити | Close |
+| BJJ: frame | წინამხრებით დაცვა | Защита предплечьями | Захист передпліччями | Frame |
+| BJJ: hip escape | თეძოს გაწევა | Уход бёдрами | Відхід стегнами | Hip escape |
+| BJJ: technical stand-up | ტექნიკურად წამოდგომა | Технический подъём | Технічний підйом | Technical stand-up |
+| BJJ: bridge | ხიდი | Мост | Міст | Bridge |
+| BJJ: hip switch | თეძოს შემობრუნება | Смена положения бёдер | Зміна положення стегон | Hip switch |
+| Trainer: watch | უყურე სამ მოძრაობას. | Смотри три движения. | Дивись три рухи. | Watch three moves. |
+| Trainer: your turn | შენი ჯერია! გაიმეორე მოძრაობები თანმიმდევრობით. | Твоя очередь! Повтори движения по порядку. | Твоя черга! Повтори рухи за порядком. | Your turn! Repeat the moves in order. |
+| Trainer: retry | სცადე თავიდან, პირველი მოძრაობიდან. | Попробуй снова с первого движения. | Спробуй знову з першого руху. | Try again from the first move. |
+| Trainer: success | ყოჩაღ! სამივე სწორად გაიმეორე! | Молодец! Все три движения правильно! | Молодець! Усі три рухи правильно! | Well done! All three moves are correct! |
 
 ## Trainer's greeting
 
@@ -72,3 +84,5 @@ A tap on the fighter plays a recording of the greeting in the chosen language.
 | English | Welcome to Gladius! I am your trainer. | piper `en_US-joe-medium` |
 
 In the club the trainer speaks the texts *Trainer: hello* and *Trainer: late* with the same voices.
+The BJJ lesson uses the same voices for Watch, Your turn, Retry and Success, with local mono PCM recordings.
+Lesson movement names are captions, not additional speech. Missing recordings leave the captions and controls usable.

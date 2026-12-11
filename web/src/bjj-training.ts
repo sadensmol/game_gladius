@@ -7,18 +7,44 @@ export type BjjPractice =
   | { readonly phase: 'moving'; readonly move: BjjMove; readonly elapsedMs: number; readonly correctCount: 0 | 1 | 2 | 3 }
   | { readonly phase: 'complete' };
 
-export const BJJ_CHOICES: readonly BjjMove[] = [];
+export const BJJ_CHOICES: readonly BjjMove[] = ['frame', 'hip-escape', 'technical-stand-up', 'bridge', 'hip-switch'];
 
-export const BJJ_SEQUENCE: readonly BjjMove[] = [];
+export const BJJ_SEQUENCE: readonly BjjMove[] = ['frame', 'hip-escape', 'technical-stand-up'];
 
 export function startBjjPractice(): BjjPractice {
-  return { phase: 'idle' };
+  return { phase: 'demonstrating', elapsedMs: 0 };
 }
 
 export function advanceBjjPractice(practice: BjjPractice, deltaMs: number): BjjPractice {
-  return { phase: 'idle' };
+  switch (practice.phase) {
+    case 'demonstrating': {
+      const elapsedMs = practice.elapsedMs + Math.max(0, deltaMs);
+      return elapsedMs < 5_400 ? { ...practice, elapsedMs } : { phase: 'choosing', correctCount: 0, feedback: 'ready' };
+    }
+    case 'moving': {
+      const elapsedMs = practice.elapsedMs + Math.max(0, deltaMs);
+      if (elapsedMs < 1_500) {
+        return { ...practice, elapsedMs };
+      }
+      return practice.correctCount === 3
+        ? { phase: 'complete' }
+        : { phase: 'choosing', correctCount: practice.correctCount, feedback: practice.correctCount === 0 ? 'retry' : 'ready' };
+    }
+    case 'idle':
+    case 'choosing':
+    case 'complete':
+      return practice;
+  }
 }
 
 export function chooseBjjMove(practice: BjjPractice, move: BjjMove): BjjPractice {
-  return { phase: 'idle' };
+  if (practice.phase !== 'choosing') {
+    return practice;
+  }
+  return {
+    phase: 'moving',
+    move,
+    elapsedMs: 0,
+    correctCount: move === BJJ_SEQUENCE[practice.correctCount] ? (practice.correctCount === 0 ? 1 : practice.correctCount === 1 ? 2 : 3) : 0,
+  };
 }

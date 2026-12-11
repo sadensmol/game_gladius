@@ -187,7 +187,10 @@ export class CharacterSetupScene extends Phaser.Scene {
     }
   }
 
-  create(): void {
+  create({ resumeTraining = false }: { readonly resumeTraining?: boolean } = {}): void {
+    if (resumeTraining) {
+      this.cameras.main.setBackgroundColor('#ffffff');
+    }
     let draft: CharacterDraft = withDefaultAnswers(loadCharacterDraft());
     const texts = TEXTS[loadLanguage()];
     const column = this.add.container(0, 0);
@@ -316,7 +319,13 @@ export class CharacterSetupScene extends Phaser.Scene {
       const character = completeCharacter(draft);
       if (character !== undefined) {
         this.registry.set(CHARACTER_REGISTRY_KEY, character);
-        this.scene.start(TRAINING_SCENE_KEY, { room: 'bedroom' } satisfies { readonly room: RoomName });
+        if (resumeTraining) {
+          this.scene.setVisible(true, TRAINING_SCENE_KEY);
+          this.scene.resume(TRAINING_SCENE_KEY);
+          this.scene.stop();
+        } else {
+          this.scene.start(TRAINING_SCENE_KEY, { room: 'bedroom' } satisfies { readonly room: RoomName });
+        }
       }
     });
     update({});

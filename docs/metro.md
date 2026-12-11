@@ -78,6 +78,8 @@ character puts it on again before it goes out.
   The trainer, the fighter of the intro screen, stands on the left.
 - The trainer speaks in a bubble and with a recording: [language.md](language.md). In time he says hello, come to
   training.
+- After the greeting, Practice offers an ordered BJJ lesson: [bjj-training.md](bjj-training.md).
+  Late players finish the push-ups and the following greeting first. The lesson never replaces club entry preparation.
 
 ## Push-ups
 
