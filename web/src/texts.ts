@@ -1,5 +1,6 @@
 import type * as Phaser from 'phaser';
 
+import type { Gender } from './character';
 import type { Weekday } from './game-clock';
 import type { Language } from './language';
 import type { Station } from './metro';
@@ -20,6 +21,9 @@ export type Texts = {
   readonly training: string;
   readonly train: string;
   readonly stations: Readonly<Record<Station, string>>;
+  readonly trainerHello: string;
+  // to a girl and to a boy
+  readonly trainerLate: Readonly<Record<Gender, string>>;
 };
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
@@ -59,6 +63,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       tsereteli: 'წერეთელი',
       technicalUniversity: 'ტექნიკური უნივერსიტეტი',
     },
+    trainerHello: '',
+    trainerLate: { girl: '', boy: '' },
   },
   ru: {
     languageName: 'Русский',
@@ -96,6 +102,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       tsereteli: 'Церетели',
       technicalUniversity: 'Технический университет',
     },
+    trainerHello: '',
+    trainerLate: { girl: '', boy: '' },
   },
   uk: {
     languageName: 'Українська',
@@ -133,6 +141,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       tsereteli: 'Церетелі',
       technicalUniversity: 'Технічний університет',
     },
+    trainerHello: '',
+    trainerLate: { girl: '', boy: '' },
   },
   en: {
     languageName: 'English',
@@ -170,6 +180,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       tsereteli: 'Tsereteli',
       technicalUniversity: 'Technical University',
     },
+    trainerHello: '',
+    trainerLate: { girl: '', boy: '' },
   },
 };
 

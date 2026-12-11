@@ -105,6 +105,7 @@ import trainerWelcomeEnUrl from './assets/sounds/trainer-welcome-en.wav';
 import trainerWelcomeKaUrl from './assets/sounds/trainer-welcome-ka.wav';
 import trainerWelcomeRuUrl from './assets/sounds/trainer-welcome-ru.wav';
 import trainerWelcomeUkUrl from './assets/sounds/trainer-welcome-uk.wav';
+import type { Gender } from './character';
 import type { Language } from './language';
 
 export const LOGO: { readonly key: string; readonly url: string } = { key: 'gladius-logo', url: gladiusLogoUrl };
@@ -354,4 +355,30 @@ export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; 
   ru: { key: 'trainer-welcome-ru', url: trainerWelcomeRuUrl, durationMs: 3518 },
   uk: { key: 'trainer-welcome-uk', url: trainerWelcomeUkUrl, durationMs: 3913 },
   en: { key: 'trainer-welcome-en', url: trainerWelcomeEnUrl, durationMs: 2996 },
+};
+
+export const CLUB_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'club-wallpaper', url: '' };
+
+export const CLUB_FLOOR: { readonly key: string; readonly url: string } = { key: 'club-floor', url: '' };
+
+type Sound = { readonly key: string; readonly url: string };
+
+export const KNOCK: Sound = { key: 'knock', url: '' };
+
+export const TRAINER_HELLO: Readonly<Record<Language, Sound>> = {
+  ka: { key: 'trainer-hello-ka', url: '' },
+  ru: { key: 'trainer-hello-ru', url: '' },
+  uk: { key: 'trainer-hello-uk', url: '' },
+  en: { key: 'trainer-hello-en', url: '' },
+};
+
+const TRAINER_LATE_KA: Sound = { key: 'trainer-late-ka', url: '' };
+const TRAINER_LATE_EN: Sound = { key: 'trainer-late-en', url: '' };
+
+// Georgian and English say the same to a girl and to a boy
+export const TRAINER_LATE: Readonly<Record<Language, Readonly<Record<Gender, Sound>>>> = {
+  ka: { girl: TRAINER_LATE_KA, boy: TRAINER_LATE_KA },
+  ru: { girl: { key: 'trainer-late-ru-girl', url: '' }, boy: { key: 'trainer-late-ru-boy', url: '' } },
+  uk: { girl: { key: 'trainer-late-uk-girl', url: '' }, boy: { key: 'trainer-late-uk-boy', url: '' } },
+  en: { girl: TRAINER_LATE_EN, boy: TRAINER_LATE_EN },
 };

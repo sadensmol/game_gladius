@@ -124,7 +124,7 @@ export { TRAINING_SCENE_KEY };
 
 export type { Box };
 
-export type RoomName = 'bedroom' | 'hall' | 'kitchen' | 'toilet' | LiftRoomName | MetroRoomName;
+export type RoomName = 'bedroom' | 'hall' | 'kitchen' | 'toilet' | 'club' | LiftRoomName | MetroRoomName;
 
 export type RoomLayout = {
   readonly room: Box;
@@ -159,8 +159,15 @@ type DoorPart = RoomDoorPart | 'trainDoor';
 // a door that needs the kimono opens only while the character wears it; a door with no room behind it never opens
 type RoomDoor = { readonly part: DoorPart; readonly leadsTo?: RoomName; readonly needsKimono?: boolean };
 
-// the room to show, the room the character comes from, the thing in its hand, and whether it wears the kimono
-type RoomData = { readonly room?: RoomName; readonly from?: RoomName; readonly carried?: ItemPart; readonly kimonoOn?: boolean };
+// the room to show, the room the character comes from, the thing in its hand, whether it wears the kimono, and whether it comes
+// late to the training in the club
+type RoomData = {
+  readonly room?: RoomName;
+  readonly from?: RoomName;
+  readonly carried?: ItemPart;
+  readonly kimonoOn?: boolean;
+  readonly late?: boolean;
+};
 
 type Button = { readonly circle: Phaser.GameObjects.Arc; readonly icon: Phaser.GameObjects.Triangle | Phaser.GameObjects.Graphics };
 
@@ -284,6 +291,7 @@ const DOORS: Readonly<Record<RoomName, readonly RoomDoor[]>> = {
     { part: 'door', leadsTo: 'clubStreet' },
   ],
   clubStreet: [{ part: 'leftDoor' }, { part: 'door', leadsTo: 'universityStreet' }],
+  club: [],
 };
 
 const DOOR_PLACES: Readonly<Record<DoorPart, (width: number, height: number) => Box>> = {
@@ -525,6 +533,8 @@ function roomPictures(room: RoomName, character: Character | undefined): readonl
     case 'universityStreet':
     case 'clubStreet':
       return placedPictures(metroPictures(room), METRO_SIZES, metroLayout);
+    case 'club':
+      return [];
   }
 }
 
