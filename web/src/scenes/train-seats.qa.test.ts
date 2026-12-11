@@ -38,6 +38,8 @@ const HIP_SHARE = 262 / 400;
 const LAP_SHARE = { top: 0.5, bottom: 0.8 };
 const TOLERANCE = 0.5;
 const FRAME_MS = 10;
+// of a long ride, to keep the test fast
+const RIDE_FRAME_MS = 100;
 const FINGER = { id: 1, pointerId: 11 };
 
 // the next place opens within this time after the tap on the hand
@@ -106,7 +108,7 @@ type Game = {
   // the real time since the game opened
   readonly passedMs: () => number;
   // the game clock runs along
-  readonly run: (ms: number) => void;
+  readonly run: (ms: number, frameMs?: number) => void;
   readonly tap: (place: Point) => void;
   readonly hold: (name: ButtonName, ms: number) => void;
   readonly resize: (size: WindowSize) => void;
@@ -281,12 +283,13 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE): Game {
   open();
 
   const visible = (): readonly Shown[] => objects.filter((shown) => shown.visible).sort((a, b) => a.depth - b.depth);
-  const run = (ms: number): void => {
-    for (let passed = 0; passed < ms; passed += FRAME_MS) {
-      clock.run(FRAME_MS);
-      passedMs += FRAME_MS;
+  const run = (ms: number, longestFrameMs = FRAME_MS): void => {
+    for (let passed = 0; passed < ms; passed += longestFrameMs) {
+      const frameMs = Math.min(longestFrameMs, ms - passed);
+      clock.run(frameMs);
+      passedMs += frameMs;
       if (isOpen) {
-        scene.update(passedMs, FRAME_MS);
+        scene.update(passedMs, frameMs);
       }
       if (next !== undefined) {
         isOpen = next === 'restart';
@@ -556,21 +559,47 @@ function hasOpenDoors(game: Game): boolean {
   return game.pictures(TRAIN_DOORS_OPEN).length > 0;
 }
 
-// the stations of the sign on the way, each once, in their order
-function rideToTheEnd(game: Game, train: TrainRoom): readonly string[] {
+// until the doors open or the game has run this long; the stations of the sign on the way, each once, in their order
+function ride(game: Game, train: TrainRoom, endMs: number): readonly string[] {
   const stops: string[] = [];
-  for (let ms = 0; ms < LONG_RIDE_MS; ms += FRAME_MS) {
+  for (;;) {
     for (const name of STOPS[train].filter((station) => game.sign().includes(station))) {
       if (stops.at(-1) !== name) {
         stops.push(name);
       }
     }
-    if (hasOpenDoors(game)) {
+    if (hasOpenDoors(game) || game.passedMs() >= endMs) {
       return stops;
     }
-    game.run(FRAME_MS);
+    game.run(Math.min(RIDE_FRAME_MS, endMs - game.passedMs()), RIDE_FRAME_MS);
   }
-  return expect.fail(`${train}: the doors stay closed`);
+}
+
+function rideToTheEnd(game: Game, train: TrainRoom): void {
+  ride(game, train, LONG_RIDE_MS);
+  expect(hasOpenDoors(game), `${train}: open doors at the end`).toBe(true);
+}
+
+// the real time of a ride without a seat, to one frame
+function usualRideMs(train: TrainRoom): number {
+  const rough = board(train);
+  rideToTheEnd(rough, train);
+  const exact = board(train);
+  ride(exact, train, rough.passedMs() - RIDE_FRAME_MS);
+  expect(hasOpenDoors(exact), `${train}: open doors before the end`).toBe(false);
+  while (!hasOpenDoors(exact) && exact.passedMs() < rough.passedMs()) {
+    exact.run(FRAME_MS);
+  }
+  return exact.passedMs();
+}
+
+// every station on the sign, and the doors open at this moment, not sooner and not later
+function expectArrival(game: Game, train: TrainRoom, { atMs, toleranceMs }: { readonly atMs: number; readonly toleranceMs: number }): void {
+  expect(ride(game, train, atMs - toleranceMs), `${train}: stations on the sign`).toEqual(STOPS[train]);
+  expect(hasOpenDoors(game), `${train}: open doors before ${atMs} ms`).toBe(false);
+  game.run(2 * toleranceMs);
+  expect(hasOpenDoors(game), `${train}: open doors after ${atMs} ms`).toBe(true);
+  expect(game.sign(), `${train}: the sign at the end`).toContain(STOPS[train].at(-1));
 }
 
 function pressEverything(game: Game): void {
@@ -880,18 +909,13 @@ describe('a ride on a seat', () => {
   it('takes a quarter of the real time, with every station on the sign in order and open doors at the last one (TECH-130 AC7)', () => {
     chooseRussian();
     for (const train of TRAINS) {
-      const standing = board(train);
-      rideToTheEnd(standing, train);
-
+      const usualMs = usualRideMs(train);
       const { game, seat } = boardAndWalkToSeat(train);
       sitOn(game, seat);
       const satDownMs = game.passedMs();
-      const stops = rideToTheEnd(game, train);
 
-      expect(stops, `${train}: stations on the sign`).toEqual(STOPS[train]);
-      const difference = satDownMs + SEATED_PACE * (game.passedMs() - satDownMs) - standing.passedMs();
-      expect(Math.abs(difference), `${train}: the ride on the seat against a quarter of the rest`).toBeLessThanOrEqual(RIDE_TOLERANCE_MS);
-      game.run(LONG_RIDE_MS / 10);
+      expectArrival(game, train, { atMs: satDownMs + (usualMs - satDownMs) / SEATED_PACE, toleranceMs: RIDE_TOLERANCE_MS / SEATED_PACE });
+      game.run(LONG_RIDE_MS / 10, RIDE_FRAME_MS);
       expect(hasOpenDoors(game), `${train}: the doors while the train waits`).toBe(true);
     }
   });
@@ -899,19 +923,14 @@ describe('a ride on a seat', () => {
   it('goes on at the usual speed after the character gets up on the way (TECH-130 AC7)', () => {
     chooseRussian();
     for (const train of TRAINS) {
-      const standing = board(train);
-      rideToTheEnd(standing, train);
-
+      const usualMs = usualRideMs(train);
       const { game, seat } = boardAndWalkToSeat(train);
       sitOn(game, seat);
       const satMs = 500;
       game.run(satMs);
       getUpFrom(game, seat);
-      const stops = rideToTheEnd(game, train);
 
-      expect(stops.at(-1), `${train}: the last station on the sign`).toBe(STOPS[train].at(-1));
-      const difference = game.passedMs() + (SEATED_PACE - 1) * satMs - standing.passedMs();
-      expect(Math.abs(difference), `${train}: the ride with a short sit`).toBeLessThanOrEqual(RIDE_TOLERANCE_MS);
+      expectArrival(game, train, { atMs: usualMs - (SEATED_PACE - 1) * satMs, toleranceMs: RIDE_TOLERANCE_MS });
     }
   });
 });
