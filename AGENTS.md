@@ -54,6 +54,9 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - A wardrobe in one of the rooms of the flat holds the kimono that the player chose. The kimono is only there, never in the bedside table, and the character wears it and never carries it. The door out of the flat opens only while the character wears it; then the character can take the lift. Rules: [docs/rooms.md](docs/rooms.md).
 - The player can take a thing out of open furniture: food out of the fridge, food or dishes out of the kitchen cabinets, soap or shampoo out of the cabinet under the washbasin, a towel out of the wardrobe. The character carries it. The character can eat the food everywhere. Rules: [docs/rooms.md](docs/rooms.md).
 - Two people who play at the same time meet in the metro, on the streets and in the club. They see each other move and can give a high five. Rules: [docs/together.md](docs/together.md).
+- At Avlabari the character can enter fictional School No. 98, with an after-lunch arrival goal of 14:20 game time and five playable BJJ lessons. Rules: [docs/school.md](docs/school.md).
+- School timing reads the common game clock, including authoritative online time. A school lesson never jumps, speeds up or pauses other players' clocks. Rules: [docs/school.md](docs/school.md).
+- The school is a public school-place type for shared presence. Private apartments stay private. Rules: [docs/school.md](docs/school.md).
 
 ## Style
 

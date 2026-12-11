@@ -11,7 +11,7 @@ export type BjjPractice =
 
 export const BJJ_CHOICES: readonly BjjMove[] = ['frame', 'hip-escape', 'technical-stand-up', 'bridge', 'hip-switch'];
 
-export const BJJ_SEQUENCE: readonly BjjMove[] = ['frame', 'hip-escape', 'technical-stand-up'];
+export const BJJ_SEQUENCE: BjjSequence = ['frame', 'hip-escape', 'technical-stand-up'];
 
 export function startBjjPractice(): BjjPractice {
   return { phase: 'demonstrating', elapsedMs: 0 };
@@ -39,7 +39,7 @@ export function advanceBjjPractice(practice: BjjPractice, deltaMs: number): BjjP
   }
 }
 
-export function chooseBjjMove(practice: BjjPractice, move: BjjMove, _sequence?: BjjSequence): BjjPractice {
+export function chooseBjjMove(practice: BjjPractice, move: BjjMove, sequence: BjjSequence = BJJ_SEQUENCE): BjjPractice {
   if (practice.phase !== 'choosing') {
     return practice;
   }
@@ -47,6 +47,6 @@ export function chooseBjjMove(practice: BjjPractice, move: BjjMove, _sequence?: 
     phase: 'moving',
     move,
     elapsedMs: 0,
-    correctCount: move === BJJ_SEQUENCE[practice.correctCount] ? (practice.correctCount === 0 ? 1 : practice.correctCount === 1 ? 2 : 3) : 0,
+    correctCount: move === sequence[practice.correctCount] ? (practice.correctCount === 0 ? 1 : practice.correctCount === 1 ? 2 : 3) : 0,
   };
 }

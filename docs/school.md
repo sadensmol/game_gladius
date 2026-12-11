@@ -1,0 +1,77 @@
+# School No. 98
+
+School No. 98 is a fictional BJJ teaching place in Avlabari. Its location and routine do not describe a real child's school.
+The ordinary game shows its name and the arrival goal, 14:20, above the movement controls.
+The intro remains the first screen. School adds no character field or saved attendance history.
+
+## Route and appearance
+
+- From Avlabari's platform, take the stairs to its first city street. The school stands in the middle.
+- The existing corner still leads to the cathedral. Isani's shopping centre and 300 Aragveli's memorial remain unchanged.
+- A character living at Avlabari sees the same school on its home street instead.
+- A book and the digits 98 identify the flat vector facade. Street scenery has no new words.
+- Come close to its door to see the hand. Tap the hand or door to enter. A distant tap shows Come closer.
+- The interior has a light wall, a book panel, mats and a door on the left.
+- The exit returns to the original street, including after character settings. The kimono and carried item remain with the character.
+
+## Arrival and timetable
+
+The arrival target and the lesson opening are 14:20 of the common game calendar, every day, including weekends.
+Arrival means the school room opens after the ordinary door animation.
+First entry at exactly 14:20, or earlier, is on time. One game millisecond later is late.
+Later entries keep the first result. Lateness carries no punishment and does not remove any lesson.
+
+The player can explore the school early. Practice before opening shows a localized notice naming 14:20.
+No lunch item or eating action is required. Lessons have no fixed finish times or mandatory breaks.
+The player starts each lesson explicitly. Next lesson starts the next demonstration after a success.
+
+## Five playable BJJ lessons
+
+Each lesson demonstrates three solo movements. The player repeats them using the existing five movement choices.
+
+| Lesson | First | Second | Third |
+|---|---|---|---|
+| 1 | Frame | Hip escape | Technical stand-up |
+| 2 | Bridge | Hip escape | Technical stand-up |
+| 3 | Frame | Bridge | Hip switch |
+| 4 | Hip switch | Frame | Hip escape |
+| 5 | Bridge | Hip switch | Technical stand-up |
+
+The movements, pictures and speech follow [bjj-training.md](bjj-training.md). There are no strikes or partner submissions.
+Each demonstration slot takes 1.8 real seconds. Each player movement takes 1.5 real seconds, adjusted for character abilities.
+Answers and retries have no time limit. Wrong answers reset the current three-answer attempt, not completed lessons.
+Only the final correct movement's completion credits a lesson. Rapid taps cannot queue answers or credit it twice.
+Replay restarts only an unfinished lesson. A completed lesson offers Next lesson, not Replay or Practice.
+After the fifth success, the school announces completion and offers no sixth lesson.
+
+## Close, settings and daily progress
+
+- Close restores walking and the exit. It does not credit an unfinished attempt.
+- Leaving discards the unfinished attempt. Returning keeps completed lessons and first arrival for that day.
+- Character settings pause an active lesson, its speech and its input. Done resumes the same attempt with the changed appearance.
+- Rotation preserves answers and demonstration position. A zero-sized window suspends practice animations.
+- Natural midnight clears the daily programme and cancels stale answer callbacks. An inside character starts a new arrival record.
+- The new day's lessons wait for 14:20 again. A fresh launch starts with no school credits.
+
+## Common time and corrections
+
+School reads the existing game-wide clock at `GAME_CLOCK_KEY`. It never creates another calendar or ticks the clock itself.
+When available, `worldTime()` supplies one snapshot with `totalMs`, `elapsedMs` and `mode`.
+Current solo-clock versions use `totalMs()` and Monday 8:00 as the elapsed origin.
+One game minute remains 1000 game-time units, not 60000 real milliseconds.
+
+Calendar time controls arrival and opening. Correction-free elapsed duration distinguishes natural midnight from source correction.
+A join, reconnect or other source correction preserves first arrival, earned credits and current answers, even across midnight.
+A correction before 14:20 suspends the current activity without erasing it. It resumes when the common clock reaches opening.
+Shared time may continue during character settings; that does not advance the paused character's answer animation.
+Playing, waiting, replaying, closing and changing settings never change another player's clock or pace.
+
+## Public place and privacy
+
+The stable place descriptor is `id: school98`, `type: school`, `access: public`.
+Both entrance routes use that identity. Future school presence can register it without identifying a private apartment.
+This version does not add a school-peer transport or share lesson answers, completion counts, names or text.
+Existing apartment and home-street privacy stays unchanged. School works without a presence connection.
+
+All labels, feedback and notices use the four game languages. Existing localized BJJ speech is optional.
+Missing audio never blocks a lesson. School stops only its own lesson speech, not background audio.
