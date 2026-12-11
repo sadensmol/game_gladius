@@ -131,7 +131,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     label.setText(day.phase === 'complete'
       ? `${texts.name} · ${texts.complete}`
       : `${texts.name} · ${arrival}\n${texts.lessons} ${completed} / 5 · ${texts.lesson} ${index + 1} / 5`)
-      .setPosition(width / 2, height - 170 * scale).setVisible(scale > 0);
+      .setPosition(width / 2, height - (lesson.active ? 170 : 200) * scale).setVisible(scale > 0);
     if (scale > 0) fitTextWidth(label, 18 * scale, Math.max(1, width - 24 * scale));
     const showNext = credited && day.phase === 'attending' && scale > 0;
     next.setPosition(width / 2, height - 65 * scale).setDisplaySize(Math.min(300 * scale, width * 0.7), 44 * scale).setVisible(showNext);

@@ -2,6 +2,9 @@
 
 School No. 98 is a fictional BJJ teaching place in Avlabari. Its location and routine do not describe a real child's school.
 The ordinary game shows its name and the arrival goal, 14:20, above the movement controls.
+Its dedicated HUD scene owns that label, independently of room drawings, floor numbers and metro signs.
+The same HUD runs in every ordinary room. Active practice and character settings hide it until ordinary play resumes.
+Room shutdown stops its display; the next room relaunches the registered HUD. Rotation resizes its own label.
 The intro remains the first screen. School adds no character field or saved attendance history.
 
 ## Route and appearance

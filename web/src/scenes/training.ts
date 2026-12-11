@@ -167,8 +167,9 @@ import {
   WALLPAPER_BOX,
   wallpaperAndFloor,
 } from './room-geometry';
-import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
-import { addSchoolGoal, schoolDoorBox, schoolLayout, schoolPictures, SCHOOL_SIZE, SCHOOL_SIZES, startSchoolVisit } from './school';
+import { CHARACTER_SETUP_SCENE_KEY, SCHOOL_GOAL_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
+import { schoolDoorBox, schoolLayout, schoolPictures, SCHOOL_SIZE, SCHOOL_SIZES, startSchoolVisit } from './school';
+import { type SchoolGoalData, SchoolGoalScene } from './school-goal';
 import { BUILT_IN, type HolderPart, isBuiltIn, type ItemPart, STORED, STORED_PARTS, type StoredPart } from './storage';
 import { TOILET_SIZES, toiletLayout, type ToiletPart, toiletPictures, type ToiletThing, toiletThingBox } from './toilet';
 import { boardPassengers, isTrainSeat, PASSENGER_SIZE, passengerBox, SEATED_PACE, TRAIN_SEATS, type TrainSeat, trainSeatBox } from './train-seats';
@@ -1106,7 +1107,6 @@ export class TrainingScene extends Phaser.Scene {
     const crossedParts = new Set(handParts.filter(isPartBarred));
     const hands: readonly Hand[] = handParts.map((part) => ({ part, ...this.addHandButton(crossedParts.has(part)) }));
     const language = loadLanguage();
-    const schoolGoal = room === 'school98' || character === undefined ? undefined : addSchoolGoal(this, language);
     const held = { left: new Set<Phaser.Input.Pointer>(), right: new Set<Phaser.Input.Pointer>() };
     let motion: PersonMotion = { ...AT_REST, offset: startOffset(this.scale.width, this.scale.height, { heightShare, room, from, homeStop, schoolFrom }) };
     // undefined while the person stands
@@ -1829,7 +1829,6 @@ export class TrainingScene extends Phaser.Scene {
       speech?.setVisible(!lesson?.shown);
       imageOf('trainer')?.setVisible(!lesson?.active);
       lesson?.layOut();
-      schoolGoal?.show(!lesson?.active);
     };
     if (room === 'club' && character !== undefined) {
       const player = character;
@@ -1854,6 +1853,10 @@ export class TrainingScene extends Phaser.Scene {
           motion = { ...AT_REST, offset: motion.offset };
         },
       });
+    }
+    if (character !== undefined) {
+      if (!this.scene.get(SCHOOL_GOAL_SCENE_KEY)) this.scene.add(SCHOOL_GOAL_SCENE_KEY, SchoolGoalScene, false);
+      this.scene.launch(SCHOOL_GOAL_SCENE_KEY, { language, isOrdinary: () => !lesson?.active && !meetingSuspended } satisfies SchoolGoalData);
     }
     layOut(this.scale.width, this.scale.height);
     watchDoors();
@@ -1883,7 +1886,6 @@ export class TrainingScene extends Phaser.Scene {
       }
       runWarmUp(deltaMs);
       lesson?.passTime(deltaMs);
-      schoolGoal?.show(!lesson?.active);
       watchDoors();
       watchStove();
       eat(deltaMs);
@@ -1961,7 +1963,7 @@ export class TrainingScene extends Phaser.Scene {
       meeting?.away();
       this.events.off('resume', onResume);
       lesson?.destroy();
-      schoolGoal?.destroy();
+      this.scene.stop(SCHOOL_GOAL_SCENE_KEY);
       hideNotice();
       if (rest === 'bed') {
         gameClock()?.wakeUp();

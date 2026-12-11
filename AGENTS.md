@@ -57,6 +57,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - At Avlabari the character can enter fictional School No. 98, with an after-lunch arrival goal of 14:20 game time and five playable BJJ lessons. Rules: [docs/school.md](docs/school.md).
 - School timing reads the common game clock, including authoritative online time. A school lesson never jumps, speeds up or pauses other players' clocks. Rules: [docs/school.md](docs/school.md).
 - The school is a public school-place type for shared presence. Private apartments stay private. Rules: [docs/school.md](docs/school.md).
+- The ordinary school goal uses its own visible HUD layer, separate from room and metro signs, consistently across rooms. Rules: [docs/school.md](docs/school.md).
 
 ## Style
 
