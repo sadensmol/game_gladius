@@ -75,6 +75,7 @@ import { type AgeDetail, characterLook } from '../character-look';
 import { DETAIL_PICTURES } from '../character-pictures';
 import { clubDoorState, PUSH_UPS } from '../club';
 import { GAME_CLOCK_KEY, type GameClock, MINUTE_MS } from '../game-clock';
+import type { Inventory } from '../inventory';
 import { loadLanguage } from '../language';
 import { EATING_MS } from '../mcdonalds-order';
 import { type Meeting, MEETING_KEY } from '../meet/meeting';
@@ -212,6 +213,7 @@ type RoomData = {
   readonly room?: RoomName;
   readonly from?: RoomName;
   readonly carried?: ItemPart;
+  readonly inventory?: Inventory;
   readonly kimonoOn?: boolean;
   readonly late?: boolean;
   readonly cooking?: Cooking;
