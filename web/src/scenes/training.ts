@@ -77,6 +77,7 @@ import {
   type PersonMotion,
   type PersonPose,
   personPose,
+  radians,
   startJump,
   stepLift,
   type WalkLimits,
@@ -1409,12 +1410,16 @@ export class TrainingScene extends Phaser.Scene {
         .setAngle(angle)
         .setDisplaySize(size, size);
       cropLying(body, rest);
+      // along the frame, which a push-up turns
+      const faceShift = frameScale * FACE_SHIFT * pose.turn;
+      const faceX = x + faceShift * Math.cos(radians(angle));
+      const faceY = y + faceShift * Math.sin(radians(angle));
       for (const { place, image } of layers) {
         image
           .setVisible(place !== 'clothes' || kimonoOn || !pose.moving)
           // the ponytail and the knot of the headband are drawn on the right, behind a head that turns left
           .setFlipX(place === 'back-of-head' ? pose.turn > 0 : pose.turn < 0)
-          .setPosition(place === 'face' ? x + frameScale * FACE_SHIFT * pose.turn : x, y)
+          .setPosition(place === 'face' ? faceX : x, place === 'face' ? faceY : y)
           .setAngle(angle)
           .setDisplaySize(size, size);
         if (place === 'clothes') {
