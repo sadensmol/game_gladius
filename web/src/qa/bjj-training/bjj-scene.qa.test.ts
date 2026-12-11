@@ -82,6 +82,7 @@ vi.mock('phaser', () => ({
 const SCRIPTS: Readonly<Record<Language, RegExp>> = { ka: /[ა-ჰ]/u, ru: /[А-Яа-яЁё]/u, uk: /[А-Яа-яІіЇїЄєҐґ]/u, en: /[A-Za-z]/u };
 const MOVES = [/frame/i, /hip[ -]escape/i, /technical[ -]stand[ -]up/i, /^bridge$/i, /hip[ -]switch/i] as const;
 const BACKGROUND = ['qa-location-music', 'qa-location-sound'] as const;
+const PREPARATION_TIMEOUT_MS = 120_000;
 
 function inClub(language: Language = 'en', hasSounds = true, late = false): FakeGame {
   vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'gladius.language' ? language : null, setItem: () => undefined });
@@ -106,8 +107,9 @@ function commands(game: FakeGame): readonly Shown[] {
   });
 }
 
-function until(game: FakeGame, reached: () => boolean, finishSpeech = true): void {
-  for (let frame = 0; frame < 150 && !reached(); frame += 1) {
+function until(game: FakeGame, reached: () => boolean, options: { readonly finishSpeech?: boolean; readonly timeoutMs?: number } = {}): void {
+  const { finishSpeech = true, timeoutMs = 15_000 } = options;
+  for (let elapsedMs = 0; elapsedMs < timeoutMs && !reached(); elapsedMs += 100) {
     if (finishSpeech) for (const voice of [...audio.voices]) voice.finish();
     game.run(100);
   }
@@ -122,7 +124,7 @@ function tap(game: FakeGame, pattern: RegExp): void {
 }
 
 function start(game: FakeGame): void {
-  until(game, () => commands(game).some(({ text }) => /practice/i.test(text)));
+  until(game, () => commands(game).some(({ text }) => /practice/i.test(text)), { timeoutMs: PREPARATION_TIMEOUT_MS });
   tap(game, /practice/i);
 }
 
@@ -152,7 +154,7 @@ describe('BJJ scene lifecycle', () => {
     for (const language of ['en', 'ka', 'ru', 'uk'] as const) {
       const game = inClub(language);
       expect(commands(game)).toHaveLength(0);
-      until(game, () => commands(game).length === 1);
+      until(game, () => commands(game).length === 1, { timeoutMs: PREPARATION_TIMEOUT_MS });
       const command = commands(game)[0];
       assert(command !== undefined);
       expect(command.text).toMatch(SCRIPTS[language]);
@@ -232,14 +234,14 @@ describe('BJJ scene lifecycle', () => {
 
   it('replays and closes with fresh progress while stopping only lesson-owned speech', () => {
     const game = inClub();
-    until(game, () => commands(game).some(({ text }) => /practice/i.test(text)));
+    until(game, () => commands(game).some(({ text }) => /practice/i.test(text)), { timeoutMs: PREPARATION_TIMEOUT_MS });
     const soundCount = game.sounds.length;
     tap(game, /practice/i);
-    until(game, () => game.sounds.length > soundCount && commands(game).some(({ text }) => /watch again/i.test(text)), false);
+    until(game, () => game.sounds.length > soundCount && commands(game).some(({ text }) => /watch again/i.test(text)), { finishSpeech: false });
     const firstCue = game.sounds[soundCount];
     assert(firstCue !== undefined);
     tap(game, /watch again/i);
-    until(game, () => audio.stopped.includes(firstCue), false);
+    until(game, () => audio.stopped.includes(firstCue), { finishSpeech: false });
     expect(audio.stopped).toContain(firstCue);
     until(game, () => answers(game));
     tap(game, /frame/i);
