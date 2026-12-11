@@ -70,6 +70,7 @@ import { clubDoorState, PUSH_UPS } from '../club';
 import { GAME_CLOCK_KEY, type GameClock } from '../game-clock';
 import { loadLanguage } from '../language';
 import { trainAt, trainRide } from '../metro';
+import { hideNotice, type Notice, showNotice } from '../notices';
 import {
   AT_REST,
   heightAboveFloor,
@@ -962,9 +963,19 @@ export class TrainingScene extends Phaser.Scene {
     // those who have come in, in the order of CLASSMATES
     const classmates: RoomPerson[] = [];
     const gameClock = (): GameClock | undefined => this.registry.get(GAME_CLOCK_KEY);
-    const isBarred = ({ leadsTo, needsKimono = false }: RoomDoor): boolean =>
-      (needsKimono && !kimonoOn) || (leadsTo === 'club' && clubDoorState(gameClock()) === 'barred') || pushUps !== undefined || isWarmingUp();
-    const isPartBarred = (part: HandName): boolean => DOORS[room].some((door) => door.part === part && isBarred(door));
+    const barredBy = ({ leadsTo, needsKimono = false }: RoomDoor): Notice | undefined => {
+      if (pushUps !== undefined) {
+        return 'doPushUps';
+      }
+      if (isWarmingUp()) {
+        return 'finishWarmUp';
+      }
+      if (needsKimono && !kimonoOn) {
+        return 'putOnKimono';
+      }
+      return leadsTo === 'club' && clubDoorState(gameClock()) === 'barred' ? 'noTraining' : undefined;
+    };
+    const isPartBarred = (part: HandName): boolean => DOORS[room].some((door) => door.part === part && barredBy(door) !== undefined);
     const crossedParts = new Set(handParts.filter(isPartBarred));
     const hands: readonly Hand[] = handParts.map((part) => ({ part, ...this.addHandButton(crossedParts.has(part)) }));
     const language = loadLanguage();
@@ -1013,7 +1024,12 @@ export class TrainingScene extends Phaser.Scene {
     };
     // the only way through any door
     const openDoor = (door: RoomDoor | undefined): void => {
-      if (opened !== undefined || door === undefined || isBarred(door)) {
+      if (opened !== undefined || door === undefined) {
+        return;
+      }
+      const reason = barredBy(door);
+      if (reason !== undefined) {
+        showNotice(reason);
         return;
       }
       const mustKnock = door.leadsTo === 'club' && clubDoorState(gameClock()) === 'closed';
@@ -1022,6 +1038,29 @@ export class TrainingScene extends Phaser.Scene {
         this.playSound(KNOCK);
       } else {
         showOpenDoor(door);
+      }
+    };
+    // a tap on the picture of a door, from anywhere in the room
+    const tapDoor = (door: RoomDoor): void => {
+      if (opened !== undefined) {
+        return;
+      }
+      if (rest !== undefined) {
+        showNotice('getUp');
+      } else if (isHandShown(door.part) || barredBy(door) !== undefined) {
+        openDoor(door);
+      } else {
+        showNotice(door.part === 'trainDoor' && !hasOpenTrain ? 'trainMoving' : 'comeCloser');
+      }
+    };
+    // for each button and key that moves the character
+    const explainBlockedMove = (): void => {
+      if (rest !== undefined) {
+        showNotice('getUp');
+      } else if (isInPushUp()) {
+        showNotice('doPushUps');
+      } else if (isWarmingUp()) {
+        showNotice('finishWarmUp');
       }
     };
     const showOpenDoor = (door: RoomDoor): void => {
@@ -1181,11 +1220,7 @@ export class TrainingScene extends Phaser.Scene {
     for (const door of hasHands ? DOORS[room] : []) {
       imageOf(door.part)
         ?.setInteractive()
-        .on('pointerdown', () => {
-          if (isHandShown(door.part)) {
-            openDoor(door);
-          }
-        });
+        .on('pointerdown', () => tapDoor(door));
     }
     pushUpButton?.circle.on('pointerdown', doPushUp);
     for (const { name, circle } of buttons) {
@@ -1195,6 +1230,7 @@ export class TrainingScene extends Phaser.Scene {
       }
       if (name === 'up') {
         circle.on('pointerdown', () => {
+          explainBlockedMove();
           if (rest === undefined && !isBusy()) {
             motion = startJump(motion);
           }
@@ -1204,7 +1240,10 @@ export class TrainingScene extends Phaser.Scene {
       const fingers = held[name];
       const release = (pointer: Phaser.Input.Pointer): unknown => fingers.delete(pointer);
       circle
-        .on('pointerdown', (pointer: Phaser.Input.Pointer) => fingers.add(pointer))
+        .on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+          explainBlockedMove();
+          fingers.add(pointer);
+        })
         .on('pointerup', release)
         .on('pointerout', release);
     }
@@ -1500,6 +1539,7 @@ export class TrainingScene extends Phaser.Scene {
     this.scale.on('resize', onResize);
     this.events.once('shutdown', () => {
       this.scale.off('resize', onResize);
+      hideNotice();
       if (rest === 'bed') {
         gameClock()?.wakeUp();
       }

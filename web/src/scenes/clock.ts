@@ -4,6 +4,7 @@ import { GAME_CLOCK_KEY, GameClock, timeText } from '../game-clock';
 import { type Language, loadLanguage, onLanguageChange } from '../language';
 import { fitTextWidth, TEXTS } from '../texts';
 import { CLOCK_PADDING, clockPlace } from './clock-place';
+import { addNoticePlate } from './notice-plate';
 import { CLOCK_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
 
 const TEXT_STYLE = { fontFamily: 'sans-serif', color: '#000000', backgroundColor: 'rgba(255, 255, 255, 0.8)', padding: CLOCK_PADDING };
@@ -15,7 +16,7 @@ export function clockText(clock: GameClock, language: Language): string {
   return trainingTime === undefined ? now : `${now} · ${training} ${timeText(trainingTime)}`;
 }
 
-// lies over every screen of the game
+// lies over every screen of the game, with the notices
 export class ClockScene extends Phaser.Scene {
   private onFrame: (delta: number) => void = () => undefined;
 
@@ -41,17 +42,22 @@ export class ClockScene extends Phaser.Scene {
       }
     };
     showTime();
+    const notices = addNoticePlate(this, (notice) => TEXTS[language].notices[notice]);
 
     onLanguageChange((chosen) => {
       language = chosen;
       showTime();
     });
-    this.scale.on('resize', (gameSize: Phaser.Structs.Size) => layOut(gameSize.width, gameSize.height));
+    this.scale.on('resize', ({ width, height }: Phaser.Structs.Size) => {
+      layOut(width, height);
+      notices.layOut(width, height);
+    });
     this.onFrame = (deltaMs) => {
       if (this.scene.isActive(TRAINING_SCENE_KEY)) {
         clock.run(deltaMs);
       }
       showTime();
+      notices.passTime(deltaMs);
     };
   }
 

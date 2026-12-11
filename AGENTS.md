@@ -7,11 +7,13 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - Gladius is a browser game for learning Brazilian jiu-jitsu, training and teaching: one page with sprites, text, sound and music.
 - Use only Brazilian jiu-jitsu (BJJ) techniques and combat rules in the gym and on the street.
 - The player makes a character first: girl or boy, name, age 3–50, belt, floor 1–5, pet and its name, kimono color. Rules: [docs/character.md](docs/character.md).
+- On the character setup screen a hint at the top says what is missing, for example that no kimono is chosen. Rules: [docs/notices.md](docs/notices.md).
 - The game remembers every answer of the character setup screen on this device, in the browser. On a later launch the setup screen opens with the saved answers filled in.
 - On a first launch the setup screen has a white belt, a black kimono, floor 1 and age 8 already chosen. A saved answer always wins. Rules: [docs/character.md](docs/character.md).
 - The pictures of the girl and the boy on the setup screen follow the answers: both wear the selected kimono color and belt and show the age — a smaller body, a child's details and a smile with all teeth for a child, stubble and then a beard for a man, no braids for a grown woman. Hair turns grey only after 40, a beard only after 45. Rules: [docs/character.md](docs/character.md).
 - Every option selected on the setup screen, from a saved previous run or from a default, shows on the pictures from the first moment the screen opens, on the girl and the boy alike. They change together and without a jump. Rules: [docs/character.md](docs/character.md).
 - The current time and the day of the week show at the top of every screen, also of a new one. Rules: [docs/clock.md](docs/clock.md).
+- When something is wrong or not allowed, a notification at the top of the screen explains it, on every screen and in the game language. It never covers the clock. A new place that refuses something shows one too. Rules: [docs/notices.md](docs/notices.md).
 - The game starts on Monday, when the character wakes up at 8:00. While the character sleeps in the bed without the kimono, the clock is seen running fast until 8:00 the next day. In the kimono from the wardrobe it runs only one hour on. Rules: [docs/clock.md](docs/clock.md).
 - Time flows slowly, so the player has time to do things: in the rooms one minute of the game takes three real seconds. Rules: [docs/clock.md](docs/clock.md).
 - Trainings are on Tuesday and Thursday at 10:00 and on Saturday at 17:00. Rules: [docs/clock.md](docs/clock.md).
@@ -45,7 +47,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - In the club, after the trainer's hello, the other people come in. All run in a circle, do forward rolls and back rolls together, and then the trainer starts the training. Rules: [docs/metro.md](docs/metro.md).
 - The hand also appears right on the bed, the bedside table, the kitchen cabinets, the sofa and the pet when the character comes to them. A tap on it: the character lies down in the bed or gets up, the bedside table or the cabinet opens or closes, the character sits down on the sofa or gets up, the pet is stroked. Rules: [docs/rooms.md](docs/rooms.md).
 - The hand is small and half transparent on every device, also on an iPad. It shows only when the character has come right up to the thing. Rules: [docs/rooms.md](docs/rooms.md).
-- On a door that the character cannot enter, the hand is crossed out and a tap changes nothing. Rules: [docs/rooms.md](docs/rooms.md).
+- On a door that the character cannot enter, the hand is crossed out. A tap does not open it: a notification says why. Rules: [docs/rooms.md](docs/rooms.md).
 - A wardrobe in one of the rooms of the flat holds the kimono that the player chose. The kimono is only there, never in the bedside table, and the character wears it and never carries it. The door out of the flat opens only while the character wears it; then the character can take the lift. Rules: [docs/rooms.md](docs/rooms.md).
 - The player can take a thing out of open furniture: a plate or a mug out of the kitchen cabinets. The character carries it. Rules: [docs/rooms.md](docs/rooms.md).
 
