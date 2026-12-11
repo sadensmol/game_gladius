@@ -6,8 +6,8 @@ character, the buttons, the hand and the carried thing of [rooms.md](rooms.md).
 ## Places
 
 A left door leads one place back, a right door one place on. On the second street to the club it is the other way
-round: the character comes out at the right end and walks to the left. A train goes one way only, and no
-train goes back: outside an ongoing BJJ lesson, the settings button and "Готово" lead home, to the player's room.
+round: the character comes out at the right end and walks to the left. Trains go both ways. Outside an ongoing BJJ
+lesson, the settings button and "Готово" also lead home, to the player's room.
 
 The character wears the kimono in all these places, because the door out of the flat opens only in it:
 [rooms.md](rooms.md), *Wardrobe*. After the settings route leads home the kimono is back in the wardrobe, so the
@@ -15,41 +15,79 @@ character puts it on again before it goes out.
 
 | Place | Left | Right | Train |
 |---|---|---|---|
-| street | the door of the house, to the ground floor | the metro entrance, to Varketili | – |
-| Varketili | the stairs up, to the street | – | the first train |
-| Station Square, first platform | – | the passage | – |
+| street of the house | the door of the house, to the ground floor | the metro entrance, to the home stop | – |
+| Varketili | the stairs up, to its first street | – | the first train |
+| station on the way, for example Samgori | the stairs up, to its first street | – | the train of its line, on and back |
+| first street over a station | the metro entrance, to its platform | the corner, to its second street | – |
+| second street over a station | – | the corner, to its first street | – |
+| Station Square, first platform | the stairs up, to its first street | the passage | the first train back |
 | passage | to the first platform | to the second platform | – |
 | Station Square, second platform | to the passage | – | the second train |
-| Technical University | – | the stairs up, to the first street to the club | – |
+| Technical University | – | the stairs up, to the first street to the club | the second train back |
 | first street to the club | the metro entrance, to Technical University | the corner, to the second street | – |
 | second street to the club | the club door, to the club | the corner, to the first street | – |
 | club | – | the club door, to the second street | – |
 | McDonald's | to the second street | – | – |
 
+## Home stop
+
+- The street of the house is over the stop that the player chose: [character.md](character.md), *Home stop*. Its metro
+  entrance leads down to the platform of that stop, and the left stairs of that platform lead up to the street of the house.
+  The city streets of that stop are then out of reach.
+- Station Square means its first platform.
+- Only a player who lives at Technical University has left stairs there. The right stairs always lead to the club.
+
+## The city
+
+The second street over a station has a sight of that part of the city in the middle. No way on foot leads from one
+station to another one.
+
+| Station | Sight |
+|---|---|
+| Varketili | tall houses with a playground |
+| Samgori | a market |
+| Isani | a glass shopping centre |
+| 300 Aragveli | the memorial in a park |
+| Avlabari | the cathedral with golden domes |
+| Liberty Square | the column with the golden rider |
+| Rustaveli | the striped opera house |
+| Marjanishvili | a theatre with columns |
+| Station Square | the railway station |
+| Tsereteli | a garden with a wheel and a little train |
+
 ## Trains
 
-- A train stops at Varketili and at the second platform of Station Square at every full ten minutes of the game clock:
-  8:00, 8:10, 8:20. It slides in, stands four game minutes with open doors, and leaves.
+- A train that goes on stops at every full ten minutes of the game clock: 8:00, 8:10, 8:20. A train back stops five minutes
+  later: 8:05, 8:15, 8:25.
+- A train that goes on slides in from the left and leaves to the right, and a train back the other way round. It stands
+  three game minutes with open doors, and four on a platform with only one train.
+- The tunnel lights pass to the left in a train that goes on, and to the right in a train back.
 - The hand shows on the doors only while the train stands and the character is at it. A tap boards.
 - The sign of such a platform shows the station and the time of the next train: "Варкетили · Поезд 8:10". While a train
-  stands, it is the time when that one came. The other platforms show only the station.
-- Between two stations the ride takes three game minutes, also on a seat: *Seats*.
+  stands, it is the time when that one came. Where trains go both ways, the sign names the last station of the next one in
+  place of the word: "Исани · Варкетили 8:05".
+- From one station to the next one the ride takes three game minutes, the stop there included, also on a seat: *Seats*. A
+  train goes on from the station where the character boards.
 
 | Train | Stations |
 |---|---|
 | first, 8 stops | Varketili, Samgori, Isani, 300 Aragveli, Avlabari, Liberty Square, Rustaveli, Marjanishvili, Station Square |
 | second, 2 stops | Station Square, Tsereteli, Technical University |
+| first back, 8 stops | the stations of the first one, from Station Square to Varketili |
+| second back, 2 stops | the stations of the second one, from Technical University to the second platform of Station Square |
 
 ## In the train
 
+- The doors open at every station. On the way they stay open for two of the three game minutes, then they close and the
+  train goes on. At the last station the train waits until the player gets off.
+- The sign shows the station while the doors are open, and the next station between two of them.
 - The wall, doors and four seats have one scale in every window. The doors stand between the windows;
   they cover no window or yellow pole. A wide window shows more wall, mirrored at the sides.
 - In a tall window the ceiling fills the space above the wall. The tunnel lights stay behind the windows.
-- The sign shows the next station; at the end it shows the last one.
 - The character walks and jumps. Lights of the tunnel pass behind the windows.
-- The doors stay closed at every station but the last one. There they open, the hand shows on them, and the train waits
-  until the player gets off.
-- The character boards and gets off in front of the doors, in the middle of the window.
+- The hand shows on the doors only while they are open. A tap leads to the platform of that station.
+- The character boards in front of the doors, in the middle of the window. It gets off there too; on a platform where it
+  can board again, it comes out beside the doors.
 
 ## Seats
 
@@ -61,7 +99,8 @@ character puts it on again before it goes out.
   makes it stand up where it stood: [rooms.md](rooms.md), *The hand*. A taken seat has no hand.
 - While the character sits, the game clock and the ride run four times as fast. When it stands up or the player opens
   the settings, they run as usual again.
-- The character gets off only after it stands up.
+- The train stops at every station for a sitting character too: *In the train*. The character gets off there only after
+  it stands up.
 
 ## The club
 

@@ -62,32 +62,60 @@ A round button with a hand and no text. It lies right on the thing that it uses.
 | door, also of the toilet, the lift and the McDonald's | opens, and leads to its room; a crossed-out hand opens nothing, and a notification says why | – |
 | bed | the character lies in it, with its head on the pillow and the blanket over it, and sleeps until 8:00 the next day, or rests one hour in the kimono: [clock.md](clock.md), *Bed* | the character stands where it stood before |
 | bedside table | opens, and stays open until the player leaves the room | closes |
-| kitchen cabinet: on the wall, or under the sink | opens, and stays open until the player leaves the room | closes |
+| fridge, kitchen cabinet on the wall or under the sink, cabinet under the washbasin | opens, and stays open until the player leaves the room | closes |
 | wardrobe | opens, and stays open until the player leaves the room | closes |
 | thing in open furniture | the character takes it | goes back to its place |
 | kimono in the open wardrobe | the character puts it on | goes back to its place |
 | sofa | the character sits on its left seat, beside the pet | the character stands where it stood before |
 | free seat in a train | the character sits on it, and the time runs faster: [metro.md](metro.md), *Seats* | the character stands where it stood before |
+| chair | the character sits on it, behind the table | the character stands where it stood before |
+| stove | cooks: *Cooking* | nothing while it cooks; a ready dish has its own hand, and the character takes it |
+| sink, washbasin | water runs and foam rises for two seconds | washes again |
+| toilet | opens | the character sits on it, in its clothes; one more tap makes it stand and closes the toilet |
+| bath | the character lies in the foam, with only its head out | the character stands where it stood before |
 | pet | strokes it for about a second: the pet moves, and hearts rise | strokes it again |
 
-While the character lies or sits, only the hand of that bed, sofa or seat shows. Only that hand makes it get
-up: the arrows and the doors only show a notification ([notices.md](notices.md)). The settings button works.
+While the character lies or sits, only the hand of that bed, sofa, seat, chair, toilet or bath shows. Only that
+hand makes it get up: the arrows and the doors only show a notification ([notices.md](notices.md)). The settings button works.
 
 ## Things to take
 
 | Furniture | Thing |
 |---|---|
-| kitchen cabinet on the wall | a plate |
-| kitchen cabinet under the sink | a mug |
+| fridge | raw pasta, an apple, milk |
+| kitchen cabinet on the wall | a plate, cookies |
+| kitchen cabinet under the sink | a mug, jam |
+| cabinet under the washbasin | soap, shampoo |
+| wardrobe, beside the kimono | a towel |
 
 - The thing shows only in open furniture, with its own hand on it. The hand stays on its place while the
   character carries the thing.
-- The character carries the thing in its hand, on a walk, in a jump and to the other rooms. On the sofa and on
-  a seat in a train the thing lies on its lap; in the bed it does not show.
+- The character carries the thing in its hand, on a walk, in a jump and to the other rooms. On the sofa, a
+  chair, the toilet or a seat in a train the thing lies on its lap; in the bed and in the bath it does not show.
 - It carries one thing. When it takes another one, the first one is back in its place.
 - When character settings return home, every carried thing is back in its place.
   The [lesson settings return](bjj-training.md) preserves the carried thing instead.
 - The bedside table opens and closes, and it is empty.
+
+### Cooking
+
+- A tap on the stove with raw pasta in the hand cooks pasta: the raw pasta goes into the pot. Any other tap bakes a pie.
+- It takes three minutes of the game clock, also while the character is in another room. A number over the stove
+  counts the minutes down. While it cooks, a tap on the stove changes nothing.
+- The ready pie or pasta stands on the stove with its own hand. Its place is there until the character has eaten it.
+  Then the stove cooks again.
+- Food never runs out. Settings that return home reset the stove.
+  Settings opened during a BJJ lesson preserve the current scene and its cooking state, like its carried item and worn kimono.
+
+### Eating
+
+- Food is an apple, milk, cookies, jam, a pie and cooked pasta. Raw pasta is no food.
+- While the character has food in its hand, a round button with a drawing of that food shows left of the up button, in
+  every room and place. A tap on it: the food goes to the mouth, gets smaller for a second and a half, and is gone. It is
+  in its furniture again.
+- The button does not show in the bed, in the bath and during push-ups. In the McDonald's it does not show while the menu
+  is open or food is on the tray: the hand at the table is there.
+- In the club the button also hides during automatic warm-up and active BJJ practice. It returns when the activity ends or practice closes.
 
 ## Wardrobe
 
@@ -98,6 +126,7 @@ up: the arrows and the doors only show a notification ([notices.md](notices.md))
 - The kimono stays on in every room. When character settings return home, it is back in the wardrobe.
   The [lesson settings return](bjj-training.md) preserves the worn kimono instead.
 - The character can carry a thing while it wears the kimono.
+- A towel lies on a shelf under the kimono. The character takes it like any other thing: *Things to take*.
 
 ## Hall
 
@@ -111,14 +140,17 @@ up: the arrows and the doors only show a notification ([notices.md](notices.md))
 - Walls and floor: yellow wallpaper and grey-blue tiles, over the whole window.
 - Furniture: one row with a fridge, a stove and a sink, in the middle of the window. A wooden cabinet is on
   the wall above the sink, and one is under it.
+- Table: with a checked cloth and three chairs, at the right end, in front of the foot of the right door. A character on a
+  chair sits behind the table.
+- The furniture, table and chairs share one wall-relative baseline, including in portrait windows. Their reference-layout spacing stays unchanged.
 - The right door leads out of the flat.
 
 ## Toilet room
 
 - Walls and floor: light green tiles with a row of flowers, and white and turquoise tiles with a pattern, over
   the whole window.
-- Furniture: in the middle of the window, a toilet, a shelf with plants, a washbasin under a gold mirror with two
-  lamps, a towel, and a vase with flowers. At the right end, the wooden wardrobe: *Wardrobe*.
+- Furniture: in the middle of the window, a toilet, a shelf with a plant, a washbasin under a gold mirror with two
+  lamps, and a bath under a pot with flowers and a towel. At the right end, the wooden wardrobe: *Wardrobe*.
 
 ## Corridor and lift
 

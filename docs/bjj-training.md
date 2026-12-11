@@ -46,6 +46,8 @@ The character settings button pauses the current lesson and opens the existing c
 Done returns to that same lesson with its elapsed time and answers intact, using the changed character.
 The lesson pauses its own speech during settings and resumes it on return.
 The clock remains visible and stops advancing while the training scene is paused.
+The character leaves multiplayer before settings open. Resizes still update layout, but cannot publish presence or permit interactions.
+Only an explicit resume refreshes the character and publishes a new place entry. The lesson keeps its progress throughout.
 Outside a lesson, the existing character settings route still leads home.
 Leaving the club disposes the lesson; another entry follows the ordinary preparation and starts with no lesson answers.
 

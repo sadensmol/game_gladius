@@ -38,6 +38,8 @@ import {
   type Floor,
   type Gender,
   GENDERS,
+  HOME_STOPS,
+  homeStopOf,
   KIMONO_COLORS,
   type Kimono,
   type MissingAnswer,
@@ -50,8 +52,9 @@ import { characterLook, type CharacterLook } from '../character-look';
 import { loadCharacterDraft, saveCharacterDraft } from '../character-memory';
 import { DETAIL_PICTURES, type DetailPicture } from '../character-pictures';
 import { loadLanguage } from '../language';
+import type { Station } from '../metro';
 import { hideNotice, type Notice, showNotice } from '../notices';
-import { fitTextWidth, TEXTS } from '../texts';
+import { fitTextWidth, type Texts, TEXTS } from '../texts';
 import { clockStripHeight } from './clock-place';
 import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
 import type { RoomName } from './training';
@@ -110,6 +113,16 @@ const READY_HEIGHT = 90;
 const READY_FONT_SIZE = 32;
 const READY_TEXT_WIDTH = 220;
 
+const STOP_BUTTON_X = 260;
+const STOP_BUTTON_Y = 765;
+const STOP_BUTTON_WIDTH = 440;
+const STOP_BUTTON_HEIGHT = 70;
+const STOP_LIST_TOP = 180;
+const STOP_LIST_PITCH = 96;
+const STOP_LIST_WIDTH = 600;
+const STOP_LIST_HEIGHT = 76;
+const STOP_LIST_FONT_SIZE = 32;
+
 // the widest place each question may take before it reaches the next item of its row or the column edge
 const NAME_QUESTION_WIDTH = 340;
 const AGE_QUESTION_WIDTH = 240;
@@ -118,6 +131,7 @@ const FLOOR_QUESTION_WIDTH = 190;
 const PET_QUESTION_WIDTH = 440;
 const KIMONO_QUESTION_WIDTH = 210;
 const PET_NAME_QUESTION_WIDTH = 640;
+const STOP_QUESTION_WIDTH = 440;
 
 const MISSING_NOTICES: Readonly<Record<MissingAnswer, Notice>> = {
   gender: 'missingGender',
@@ -330,6 +344,32 @@ export class CharacterSetupScene extends Phaser.Scene {
     );
     kimonoRow.mark(draft.kimono);
 
+    label(40, 685, texts.homeStopQuestion, STOP_QUESTION_WIDTH);
+    const stopButton = this.add.rectangle(STOP_BUTTON_X, STOP_BUTTON_Y, STOP_BUTTON_WIDTH, STOP_BUTTON_HEIGHT, WHITE_COLOR).setStrokeStyle(NONE_BORDER_WIDTH, BLACK_COLOR);
+    const shownStop = this.add.text(STOP_BUTTON_X, STOP_BUTTON_Y, '', { fontFamily: 'sans-serif', fontSize: `${LABEL_FONT_SIZE}px`, color: BLACK }).setOrigin(0.5);
+    column.add([stopButton, shownStop]);
+    const showStop = (): void => {
+      shownStop.setText(texts.stations[homeStopOf(draft)]);
+      fitTextWidth(shownStop, LABEL_FONT_SIZE, STOP_BUTTON_WIDTH * PICTURE_FILL);
+    };
+    showStop();
+    // a page field always lies over the canvas
+    const showInputs = (shown: boolean): void => {
+      nameInput.element.setVisible(shown);
+      petNameInput.element.setVisible(shown && (draft.pet ?? 'none') !== 'none');
+    };
+    // the finger that opens or closes the list must not touch what lies under it, so both wait until it lifts
+    stopButton.setInteractive().on('pointerup', () => {
+      showInputs(false);
+      this.addStopList(column, { texts, chosen: homeStopOf(draft) }, (homeStop) => {
+        if (homeStop !== undefined) {
+          update({ homeStop });
+          showStop();
+        }
+        showInputs(true);
+      });
+    });
+
     column.add([...ready]);
     ready[0].setInteractive().on('pointerdown', () => {
       const character = completeCharacter(draft);
@@ -420,6 +460,40 @@ export class CharacterSetupScene extends Phaser.Scene {
       });
     }
     return { mark, pictures };
+  }
+
+  // over the whole column, until the player taps a stop, or beside them to keep the old one
+  private addStopList(
+    column: Phaser.GameObjects.Container,
+    { texts, chosen }: { readonly texts: Texts; readonly chosen: Station },
+    onClose: (stop: Station | undefined) => void,
+  ): void {
+    const list = this.add.container(0, 0);
+    column.add(list);
+    const middle = COLUMN_WIDTH / 2;
+    const close = (stop: Station | undefined): void => {
+      list.destroy();
+      onClose(stop);
+    };
+    const question = this.add
+      .text(middle, STOP_LIST_TOP - STOP_LIST_PITCH, texts.homeStopQuestion, { fontFamily: 'sans-serif', fontSize: `${STOP_LIST_FONT_SIZE}px`, color: BLACK })
+      .setOrigin(0.5);
+    fitTextWidth(question, STOP_LIST_FONT_SIZE, STOP_LIST_WIDTH);
+    const sheet = this.add.rectangle(middle, COLUMN_HEIGHT / 2, COLUMN_WIDTH, COLUMN_HEIGHT, WHITE_COLOR).setInteractive();
+    list.add([sheet.on('pointerup', () => close(undefined)), question]);
+    HOME_STOPS.forEach((stop, index) => {
+      const y = STOP_LIST_TOP + index * STOP_LIST_PITCH;
+      const button = this.add
+        .rectangle(middle, y, STOP_LIST_WIDTH, STOP_LIST_HEIGHT, WHITE_COLOR)
+        .setStrokeStyle(stop === chosen ? FRAME_WIDTH : NONE_BORDER_WIDTH, BLACK_COLOR)
+        .setInteractive()
+        .on('pointerup', () => close(stop));
+      const name = this.add
+        .text(middle, y, texts.stations[stop], { fontFamily: 'sans-serif', fontSize: `${STOP_LIST_FONT_SIZE}px`, color: BLACK })
+        .setOrigin(0.5);
+      fitTextWidth(name, STOP_LIST_FONT_SIZE, STOP_LIST_WIDTH * PICTURE_FILL);
+      list.add([button, name]);
+    });
   }
 
   private addPersonLayers(

@@ -104,6 +104,22 @@ const WIDE: WindowSize = { width: 2400, height: 800 };
 
 const CABINETS: readonly CabinetPart[] = ['wallCabinet', 'baseCabinet'];
 const KITCHEN_PARTS: readonly Part[] = ['leftDoor', 'wallCabinet', 'baseCabinet', 'plate', 'mug'];
+// the other things of the kitchen with a hand: they have their own tests
+const OTHER_KITCHEN_PARTS = [
+  'fridge',
+  'stove',
+  'sink',
+  'chair1',
+  'chair2',
+  'chair3',
+  'pasta',
+  'apple',
+  'milk',
+  'cookies',
+  'jam',
+  'pie',
+  'cookedPasta',
+] as const satisfies readonly Parameters<typeof handPlace>[0][];
 const BEDROOM_PARTS: readonly Part[] = ['door', 'bed', 'bedsideTable'];
 
 // in the 460x310 picture of the kitchen furniture
@@ -408,23 +424,23 @@ function holderBoxOf(game: Game, item: Item): ThingBox {
   return cabinetBoxOf(game, HOLDERS[item]);
 }
 
-// the things whose hand shows; a round button in any other place is named by its place
+// the things of the list whose hand shows; a round button in an unknown place is named by its place
 function handsOf(game: Game, parts: readonly Part[]): readonly string[] {
   const { width, height } = game.window();
   const isAt = (shown: Shown, { x, y, radius }: ButtonPlace): boolean =>
     Math.hypot(shown.x - x, shown.y - y) <= TOLERANCE && Math.abs(shown.displayWidth - 2 * radius) <= TOLERANCE;
   const buttons = Object.values(buttonLayout(width, height));
-  const doors: readonly Part[] = ['leftDoor', 'door'];
+  const others: readonly Parameters<typeof handPlace>[0][] = ['leftDoor', 'door', ...(parts === KITCHEN_PARTS ? OTHER_KITCHEN_PARTS : [])];
   return game
     .shown()
     .filter((shown) => shown.kind === 'circle' && shown.interactive && !buttons.some((place) => isAt(shown, place)))
-    .map((circle) => [...parts, ...doors].find((part) => isAt(circle, handPlace(part, width, height))) ?? `button at ${circle.x}, ${circle.y}`)
-    .filter((name) => !doors.some((door) => door === name))
+    .map((circle) => [...parts, ...others].find((part) => isAt(circle, handPlace(part, width, height))) ?? `button at ${circle.x}, ${circle.y}`)
+    .filter((name) => !others.some((other) => other === name))
     .sort();
 }
 
 function expectHands(game: Game, parts: readonly Part[], expected: readonly Part[], label: string): void {
-  expect(handsOf(game, parts), `${label}: hands, without the doors`).toEqual([...expected].sort());
+  expect(handsOf(game, parts), `${label}: hands, without the doors and the other things`).toEqual([...expected].sort());
 }
 
 // undefined while the character is at the limit of one

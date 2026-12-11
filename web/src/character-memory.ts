@@ -1,4 +1,4 @@
-import { AGE_MAX, AGE_MIN, BELTS, type CharacterDraft, FLOORS, GENDERS, KIMONO_COLORS, type Kimono, NAME_MAX_LENGTH, PETS } from './character';
+import { AGE_MAX, AGE_MIN, BELTS, type CharacterDraft, FLOORS, GENDERS, HOME_STOPS, KIMONO_COLORS, type Kimono, NAME_MAX_LENGTH, PETS } from './character';
 
 const STORAGE_KEY = 'gladius.character';
 
@@ -42,6 +42,7 @@ export function loadCharacterDraft(): CharacterDraft {
     floor: oneOf(FLOORS, field('floor')),
     pet,
     kimono: oneOf(KIMONOS, field('kimono')),
+    homeStop: oneOf(HOME_STOPS, field('homeStop')),
     petName: pet !== undefined && pet !== 'none' && typeof petName === 'string' && petName.length <= NAME_MAX_LENGTH ? petName : undefined,
   };
 }
