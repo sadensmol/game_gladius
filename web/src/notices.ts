@@ -1,4 +1,5 @@
 export type Notice =
+  | 'closePractice'
   | 'finishWarmUp'
   | 'putOnKimono'
   | 'noTraining'

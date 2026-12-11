@@ -286,6 +286,7 @@ function gameAt(firstScreen: string, size: WindowSize, firstRoom: Parameters<Tra
       load: withFallback({ svg: (texture: string, url: string) => urls.set(texture, urls.get(texture) ?? url) }),
       input: withFallback({}),
       tweens: withFallback({}),
+      cameras: { main: { setBackgroundColor: vi.fn().mockReturnThis() } },
       sound: withFallback({}),
       cache: { audio: { exists: () => false } },
       registry: {

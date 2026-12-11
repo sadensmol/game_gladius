@@ -1,8 +1,10 @@
 import { expect, vi } from 'vitest';
+import EventEmitter from 'eventemitter3';
+import type * as Phaser from 'phaser';
 
-import { BOY, BOY_MOVING_FRONT, BOY_MOVING_SIDE, GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE, type Sound } from '../../assets';
+import { BOY, BOY_MOVING_FRONT, BOY_MOVING_SIDE, GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE } from '../../assets';
 import { CHARACTER_REGISTRY_KEY, type Character } from '../../character';
-import { GAME_AUDIO_KEY } from '../../game-audio';
+import { GAME_AUDIO_KEY, GameAudio } from '../../game-audio';
 import { GAME_CLOCK_KEY, type GameClock } from '../../game-clock';
 import { TEXTS } from '../../texts';
 import { CharacterSetupScene } from '../../scenes/character-setup';
@@ -102,6 +104,42 @@ function fluent<T extends object>(target: T): T {
   return self;
 }
 
+class SpeechVoice extends EventEmitter {
+  isPlaying = false;
+  isPaused = false;
+  pendingRemove = false;
+  remainingMs = 1_000;
+  plays = 0;
+  resumes = 0;
+  constructor(readonly key: string, readonly loop: boolean, private readonly effects: string[]) { super(); }
+  play(): boolean {
+    this.isPlaying = true;
+    this.isPaused = false;
+    this.remainingMs = 1_000;
+    this.plays += 1;
+    if (!this.loop) this.effects.push(this.key);
+    return true;
+  }
+  pause(): boolean {
+    if (!this.isPlaying) return false;
+    this.isPlaying = false; this.isPaused = true; return true;
+  }
+  resume(): boolean {
+    if (!this.isPaused || this.pendingRemove) return false;
+    this.isPlaying = true; this.isPaused = false; this.resumes += 1; return true;
+  }
+  stop(): boolean { this.isPlaying = false; this.isPaused = false; return true; }
+  destroy(): void {
+    if (this.pendingRemove) return;
+    this.stop(); this.emit('destroy', this); this.removeAllListeners(); this.pendingRemove = true;
+  }
+  advance(ms: number): void {
+    if (!this.isPlaying || this.loop) return;
+    this.remainingMs -= ms;
+    if (this.remainingMs <= 0) { this.isPlaying = false; this.emit('complete', this); }
+  }
+}
+
 export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka') {
   const storage = new Map([['gladius.character', JSON.stringify(SETTINGS_PLAYER)], ['gladius.language', language]]);
   vi.stubGlobal('localStorage', { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) });
@@ -118,11 +156,24 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka')
   const urls = new Map<string, string>();
   const loaded = new Set<string>();
   const effects: string[] = [];
+  const voices: SpeechVoice[] = [];
+  const sound = Object.assign(new EventEmitter(), {
+    locked: false,
+    add: (key: string, config?: { loop?: boolean }) => {
+      expect(loaded.has(key), `decoded sound ${key}`).toBe(true);
+      const voice = new SpeechVoice(key, config?.loop ?? false, effects);
+      voices.push(voice);
+      return voice;
+    },
+    remove: (voice: SpeechVoice) => { if (!voices.includes(voice)) return false; voice.destroy(); return true; },
+  });
+  const cache = { audio: { exists: (key: string) => loaded.has(key) } };
+  const audio = new GameAudio({ sound, cache } as unknown as Pick<Phaser.Game, 'sound' | 'cache'>);
   const transitions: string[] = [];
+  const launches: { key: string; data: { readonly resumeTraining?: boolean } | undefined }[] = [];
   const registry = new Map<string, unknown>([
     [CHARACTER_REGISTRY_KEY, SETTINGS_PLAYER],
-    [GAME_AUDIO_KEY, { enterRoom: () => undefined, leaveRoom: () => undefined, applySettings: () => undefined,
-      playEffect: ({ key }: Sound) => { if (loaded.has(key)) effects.push(key); } }],
+    [GAME_AUDIO_KEY, audio],
   ]);
   const registryApi = { get: (key: string) => registry.get(key), set: (key: string, value: unknown) => registry.set(key, value), has: (key: string) => registry.has(key) };
   let current = 'training';
@@ -146,7 +197,8 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka')
         setAngle: (angle: number) => set({ angle }), setDepth: (depth: number) => set({ depth }),
         setTexture: (key: string) => set({ key }), setText: (text: string) => set({ text }),
         setVisible: (visible: boolean) => set({ visible }), setAlpha: (alpha: number) => set({ alpha }),
-        setInteractive: () => set({ interactive: true }), destroy: () => set({ visible: false, interactive: false }),
+        setInteractive: () => set({ interactive: true }), disableInteractive: () => set({ interactive: false }),
+        destroy: () => set({ visible: false, interactive: false }),
         on: (event: string, handler: Handler, context?: unknown) => node.listeners.push({ event, handler, context }) && object,
       }));
       return object;
@@ -168,7 +220,8 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka')
     const handlers = state(key).handlers;
     Object.assign(scene, {
       add: objects(key), registry: registryApi, scale: fluent({ ...SETTINGS_SIZE }), input: fluent({}), tweens: fluent({}),
-      cache: { audio: { exists: (key: string) => loaded.has(key) } }, sound: fluent({}),
+      cameras: { main: { setBackgroundColor: vi.fn().mockReturnThis() } },
+      cache, sound,
       load: fluent({ svg: (key: string, url: string) => urls.set(key, url), audio: (key: string) => loaded.add(key) }),
       events: {
         on: (event: string, handler: Handler) => handlers.set(event, [...(handlers.get(event) ?? []), handler]),
@@ -180,7 +233,7 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka')
       },
       scene: {
         sleep: () => { transitions.push(`sleep:${key}`); state(key).active = false; },
-        launch: (other: string, data?: { resumeTraining?: boolean }) => { transitions.push(`launch:${other}`); next = () => open(other, data); },
+        launch: (other: string, data?: { resumeTraining?: boolean }) => { launches.push({ key: other, data }); transitions.push(`launch:${other}`); next = () => open(other, data); },
         wake: (other: string) => { transitions.push(`wake:${other}`); next = () => { current = other; state(other).active = true; emit(other, 'wake'); }; },
         stop: () => { transitions.push(`stop:${key}`); emit(key, 'shutdown'); states.delete(key); },
         start: () => expect.fail('settings must not start a replacement training scene'),
@@ -211,6 +264,7 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka')
   const run = (ms: number): void => {
     for (let elapsed = 0; elapsed < ms;) {
       const delta = Math.min(FRAME_MS, ms - elapsed); elapsed += delta; time += delta;
+      for (const voice of [...voices]) voice.advance(delta);
       overlay.update(time, delta);
       if (state('training').active) training.update(time, delta);
     }
@@ -220,8 +274,9 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka')
     return shown().find((node) => node.kind === 'circle' && node.interactive && node.x === x && node.y === y) ?? expect.fail(`no ${name}`);
   };
   return {
-    run, tap, effects, transitions, clock, window: SETTINGS_SIZE,
+    run, tap, effects, voices, launches, transitions, clock, window: SETTINGS_SIZE,
     current: () => current,
+    shown: () => shown(),
     character: () => registry.get(CHARACTER_REGISTRY_KEY),
     texts: () => shown('training').filter(({ kind }) => kind === 'text').map(({ text }) => text),
     pictures: ({ url }: { readonly url: string }): Shown[] => shown('training').filter((node) => node.kind === 'image' && urls.get(node.key) === url),

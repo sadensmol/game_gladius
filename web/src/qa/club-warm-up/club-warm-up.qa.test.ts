@@ -249,6 +249,7 @@ describe('the player in the warm-up', () => {
     }
     expect(isTrainingStarted(busy), 'the start of the training').toBe(true);
     expect(busy.transitions, 'the settings button').toContain(`launch:${CHARACTER_SETUP_SCENE_KEY}`);
+    expect(busy.launches, 'in-game return mode').toEqual([{ key: CHARACTER_SETUP_SCENE_KEY, data: { resumeTraining: true } }]);
 
     busy.run(1_000);
     const before = middleX(busyPlayer);

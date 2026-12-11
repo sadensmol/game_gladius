@@ -38,7 +38,8 @@ function runningClub() {
   const loadedAudio = new Set<string>();
   const registry = new Map<string, unknown>([
     [CHARACTER_REGISTRY_KEY, PLAYER],
-    [GAME_AUDIO_KEY, { enterRoom: () => undefined, leaveRoom: () => undefined, applySettings: () => undefined,
+    [GAME_AUDIO_KEY, { enterRoom: () => undefined, leaveRoom: () => undefined, pauseRoom: () => undefined, resumeRoom: () => undefined, applySettings: () => undefined,
+      playSpeech: ({ key }: { key: string }) => { effects.push(key); return undefined; },
       playEffect: ({ key }: { key: string }) => effects.push(key) }],
   ]);
   const states = new Map<string, State>();
@@ -82,7 +83,7 @@ function runningClub() {
     current = key;
     const events = state(key).events;
     Object.assign(scene, {
-      add: objects(key), registry: registryApi, input: fluent({}), tweens: fluent({}), scale: fluent({ ...SIZE }),
+      add: objects(key), registry: registryApi, input: fluent({}), tweens: fluent({}), scale: fluent({ ...SIZE }), cameras: { main: fluent({}) },
       cache: { audio: { exists: () => true } }, sound: fluent({}),
       load: fluent({ audio: (sound: string) => loadedAudio.add(sound) }),
       events: {
@@ -136,8 +137,9 @@ function runningClub() {
     },
     words: (text: string) => {
       const label = shown().find((node) => node.text === text) ?? expect.fail(`no ${text}`);
-      tap(shown().find((node) => node.interactive && node.x === label.x && node.y === label.y) ?? expect.fail(`no control for ${text}`));
+      tap(shown().filter((node) => node.interactive && Math.abs(node.x - label.x) <= node.width / 2 && Math.abs(node.y - label.y) <= node.height / 2).at(-1) ?? expect.fail(`no control for ${text}`));
     },
+    captions: () => shown().filter((node) => node.kind === 'text').map((node) => node.text),
     field: (value: string) => { const field = state(current).fields[0] ?? expect.fail('no name field'); field.value = value; field.fire(); },
   };
 }
@@ -212,5 +214,44 @@ describe('integrated warm-up and settings', () => {
     game.run(400);
     expect(snapshot(game.bodies())).not.toEqual(before);
     expect(game.effects.filter((key) => key === TRAINER_HELLO.en.key)).toHaveLength(1);
+  });
+
+  it('retains the actual BJJ demonstration and unfinished answer across both settings screens', () => {
+    const control = runningClub();
+    const game = runningClub();
+    for (const club of [control, game]) {
+      club.run(90_000);
+      club.words('Practice');
+      club.run(1_800);
+    }
+    game.button('settings');
+    game.run(12_000);
+    game.words('Done');
+    expect(game.captions()).toEqual(control.captions());
+    for (const club of [control, game]) {
+      club.run(3_600);
+      club.words('Frame');
+      club.run(500);
+    }
+    const before = snapshot(game.bodies());
+    game.button('gameSettings');
+    game.run(12_000);
+    game.words('Back');
+    expect(snapshot(game.bodies())).toEqual(before);
+    expect(game.captions()).toEqual(control.captions());
+    for (const club of [control, game]) {
+      club.run(1_544);
+    }
+    expect(game.captions()).toEqual(control.captions());
+    for (const club of [control, game]) {
+      club.run(2);
+      club.words('Hip escape');
+      club.run(2_100);
+      club.words('Technical stand-up');
+      club.run(2_100);
+    }
+    expect(game.captions()).toEqual(control.captions());
+    expect(game.captions().some((text) => text.includes('3 / 3'))).toBe(true);
+    expect(game.transitions).toEqual(['sleep:training', 'sleep:training']);
   });
 });

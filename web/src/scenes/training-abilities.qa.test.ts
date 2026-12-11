@@ -89,6 +89,7 @@ function openRoom(gender: Gender, age: number, roomName: RoomName = 'bedroom') {
       }),
       input: withFallback({}),
       tweens: withFallback({}),
+      cameras: { main: { setBackgroundColor: vi.fn().mockReturnThis() } },
       load: withFallback({ svg: (picture: string, url: string) => urls.set(picture, url) }),
       add: {
         image: (x: number, y: number, key: string) => draw('image', x, y, 0, 0, key),

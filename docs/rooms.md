@@ -38,6 +38,8 @@ Its walls, furniture and character are in [character.md](character.md), *Room*.
   notification says why ([notices.md](notices.md)).
   Now these are the door out of the flat, while the character wears no kimono, and the door of the club on a day without
   training and, from inside, during the push-ups and warm-up: [metro.md](metro.md), *The club*, *Push-ups*, *Warm-up*.
+  During active [BJJ practice](bjj-training.md), an exit tap asks the player to close practice first.
+  Close returns to the ordinary controls before the player can use the exit.
 - While the plain hand shows on a door, a tap on the hand or anywhere on the door opens it. Half a second
   later its room opens. More taps change nothing. On the closed door of the club the player knocks first:
   [metro.md](metro.md), *The club*.

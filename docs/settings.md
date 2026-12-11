@@ -18,6 +18,7 @@ During a game, Done wakes the same room instead of starting another one.
 The character keeps its reached position, carried item, worn clothes and current activity.
 Open furniture, orders, passengers, seats, travel time and partial push-ups remain intact.
 The club warm-up also keeps its elapsed course, classmates and completed runs or rolls across either settings screen.
+The BJJ lesson also retains its demonstration time, answer count and unfinished movement.
 Settings pause the game clock and all activity updates. Returning resumes them without adding time spent in settings.
 A sleeping character keeps the same sleep endpoint. A seated train passenger keeps the faster clock pace.
 The controls release held movement fingers. A jump keeps its elapsed time instead of restarting.
@@ -36,7 +37,8 @@ No settings visit clears training counters or sends the player home.
 Music and Sound effects have separate On/Off switches. Both start on for a new player.
 Each switch changes playback at once. Back returns to the paused room.
 Music continues during settings. Location ambience stops there, then returns with the room.
-The sound-effects switch controls ambience, knocks and trainer recordings. Speech bubbles remain visible when sound is off.
+The sound-effects switch controls ambience, knocks, trainer recordings and lesson speech. Speech bubbles remain visible when sound is off.
+Settings pause owned speech instead of disposing it. Return resumes it only while sound effects remain enabled.
 
 The browser stores audio choices under `gladius.settings`, separately from character answers and language.
 Missing or invalid fields use their own enabled default.

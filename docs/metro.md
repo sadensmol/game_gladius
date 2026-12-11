@@ -82,6 +82,8 @@ The character wears the kimono in all these places, because the door out of the 
   The trainer, the fighter of the intro screen, stands on the left.
 - The trainer speaks in a bubble and with a recording: [language.md](language.md). In time he says hello, come to
   training.
+- After the full warm-up and final start phrase, Practice offers an ordered BJJ lesson: [bjj-training.md](bjj-training.md).
+  Late players finish the push-ups first. The lesson never replaces club entry preparation or repeats the warm-up.
 
 ## Push-ups
 
@@ -106,6 +108,7 @@ The character wears the kimono in all these places, because the door out of the 
   Both settings buttons still work. They pause the same course and classmates, then continue it without restarting.
 - After the back rolls the trainer says "Let's start the training!" in a bubble and aloud:
   [language.md](language.md). The classmates stay, and the player can walk, jump and leave again.
+  Practice becomes available after that phrase finishes. It starts only when the player asks.
 - A late player does all hundred push-ups alone with the trainer before the hello starts the warm-up.
   Every new visit starts the warm-up again.
 

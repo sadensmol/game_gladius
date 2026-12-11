@@ -92,6 +92,7 @@ function runningGame(data: RoomData) {
     Object.assign(scene, {
       add: objects(key), registry: registryApi,
       scale: fluent({ ...SIZE }), input: fluent({}), tweens: fluent({}), load: fluent({}),
+      cameras: { main: { setBackgroundColor: vi.fn().mockReturnThis() } },
       cache: { audio: { exists: () => false } }, sound: fluent({}),
       events: {
         on: (event: string, callback: Handler) => events.set(event, [...(events.get(event) ?? []), callback]),

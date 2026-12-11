@@ -9,6 +9,8 @@ import {
   BED_GIRL_BLANKET,
   BEDSIDE_TABLE,
   BEDSIDE_TABLE_OPEN,
+  BJJ_COACH,
+  BJJ_SPEECH,
   BOY,
   BOY_GI,
   BOY_GI_MOVING_FRONT,
@@ -61,6 +63,8 @@ import {
   TRAINER_START,
   WARDROBE,
   WARDROBE_OPEN,
+  WORN_BELT_WHITE,
+  WORN_BELT_GREY_WHITE,
 } from '../assets';
 import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender, GENDERS, KIMONO_COLORS, PETS } from '../character';
 import { type AgeDetail, characterLook } from '../character-look';
@@ -94,6 +98,7 @@ import { addPushUp, arePushUpsOver, movePushUps, NO_PUSH_UPS, pushUpDepth, type 
 import { fitTextWidth, TEXTS } from '../texts';
 import { CLASSMATES, type Classmate, type WarmUp, warmUpAt, type WarmUpPerson, type WarmUpStart } from '../warm-up';
 import { BUTTON_INSET, BUTTON_PITCH, BUTTON_RADIUS, type ButtonPlace } from './button-place';
+import { type BjjLesson, startBjjLesson } from './bjj-training';
 import { clockStripHeight } from './clock-place';
 import { addSpeech, CLUB_SIZES, clubLayout, type ClubPart, clubPictures, pushUpButtonPlace } from './club';
 import { CORRIDOR_SIZES, corridorLayout, type CorridorPart, corridorPictures, type LiftRoomName, signPlace } from './corridor';
@@ -533,8 +538,8 @@ type PersonLayer = { readonly picture: Picture; readonly tint?: number; readonly
 type PersonPlace = RestPlace & {
   readonly size: number;
   readonly rest: RestPart | undefined;
-  // only while the person does push-ups or a roll
   readonly floorPose: PersonPose | undefined;
+  readonly practice?: boolean;
   readonly carried: ItemPart | undefined;
   readonly kimonoOn: boolean;
 };
@@ -908,11 +913,17 @@ export class TrainingScene extends Phaser.Scene {
         loadAt({ key: roomKey(picture), url: picture.url }, { width: PERSON_SIZE, height: PERSON_SIZE });
       }
     }
+    for (const gender of GENDERS) {
+      for (const picture of [...Object.values(PERSONS[gender]), ...DETAIL_PICTURES[gender].map(({ asset }) => asset), WORN_BELT_WHITE, WORN_BELT_GREY_WHITE]) {
+        loadAt({ key: roomKey(picture), url: picture.url }, { width: PERSON_SIZE, height: PERSON_SIZE });
+      }
+    }
     for (const variant of variants) {
       loadAt(bedPictures(variant).blanket, ROOM_BOXES.bed);
     }
+    loadAt(BJJ_COACH, { width: PERSON_FRAME, height: PERSON_FRAME });
     const language = loadLanguage();
-    for (const { key, url } of [KNOCK, TRAINER_HELLO[language], TRAINER_START[language], ...GENDERS.map((gender) => TRAINER_LATE[language][gender]), BACKGROUND_MUSIC, ...Object.values(LOCATION_SOUNDS)]) {
+    for (const { key, url } of [KNOCK, TRAINER_HELLO[language], TRAINER_START[language], ...GENDERS.map((gender) => TRAINER_LATE[language][gender]), BACKGROUND_MUSIC, ...Object.values(LOCATION_SOUNDS), ...Object.values(BJJ_SPEECH[language])]) {
       this.load.audio(key, url);
     }
     for (const picture of PASSENGERS) {
@@ -973,6 +984,11 @@ export class TrainingScene extends Phaser.Scene {
     let kimonoOn = wornKimono;
     // only until a late player has done all of them
     let pushUps: PushUps | undefined = room === 'club' && late ? NO_PUSH_UPS : undefined;
+    let lesson: BjjLesson | undefined;
+    let greetingMs: number | undefined;
+    let greetingVoice: Phaser.Sound.BaseSound | undefined;
+    const trainerVoices: Phaser.Sound.BaseSound[] = [];
+    let practiceReady = false;
     let warmUp: RoomWarmUp | undefined;
     const isWarmingUp = (): boolean => warmUp !== undefined && !warmUp.isOver;
     // those who have come in, in the order of CLASSMATES
@@ -984,6 +1000,9 @@ export class TrainingScene extends Phaser.Scene {
       }
       if (isWarmingUp()) {
         return 'finishWarmUp';
+      }
+      if (lesson?.active) {
+        return 'closePractice';
       }
       if (needsKimono && !kimonoOn) {
         return 'putOnKimono';
@@ -1023,7 +1042,7 @@ export class TrainingScene extends Phaser.Scene {
 
     // from the first push-up to the end of the last one
     const isInPushUp = (): boolean => pushUps !== undefined && pushUps.done > 0;
-    const isBusy = (): boolean => isInPushUp() || isWarmingUp();
+    const isBusy = (): boolean => isInPushUp() || isWarmingUp() || lesson?.active === true;
     const isHandShown = (part: HandName): boolean => {
       if (rest !== undefined) {
         return part === rest;
@@ -1076,6 +1095,8 @@ export class TrainingScene extends Phaser.Scene {
         showNotice('doPushUps');
       } else if (isWarmingUp()) {
         showNotice('finishWarmUp');
+      } else if (lesson?.active) {
+        showNotice('closePractice');
       }
     };
     const showOpenDoor = (door: RoomDoor): void => {
@@ -1116,7 +1137,15 @@ export class TrainingScene extends Phaser.Scene {
     const say = (words: string, sound: Sound): void => {
       speech?.say(words);
       speech?.layOut(this.scale.width, this.scale.height);
-      audio?.playEffect(sound);
+      const voice = audio?.playSpeech(sound);
+      if (voice !== undefined) {
+        trainerVoices.push(voice);
+      }
+      if (sound.key === TRAINER_START[language].key) {
+        practiceReady = false;
+        greetingMs = 0;
+        greetingVoice = voice;
+      }
     };
     const greet = (): void => {
       say(TEXTS[language].trainerHello, TRAINER_HELLO[language]);
@@ -1249,7 +1278,8 @@ export class TrainingScene extends Phaser.Scene {
           held.right.clear();
           motion = { ...motion, direction: 0, walkedMs: 0 };
           gameClock()?.setPaused(true);
-          audio?.leaveRoom();
+          lesson?.pause();
+          audio?.pauseRoom();
           hideNotice();
           this.scene.sleep();
           this.scene.launch(name === 'settings' ? CHARACTER_SETUP_SCENE_KEY : GAME_SETTINGS_SCENE_KEY, { resumeTraining: true });
@@ -1351,8 +1381,12 @@ export class TrainingScene extends Phaser.Scene {
           : pushUpPlace({ depth, size: box.width, middleX: standing.x + box.width / 2, floorY: box.y + box.height, rightEnd: button.x - button.radius });
       const place = rest === undefined ? (lying ?? standing) : restPlace(rest, handPartBox(rest, width, height), box.width);
       const pose = depth === undefined ? undefined : pushUpPose(depth);
+      const practicePlace = lesson?.playerPlace();
       if (!isWarmingUp()) {
-        person.show({ ...place, size: box.width, rest, floorPose: pose, carried, kimonoOn }, motion, scale);
+        person.show(practicePlace === undefined
+          ? { ...place, size: box.width, rest, floorPose: pose, carried, kimonoOn }
+          : { ...practicePlace, rest: undefined, floorPose: practicePlace.pose, carried: undefined, kimonoOn, practice: true },
+        practicePlace === undefined ? motion : AT_REST, scale);
       }
       placeWarmUp(width, height);
       visit?.placeEaten({
@@ -1489,6 +1523,8 @@ export class TrainingScene extends Phaser.Scene {
         const { x, y, radius } = places[name];
         circle.setPosition(x, y).setDisplaySize(2 * radius, 2 * radius);
         icon.setPosition(x, y).setScale(radius / BUTTON_RADIUS);
+        circle.setVisible(name === 'settings' || name === 'gameSettings' || !lesson?.active);
+        icon.setVisible(name === 'settings' || name === 'gameSettings' || !lesson?.active);
       }
       for (const { part, circle, drawing } of allHands()) {
         const { x, y, radius } = handPlace(part, width, height);
@@ -1499,7 +1535,23 @@ export class TrainingScene extends Phaser.Scene {
       placeLift(width, height);
       placePushUps(width, height);
       speech?.layOut(width, height);
+      speech?.setVisible(!lesson?.shown);
+      imageOf('trainer')?.setVisible(!lesson?.active);
+      lesson?.layOut();
     };
+    if (room === 'club' && character !== undefined) {
+      const player = character;
+      lesson = startBjjLesson(this, {
+        language,
+        player: () => character ?? player,
+        ready: () => practiceReady && warmUp?.isOver === true && pushUps === undefined && opened === undefined,
+        onStart: () => {
+          held.left.clear();
+          held.right.clear();
+          motion = { ...AT_REST, offset: motion.offset };
+        },
+      });
+    }
     layOut(this.scale.width, this.scale.height);
     watchDoors();
     if (speech !== undefined && character !== undefined) {
@@ -1518,7 +1570,15 @@ export class TrainingScene extends Phaser.Scene {
       const right = held.right.size > 0;
       const direction = left === right ? 0 : right ? 1 : -1;
       runPushUps(deltaMs);
+      if (greetingMs !== undefined) {
+        greetingMs += deltaMs;
+        if (greetingVoice?.isPlaying === false || (typeof greetingVoice?.isPlaying !== 'boolean' && greetingMs >= 1_800)) {
+          practiceReady = true;
+          greetingMs = undefined;
+        }
+      }
       runWarmUp(deltaMs);
+      lesson?.passTime(deltaMs);
       watchDoors();
       if (rest === undefined && !isBusy()) {
         motion = moveOn(motion, { direction, deltaMs, gait: person.gait });
@@ -1529,6 +1589,14 @@ export class TrainingScene extends Phaser.Scene {
       visit?.passTime(deltaMs);
       placeMetro(this.scale.width, this.scale.height);
       placePerson(this.scale.width, this.scale.height);
+      if (lesson !== undefined) {
+        speech?.setVisible(!lesson.shown);
+        imageOf('trainer')?.setVisible(!lesson.active);
+        for (const { name, circle, icon } of buttons) {
+          circle.setVisible(name === 'settings' || name === 'gameSettings' || !lesson.active);
+          icon.setVisible(name === 'settings' || name === 'gameSettings' || !lesson.active);
+        }
+      }
       if (strokedMs !== undefined) {
         strokedMs += deltaMs;
         if (strokedMs >= STROKE_MS) {
@@ -1631,7 +1699,8 @@ export class TrainingScene extends Phaser.Scene {
       }
       inSettings = false;
       gameClock()?.setPaused(false);
-      audio?.enterRoom(room);
+      audio?.resumeRoom(room);
+      lesson?.resume();
       layOut(this.scale.width, this.scale.height);
       watchDoors();
     };
@@ -1643,15 +1712,14 @@ export class TrainingScene extends Phaser.Scene {
       this.scale.off('resize', onResize);
       audio?.leaveRoom();
       gameClock()?.setPaused(false);
+      lesson?.destroy();
       hideNotice();
       if (rest === 'bed') {
         gameClock()?.wakeUp();
       }
       gameClock()?.setPace(1);
-      if (speech !== undefined && character !== undefined) {
-        for (const { key } of [TRAINER_HELLO[language], TRAINER_LATE[language][character.gender], TRAINER_START[language]]) {
-          this.sound.stopByKey(key);
-        }
+      for (const voice of trainerVoices) {
+        voice.destroy();
       }
     });
   }
@@ -1742,7 +1810,7 @@ export class TrainingScene extends Phaser.Scene {
     return { show };
   }
 
-  private addPerson(character: Classmate): RoomPerson {
+  private addPerson(character: Classmate & Partial<Pick<Character, 'belt'>>): RoomPerson {
     const { gender } = character;
     const gait = personGait(gender, character.age);
     const pictures = PERSONS[gender];
@@ -1755,10 +1823,11 @@ export class TrainingScene extends Phaser.Scene {
     });
     const inFront = this.add.graphics();
     let carriedImage: Phaser.GameObjects.Image | undefined;
+    let belt: Phaser.GameObjects.Image | undefined;
     let personDepth = 0;
 
     const show = (personPlace: PersonPlace, motion: PersonMotion, scale: number): void => {
-      const { x, y: floorY, angle, size, rest, floorPose, carried, kimonoOn } = personPlace;
+      const { x, y: floorY, angle, size, rest, floorPose, carried, kimonoOn, practice } = personPlace;
       const pose = floorPose ?? personPose(motion, gait);
       const y = floorY - scale * heightAboveFloor(motion, gait);
       const frameScale = size / PERSON_FRAME;
@@ -1805,11 +1874,16 @@ export class TrainingScene extends Phaser.Scene {
           kimonoColor: kimonoOn ? kimonoColor : undefined,
           height: frameUnits * heightAboveFloor(motion, gait),
           stepLift: frameUnits * stepLift(motion, gait),
-          // the tucked legs of a roll stay at the hips
           jumpPoseShare: floorPose === undefined ? jumpPoseShare(motion, gait) : 1,
           isLying: floorPose !== undefined,
         },
       );
+      if (practice && kimonoOn && character.belt !== undefined && character.belt !== 'none') {
+        belt ??= this.add.image(0, 0, roomKey(character.belt === 'white' ? WORN_BELT_WHITE : WORN_BELT_GREY_WHITE)).setOrigin(0).setDepth(personDepth);
+        belt.setPosition(x, y).setDisplaySize(size, size).setAngle(angle).setVisible(true);
+      } else {
+        belt?.setVisible(false);
+      }
       if (carried === undefined) {
         carriedImage?.destroy();
         carriedImage = undefined;
@@ -1830,14 +1904,16 @@ export class TrainingScene extends Phaser.Scene {
       }
       personDepth = depth;
       carriedImage?.setDepth(depth);
+      belt?.setDepth(depth);
     };
-    const destroy = (): void => {
-      for (const object of [behind, body, ...layers.map(({ image }) => image), inFront]) {
-        object.destroy();
-      }
-      carriedImage?.destroy();
+    return {
+      gait, show, setDepth,
+      destroy: () => {
+        for (const object of [behind, body, ...layers.map(({ image }) => image), inFront]) object.destroy();
+        belt?.destroy();
+        carriedImage?.destroy();
+      },
     };
-    return { gait, show, setDepth, destroy };
   }
 
   private addOpenHolder(part: HolderPart, character: Character | undefined): OpenHolder {

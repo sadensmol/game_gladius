@@ -96,6 +96,30 @@ export class GameAudio {
     this.sync();
   }
 
+  pauseRoom(): void {
+    this.room = undefined;
+    if (this.ambience !== undefined) {
+      this.game.sound.remove(this.ambience);
+      this.ambience = undefined;
+    }
+    for (const effect of this.effects) {
+      if (effect.isPlaying === true) {
+        effect.pause();
+      }
+    }
+  }
+
+  resumeRoom(room: RoomName): void {
+    this.room = room;
+    this.started = true;
+    for (const effect of this.effects) {
+      if (effect.isPaused === true && !effect.pendingRemove) {
+        effect.resume();
+      }
+    }
+    this.sync();
+  }
+
   leaveRoom(): void {
     this.room = undefined;
     if (this.ambience !== undefined) {
@@ -120,6 +144,22 @@ export class GameAudio {
         this.game.sound.remove(effect);
       });
     }
+  }
+
+  playSpeech(sound: Sound): Phaser.Sound.BaseSound | undefined {
+    if (!this.settings.sfxEnabled || this.destroyed) {
+      return undefined;
+    }
+    const voice = this.play(sound, { loop: false, volume: 1 });
+    if (voice !== undefined) {
+      this.effects.add(voice);
+      voice.once('complete', () => {
+        this.effects.delete(voice);
+        this.game.sound.remove(voice);
+      });
+      voice.once('destroy', () => this.effects.delete(voice));
+    }
+    return voice;
   }
 
   destroy(): void {
