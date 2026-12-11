@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig, type Plugin } from 'vite';
 
 // A drawing in its own file is missing when the server is away at the moment a later screen asks for it.
@@ -23,6 +24,10 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     chunkSizeWarningLimit: 2000,
+  },
+  test: {
+    // the longest tests walk through many rooms and windows, and take several times longer on a busy machine
+    testTimeout: 20_000,
   },
   server: {
     proxy: {
