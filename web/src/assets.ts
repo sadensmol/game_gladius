@@ -18,6 +18,7 @@ import beltWhiteUrl from './assets/images/belt-white.svg';
 import bjjFighterBackArmUpUrl from './assets/images/bjj-fighter-back-arm-up.svg';
 import bjjFighterFrontArmUpUrl from './assets/images/bjj-fighter-front-arm-up.svg';
 import bjjFighterUrl from './assets/images/bjj-fighter.svg';
+import bjjCoachBodyUrl from './assets/images/bjj-coach-body.svg';
 import boyBeardUrl from './assets/images/boy-beard.svg';
 import boyGiMovingFrontUrl from './assets/images/boy-gi-moving-front.svg';
 import boyGiMovingSideUrl from './assets/images/boy-gi-moving-side.svg';
@@ -151,10 +152,30 @@ import washCabinetOpenUrl from './assets/images/wash-cabinet-open.svg';
 import wornBeltGreyWhiteUrl from './assets/images/worn-belt-grey-white.svg';
 import wornBeltWhiteUrl from './assets/images/worn-belt-white.svg';
 import knockUrl from './assets/sounds/knock.wav';
+import bjjWatchKaUrl from './assets/sounds/bjj-watch-ka.wav';
+import bjjWatchRuUrl from './assets/sounds/bjj-watch-ru.wav';
+import bjjWatchUkUrl from './assets/sounds/bjj-watch-uk.wav';
+import bjjWatchEnUrl from './assets/sounds/bjj-watch-en.wav';
+import bjjTurnKaUrl from './assets/sounds/bjj-turn-ka.wav';
+import bjjTurnRuUrl from './assets/sounds/bjj-turn-ru.wav';
+import bjjTurnUkUrl from './assets/sounds/bjj-turn-uk.wav';
+import bjjTurnEnUrl from './assets/sounds/bjj-turn-en.wav';
+import bjjRetryKaUrl from './assets/sounds/bjj-retry-ka.wav';
+import bjjRetryRuUrl from './assets/sounds/bjj-retry-ru.wav';
+import bjjRetryUkUrl from './assets/sounds/bjj-retry-uk.wav';
+import bjjRetryEnUrl from './assets/sounds/bjj-retry-en.wav';
+import bjjSuccessKaUrl from './assets/sounds/bjj-success-ka.wav';
+import bjjSuccessRuUrl from './assets/sounds/bjj-success-ru.wav';
+import bjjSuccessUkUrl from './assets/sounds/bjj-success-uk.wav';
+import bjjSuccessEnUrl from './assets/sounds/bjj-success-en.wav';
 import trainerHelloEnUrl from './assets/sounds/trainer-hello-en.wav';
 import trainerHelloKaUrl from './assets/sounds/trainer-hello-ka.wav';
 import trainerHelloRuUrl from './assets/sounds/trainer-hello-ru.wav';
 import trainerHelloUkUrl from './assets/sounds/trainer-hello-uk.wav';
+import trainerStartEnUrl from './assets/sounds/trainer-start-en.wav';
+import trainerStartKaUrl from './assets/sounds/trainer-start-ka.wav';
+import trainerStartRuUrl from './assets/sounds/trainer-start-ru.wav';
+import trainerStartUkUrl from './assets/sounds/trainer-start-uk.wav';
 import trainerLateEnUrl from './assets/sounds/trainer-late-en.wav';
 import trainerLateKaUrl from './assets/sounds/trainer-late-ka.wav';
 import trainerLateRuBoyUrl from './assets/sounds/trainer-late-ru-boy.wav';
@@ -172,6 +193,15 @@ import type { CityStation } from './metro';
 export const LOGO: { readonly key: string; readonly url: string } = { key: 'gladius-logo', url: gladiusLogoUrl };
 
 export const FIGHTER: { readonly key: string; readonly url: string } = { key: 'bjj-fighter', url: bjjFighterUrl };
+
+export const BJJ_COACH = { key: 'bjj-coach-body', url: bjjCoachBodyUrl };
+
+export const BJJ_SPEECH: Readonly<Record<Language, Readonly<Record<'watch' | 'turn' | 'retry' | 'success', Sound>>>> = {
+  ka: { watch: { key: 'bjj-watch-ka', url: bjjWatchKaUrl }, turn: { key: 'bjj-turn-ka', url: bjjTurnKaUrl }, retry: { key: 'bjj-retry-ka', url: bjjRetryKaUrl }, success: { key: 'bjj-success-ka', url: bjjSuccessKaUrl } },
+  ru: { watch: { key: 'bjj-watch-ru', url: bjjWatchRuUrl }, turn: { key: 'bjj-turn-ru', url: bjjTurnRuUrl }, retry: { key: 'bjj-retry-ru', url: bjjRetryRuUrl }, success: { key: 'bjj-success-ru', url: bjjSuccessRuUrl } },
+  uk: { watch: { key: 'bjj-watch-uk', url: bjjWatchUkUrl }, turn: { key: 'bjj-turn-uk', url: bjjTurnUkUrl }, retry: { key: 'bjj-retry-uk', url: bjjRetryUkUrl }, success: { key: 'bjj-success-uk', url: bjjSuccessUkUrl } },
+  en: { watch: { key: 'bjj-watch-en', url: bjjWatchEnUrl }, turn: { key: 'bjj-turn-en', url: bjjTurnEnUrl }, retry: { key: 'bjj-retry-en', url: bjjRetryEnUrl }, success: { key: 'bjj-success-en', url: bjjSuccessEnUrl } },
+};
 
 export const FIGHTER_FRONT_ARM_UP: { readonly key: string; readonly url: string } = {
   key: 'bjj-fighter-front-arm-up',
@@ -528,4 +558,11 @@ export const SIGHTS: Readonly<Record<CityStation, { readonly key: string; readon
   marjanishvili: { key: 'sight-marjanishvili', url: sightMarjanishviliUrl },
   stationSquare: { key: 'sight-station-square', url: sightStationSquareUrl },
   tsereteli: { key: 'sight-tsereteli', url: sightTsereteliUrl },
+};
+
+export const TRAINER_START: Readonly<Record<Language, Sound>> = {
+  ka: { key: 'trainer-start-ka', url: trainerStartKaUrl },
+  ru: { key: 'trainer-start-ru', url: trainerStartRuUrl },
+  uk: { key: 'trainer-start-uk', url: trainerStartUkUrl },
+  en: { key: 'trainer-start-en', url: trainerStartEnUrl },
 };

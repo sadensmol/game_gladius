@@ -10,6 +10,8 @@ import {
   BED_GIRL_BLANKET,
   BEDSIDE_TABLE,
   BEDSIDE_TABLE_OPEN,
+  BJJ_COACH,
+  BJJ_SPEECH,
   BOY,
   BOY_GI,
   BOY_GI_MOVING_FRONT,
@@ -61,11 +63,14 @@ import {
   TRAIN_DOORS_OPEN,
   TRAINER_HELLO,
   TRAINER_LATE,
+  TRAINER_START,
   WARDROBE,
   WARDROBE_OPEN,
+  WORN_BELT_WHITE,
+  WORN_BELT_GREY_WHITE,
 } from '../assets';
 import { wakeAudio } from '../audio';
-import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender, homeStopOf, KIMONO_COLORS } from '../character';
+import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender, GENDERS, homeStopOf, KIMONO_COLORS } from '../character';
 import { type AgeDetail, characterLook } from '../character-look';
 import { DETAIL_PICTURES } from '../character-pictures';
 import { clubDoorState, PUSH_UPS } from '../club';
@@ -75,6 +80,7 @@ import { EATING_MS } from '../mcdonalds-order';
 import { type Meeting, MEETING_KEY } from '../meet/meeting';
 import type { MeetingPose } from '../meet/wire';
 import { isTrainOpen, type Station, trainRide, trainStations } from '../metro';
+import { hideNotice, type Notice, showNotice } from '../notices';
 import {
   AT_REST,
   heightAboveFloor,
@@ -83,6 +89,7 @@ import {
   moveOn,
   PERSON_FRAME,
   PERSON_SIZE,
+  PERSON_FLOOR_LINE,
   type PersonGait,
   personGait,
   type PersonMotion,
@@ -94,7 +101,9 @@ import {
 } from '../person-motion';
 import { addPushUp, arePushUpsOver, movePushUps, NO_PUSH_UPS, PUSH_UP_MS, pushUpDepth, type PushUps } from '../push-ups';
 import { fitTextWidth, TEXTS } from '../texts';
+import { CLASSMATES, type Classmate, type WarmUp, warmUpAt, type WarmUpPerson, type WarmUpStart } from '../warm-up';
 import { BUTTON_INSET, BUTTON_PITCH, BUTTON_RADIUS, type ButtonPlace, handRadius } from './button-place';
+import { type BjjLesson, startBjjLesson } from './bjj-training';
 import { clockStripHeight } from './clock-place';
 import { addSpeech, CLUB_SIZES, clubLayout, type ClubPart, clubPictures, pushUpButtonPlace } from './club';
 import { type Cooking, COOKING_MS } from './cooking';
@@ -134,6 +143,7 @@ import { addOthers } from './others';
 import { carriedPoint, drawLimbs, type Point } from './person-limbs';
 import { drawnPerson, HAND_REACH, PERSON_DRAWN_SHARE, personBox, personMiddle, type StandingPerson, walkedShare, walkLimits } from './person-place';
 import { pushUpPlace, pushUpPose } from './person-push-up';
+import { rollPlace, rollPose } from './person-roll';
 import { isCovered, isSitting, NECK, type RestPart, type RestPlace, restPlace } from './person-rest';
 import { petStroke, STROKE_MS } from './pet-stroke';
 import {
@@ -147,6 +157,7 @@ import {
   ROOM_HEIGHT,
   ROOM_WIDTH,
   roomScale,
+  sideTiles,
   type Size,
   TOILET_DOOR_BOX,
   toiletDoorBox,
@@ -239,7 +250,7 @@ type RoomPicture = {
 
 // rasterised at twice the room size, so the pictures stay sharp when the room scales up
 const RASTER_SCALE = 2;
-// the doors stand behind the furniture, in front of the wall
+// the doors and the emblem are behind the furniture, in front of the wall
 const DEPTHS: Readonly<Record<PicturePart, number>> = {
   wallpaper: -4,
   floor: -4,
@@ -252,7 +263,7 @@ const DEPTHS: Readonly<Record<PicturePart, number>> = {
   sight: -3,
   bedsideTable: -2,
   bed: -2,
-  emblem: -2,
+  emblem: -3,
   sofa: -2,
   benches: -2,
   furniture: -2,
@@ -613,22 +624,29 @@ type PersonLayer = { readonly picture: Picture; readonly tint?: number; readonly
 type PersonPlace = RestPlace & {
   readonly size: number;
   readonly rest: RestPart | undefined;
-  // only while the person does push-ups
-  readonly pushUpPose: PersonPose | undefined;
+  readonly floorPose: PersonPose | undefined;
+  readonly practice?: boolean;
   readonly carried: ItemPart | undefined;
   // only while the person eats the thing in its hand
-  readonly eating: { readonly leftShare: number; readonly mouth: Point } | undefined;
+  readonly eating?: { readonly leftShare: number; readonly mouth: Point } | undefined;
   readonly kimonoOn: boolean;
 };
 
 // what the pictures of a person need to know
 export type PersonLook = Pick<Character, 'gender' | 'age' | 'kimono'>;
 
+type RoomWarmUp = {
+  readonly ms: number;
+  readonly fromOffset: number;
+  readonly start: WarmUpStart | undefined;
+  readonly isOver: boolean;
+};
+
 export type RoomPerson = {
   readonly gait: PersonGait;
   readonly show: (place: PersonPlace, motion: PersonMotion, scale: number) => void;
   readonly setDepth: (depth: number) => void;
-  readonly remove: () => void;
+  readonly destroy: () => void;
 };
 
 export type HandButton = { readonly circle: Phaser.GameObjects.Arc; readonly drawing: Phaser.GameObjects.Graphics };
@@ -656,7 +674,7 @@ function placedPictures<Part extends PicturePart>(
 
 function roomPictures(room: RoomName, character: Character | undefined): readonly RoomPicture[] {
   if (isMetroRoom(room)) {
-    return placedPictures(metroPictures(room, homeStopOf(character ?? {})), METRO_SIZES, metroLayout);
+    return placedPictures(metroPictures(room, homeStopOf(character ?? {})), METRO_SIZES, (width, height) => metroLayout(width, height, isTrain(room)));
   }
   switch (room) {
     case 'bedroom':
@@ -755,6 +773,18 @@ function personPictures(character: PersonLook): readonly Picture[] {
 // the street of the house is not one: two homes can be at two stops
 function isMeetingPlace(room: RoomName): boolean {
   return room === 'club' || (isMetroRoom(room) && room !== 'street');
+}
+
+// the left edge of the 800x600 room in the middle of the window
+function roomLeft(width: number, height: number): number {
+  return (width - roomScale(width, height) * ROOM_WIDTH) / 2;
+}
+
+// behind the feet of the trainer, or in front of them
+function warmUpDepth(floorLine: number): number {
+  return floorLine < FURNITURE_FLOOR_LINE
+    ? DEPTHS.trainer - (FURNITURE_FLOOR_LINE - floorLine) / ROOM_HEIGHT
+    : (DEPTHS.trainer * (PERSON_FLOOR_LINE - floorLine)) / (PERSON_FLOOR_LINE - FURNITURE_FLOOR_LINE);
 }
 
 function isAtHand(part: HandName, person: StandingPerson): boolean {
@@ -914,6 +944,24 @@ function drawHand(drawing: Phaser.GameObjects.Graphics, isCrossedOut: boolean): 
   }
 }
 
+type WarmUpPersonParams = Size & Pick<PersonPlace, 'carried' | 'kimonoOn'> & { readonly heightShare: number };
+
+function showWarmUpPerson(
+  person: RoomPerson,
+  { x, floorLine, sizeShare, motion, roll }: WarmUpPerson,
+  { width, height, heightShare, carried, kimonoOn }: WarmUpPersonParams,
+): void {
+  const scale = sizeShare * roomScale(width, height);
+  const size = scale * heightShare * PERSON_SIZE;
+  const halfDrawn = (PERSON_DRAWN_SHARE * size) / 2;
+  const middleX = Math.min(Math.max(roomLeft(width, height) + roomScale(width, height) * x, halfDrawn), width - halfDrawn);
+  const floorY = (height * floorLine) / ROOM_HEIGHT;
+  const onFeet = { x: middleX - size / 2, y: floorY - size, angle: 0 };
+  const place = roll === undefined ? onFeet : rollPlace({ turns: roll, size, middleX, floorY });
+  person.setDepth(warmUpDepth(floorLine));
+  person.show({ ...place, size, rest: undefined, floorPose: roll === undefined ? undefined : rollPose(roll), carried, kimonoOn }, motion, scale);
+}
+
 export class TrainingScene extends Phaser.Scene {
   private onFrame: (delta: number) => void = () => undefined;
 
@@ -931,9 +979,21 @@ export class TrainingScene extends Phaser.Scene {
       loadAt(asset, size);
     }
     if (character !== undefined) {
-      personPictures(character).forEach((picture) => this.loadPersonPicture(picture));
+      const people = [character, ...CLASSMATES].flatMap((person) => [
+        ...Object.values(PERSONS[person.gender]),
+        ...personLayers(person).map(({ picture }) => picture),
+      ]);
+      for (const picture of new Map(people.map((each) => [each.key, each])).values()) {
+        loadAt({ key: roomKey(picture), url: picture.url }, { width: PERSON_SIZE, height: PERSON_SIZE });
+      }
+      for (const gender of GENDERS) {
+        for (const picture of [...Object.values(PERSONS[gender]), ...DETAIL_PICTURES[gender].map(({ asset }) => asset), WORN_BELT_WHITE, WORN_BELT_GREY_WHITE]) {
+          loadAt({ key: roomKey(picture), url: picture.url }, { width: PERSON_SIZE, height: PERSON_SIZE });
+        }
+      }
+      loadAt(BJJ_COACH, { width: PERSON_FRAME, height: PERSON_FRAME });
       const language = loadLanguage();
-      for (const { key, url } of [KNOCK, TRAINER_HELLO[language], TRAINER_LATE[language][character.gender]]) {
+      for (const { key, url } of [KNOCK, TRAINER_HELLO[language], TRAINER_LATE[language][character.gender], TRAINER_START[language], ...Object.values(BJJ_SPEECH[language])]) {
         this.load.audio(key, url);
       }
     }
@@ -967,15 +1027,19 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   create({ room = 'bedroom', from, carried: broughtItem, kimonoOn: wornKimono = false, late = false, cooking: startedCooking }: RoomData = {}): void {
-    const character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
-    const pictures = roomPictures(room, character).map(({ part, asset, place }) => ({
-      part,
-      asset,
-      place,
-      image: this.add.image(0, 0, asset.key).setOrigin(0).setDepth(DEPTHS[part]),
-    }));
-    const heightShare = character === undefined ? 1 : characterLook(character.gender, character).heightShare;
-    const person = character === undefined ? undefined : this.addPerson(character);
+    let character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
+    const pictures = roomPictures(room, character).map(({ part, asset, place }) => {
+      const tiles: Phaser.GameObjects.Image[] = [];
+      return {
+        part,
+        asset,
+        place,
+        image: this.add.image(0, 0, asset.key).setOrigin(0).setDepth(DEPTHS[part]),
+        tiles,
+      };
+    });
+    let heightShare = character === undefined ? 1 : characterLook(character.gender, character).heightShare;
+    let person = character === undefined ? undefined : this.addPerson(character);
     const homeStop = homeStopOf(character ?? {});
     const buttons = character === undefined ? [] : BUTTON_NAMES.map((name) => ({ name, ...this.addButton(name) }));
     const taken = isTrain(room) ? boardPassengers(Math.random) : undefined;
@@ -992,11 +1056,33 @@ export class TrainingScene extends Phaser.Scene {
     let kimonoOn = wornKimono;
     // only until a late player has done all of them
     let pushUps: PushUps | undefined = room === 'club' && late ? NO_PUSH_UPS : undefined;
+    let lesson: BjjLesson | undefined;
+    let greetingMs: number | undefined;
+    let greetingVoice: Phaser.Sound.BaseSound | undefined;
+    const trainerVoices: Phaser.Sound.BaseSound[] = [];
+    let practiceReady = false;
+    let warmUp: RoomWarmUp | undefined;
+    const isWarmingUp = (): boolean => warmUp !== undefined && !warmUp.isOver;
+    // those who have come in, in the order of CLASSMATES
+    const classmates: RoomPerson[] = [];
     const gameClock = (): GameClock | undefined => this.registry.get(GAME_CLOCK_KEY);
-    const isBarred = ({ leadsTo, needsKimono = false }: RoomDoor): boolean =>
-      (needsKimono && !kimonoOn) || (leadsTo === 'club' && clubDoorState(gameClock()) === 'barred') || pushUps !== undefined;
     const doors = doorsOf(room, homeStop);
-    const isPartBarred = (part: HandName): boolean => doors.some((door) => door.part === part && isBarred(door));
+    const barredBy = ({ leadsTo, needsKimono = false }: RoomDoor): Notice | undefined => {
+      if (pushUps !== undefined) {
+        return 'doPushUps';
+      }
+      if (isWarmingUp()) {
+        return 'finishWarmUp';
+      }
+      if (lesson?.active) {
+        return 'closePractice';
+      }
+      if (needsKimono && !kimonoOn) {
+        return 'putOnKimono';
+      }
+      return leadsTo === 'club' && clubDoorState(gameClock()) === 'barred' ? 'noTraining' : undefined;
+    };
+    const isPartBarred = (part: HandName): boolean => doors.some((door) => door.part === part && barredBy(door) !== undefined);
     const crossedParts = new Set(handParts.filter(isPartBarred));
     const hands: readonly Hand[] = handParts.map((part) => ({ part, ...this.addHandButton(crossedParts.has(part)) }));
     const language = loadLanguage();
@@ -1042,8 +1128,9 @@ export class TrainingScene extends Phaser.Scene {
 
     // from the first push-up to the end of the last one
     const isInPushUp = (): boolean => pushUps !== undefined && pushUps.done > 0;
+    const isBusy = (): boolean => isInPushUp() || isWarmingUp() || lesson?.active === true;
     const jump = (): void => {
-      if (rest === undefined && !isInPushUp()) {
+      if (rest === undefined && !isBusy()) {
         motion = startJump(motion);
       }
     };
@@ -1076,7 +1163,12 @@ export class TrainingScene extends Phaser.Scene {
     };
     // the only way through any door
     const openDoor = (door: RoomDoor | undefined): void => {
-      if (opened !== undefined || door === undefined || isBarred(door)) {
+      if (opened !== undefined || door === undefined) {
+        return;
+      }
+      const reason = barredBy(door);
+      if (reason !== undefined) {
+        showNotice(reason);
         return;
       }
       const mustKnock = door.leadsTo === 'club' && clubDoorState(gameClock()) === 'closed';
@@ -1085,6 +1177,31 @@ export class TrainingScene extends Phaser.Scene {
         this.playSound(KNOCK);
       } else {
         showOpenDoor(door);
+      }
+    };
+    // a tap on the picture of a door, from anywhere in the room
+    const tapDoor = (door: RoomDoor): void => {
+      if (opened !== undefined) {
+        return;
+      }
+      if (rest !== undefined) {
+        showNotice('getUp');
+      } else if (isHandShown(door.part) || barredBy(door) !== undefined) {
+        openDoor(door.part === 'trainDoor' ? trainDoor() : door);
+      } else {
+        showNotice(door.part === 'trainDoor' && !hasOpenTrain ? 'trainMoving' : 'comeCloser');
+      }
+    };
+    // for each button and key that moves the character
+    const explainBlockedMove = (): void => {
+      if (rest !== undefined) {
+        showNotice('getUp');
+      } else if (isInPushUp()) {
+        showNotice('doPushUps');
+      } else if (isWarmingUp()) {
+        showNotice('finishWarmUp');
+      } else if (lesson?.active) {
+        showNotice('closePractice');
       }
     };
     const showOpenDoor = (door: RoomDoor): void => {
@@ -1125,7 +1242,21 @@ export class TrainingScene extends Phaser.Scene {
     const say = (words: string, sound: Sound): void => {
       speech?.say(words);
       speech?.layOut(this.scale.width, this.scale.height);
-      this.playSound(sound);
+      const voice = this.playSound(sound);
+      if (voice !== undefined) {
+        trainerVoices.push(voice);
+      }
+      if (sound.key === TRAINER_START[language].key) {
+        practiceReady = false;
+        greetingMs = 0;
+        greetingVoice = voice;
+      }
+    };
+    const greet = (): void => {
+      say(TEXTS[language].trainerHello, TRAINER_HELLO[language]);
+      warmUp = { ms: 0, fromOffset: motion.offset, start: undefined, isOver: false };
+      watchDoors();
+      placePerson(this.scale.width, this.scale.height);
     };
     const doPushUp = (): void => {
       if (pushUps === undefined) {
@@ -1206,7 +1337,7 @@ export class TrainingScene extends Phaser.Scene {
     };
     // what a tap on the button would eat
     const foodToEat = (): Food | undefined => {
-      const isButtonFree = pushUps === undefined && (visit === undefined || visit.isFoodButtonFree());
+      const isButtonFree = pushUps === undefined && !isWarmingUp() && !lesson?.active && (visit === undefined || visit.isFoodButtonFree());
       return carried !== undefined && isFood(carried) && eatenMs === undefined && isButtonFree && !isCovered(rest) ? carried : undefined;
     };
     const eat = (deltaMs: number): void => {
@@ -1360,30 +1491,100 @@ export class TrainingScene extends Phaser.Scene {
     for (const door of hasHands ? doors : []) {
       imageOf(door.part)
         ?.setInteractive()
-        .on('pointerdown', () => {
-          if (isHandShown(door.part)) {
-            openDoor(door.part === 'trainDoor' ? trainDoor() : door);
-          }
-        });
+        .on('pointerdown', () => tapDoor(door));
     }
     pushUpButton?.circle.on('pointerdown', doPushUp);
     for (const { name, circle } of buttons) {
       if (name === 'settings') {
-        circle.on('pointerdown', () => this.scene.start(CHARACTER_SETUP_SCENE_KEY));
+        circle.on('pointerdown', () => {
+          if (lesson?.shown) {
+            lesson.pause();
+            meeting?.away();
+            held.left.clear();
+            held.right.clear();
+            this.scene.launch(CHARACTER_SETUP_SCENE_KEY, { resumeTraining: true });
+            this.scene.pause();
+            this.scene.setVisible(false);
+          } else {
+            this.scene.start(CHARACTER_SETUP_SCENE_KEY, { resumeTraining: false });
+          }
+        });
         continue;
       }
       if (name === 'up') {
-        circle.on('pointerdown', jump);
+        circle.on('pointerdown', () => {
+          explainBlockedMove();
+          jump();
+        });
         continue;
       }
       const fingers = held[name];
       const release = (pointer: Phaser.Input.Pointer): unknown => fingers.delete(pointer);
       circle
-        .on('pointerdown', (pointer: Phaser.Input.Pointer) => fingers.add(pointer))
+        .on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+          explainBlockedMove();
+          fingers.add(pointer);
+        })
         .on('pointerup', release)
         .on('pointerout', release);
     }
 
+    const warmUpNow = (width: number, height: number): WarmUp | undefined => {
+      const scale = roomScale(width, height);
+      if (warmUp === undefined || character === undefined || scale === 0) {
+        return undefined;
+      }
+      let start = warmUp.start;
+      if (start === undefined) {
+        const left = roomLeft(width, height);
+        const box = personBox(width, height, heightShare);
+        const door = doorBox(width, height);
+        start = {
+          player: { gender: character.gender, age: character.age },
+          playerX: (box.x + box.width / 2 + scale * warmUp.fromOffset - left) / scale,
+          doorX: (door.x + door.width / 2 - left) / scale,
+        };
+        warmUp = { ...warmUp, start };
+      }
+      return warmUpAt(warmUp.ms, start);
+    };
+    const placeWarmUp = (width: number, height: number): void => {
+      const now = warmUpNow(width, height);
+      if (now === undefined) {
+        return;
+      }
+      now.classmates.forEach((place, index) => {
+        const classmate = CLASSMATES[index];
+        if (place === undefined || classmate === undefined) {
+          return;
+        }
+        const shown = (classmates[index] ??= this.addPerson(classmate));
+        const share = characterLook(classmate.gender, classmate).heightShare;
+        showWarmUpPerson(shown, place, { width, height, heightShare: share, carried: undefined, kimonoOn: true });
+      });
+      if (person !== undefined && isWarmingUp()) {
+        showWarmUpPerson(person, now.player, { width, height, heightShare, carried, kimonoOn });
+      }
+    };
+    const runWarmUp = (deltaMs: number): void => {
+      const { width, height } = this.scale;
+      if (warmUp === undefined || warmUp.isOver || roomScale(width, height) === 0) {
+        return;
+      }
+      warmUp = { ...warmUp, ms: warmUp.ms + deltaMs };
+      const now = warmUpNow(width, height);
+      if (now === undefined) {
+        return;
+      }
+      const scale = roomScale(width, height);
+      const box = personBox(width, height, heightShare);
+      motion = { ...AT_REST, offset: (roomLeft(width, height) + scale * now.player.x - box.x - box.width / 2) / scale };
+      if (now.stage === 'over') {
+        warmUp = { ...warmUp, isOver: true };
+        orderPerson();
+        say(TEXTS[language].trainerStart, TRAINER_START[language]);
+      }
+    };
     const placePerson = (width: number, height: number): void => {
       if (person === undefined) {
         return;
@@ -1412,7 +1613,14 @@ export class TrainingScene extends Phaser.Scene {
         y: place.y + box.height * MOUTH_SHARE - scale * heightAboveFloor(motion, person.gait),
       };
       const eating = eatenMs === undefined ? undefined : { leftShare: leftShare(eatenMs), mouth };
-      person.show({ ...place, size: box.width, rest, pushUpPose: pose, carried, eating, kimonoOn }, motion, scale);
+      const practicePlace = lesson?.playerPlace();
+      if (!isWarmingUp()) {
+        person.show(practicePlace === undefined
+          ? { ...place, size: box.width, rest, floorPose: pose, carried, eating, kimonoOn }
+          : { ...practicePlace, rest: undefined, floorPose: practicePlace.pose, carried: undefined, kimonoOn, practice: true },
+        practicePlace === undefined ? motion : AT_REST, scale);
+      }
+      placeWarmUp(width, height);
       visit?.placeEaten(mouth);
       if (restingOn !== undefined) {
         cover?.setPosition(restingOn.x, restingOn.y).setDisplaySize(restingOn.width, restingOn.height);
@@ -1436,7 +1644,7 @@ export class TrainingScene extends Phaser.Scene {
       meeting.here(room, { x: Number(walkedShare(me).toFixed(3)), pose, gender, age, kimono, ...(pushUpMs === 0 ? {} : { pushUpMs }) });
       others?.move(deltaMs, {
         me,
-        isBusy: rest !== undefined || isInPushUp(),
+        isBusy: rest !== undefined || isBusy(),
         buttons: [
           ...Object.values(buttonLayout(width, height)),
           pushUpButtonPlace(width, height),
@@ -1499,7 +1707,7 @@ export class TrainingScene extends Phaser.Scene {
       pushUpButton?.circle.destroy();
       pushUpButton?.icon.destroy();
       pushUpButton?.counter.destroy();
-      say(TEXTS[language].trainerHello, TRAINER_HELLO[language]);
+      greet();
     };
     const placeLift = (width: number, height: number): LiftRide | undefined => {
       const ride = trip && liftRide(rideMs, trip);
@@ -1538,9 +1746,22 @@ export class TrainingScene extends Phaser.Scene {
       }
     };
     const layOut = (width: number, height: number): void => {
-      for (const { image, place } of pictures) {
+      for (const { part, asset, image, place, tiles } of pictures) {
         const box = place(width, height);
-        image.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
+        if (room !== 'bedroom' && room !== 'hall' && room !== 'kitchen' && (part === 'wallpaper' || part === 'floor')) {
+          const boxes = sideTiles(box, width);
+          image.setVisible(boxes.length > 0).setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
+          boxes.slice(1).forEach((tile, index) => {
+            const extra = tiles[index] ?? this.add.image(0, 0, asset.key).setOrigin(0).setDepth(DEPTHS[part]);
+            tiles[index] = extra;
+            extra.setVisible(true).setFlipX(tile.flipX).setPosition(tile.x, tile.y).setDisplaySize(tile.width, tile.height);
+          });
+          for (const spare of tiles.slice(Math.max(0, boxes.length - 1))) {
+            spare.setVisible(false);
+          }
+        } else {
+          image.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
+        }
       }
       for (const { seat, image } of passengers) {
         const box = passengerBox(seat, width, height);
@@ -1569,6 +1790,8 @@ export class TrainingScene extends Phaser.Scene {
         const { x, y, radius } = places[name];
         circle.setPosition(x, y).setDisplaySize(2 * radius, 2 * radius);
         icon.setPosition(x, y).setScale(radius / BUTTON_RADIUS);
+        circle.setVisible(name === 'settings' || !lesson?.active);
+        icon.setVisible(name === 'settings' || !lesson?.active);
       }
       for (const { part, circle, drawing } of allHands()) {
         const { x, y, radius } = handPlace(part, width, height);
@@ -1580,16 +1803,31 @@ export class TrainingScene extends Phaser.Scene {
       placePushUps(width, height);
       speech?.layOut(width, height);
       meetOthers(0);
+      speech?.setVisible(!lesson?.shown);
+      imageOf('trainer')?.setVisible(!lesson?.active);
+      lesson?.layOut();
     };
+    if (room === 'club' && character !== undefined) {
+      const player = character;
+      lesson = startBjjLesson(this, {
+        language,
+        player: () => character ?? player,
+        ready: () => practiceReady && warmUp?.isOver === true && pushUps === undefined && opened === undefined,
+        onStart: () => {
+          held.left.clear();
+          held.right.clear();
+          motion = { ...AT_REST, offset: motion.offset };
+        },
+      });
+    }
     layOut(this.scale.width, this.scale.height);
     watchDoors();
     watchStove();
     if (speech !== undefined && character !== undefined) {
-      const { trainerHello, trainerLate } = TEXTS[language];
       if (pushUps === undefined) {
-        say(trainerHello, TRAINER_HELLO[language]);
+        greet();
       } else {
-        say(trainerLate[character.gender], TRAINER_LATE[language][character.gender]);
+        say(TEXTS[language].trainerLate[character.gender], TRAINER_LATE[language][character.gender]);
       }
     }
 
@@ -1601,11 +1839,20 @@ export class TrainingScene extends Phaser.Scene {
       const right = held.right.size > 0;
       const direction = left === right ? 0 : right ? 1 : -1;
       runPushUps(deltaMs);
+      if (greetingMs !== undefined) {
+        greetingMs += deltaMs;
+        if (greetingVoice?.isPlaying === false || (typeof greetingVoice?.isPlaying !== 'boolean' && greetingMs >= 1_800)) {
+          practiceReady = true;
+          greetingMs = undefined;
+        }
+      }
+      runWarmUp(deltaMs);
+      lesson?.passTime(deltaMs);
       watchDoors();
       watchStove();
       eat(deltaMs);
       runWash(deltaMs);
-      if (rest === undefined && !isInPushUp()) {
+      if (rest === undefined && !isBusy()) {
         motion = moveOn(motion, { direction, deltaMs, gait: person.gait });
       }
       if (isTrain(room) && !hasOpenTrain) {
@@ -1615,6 +1862,14 @@ export class TrainingScene extends Phaser.Scene {
       placeMetro(this.scale.width, this.scale.height);
       placePerson(this.scale.width, this.scale.height);
       meetOthers(deltaMs);
+      if (lesson !== undefined) {
+        speech?.setVisible(!lesson.shown);
+        imageOf('trainer')?.setVisible(!lesson.active);
+        for (const { name, circle, icon } of buttons) {
+          circle.setVisible(name === 'settings' || !lesson.active);
+          icon.setVisible(name === 'settings' || !lesson.active);
+        }
+      }
       if (strokedMs !== undefined) {
         strokedMs += deltaMs;
         if (strokedMs >= STROKE_MS) {
@@ -1650,18 +1905,31 @@ export class TrainingScene extends Phaser.Scene {
     };
 
     const onResize = (gameSize: Phaser.Structs.Size): void => layOut(gameSize.width, gameSize.height);
+    const onResume = (): void => {
+      const changed: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
+      if (changed !== undefined && changed !== character) {
+        character = changed;
+        heightShare = characterLook(changed.gender, changed).heightShare;
+        person?.destroy();
+        person = this.addPerson(changed);
+      }
+      lesson?.resume();
+      layOut(this.scale.width, this.scale.height);
+    };
     this.scale.on('resize', onResize);
+    this.events.on('resume', onResume);
     this.events.once('shutdown', () => {
       this.scale.off('resize', onResize);
       meeting?.away();
+      this.events.off('resume', onResume);
+      lesson?.destroy();
+      hideNotice();
       if (rest === 'bed') {
         gameClock()?.wakeUp();
       }
       gameClock()?.setPace(1);
-      if (speech !== undefined && character !== undefined) {
-        for (const { key } of [TRAINER_HELLO[language], TRAINER_LATE[language][character.gender]]) {
-          this.sound.stopByKey(key);
-        }
+      for (const voice of trainerVoices) {
+        voice.destroy();
       }
     });
   }
@@ -1719,25 +1987,31 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   private addTunnel(): RoomTunnel {
+    const ceiling = this.add.graphics().setDepth(TUNNEL_DEPTH);
     const dark = this.add.graphics().setDepth(TUNNEL_DEPTH);
     const lights = this.add.graphics().setDepth(TUNNEL_DEPTH);
     let shown = '';
 
     const show = (rideMs: number, width: number, height: number): void => {
-      const { wallpaper, floor } = metroLayout(width, height);
+      const { wallpaper } = metroLayout(width, height, true);
       const scale = wallpaper.width / WALLPAPER_BOX.width;
       if (scale === 0) {
+        ceiling.clear();
+        dark.clear();
+        lights.clear();
+        shown = '';
         return;
       }
       const pitch = scale * TUNNEL_LIGHT.pitch;
       const size = `${width}x${height}`;
       if (size !== shown) {
         shown = size;
-        dark.clear().fillStyle(TUNNEL_COLOR).fillRect(0, 0, width, floor.y);
+        ceiling.clear().fillStyle(0xefe8d6).fillRect(0, 0, width, wallpaper.y + 1);
+        dark.clear().fillStyle(TUNNEL_COLOR).fillRect(0, wallpaper.y, width, wallpaper.height);
         lights.clear().fillStyle(TUNNEL_LIGHT_COLOR);
         // one more than the window needs, for the way to the next one
         for (let x = 0; x < width + pitch; x += pitch) {
-          lights.fillRect(x, scale * TUNNEL_LIGHT.y, scale * TUNNEL_LIGHT.width, scale * TUNNEL_LIGHT.height);
+          lights.fillRect(x, wallpaper.y + scale * TUNNEL_LIGHT.y, scale * TUNNEL_LIGHT.width, scale * TUNNEL_LIGHT.height);
         }
       }
       // the train goes to the right, and back to the left
@@ -1769,7 +2043,7 @@ export class TrainingScene extends Phaser.Scene {
     };
   }
 
-  private addPerson(character: PersonLook): RoomPerson {
+  private addPerson(character: PersonLook & Partial<Pick<Character, 'belt'>>): RoomPerson {
     const { gender } = character;
     const gait = personGait(gender, character.age);
     const pictures = PERSONS[gender];
@@ -1782,11 +2056,12 @@ export class TrainingScene extends Phaser.Scene {
     });
     const inFront = this.add.graphics();
     let carriedImage: Phaser.GameObjects.Image | undefined;
+    let belt: Phaser.GameObjects.Image | undefined;
     let personDepth = 0;
 
     const show = (personPlace: PersonPlace, motion: PersonMotion, scale: number): void => {
-      const { x, y: floorY, angle, size, rest, pushUpPose: lyingPose, carried, eating, kimonoOn } = personPlace;
-      const pose = lyingPose ?? personPose(motion, gait);
+      const { x, y: floorY, angle, size, rest, floorPose, carried, eating, kimonoOn, practice } = personPlace;
+      const pose = floorPose ?? personPose(motion, gait);
       const y = floorY - scale * heightAboveFloor(motion, gait);
       const frameScale = size / PERSON_FRAME;
       const movingPicture = pose.turn === 0 ? pictures.movingFront : pictures.movingSide;
@@ -1832,10 +2107,16 @@ export class TrainingScene extends Phaser.Scene {
           kimonoColor: kimonoOn ? kimonoColor : undefined,
           height: frameUnits * heightAboveFloor(motion, gait),
           stepLift: frameUnits * stepLift(motion, gait),
-          jumpPoseShare: jumpPoseShare(motion, gait),
-          isLying: lyingPose !== undefined,
+          jumpPoseShare: floorPose === undefined ? jumpPoseShare(motion, gait) : 1,
+          isLying: floorPose !== undefined,
         },
       );
+      if (practice && kimonoOn && character.belt !== undefined && character.belt !== 'none') {
+        belt ??= this.add.image(0, 0, roomKey(character.belt === 'white' ? WORN_BELT_WHITE : WORN_BELT_GREY_WHITE)).setOrigin(0).setDepth(personDepth);
+        belt.setPosition(x, y).setDisplaySize(size, size).setAngle(angle).setVisible(true);
+      } else {
+        belt?.setVisible(false);
+      }
       if (carried === undefined) {
         carriedImage?.destroy();
         carriedImage = undefined;
@@ -1849,7 +2130,7 @@ export class TrainingScene extends Phaser.Scene {
         .setTexture(roomKey(STORED[carried].picture))
         .setPosition(point.x, point.y)
         .setDisplaySize(side, side)
-        .setVisible(!isCovered(rest) && lyingPose === undefined);
+        .setVisible(!isCovered(rest) && floorPose === undefined);
     };
     const drawn = [behind, body, ...layers.map(({ image }) => image), inFront];
     const setDepth = (depth: number): void => {
@@ -1858,14 +2139,16 @@ export class TrainingScene extends Phaser.Scene {
       }
       personDepth = depth;
       carriedImage?.setDepth(depth);
+      belt?.setDepth(depth);
     };
-    const remove = (): void => {
-      for (const object of drawn) {
-        object.destroy();
-      }
-      carriedImage?.destroy();
+    return {
+      gait, show, setDepth,
+      destroy: () => {
+        for (const object of [behind, body, ...layers.map(({ image }) => image), inFront]) object.destroy();
+        belt?.destroy();
+        carriedImage?.destroy();
+      },
     };
-    return { gait, show, setDepth, remove };
   }
 
   private addOpenHolder(part: HolderPart, character: Character | undefined): OpenHolder {
@@ -1936,14 +2219,17 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   // Phaser throws when the sound is missing from the cache, e.g. after a failed download
-  private playSound({ key }: Sound): void {
+  private playSound({ key }: Sound): Phaser.Sound.BaseSound | undefined {
     if (!this.cache.audio.exists(key)) {
       return;
     }
     if ('context' in this.sound) {
       wakeAudio(this.sound.context, document);
     }
-    this.sound.play(key);
+    const voice = this.sound.add(key);
+    voice.once('complete', voice.destroy, voice);
+    voice.play();
+    return voice;
   }
 
   private addHandButton(isCrossedOut = false): HandButton {

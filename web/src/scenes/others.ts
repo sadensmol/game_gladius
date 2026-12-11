@@ -122,7 +122,7 @@ function show({ player, person, heightShare, motion }: Other, { width, height }:
       ...place,
       size: box.width,
       rest: undefined,
-      pushUpPose: depth === undefined ? undefined : pushUpPose(depth),
+      floorPose: depth === undefined ? undefined : pushUpPose(depth),
       carried: undefined,
       eating: undefined,
       kimonoOn: true,
@@ -167,7 +167,7 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
     }
     for (const [key, { person }] of others) {
       if (!here.has(key)) {
-        person.remove();
+        person.destroy();
       }
     }
     others = here;

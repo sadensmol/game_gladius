@@ -92,7 +92,7 @@ export function kitchenLayout(width: number, height: number): KitchenLayout {
   return {
     room: { x: 0, y: 0, width, height },
     ...wallpaperAndFloor(width, height),
-    furniture: { x: (width - furniture.width) / 2, y: floorLine - furniture.height, ...furniture },
+    furniture: { x: (width - furniture.width) / 2, y: (height * FLOOR_BOX.y) / ROOM_HEIGHT + scale * (FURNITURE_FLOOR_LINE - FLOOR_BOX.y) - furniture.height, ...furniture },
     leftDoor: leftDoorBox(width, height),
     door,
     chairs: atTable(KITCHEN_SIZES.chairs),

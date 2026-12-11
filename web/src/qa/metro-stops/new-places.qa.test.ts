@@ -12,6 +12,7 @@ vi.mock('phaser', () => ({
 }));
 
 const SIGHT_FILES: Readonly<Record<string, string>> = import.meta.glob('../../assets/images/sight-*.svg', { query: '?raw', import: 'default', eager: true });
+const SEAM = 2;
 
 type Place = { readonly room: RoomName; readonly from: RoomName; readonly wall: Picture; readonly floor: Picture };
 
@@ -31,19 +32,27 @@ const PLACES: readonly Place[] = [
 function expectFilled(game: FakeGame, { room, wall, floor }: Place): void {
   const { width, height } = game.window;
   const floorTop = (height * FLOOR_TOP) / ROOM_HEIGHT;
-  for (const { picture, top, bottom } of [
-    { picture: wall, top: 0, bottom: floorTop },
-    { picture: floor, top: floorTop, bottom: height },
+  const wallTop = wall === TRAIN_WALLPAPER ? floorTop - FLOOR_TOP * Math.min(width / 800, height / ROOM_HEIGHT) : 0;
+  if (wallTop > TOLERANCE) {
+    expect(game.shown().some(({ kind, colors }) => kind === 'graphics' && colors.includes(0xefe8d6)), `${room}: ceiling above the train wall`).toBe(true);
+  }
+  for (const { picture, top, bottom, shape } of [
+    { picture: wall, top: wallTop, bottom: floorTop, shape: 800 / 420 },
+    { picture: floor, top: floorTop, bottom: height, shape: 800 / 180 },
   ]) {
     const label = `${room} in ${width}x${height}: ${picture.key}`;
-    const boxes = game.pictures(picture).map(boxOf);
-    expect(boxes, label).toHaveLength(1);
+    const boxes = game.pictures(picture).map(boxOf).sort((a, b) => a.left - b.left);
+    expect(boxes.length, label).toBeGreaterThan(0);
+    let right = 0;
     for (const box of boxes) {
-      expect(box.left, `${label}: left edge`).toBeLessThanOrEqual(TOLERANCE);
-      expect(Math.abs(box.top - top), `${label}: top`).toBeLessThanOrEqual(TOLERANCE);
-      expect(box.left + box.width, `${label}: right edge`).toBeGreaterThanOrEqual(width - TOLERANCE);
+      expect(box.width, `${label}: positive tile width`).toBeGreaterThan(0);
+      expect(box.left, `${label}: no gap from the left edge or preceding tile`).toBeLessThanOrEqual(right + TOLERANCE);
+      right = Math.max(right, box.left + box.width);
+      expect(Math.abs(box.top - top), `${label}: top`).toBeLessThanOrEqual(SEAM);
       expect(box.top + box.height, `${label}: bottom`).toBeGreaterThanOrEqual(bottom - TOLERANCE);
+      expect(Math.abs(box.height - box.width / shape), `${label}: unstretched tile`).toBeLessThanOrEqual(SEAM);
     }
+    expect(right, `${label}: right edge`).toBeGreaterThanOrEqual(width - TOLERANCE);
   }
 }
 

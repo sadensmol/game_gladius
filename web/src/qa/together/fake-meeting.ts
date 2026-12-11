@@ -160,7 +160,7 @@ export function live(game: FakeGame, ms: number): void {
 }
 
 export function otherBodies(game: FakeGame): readonly Shown[] {
-  return [BOY, BOY_MOVING_FRONT, BOY_MOVING_SIDE].flatMap((picture) => game.pictures(picture));
+  return [BOY, BOY_MOVING_FRONT, BOY_MOVING_SIDE].flatMap((picture) => game.pictures(picture)).filter(({ depth }) => depth === -1.5);
 }
 
 // the body of the only other character

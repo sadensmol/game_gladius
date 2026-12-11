@@ -1,5 +1,5 @@
 import { BATH, DOOR, TOILET_FLOOR, TOILET_FURNITURE, TOILET_WALLPAPER, WARDROBE } from '../assets';
-import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, FURNITURE_FLOOR_LINE, leftDoorBox, partBox, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallpaperAndFloor } from './room-geometry';
+import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, FURNITURE_FLOOR_LINE, leftDoorBox, partBox, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallAndFloorTiles } from './room-geometry';
 
 export type ToiletLayout = {
   readonly room: Box;
@@ -57,11 +57,11 @@ export function toiletLayout(width: number, height: number): ToiletLayout {
   const floorLine = (height * FURNITURE_FLOOR_LINE) / ROOM_HEIGHT;
   return {
     room: { x: 0, y: 0, width, height },
-    ...wallpaperAndFloor(width, height),
-    furniture: { x: left, y: floorLine - furniture.height, ...furniture },
+    ...wallAndFloorTiles(width, height),
+    furniture: { x: left, y: (height * FLOOR_BOX.y) / ROOM_HEIGHT + scale * (FURNITURE_FLOOR_LINE - FLOOR_BOX.y) - furniture.height, ...furniture },
     // at the right end, where the other rooms have a door
     wardrobe: { x: doorBox(width, height).x, y: floorLine - wardrobe.height, ...wardrobe },
-    bath: { x: left + scale * BATH_LEFT, y: floorLine - bath.height, ...bath },
+    bath: { x: left + scale * BATH_LEFT, y: (height * FLOOR_BOX.y) / ROOM_HEIGHT + scale * (FURNITURE_FLOOR_LINE - FLOOR_BOX.y) - bath.height, ...bath },
     leftDoor: leftDoorBox(width, height),
   };
 }

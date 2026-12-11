@@ -5,7 +5,7 @@ import type { SharedCharacter } from '../../meet/wire';
 import type { RoomName } from '../../scenes/training';
 import { clockAt } from '../club-entrance/clock-at';
 import { FakeGame, TOLERANCE } from '../club-entrance/fake-game';
-import { clockAtMinute, expectPicture, goThrough, jump, LEG_MS, MINUTE_MS } from '../metro-stops/moves';
+import { clockAtMinute, goThrough, jump, LEG_MS, MINUTE_MS } from '../metro-stops/moves';
 import { BOY_PLAYER, FakeMeeting, live, meetIn, otherBodies, otherBody } from './fake-meeting';
 
 vi.mock('phaser', () => ({
@@ -55,7 +55,11 @@ describe('another player in the same place', () => {
       live(game, SOON_MS);
       otherBody(game);
       live(game, LONG_MS);
-      expectPicture(game, BOY_GI);
+      const body = otherBody(game);
+      expect(
+        game.pictures(BOY_GI).filter(({ x, y, depth }) => depth === body.depth && Math.hypot(x - body.x, y - body.y) <= TOLERANCE),
+        `${room}: the remote character's kimono`,
+      ).toHaveLength(1);
 
       meeting.players = [];
       live(game, 100);

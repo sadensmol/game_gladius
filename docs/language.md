@@ -10,6 +10,8 @@ The game speaks Georgian, Russian, Ukrainian or English.
 - After a tap on the fighter, the language buttons do nothing until the next screen opens. The greeting speaks the language that was chosen at the tap.
 - Every screen opens in the saved language. A saved value that is not one of the four languages gives Georgian.
 - A text that is too wide for its place gets a smaller font. The layout does not move.
+  Only a notification keeps its font and takes more lines; its font gets smaller only when one word is too wide:
+  [notices.md](notices.md), *Plate*.
 - The name "GLADIUS", the "Ø" mark, the numbers and the version text are the same in every language.
 
 ## Texts
@@ -60,6 +62,33 @@ The game speaks Georgian, Russian, Ukrainian or English.
 | Trainer: hello | გამარჯობა! მოდი ვარჯიშზე! | Привет! Приходи на тренировку! | Привіт! Приходь на тренування! | Hi! Come to training! |
 | Trainer: late, to a boy | დაიგვიანე! ასი აჯიმანია გააკეთე! | Ты опоздал! Отожмись сто раз! | Ти запізнився! Віджмися сто разів! | You are late! Do a hundred push-ups! |
 | Trainer: late, to a girl | დაიგვიანე! ასი აჯიმანია გააკეთე! | Ты опоздала! Отожмись сто раз! | Ти запізнилася! Віджмися сто разів! | You are late! Do a hundred push-ups! |
+| BJJ: practice | ვარჯიში | Тренироваться | Тренуватися | Practice |
+| BJJ: replay | კიდევ მაჩვენე | Показать ещё раз | Показати ще раз | Watch again |
+| BJJ: close | დახურვა | Закрыть | Закрити | Close |
+| BJJ: frame | წინამხრებით დაცვა | Защита предплечьями | Захист передпліччями | Frame |
+| BJJ: hip escape | თეძოს გაწევა | Уход бёдрами | Відхід стегнами | Hip escape |
+| BJJ: technical stand-up | ტექნიკურად წამოდგომა | Технический подъём | Технічний підйом | Technical stand-up |
+| BJJ: bridge | ხიდი | Мост | Міст | Bridge |
+| BJJ: hip switch | თეძოს შემობრუნება | Смена положения бёдер | Зміна положення стегон | Hip switch |
+| Trainer: watch | უყურე სამ მოძრაობას. | Смотри три движения. | Дивись три рухи. | Watch three moves. |
+| Trainer: your turn | შენი ჯერია! გაიმეორე მოძრაობები თანმიმდევრობით. | Твоя очередь! Повтори движения по порядку. | Твоя черга! Повтори рухи за порядком. | Your turn! Repeat the moves in order. |
+| Trainer: retry | სცადე თავიდან, პირველი მოძრაობიდან. | Попробуй снова с первого движения. | Спробуй знову з першого руху. | Try again from the first move. |
+| Trainer: success | ყოჩაღ! სამივე სწორად გაიმეორე! | Молодец! Все три движения правильно! | Молодець! Усі три рухи правильно! | Well done! All three moves are correct! |
+| Trainer: start | ვიწყებთ ვარჯიშს! | Начинаем тренировку! | Починаємо тренування! | Let's start the training! |
+| Notification: close practice | ჯერ დახურე მოძრაობების ვარჯიში. | Сначала закрой упражнение. | Спочатку закрий вправу. | Close practice first. |
+| Notification: finish the warm-up | ჯერ გახურება დაასრულე! | Сначала закончи разминку! | Спочатку закінчи розминку! | Finish the warm-up first! |
+| Notification: put on the kimono | ჯერ კიმონო ჩაიცვი! ის საპირფარეშოს კარადაშია. | Сначала надень кимоно! Оно в шкафу в туалете. | Спочатку одягни кімоно! Воно в шафі в туалеті. | Put on the kimono first! It is in the wardrobe in the toilet room. |
+| Notification: no training today | დღეს ვარჯიში არ არის. მოდი სამშაბათს ან ხუთშაბათს 10:00-ზე ან შაბათს 17:00-ზე. | Сегодня нет тренировки. Приходи во вторник или в четверг в 10:00 или в субботу в 17:00. | Сьогодні немає тренування. Приходь у вівторок або четвер о 10:00 чи в суботу о 17:00. | No training today. Come on Tuesday or Thursday at 10:00 or on Saturday at 17:00. |
+| Notification: do the push-ups | ჯერ ასი აჯიმანია გააკეთე! | Сначала отожмись сто раз! | Спочатку віджмися сто разів! | Do the hundred push-ups first! |
+| Notification: the train is moving | კარი დაკეტილია: მატარებელი ჯერ კიდევ მოძრაობს. | Двери закрыты: поезд ещё едет. | Двері зачинені: поїзд ще їде. | The doors are closed: the train is still moving. |
+| Notification: come closer | მიდი უფრო ახლოს. | Подойди поближе. | Підійди ближче. | Come closer. |
+| Notification: get up | ჯერ ადექი! დააჭირე ხელს. | Сначала встань! Нажми на руку. | Спочатку встань! Натисни на руку. | Get up first! Tap the hand. |
+| Notification: choose a dish | ჯერ კერძი აირჩიე. | Сначала выбери еду. | Спочатку вибери їжу. | Choose a dish first. |
+| Notification: missing gender | აირჩიე: გოგო თუ ბიჭი. | Выбери: девочка или мальчик. | Вибери: дівчинка чи хлопчик. | Choose a girl or a boy. |
+| Notification: missing name | დაწერე შენი სახელი. | Напиши, как тебя зовут. | Напиши, як тебе звати. | Type your name. |
+| Notification: missing pet | აირჩიე ცხოველი ან Ø. | Выбери животное или Ø. | Вибери тварину або Ø. | Choose a pet or Ø. |
+| Notification: missing name of the pet | დაწერე შენი ცხოველის სახელი. | Напиши, как зовут питомца. | Напиши, як звати улюбленця. | Type your pet's name. |
+| Notification: no kimono | კიმონო არჩეული არ არის. კარადაში თეთრი იქნება. | Кимоно не выбрано. В шкафу будет белое. | Кімоно не вибрано. У шафі буде біле. | No kimono is chosen. A white one will be in the wardrobe. |
 
 ## Trainer's greeting
 
@@ -72,4 +101,6 @@ A tap on the fighter plays a recording of the greeting in the chosen language.
 | Ukrainian | Ласкаво просимо до Гладіуса! Я ваш тренер. | piper `uk_UA-oleksa-high` |
 | English | Welcome to Gladius! I am your trainer. | piper `en_US-joe-medium` |
 
-In the club the trainer speaks the texts *Trainer: hello* and *Trainer: late* with the same voices.
+In the club the trainer speaks *Trainer: hello*, *Trainer: late* and *Trainer: start* with the same voices.
+The BJJ lesson uses the same voices for Watch, Your turn, Retry and Success, with local mono PCM recordings.
+Lesson movement names are captions, not additional speech. Missing recordings leave the captions and controls usable.

@@ -18,7 +18,7 @@ afterEach(() => {
 it('finishes remote position catch-up within half a second across window shapes', () => {
   const meeting = new FakeMeeting();
   meetIn(meeting);
-  const game = new FakeGame({ room: 'club', from: 'clubStreet' }, { size: { width: 1280, height: 720 } });
+  const game = new FakeGame({ room: 'passage', from: 'stationSquare' }, { size: { width: 1280, height: 720 } });
   meeting.players = [{ ...BOY_PLAYER, x: 0 }];
   live(game, 500);
   for (let elapsed = 100; elapsed < 2184; elapsed += 100) {

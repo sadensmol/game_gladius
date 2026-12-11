@@ -98,6 +98,22 @@ export function homeStopOf({ homeStop }: { readonly homeStop?: Station }): Stati
   return homeStop ?? 'varketili';
 }
 
+export type MissingAnswer = 'gender' | 'name' | 'pet' | 'petName';
+
+// the first one in the order of the setup screen; the other answers always have a default
+export function missingAnswer({ gender, name, pet, petName }: CharacterDraft): MissingAnswer | undefined {
+  if (gender === undefined) {
+    return 'gender';
+  }
+  if (typedName(name) === undefined) {
+    return 'name';
+  }
+  if (pet === undefined) {
+    return 'pet';
+  }
+  return pet !== 'none' && typedName(petName) === undefined ? 'petName' : undefined;
+}
+
 export function withDefaultAnswers(draft: CharacterDraft): CharacterDraft {
   return {
     ...draft,

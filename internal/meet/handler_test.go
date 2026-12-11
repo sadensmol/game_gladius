@@ -29,13 +29,13 @@ const (
 )
 
 type wirePlayer struct {
-	ID     int64   `json:"id"`
-	X      float64 `json:"x"`
-	Pose   string  `json:"pose"`
-	Gender string  `json:"gender"`
-	Age    int     `json:"age"`
-	Kimono string  `json:"kimono"`
-	PushUpMs int   `json:"pushUpMs"`
+	ID       int64   `json:"id"`
+	X        float64 `json:"x"`
+	Pose     string  `json:"pose"`
+	Gender   string  `json:"gender"`
+	Age      int     `json:"age"`
+	Kimono   string  `json:"kimono"`
+	PushUpMs int     `json:"pushUpMs"`
 }
 
 type wireMessage struct {
@@ -230,7 +230,9 @@ func TestPushUpProgressPausesAndResumes(t *testing.T) {
 		assert.Zero(t, message.Entry)
 	}
 	moves.here("club", 0.5)
-	watches.next(func(m wireMessage) bool { return len(m.Players) == 1 && m.Players[0].Pose == "stand" && m.Players[0].PushUpMs == 0 })
+	watches.next(func(m wireMessage) bool {
+		return len(m.Players) == 1 && m.Players[0].Pose == "stand" && m.Players[0].PushUpMs == 0
+	})
 	watches.getsNothing()
 }
 
