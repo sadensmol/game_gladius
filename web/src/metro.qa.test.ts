@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { GameClock } from './game-clock';
 import { nextTrainTime, trainAt, trainRide, trainStations } from './metro';
 
-// in real time, a minute of the game clock is a second
+// a minute of the game clock
 const MINUTE_MS = 1_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const MORNING_MS = 8 * HOUR_MS;
 const DAY_MS = 24 * HOUR_MS;
 const STOP_MS = 3 * MINUTE_MS;
+// real milliseconds in one millisecond of the game clock
+const EVERYDAY_SLOWNESS = 3;
 
 const FIRST_STATIONS = [
   'varketili',
@@ -90,11 +92,11 @@ describe('the timetable', () => {
     const clock = new GameClock();
     expect(clock.dayMs(), 'at the start of the game').toBe(MORNING_MS);
 
-    clock.run(250);
-    expect(clock.dayMs(), 'after a quarter of a minute').toBe(MORNING_MS + 250);
+    clock.run(EVERYDAY_SLOWNESS * 250);
+    expect(clock.dayMs(), 'after a quarter of a minute').toBeCloseTo(MORNING_MS + 250, 3);
 
-    clock.run(16 * HOUR_MS);
-    expect(clock.dayMs(), 'after midnight').toBe(250);
+    clock.run(EVERYDAY_SLOWNESS * 16 * HOUR_MS);
+    expect(clock.dayMs(), 'after midnight').toBeCloseTo(250, 3);
   });
 });
 
