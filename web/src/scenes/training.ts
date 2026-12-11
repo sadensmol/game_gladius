@@ -342,6 +342,7 @@ const ARROW_HEIGHT = 40;
 const DOOR_OPENS_MS = 500;
 const WHITE_COLOR = 0xffffff;
 const BLACK_COLOR = 0x000000;
+export const CROSSED_HAND_COLOR = 0xd0021b;
 // the arrow is drawn pointing up
 const ARROW_ANGLES: Readonly<Record<ButtonName, number>> = { left: -90, right: 90, up: 0 };
 // the middle of each hand, as a share of the width and the height of its thing
