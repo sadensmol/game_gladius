@@ -75,6 +75,7 @@ import kimonoUrl from './assets/images/kimono.svg';
 import kitchenBaseCabinetOpenUrl from './assets/images/kitchen-base-cabinet-open.svg';
 import kitchenFloorUrl from './assets/images/kitchen-floor.svg';
 import kitchenFurnitureUrl from './assets/images/kitchen-furniture.svg';
+import kitchenChairsUrl from './assets/images/kitchen-chairs.svg';
 import kitchenTableUrl from './assets/images/kitchen-table.svg';
 import kitchenWallCabinetOpenUrl from './assets/images/kitchen-wall-cabinet-open.svg';
 import kitchenWallpaperUrl from './assets/images/kitchen-wallpaper.svg';
@@ -478,6 +479,8 @@ export const MILK: { readonly key: string; readonly url: string } = { key: 'milk
 export const COOKIES: { readonly key: string; readonly url: string } = { key: 'cookies', url: cookiesUrl };
 
 export const JAM: { readonly key: string; readonly url: string } = { key: 'jam', url: jamUrl };
+
+export const KITCHEN_CHAIRS: { readonly key: string; readonly url: string } = { key: 'kitchen-chairs', url: kitchenChairsUrl };
 
 export const KITCHEN_TABLE: { readonly key: string; readonly url: string } = { key: 'kitchen-table', url: kitchenTableUrl };
 

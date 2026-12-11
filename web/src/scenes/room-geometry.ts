@@ -17,6 +17,11 @@ export function roomScale(width: number, height: number): number {
   return Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);
 }
 
+// where a part of a picture is, when the whole picture is in this box; the part is in units of the 800x600 room
+export function partBox(whole: Box, part: Box, scale: number): Box {
+  return { x: whole.x + scale * part.x, y: whole.y + scale * part.y, width: scale * part.width, height: scale * part.height };
+}
+
 // wallpaper and floor scale evenly to cover their part of the window; what does not fit is cut at the edge or hidden under the floor
 export function wallpaperAndFloor(width: number, height: number): { readonly wallpaper: Box; readonly floor: Box } {
   const wallHeight = (height * FLOOR_BOX.y) / ROOM_HEIGHT;
