@@ -20,13 +20,16 @@ proto-lint:
 	web/node_modules/.bin/buf lint
 
 proto-check: proto-lint
-	@set -eu; mkdir -p .scratch; tmp=$$(mktemp -d .scratch/proto-check.XXXXXX); \
+	@set -eu; \
+	base=$$(git rev-parse --verify --end-of-options "$(PROTO_BASE)^{commit}") || \
+		{ printf '%s\n' 'PROTO_BASE must resolve to an existing commit.' >&2; exit 1; }; \
+	mkdir -p .scratch; tmp=$$(mktemp -d .scratch/proto-check.XXXXXX); \
 	trap 'rm -rf "$$tmp"' EXIT; \
 	web/node_modules/.bin/buf generate --output "$$tmp"; \
 	diff -u internal/meet/meetv1/meet.pb.go "$$tmp/internal/meet/meetv1/meet.pb.go"; \
 	diff -u web/src/meet/gen/gladius/meet/v1/meet_pb.ts "$$tmp/web/src/meet/gen/gladius/meet/v1/meet_pb.ts"; \
-	if git cat-file -e "$(PROTO_BASE):proto/gladius/meet/v1/meet.proto" 2>/dev/null; then \
-		web/node_modules/.bin/buf breaking --against '.git#ref=$(PROTO_BASE)'; \
+	if git cat-file -e "$$base:proto/gladius/meet/v1/meet.proto" 2>/dev/null; then \
+		web/node_modules/.bin/buf breaking --against ".git#ref=$$base"; \
 	else printf '%s\n' 'No schema in $(PROTO_BASE): initial Protobuf adoption; breaking comparison not applicable.'; fi
 
 acceptance:
