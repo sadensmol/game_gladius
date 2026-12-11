@@ -5,6 +5,9 @@ corridor, the lift cabin or the ground floor. Outside the house it shows the pla
 "Готово" opens the player's room, except when settings return to an ongoing [BJJ lesson](bjj-training.md).
 Its walls, furniture and character are in [character.md](character.md), *Room*.
 
+The school is another room of this screen: [school.md](school.md). Its left door returns to its original Avlabari street.
+An active school lesson uses the existing Close-before-exit and paused-settings rules.
+
 ## Scale
 
 - Every screen fits a big or small window, also after a resize or a turn of the device.

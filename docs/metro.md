@@ -55,6 +55,11 @@ station to another one.
 | Station Square | the railway station |
 | Tsereteli | a garden with a wheel and a little train |
 
+School No. 98 stands on Avlabari's first street, before its cathedral street: [school.md](school.md).
+For an Avlabari home, the home street has the same school instead. Its door returns to the original street.
+The school adds no train route or replacement landmark. Its facade uses a book symbol and the digits 98, not words.
+The localized school goal belongs to the game interface, above the movement controls, not to station signs or street scenery.
+
 ## Roaming dogs
 
 Four named street dogs run in the city:

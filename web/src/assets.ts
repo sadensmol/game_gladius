@@ -105,6 +105,9 @@ import passengerGirlUrl from './assets/images/passenger-girl.svg';
 import passengerGrandmotherUrl from './assets/images/passenger-grandmother.svg';
 import passengerManUrl from './assets/images/passenger-man.svg';
 import passengerSchoolboyUrl from './assets/images/passenger-schoolboy.svg';
+import school98Url from './assets/images/school98.svg';
+import school98OpenUrl from './assets/images/school98-open.svg';
+import school98WallpaperUrl from './assets/images/school98-wallpaper.svg';
 import passengerWomanUrl from './assets/images/passenger-woman.svg';
 import petCatSittingUrl from './assets/images/pet-cat-sitting.svg';
 import petCatUrl from './assets/images/pet-cat.svg';
@@ -497,6 +500,10 @@ export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; 
 export const CLUB_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'club-wallpaper', url: clubWallpaperUrl };
 
 export const CLUB_FLOOR: { readonly key: string; readonly url: string } = { key: 'club-floor', url: clubFloorUrl };
+
+export const SCHOOL_BUILDING = { key: 'school98', url: school98Url };
+export const SCHOOL_BUILDING_OPEN = { key: 'school98-open', url: school98OpenUrl };
+export const SCHOOL_WALLPAPER = { key: 'school98-wallpaper', url: school98WallpaperUrl };
 
 export type Sound = { readonly key: string; readonly url: string };
 
