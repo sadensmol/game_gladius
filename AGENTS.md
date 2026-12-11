@@ -12,6 +12,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - Every option selected on the setup screen, from a saved previous run or from a default, shows on the pictures from the first moment the screen opens, on the girl and the boy alike. They change together and without a jump. Rules: [docs/character.md](docs/character.md).
 - The current time and the day of the week show at the top of every screen, also of a new one. Rules: [docs/clock.md](docs/clock.md).
 - The game starts on Monday, when the character wakes up at 8:00. While the character sleeps in the bed without the kimono, the clock is seen running fast until 8:00 the next day. In the kimono from the wardrobe it runs only one hour on. Rules: [docs/clock.md](docs/clock.md).
+- Time flows slowly, so the player has time to do things: in the rooms one minute of the game takes three real seconds. Rules: [docs/clock.md](docs/clock.md).
 - Trainings are on Tuesday and Thursday at 10:00 and on Saturday at 17:00. Rules: [docs/clock.md](docs/clock.md).
 - Every character with an age and a gender moves by them, on every screen: an adult walks faster and jumps higher than a child, a grandmother barely walks, a boy jumps higher than a girl, and a girl walks faster than a boy. Rules: [docs/character.md](docs/character.md).
 
