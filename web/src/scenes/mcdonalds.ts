@@ -2,6 +2,7 @@ import type * as Phaser from 'phaser';
 
 import { MCDONALDS_COUNTER, MCDONALDS_DOOR, MCDONALDS_FLOOR, MCDONALDS_TABLE, MCDONALDS_WALLPAPER } from '../assets';
 import { closeMenu, type Dish, EATING_MS, eatNext, NO_ORDER, openMenu, type Order, passTime, placeOrder, toggleDish } from '../mcdonalds-order';
+import { showNotice } from '../notices';
 import { fitTextWidth, type McDonaldsTexts } from '../texts';
 import { DISH_PICTURES } from './mcdonalds-dishes';
 import { addMenu, type Menu } from './mcdonalds-menu';
@@ -142,7 +143,12 @@ export function startMcDonaldsVisit(scene: Phaser.Scene, texts: McDonaldsTexts):
     }
     menu ??= addMenu(scene, texts, {
       toggle: (dish) => change(toggleDish(order, dish)),
-      order: () => change(placeOrder(order)),
+      order: () => {
+        if (order.step === 'choosing' && order.dishes.length === 0) {
+          showNotice('chooseDish');
+        }
+        change(placeOrder(order));
+      },
       close: () => change(closeMenu(order)),
     });
     menu.show(order.dishes, width, height);

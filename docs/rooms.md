@@ -23,7 +23,8 @@ opens the player's room. Its walls, furniture and character are in [character.md
 
 - The door from the kitchen to the corridor leads out of the flat. It opens only while the character wears the
   kimono from the wardrobe.
-- A door that the character cannot enter has a crossed-out hand, and a tap on the hand or on the door changes nothing.
+- A door that the character cannot enter has a crossed-out hand. A tap on the hand or on the door does not open it: a
+  notification says why ([notices.md](notices.md)).
   Now these are the door out of the flat, while the character wears no kimono, and the door of the club on a day without
   training and, from inside, during the push-ups: [metro.md](metro.md), *The club*, *Push-ups*.
 - While the plain hand shows on a door, a tap on the hand or anywhere on the door opens it. Half a second
@@ -45,7 +46,7 @@ A round button with a hand and no text. It lies right on the thing that it uses.
 
 | Thing | Tap | Next tap |
 |---|---|---|
-| door, also of the toilet, the lift and the McDonald's | opens, and leads to its room; a crossed-out hand does nothing | – |
+| door, also of the toilet, the lift and the McDonald's | opens, and leads to its room; a crossed-out hand opens nothing, and a notification says why | – |
 | bed | the character lies in it, with its head on the pillow and the blanket over it, and sleeps until 8:00 the next day, or rests one hour in the kimono: [clock.md](clock.md), *Bed* | the character stands where it stood before |
 | bedside table | opens, and stays open until the player leaves the room | closes |
 | kitchen cabinet: on the wall, or under the sink | opens, and stays open until the player leaves the room | closes |
@@ -56,7 +57,7 @@ A round button with a hand and no text. It lies right on the thing that it uses.
 | pet | strokes it for about a second: the pet moves, and hearts rise | strokes it again |
 
 While the character lies or sits, only the hand of that bed or sofa shows. Only that hand makes it get
-up: the arrows and the doors do nothing. The settings button works.
+up: the arrows and the doors only show a notification ([notices.md](notices.md)). The settings button works.
 
 ## Things to take
 

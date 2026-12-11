@@ -59,6 +59,18 @@ The game speaks Georgian, Russian, Ukrainian or English.
 | Trainer: hello | გამარჯობა! მოდი ვარჯიშზე! | Привет! Приходи на тренировку! | Привіт! Приходь на тренування! | Hi! Come to training! |
 | Trainer: late, to a boy | დაიგვიანე! ასი აჯიმანია გააკეთე! | Ты опоздал! Отожмись сто раз! | Ти запізнився! Віджмися сто разів! | You are late! Do a hundred push-ups! |
 | Trainer: late, to a girl | დაიგვიანე! ასი აჯიმანია გააკეთე! | Ты опоздала! Отожмись сто раз! | Ти запізнилася! Віджмися сто разів! | You are late! Do a hundred push-ups! |
+| Notification: put on the kimono | ჯერ კიმონო ჩაიცვი! ის საპირფარეშოს კარადაშია. | Сначала надень кимоно! Оно в шкафу в туалете. | Спочатку одягни кімоно! Воно в шафі в туалеті. | Put on the kimono first! It is in the wardrobe in the toilet room. |
+| Notification: no training today | დღეს ვარჯიში არ არის. მოდი სამშაბათს ან ხუთშაბათს 10:00-ზე ან შაბათს 17:00-ზე. | Сегодня нет тренировки. Приходи во вторник или в четверг в 10:00 или в субботу в 17:00. | Сьогодні немає тренування. Приходь у вівторок або четвер о 10:00 чи в суботу о 17:00. | No training today. Come on Tuesday or Thursday at 10:00 or on Saturday at 17:00. |
+| Notification: do the push-ups | ჯერ ასი აჯიმანია გააკეთე! | Сначала отожмись сто раз! | Спочатку віджмися сто разів! | Do the hundred push-ups first! |
+| Notification: the train is moving | კარი დაკეტილია: მატარებელი ჯერ კიდევ მოძრაობს. | Двери закрыты: поезд ещё едет. | Двері зачинені: поїзд ще їде. | The doors are closed: the train is still moving. |
+| Notification: come closer | მიდი უფრო ახლოს. | Подойди поближе. | Підійди ближче. | Come closer. |
+| Notification: get up | ჯერ ადექი! დააჭირე ხელს. | Сначала встань! Нажми на руку. | Спочатку встань! Натисни на руку. | Get up first! Tap the hand. |
+| Notification: choose a dish | ჯერ კერძი აირჩიე. | Сначала выбери еду. | Спочатку вибери їжу. | Choose a dish first. |
+| Notification: missing gender | აირჩიე: გოგო თუ ბიჭი. | Выбери: девочка или мальчик. | Вибери: дівчинка чи хлопчик. | Choose a girl or a boy. |
+| Notification: missing name | დაწერე შენი სახელი. | Напиши, как тебя зовут. | Напиши, як тебе звати. | Type your name. |
+| Notification: missing pet | აირჩიე ცხოველი ან Ø. | Выбери животное или Ø. | Вибери тварину або Ø. | Choose a pet or Ø. |
+| Notification: missing name of the pet | დაწერე შენი ცხოველის სახელი. | Напиши, как зовут питомца. | Напиши, як звати улюбленця. | Type your pet's name. |
+| Notification: no kimono | კიმონო არჩეული არ არის. კარადაში თეთრი იქნება. | Кимоно не выбрано. В шкафу будет белое. | Кімоно не вибрано. У шафі буде біле. | No kimono is chosen. A white one will be in the wardrobe. |
 
 ## Trainer's greeting
 
