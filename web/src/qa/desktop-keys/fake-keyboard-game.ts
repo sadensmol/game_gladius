@@ -337,7 +337,7 @@ export class FakeKeyboardGame {
 
   private body(): Shown {
     const urls = [GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE, GIRL_SITTING].map(({ url }) => url);
-    const body = this.shown().find(({ kind, key }) => kind === 'image' && urls.includes(this.urls.get(key) ?? ''));
+    const body = this.objects.find(({ visible, kind, key }) => visible && kind === 'image' && urls.includes(this.urls.get(key) ?? ''));
     return body ?? expect.fail(`no character in the room "${this.room}"`);
   }
 

@@ -23,6 +23,8 @@ const DOOR_MS = 1_000;
 const LONG_MS = 5_000;
 // a walk of SHORT_MS is far longer, in window pixels
 const WALKED = 20;
+const WARM_UP_LIMIT_MS = 120_000;
+const TRAINER_START = 'ვიწყებთ ვარჯიშს!';
 
 const EVERY_ROOM: readonly RoomName[] = [
   'bedroom',
@@ -276,6 +278,12 @@ describe('the keys in the rooms', () => {
   it('walk and jump in every room (TECH-133 AC5)', () => {
     for (const room of EVERY_ROOM) {
       const game = new FakeKeyboardGame({ room });
+      if (room === 'club') {
+        for (let passed = 0; passed < WARM_UP_LIMIT_MS && !game.isTextShown(TRAINER_START); passed += FRAME_MS) {
+          game.run(FRAME_MS);
+        }
+        expect(game.isTextShown(TRAINER_START), 'ordinary club controls after warm-up').toBe(true);
+      }
       const start = game.place();
       game.holdKey('ArrowRight', SHORT_MS);
       const right = game.place().x;
@@ -360,8 +368,13 @@ describe('the keys in the rooms', () => {
     }
     expect(game.isTextShown('100 / 100'), 'the counter after the last push-up').toBe(false);
     expect(game.jumpsIn(JUMP_MS, floorY), 'the up arrow pressed in a push-up').toBe(0);
+    for (let passed = 0; passed < WARM_UP_LIMIT_MS && !game.isTextShown(TRAINER_START); passed += FRAME_MS) {
+      game.run(FRAME_MS);
+    }
+    expect(game.isTextShown(TRAINER_START), 'ordinary club controls after warm-up').toBe(true);
+    const standingY = game.place().y;
     game.tapKey('ArrowUp');
-    expect(game.jumpsIn(JUMP_MS, floorY), 'the up arrow after the push-ups').toBe(1);
+    expect(game.jumpsIn(JUMP_MS, standingY), 'the up arrow after push-ups and warm-up').toBe(1);
   });
 
   it("do nothing behind the open menu of the McDonald's (TECH-133 AC7)", () => {
