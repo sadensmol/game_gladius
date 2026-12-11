@@ -3,6 +3,7 @@ import * as Phaser from 'phaser';
 import { GAME_AUDIO_KEY, type GameAudio } from '../game-audio';
 import { type GameSettings, loadGameSettings, saveGameSettings } from '../game-settings';
 import { loadLanguage } from '../language';
+import { hideNotice } from '../notices';
 import { fitTextWidth, TEXTS } from '../texts';
 import { clockStripHeight } from './clock-place';
 import { GAME_SETTINGS_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
@@ -56,6 +57,9 @@ export class GameSettingsScene extends Phaser.Scene {
     layOut(this.scale.width, this.scale.height);
     const onResize = ({ width, height }: Phaser.Structs.Size): void => layOut(width, height);
     this.scale.on('resize', onResize);
-    this.events.once('shutdown', () => this.scale.off('resize', onResize));
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', onResize);
+      hideNotice();
+    });
   }
 }

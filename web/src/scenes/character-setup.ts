@@ -40,6 +40,8 @@ import {
   GENDERS,
   KIMONO_COLORS,
   type Kimono,
+  type MissingAnswer,
+  missingAnswer,
   NAME_MAX_LENGTH,
   type Pet,
   withDefaultAnswers,
@@ -48,6 +50,7 @@ import { characterLook, type CharacterLook } from '../character-look';
 import { loadCharacterDraft, saveCharacterDraft } from '../character-memory';
 import { DETAIL_PICTURES, type DetailPicture } from '../character-pictures';
 import { loadLanguage } from '../language';
+import { hideNotice, type Notice, showNotice } from '../notices';
 import { fitTextWidth, TEXTS } from '../texts';
 import { clockStripHeight } from './clock-place';
 import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
@@ -115,6 +118,13 @@ const FLOOR_QUESTION_WIDTH = 190;
 const PET_QUESTION_WIDTH = 440;
 const KIMONO_QUESTION_WIDTH = 210;
 const PET_NAME_QUESTION_WIDTH = 640;
+
+const MISSING_NOTICES: Readonly<Record<MissingAnswer, Notice>> = {
+  gender: 'missingGender',
+  name: 'missingName',
+  pet: 'missingPet',
+  petName: 'missingPetName',
+};
 
 type Choice<T> = {
   readonly value: T;
@@ -206,6 +216,7 @@ export class CharacterSetupScene extends Phaser.Scene {
     ] as const;
     fitTextWidth(ready[1], READY_FONT_SIZE, READY_TEXT_WIDTH);
     const update = (change: CharacterDraft): void => {
+      hideNotice();
       draft = { ...draft, ...change };
       saveCharacterDraft(draft);
       const alpha = completeCharacter(draft) === undefined ? DISABLED_ALPHA : 1;
@@ -307,7 +318,12 @@ export class CharacterSetupScene extends Phaser.Scene {
         picture: tint === undefined ? undefined : KIMONO.key,
         tint,
       })),
-      (kimono) => update({ kimono }),
+      (kimono) => {
+        update({ kimono });
+        if (kimono === 'none') {
+          showNotice('noKimono');
+        }
+      },
     );
     kimonoRow.mark(draft.kimono);
 
@@ -322,6 +338,11 @@ export class CharacterSetupScene extends Phaser.Scene {
         } else {
           this.scene.start(TRAINING_SCENE_KEY, { room: 'bedroom' } satisfies { readonly room: RoomName });
         }
+        return;
+      }
+      const missing = missingAnswer(draft);
+      if (missing !== undefined) {
+        showNotice(MISSING_NOTICES[missing]);
       }
     });
     update({});
@@ -351,7 +372,10 @@ export class CharacterSetupScene extends Phaser.Scene {
 
     const onResize = (gameSize: Phaser.Structs.Size): void => layOut(gameSize.width, gameSize.height);
     this.scale.on('resize', onResize);
-    this.events.once('shutdown', () => this.scale.off('resize', onResize));
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', onResize);
+      hideNotice();
+    });
   }
 
   private addChoiceRow<T>(

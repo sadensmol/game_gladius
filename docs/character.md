@@ -23,7 +23,8 @@ Rules:
 - Every row needs an answer. Belt, kimono, floor and age start with a default: a white belt, a
   black kimono, floor 1 and age 8. Gender, name and pet start empty. "No belt", "no pet" and "no kimono" are answers, drawn as a box with "Ø".
 - The pet name field shows only while a pet is selected. Choosing "no pet" hides it and clears it.
-- "Готово" works only when every row is answered. It keeps the character in the game's memory for later screens.
+- "Готово" works only when every row is answered. Before that a tap on it shows a hint that names the first missing
+  answer, and a tap on "no kimono" shows one too: [notices.md](notices.md). "Готово" keeps the character in the game's memory for later screens.
 - Every answer is saved on this device as soon as it is given. When the screen opens again, also after a reload, it shows the saved answers. A saved answer always wins over a default. A saved answer that does not fit these rules is dropped: its row gets its default, or stays empty when it has none.
 - The on-screen keyboard opens only for the two name fields. A tap on anything else closes it, and the typed text stays.
 

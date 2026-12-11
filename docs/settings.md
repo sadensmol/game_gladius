@@ -11,11 +11,13 @@ The editor uses the existing saved answers, defaults and validation in [characte
 Each answer still saves as the player types or selects it.
 Done applies only a complete, valid character to the running game.
 An invalid draft never replaces the active character.
+The existing missing-answer hint explains invalid Done taps. Notices clear when the player changes screens.
 
 On the first setup, Done starts the bedroom.
 During a game, Done wakes the same room instead of starting another one.
 The character keeps its reached position, carried item, worn clothes and current activity.
 Open furniture, orders, passengers, seats, travel time and partial push-ups remain intact.
+The club warm-up also keeps its elapsed course, classmates and completed runs or rolls across either settings screen.
 Settings pause the game clock and all activity updates. Returning resumes them without adding time spent in settings.
 A sleeping character keeps the same sleep endpoint. A seated train passenger keeps the faster clock pace.
 The controls release held movement fingers. A jump keeps its elapsed time instead of restarting.
