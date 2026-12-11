@@ -9,13 +9,28 @@ export GLADIUS_BOARD_HOST
 TEST_ADDR ?= 127.0.0.1:8120
 TEST_PID := .test.pid
 
-.PHONY: web-deps web web-test build test lint image run-local run-web test-start test-stop deploy-ci secret-scan proto proto-lint
+.PHONY: web-deps web web-test build test lint image run-local run-web test-start test-stop deploy-ci secret-scan proto proto-lint proto-check acceptance
+
+PROTO_BASE ?= origin/main
 
 proto:
 	web/node_modules/.bin/buf generate
 
 proto-lint:
 	web/node_modules/.bin/buf lint
+
+proto-check: proto-lint
+	@set -eu; mkdir -p .scratch; tmp=$$(mktemp -d .scratch/proto-check.XXXXXX); \
+	trap 'rm -rf "$$tmp"' EXIT; \
+	web/node_modules/.bin/buf generate --output "$$tmp"; \
+	diff -u internal/meet/meetv1/meet.pb.go "$$tmp/internal/meet/meetv1/meet.pb.go"; \
+	diff -u web/src/meet/gen/gladius/meet/v1/meet_pb.ts "$$tmp/web/src/meet/gen/gladius/meet/v1/meet_pb.ts"; \
+	if git cat-file -e "$(PROTO_BASE):proto/gladius/meet/v1/meet.proto" 2>/dev/null; then \
+		web/node_modules/.bin/buf breaking --against '.git#ref=$(PROTO_BASE)'; \
+	else printf '%s\n' 'No schema in $(PROTO_BASE): initial Protobuf adoption; breaking comparison not applicable.'; fi
+
+acceptance:
+	npm --prefix web test -- src/qa/shared-time --maxWorkers=4
 
 web-deps:
 	cd web && npm ci

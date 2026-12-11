@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Character } from '../character';
+import { CHARACTER_REGISTRY_KEY, type Character } from '../character';
 import { type ButtonName, buttonLayout, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -114,7 +114,7 @@ function openRoom(size: WindowSize) {
     events: withFallback({}),
     add: withFallback({ triangle: addTriangle }),
     load: withFallback({}),
-    registry: { get: () => PLAYER, has: () => true },
+    registry: { get: (key: string) => key === CHARACTER_REGISTRY_KEY ? PLAYER : undefined, has: (key: string) => key === CHARACTER_REGISTRY_KEY },
   });
   scene.preload();
   scene.create();

@@ -7,10 +7,9 @@ TECH-142 owns the selected-belt rendering correction whenever the character wear
 TECH-142 also supplies the selected belt through the scene's existing presence call.
 TECH-141 owns the roster and public-place expansion. This handoff adds neither.
 
-The current contract has neutral binary application stubs; the live game still uses its existing JSON presence path.
-This schema addition does not change current drawing, JSON projection, scene publication or clock behavior.
-During implementation, TECH-140 validates and maps the optional belt through binary Here and Players messages.
-It must not add belt rendering or choose a belt for a scene that supplies none.
+The live game uses binary Protobuf presence. TECH-140 validates and maps a supplied optional belt through Here and Players.
+This transport does not change current drawing or scene publication.
+TECH-142 supplies the selected belt and corrects rendering; a scene that supplies none keeps belt unknown on the wire.
 
 ## Additive contract
 

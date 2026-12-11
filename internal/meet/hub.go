@@ -17,6 +17,9 @@ const (
 // player is one connection. The hub guards its place, its character and the time of its last high five.
 type player struct {
 	id playerID
+	joined bool
+	sequence uint64
+	sessionChanged chan struct{}
 	// empty while the player is in no place where players meet
 	place     string
 	entry     entryNumber
@@ -41,6 +44,11 @@ type hub struct {
 	mu      sync.Mutex
 	lastID  playerID
 	players map[playerID]*player
+	now func() time.Time
+	epoch string
+	gameMs float64
+	anchor time.Time
+	shared bool
 }
 
 // join returns false when the game is full
@@ -51,7 +59,7 @@ func (h *hub) join() (*player, bool) {
 		return nil, false
 	}
 	h.lastID++
-	p := &player{id: h.lastID, changed: make(chan struct{}, 1), fives: make(chan takeFiveMessage, waitingFives)}
+	p := &player{id: h.lastID, changed: make(chan struct{}, 1), fives: make(chan takeFiveMessage, waitingFives), sessionChanged: make(chan struct{}, 1)}
 	h.players[p.id] = p
 	return p, true
 }
@@ -59,7 +67,14 @@ func (h *hub) join() (*player, bool) {
 func (h *hub) leave(p *player) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	current := h.timeMs()
 	delete(h.players, p.id)
+	if p.joined {
+		count := h.joined()
+		if count < 2 { h.gameMs = current; h.shared = false }
+		if count == 0 { h.epoch = "" }
+		for _, member := range h.players { if member.joined { select { case member.sessionChanged <- struct{}{}: default: } } }
+	}
 	h.matchPeers(p.place)
 }
 
@@ -70,6 +85,10 @@ func (h *hub) count() int {
 }
 
 func (h *hub) here(p *player, message hereMessage) {
+	if slices.Contains([]string{"bedroom", "toilet", "hall", "kitchen"}, message.Place) {
+		h.away(p)
+		return
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if p.place == message.Place && p.entry == message.Entry && p.character == message.character {
@@ -97,6 +116,7 @@ func (h *hub) away(p *player) {
 	p.place = ""
 	p.peers = nil
 	h.matchPeers(previous)
+	p.wake()
 }
 
 func (h *hub) giveFive(p *player, to playerID) {

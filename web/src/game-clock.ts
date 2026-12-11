@@ -51,38 +51,76 @@ export class GameClock {
   private pace = 1;
   // undefined while the character is awake
   private sleep: { readonly endMs: number; readonly speed: number } | undefined;
+  private elapsed = 0;
+  private correction = 0;
+  private session: SessionState | undefined;
+  private anchor: { readonly realMs: number; readonly gameMs: number } | undefined;
 
-  applySession(_state: SessionState): void {}
+  applySession(state: SessionState): void {
+    if (!/^[0-9a-f]{32}$/.test(state.epoch) || !Number.isSafeInteger(state.sequence) || state.sequence < 1 ||
+      !Number.isFinite(state.gameTimeMs) || state.gameTimeMs < MORNING_MS || state.gameTimeMs > Number.MAX_SAFE_INTEGER ||
+      (state.mode !== 'solo' && state.mode !== 'shared') ||
+      (this.session?.epoch === state.epoch && state.sequence <= this.session.sequence)) return;
+    this.sample();
+    const previous = this.session;
+    this.session = { ...state };
+    if (previous === undefined && state.mode === 'solo') return;
+    const continuation = previous?.epoch === state.epoch && previous.mode === 'shared' && state.mode === 'shared';
+    const total = continuation ? Math.max(this.passedMs, state.gameTimeMs) : state.gameTimeMs;
+    if (continuation) this.elapsed += total - this.passedMs;
+    else this.correction += total - this.passedMs;
+    this.passedMs = total;
+    this.sleep = undefined;
+    this.pace = 1;
+    this.anchor = state.mode === 'shared' ? { realMs: performance.now(), gameMs: state.gameTimeMs } : undefined;
+  }
 
-  disconnect(): void {}
+  disconnect(): void {
+    this.sample();
+    this.session = undefined;
+    this.anchor = undefined;
+  }
 
   shared(): boolean {
-    return false;
+    return this.session?.mode === 'shared';
   }
 
   rebaseMs(): number {
-    return 0;
+    return this.correction;
   }
 
   worldTime(): WorldTime {
-    return { totalMs: 0, elapsedMs: 0, mode: 'solo' };
+    this.sample();
+    return { totalMs: this.passedMs, elapsedMs: this.elapsed, mode: this.shared() ? 'shared' : 'solo' };
+  }
+
+  private sample(): void {
+    if (this.anchor === undefined) return;
+    const total = Math.min(Number.MAX_SAFE_INTEGER, this.anchor.gameMs + Math.min(3_000, Math.max(0, performance.now() - this.anchor.realMs)) / 3);
+    const advance = Math.max(0, total - this.passedMs);
+    this.passedMs += advance;
+    this.elapsed += advance;
   }
 
   weekday(): Weekday {
+    this.sample();
     return WEEKDAYS[Math.floor(this.passedMs / DAY_MS) % WEEKDAYS.length] ?? 'monday';
   }
 
   time(): ClockTime {
+    this.sample();
     return clockTime(this.passedMs);
   }
 
   // in milliseconds since midnight, finer than the minutes of time()
   dayMs(): number {
+    this.sample();
     return this.passedMs % DAY_MS;
   }
 
   // in milliseconds since the midnight before the first Monday
   totalMs(): number {
+    this.sample();
     return this.passedMs;
   }
 
@@ -91,11 +129,15 @@ export class GameClock {
   }
 
   run(realMs: number): void {
+    if (this.shared() || !Number.isFinite(realMs) || realMs < 0) return;
+    const before = this.passedMs;
     if (this.sleep === undefined) {
       this.passedMs += this.pace * EVERYDAY_SPEED * realMs;
+      this.elapsed += this.passedMs - before;
       return;
     }
-    this.passedMs += this.sleep.speed * realMs;
+    this.passedMs = Math.min(this.sleep.endMs, this.passedMs + this.sleep.speed * realMs);
+    this.elapsed += this.passedMs - before;
     if (this.passedMs >= this.sleep.endMs) {
       this.wakeUp();
     }
@@ -103,21 +145,26 @@ export class GameClock {
 
   // how many times the everyday speed the time runs while the character is awake
   setPace(pace: number): void {
+    if (this.shared() || !Number.isFinite(pace) || pace < 0) return;
     this.pace = pace;
   }
 
   // until the morning of the next calendar day, also after midnight
   fallAsleep(): void {
+    if (this.shared()) return;
     this.sleep = { endMs: (Math.floor(this.passedMs / DAY_MS) + 1) * DAY_MS + MORNING_MS, speed: NIGHT_SPEED };
   }
 
   // for one hour
   nap(): void {
+    if (this.shared()) return;
     this.sleep = { endMs: this.passedMs + HOUR_MS, speed: NAP_SPEED };
   }
 
   // a night or a nap always passes whole, however early the player ends it
   wakeUp(): void {
+    if (this.shared()) return;
+    this.elapsed += (this.sleep?.endMs ?? this.passedMs) - this.passedMs;
     this.passedMs = this.sleep?.endMs ?? this.passedMs;
     this.sleep = undefined;
   }

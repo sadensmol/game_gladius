@@ -1135,7 +1135,10 @@ export class TrainingScene extends Phaser.Scene {
       motion = startJump(motion);
       return true;
     };
-    const meeting: Meeting | undefined = isMeetingPlace(room) ? this.registry.get(MEETING_KEY) : undefined;
+    const membership: Meeting & { readonly start?: () => void } | undefined = this.registry.get(MEETING_KEY);
+    if (character !== undefined) membership?.start?.();
+    const meeting: Meeting | undefined = isMeetingPlace(room) ? membership : undefined;
+    if (!isMeetingPlace(room)) membership?.away();
     const others =
       meeting === undefined
         ? undefined
@@ -1285,9 +1288,18 @@ export class TrainingScene extends Phaser.Scene {
       person?.setDepth(depth);
     };
     const clockMs = (): number => gameClock()?.totalMs() ?? 0;
-    const cameInMs = isMetroRoom(room) ? clockMs() : 0;
+    let cameInMs = isMetroRoom(room) ? clockMs() : 0;
+    let lastRebaseMs = gameClock()?.rebaseMs() ?? 0;
+    const rebaseProgress = (): void => {
+      const correction = gameClock()?.rebaseMs() ?? 0;
+      cameInMs += correction - lastRebaseMs;
+      if (cooking !== undefined) cooking = { ...cooking,
+        startedMs: cooking.startedMs + correction - (cooking.rebaseMs ?? lastRebaseMs), rebaseMs: correction };
+      lastRebaseMs = correction;
+    };
+    rebaseProgress();
     // of the clock, and of the lights behind the windows of a train
-    const pace = (): number => (isTrainSeat(rest) ? SEATED_PACE : 1);
+    const pace = (): number => (isTrainSeat(rest) && !gameClock()?.shared() ? SEATED_PACE : 1);
     const toggleRest = (part: RestPart): void => {
       rest = rest === undefined ? part : undefined;
       if (rest === 'bed' && kimonoOn) {
@@ -1365,7 +1377,7 @@ export class TrainingScene extends Phaser.Scene {
         return;
       }
       const isPasta = carried === 'pasta';
-      cooking = { dish: isPasta ? 'cookedPasta' : 'pie', startedMs: clockMs() };
+      cooking = { dish: isPasta ? 'cookedPasta' : 'pie', startedMs: clockMs(), rebaseMs: gameClock()?.rebaseMs() ?? 0 };
       carried = isPasta ? undefined : carried;
       layOut(this.scale.width, this.scale.height);
     };
@@ -1636,6 +1648,7 @@ export class TrainingScene extends Phaser.Scene {
     };
     const meetOthers = (deltaMs: number): void => {
       const { width, height } = this.scale;
+      if (roomScale(width, height) === 0) { meeting?.away(); return; }
       if (meetingSuspended || meeting === undefined || character === undefined || roomScale(width, height) === 0) {
         return;
       }
@@ -1834,6 +1847,8 @@ export class TrainingScene extends Phaser.Scene {
     }
 
     this.onFrame = (deltaMs) => {
+      rebaseProgress();
+      gameClock()?.setPace(pace());
       if (person === undefined || meetingSuspended) {
         return;
       }
@@ -1908,6 +1923,7 @@ export class TrainingScene extends Phaser.Scene {
 
     const onResize = (gameSize: Phaser.Structs.Size): void => layOut(gameSize.width, gameSize.height);
     const onResume = (): void => {
+      rebaseProgress();
       const changed: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
       if (changed !== undefined && changed !== character) {
         character = changed;

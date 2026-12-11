@@ -6,10 +6,10 @@ window keeps the strip under the clock free; a room keeps its wallpaper there.
 
 ## Time
 
-- The game starts on Monday at 8:00, when the character wakes up. A new launch starts there again.
+- A solo launch starts on Monday at 8:00, when the character wakes up. Joining an existing shared game adopts its server calendar.
 - In the rooms one minute of the game takes three real seconds. On the intro screen and the character setup
-  screen the time stands still.
-- While the character sits on a seat of a train, the time runs four times as fast: [metro.md](metro.md), *Seats*.
+  screen solo time stands still. Shared time continues during character settings and paused lessons.
+- Alone, a train seat makes time run four times as fast: [metro.md](metro.md), *Seats*. It never accelerates shared time.
 - The time has 24 hours, without a zero before the hour: "8:05", "17:00".
 
 ## Trainings
@@ -25,10 +25,28 @@ closes the door of the club: [metro.md](metro.md), *The club*.
 
 ## Bed
 
-- When the character lies down in the bed without the kimono, it sleeps until 8:00 of the next day, also when
+- Alone, when the character lies down in the bed without the kimono, it sleeps until 8:00 of the next day, also when
   it lies down after midnight. The clock is seen running fast: a whole day takes four seconds.
-- In the kimono from the wardrobe it rests only one hour, each time it lies down. The clock is seen running
+- Alone, in the kimono from the wardrobe it rests only one hour, each time it lies down. The clock is seen running
   fast: the hour takes one second.
 - After 8:00, or after the hour, the time runs as usual again. The character stays in the bed until the next tap on the hand.
-- When the character gets up or the player opens the settings before the night ends, it is 8:00 of the next day
-  at once. In the kimono the whole hour has passed at once.
+- Alone, when the character gets up or the player opens the settings before the night ends, it is 8:00 of the next day
+   at once. In the kimono the whole hour has passed at once.
+
+With two or more joined games, the server advances one game minute per three real seconds for everybody.
+Sleep, kimono rest and waking change only the character's activity; they never jump or accelerate that calendar.
+Private apartments and settings hide presence without leaving the shared clock.
+
+## Clock-source transitions
+
+The first running game keeps its solo behavior and reports its calendar to the server.
+The second running game promotes the incumbent's latest acknowledged calendar to shared server time.
+Newcomers cannot replace an active shared calendar with their own solo day.
+When one game remains, it continues solo from the final shared instant.
+Disconnect clears peers and continues offline from the last displayed instant; reconnect adopts the current server calendar.
+A silent shared session interpolates for at most three real seconds before disconnecting and retrying.
+
+A source change can move a player's displayed calendar in either direction.
+Cooking waits and in-flight rides retain remaining duration through signed calendar rebasing; lesson answers and push-up progress do not reset.
+Promotion cancels an unfinished accelerated night without completing it. It never finishes later after demotion; a new bed interaction starts new solo sleep.
+The calendar and correction-free world-duration API share one GameClock: [world-time.md](world-time.md).

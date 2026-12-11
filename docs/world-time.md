@@ -1,15 +1,15 @@
 # World-time consumer contract
 
-## Ownership and contract status
+## Ownership and implementation status
 
 TECH-140 owns the common world-time source and its read API.
 TECH-143/144 own inventory and training hydration, including bottle contents, eligibility, pause policy and consumption.
 The selected hydration default is three sips per twelve game minutes.
 This timing handoff does not implement that rule or add inventory, bottles or sips to network messages.
 
-The new application method is currently a neutral contract stub.
-It returns zero times and solo mode, without changing existing behavior.
-The semantics below specify implementation requirements, not working shared-time behavior in this contract stage.
+The application method reads the existing game-wide clock.
+It returns the current calendar, elapsed world duration and current solo/shared mode.
+It does not implement hydration eligibility or alter existing solo behavior.
 
 ## Stable read API
 
@@ -89,4 +89,4 @@ The three-sip default belongs to that game-duration scale; TECH-144 owns applyin
 - Assert that source corrections, duplicate snapshots and reconnect cannot create or erase duration by themselves.
 - Keep the existing solo acceleration and screen-pause regressions; this API must not alter them.
 - TECH-140 QA stays in `web/src/qa/shared-time/**`. Bottle contents and hydration behavior belong to TECH-143/144 tests.
-- At contract stage, the method returns `{ totalMs: 0, elapsedMs: 0, mode: 'solo' }`; tests must fail by assertions, not missing imports.
+- A new solo clock returns totalMs 480000, elapsedMs 0 and solo mode; source corrections preserve elapsed duration.

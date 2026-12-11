@@ -60,14 +60,14 @@ A round button with a hand and no text. It lies right on the thing that it uses.
 | Thing | Tap | Next tap |
 |---|---|---|
 | door, also of the toilet, the lift and the McDonald's | opens, and leads to its room; a crossed-out hand opens nothing, and a notification says why | – |
-| bed | the character lies in it, with its head on the pillow and the blanket over it, and sleeps until 8:00 the next day, or rests one hour in the kimono: [clock.md](clock.md), *Bed* | the character stands where it stood before |
+| bed | the character lies under the blanket; solo sleep fast-forwards until 8:00 next day, or rests one hour in the kimono; shared time stays normal: [clock.md](clock.md), *Bed* | the character stands where it stood before |
 | bedside table | opens, and stays open until the player leaves the room | closes |
 | fridge, kitchen cabinet on the wall or under the sink, cabinet under the washbasin | opens, and stays open until the player leaves the room | closes |
 | wardrobe | opens, and stays open until the player leaves the room | closes |
 | thing in open furniture | the character takes it | goes back to its place |
 | kimono in the open wardrobe | the character puts it on | goes back to its place |
 | sofa | the character sits on its left seat, beside the pet | the character stands where it stood before |
-| free seat in a train | the character sits on it, and the time runs faster: [metro.md](metro.md), *Seats* | the character stands where it stood before |
+| free seat in a train | the character sits on it; time accelerates only alone: [metro.md](metro.md), *Seats* | the character stands where it stood before |
 | chair | the character sits on it, behind the table | the character stands where it stood before |
 | stove | cooks: *Cooking* | nothing while it cooks; a ready dish has its own hand, and the character takes it |
 | sink, washbasin | water runs and foam rises for two seconds | washes again |
@@ -101,7 +101,8 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 
 - A tap on the stove with raw pasta in the hand cooks pasta: the raw pasta goes into the pot. Any other tap bakes a pie.
 - It takes three minutes of the game clock, also while the character is in another room. A number over the stove
-  counts the minutes down. While it cooks, a tap on the stove changes nothing.
+   counts the minutes down. While it cooks, a tap on the stove changes nothing.
+- Joining or reconnecting on another calendar preserves the remaining cooking wait, also across rooms and paused settings.
 - The ready pie or pasta stands on the stove with its own hand. Its place is there until the character has eaten it.
   Then the stove cooks again.
 - Food never runs out. Settings that return home reset the stove.

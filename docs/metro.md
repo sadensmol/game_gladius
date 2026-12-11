@@ -97,8 +97,10 @@ station to another one.
   always free. They stay there until the end of the ride.
 - The hand shows on a free seat when the character is at it. A tap seats the character, in its kimono; the next tap
   makes it stand up where it stood: [rooms.md](rooms.md), *The hand*. A taken seat has no hand.
-- While the character sits, the game clock and the ride run four times as fast. When it stands up or the player opens
-  the settings, they run as usual again.
+- Alone, while the character sits, the game clock and the ride run four times as fast. When it stands up or the player opens
+   the settings, they run as usual again.
+- With a shared online clock, seating never accelerates the calendar, ride or tunnel animation. Settings do not pause shared time.
+- A clock-source change keeps the current ride's elapsed progress; it does not restart or finish the ride by itself.
 - The train stops at every station for a sitting character too: *In the train*. The character gets off there only after
   it stands up.
 
