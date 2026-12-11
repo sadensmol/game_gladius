@@ -829,6 +829,7 @@ function drawHand(drawing: Phaser.GameObjects.Graphics, isCrossedOut: boolean): 
 export class TrainingScene extends Phaser.Scene {
   private onFrame: (delta: number) => void = () => undefined;
   private readonly heldKeys = new Set<GameKey>();
+  private readonly heardKeyEvents = new WeakSet<KeyboardEvent>();
   private onKeyPress: (key: GameKey) => void = () => undefined;
 
   constructor() {
@@ -836,28 +837,39 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   // Phaser's key captures stay out: they also hold in the setup screen, and would keep a space out of its name fields
-  init(): void {
-    this.heldKeys.clear();
+  init({ from }: RoomData = {}): void {
+    // a key held through a door stays held; one let go on another screen was never heard
+    if (from === undefined) {
+      this.heldKeys.clear();
+    }
     // the things of the room before are gone, and those of this one load first
     this.onKeyPress = () => undefined;
-    this.input.keyboard
-      ?.on('keydown', (event: KeyboardEvent) => {
-        const key = gameKey(event);
-        if (key === undefined || !isGameKeyPress(event)) {
-          return;
-        }
+    const letGo = (): void => this.heldKeys.clear();
+    const onKey = (event: KeyboardEvent): void => {
+      // with several events in one frame, Phaser gives the earlier ones again
+      if (this.heardKeyEvents.has(event)) {
+        return;
+      }
+      this.heardKeyEvents.add(event);
+      // macOS tells nothing of a key let go while Cmd is down
+      if (event.key === 'Meta') {
+        letGo();
+        return;
+      }
+      const key = gameKey(event);
+      if (key === undefined) {
+        return;
+      }
+      if (event.type === 'keyup') {
+        this.heldKeys.delete(key);
+      } else if (isGameKeyPress(event)) {
         this.heldKeys.add(key);
         if (!event.repeat) {
           this.onKeyPress(key);
         }
-      })
-      .on('keyup', (event: KeyboardEvent) => {
-        const key = gameKey(event);
-        if (key !== undefined) {
-          this.heldKeys.delete(key);
-        }
-      });
-    const letGo = (): void => this.heldKeys.clear();
+      }
+    };
+    this.input.keyboard?.on('keydown', onKey).on('keyup', onKey);
     this.game.events.on('blur', letGo);
     this.events.once('shutdown', () => this.game.events.off('blur', letGo));
   }
