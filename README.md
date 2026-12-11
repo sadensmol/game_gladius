@@ -55,6 +55,9 @@ Settings come from the environment:
 
 ## Secrets
 
+The scanner excludes one confirmed historical SVG texture-key fingerprint through `.gitleaksignore`.
+Default rules and the full-history scan stay active.
+
 Secrets never go into git. They stay on the board only:
 
 - `~/game_gladius/.env` (mode 600), read by compose. See `deploy/.env.example` for the keys.
