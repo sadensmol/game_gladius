@@ -20,6 +20,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 
 - The game works in Safari on iPad, and its sounds play there on the first tap.
 - On a phone or tablet the on-screen keyboard opens only for a text field. A tap on anything else closes it.
+- On a desktop the keyboard works too: the left and right arrows walk, the up arrow jumps and space uses the thing with the hand, on every screen with these buttons, also a new one. Keys typed into a text field move nothing. Rules: [docs/character.md](docs/character.md).
 
 ## Flow
 

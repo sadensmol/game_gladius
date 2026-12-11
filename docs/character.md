@@ -79,6 +79,11 @@ The room of the training screen follows the gender and the age.
 - Left and right: the character walks while the button is held and never leaves the window. It turns
   to the side it walks to, and its arms and legs swing. When it stops, it faces the player.
 - Up: one press is one jump, also during a walk. The arms go up and the legs bend.
+- Keys on a desktop: the left and right arrows walk while they are held, the up arrow jumps, and space does what a tap
+  on the hand does: [rooms.md](rooms.md), *The hand*. A key does only what its button can do at that moment, so no key
+  works behind the open menu of the McDonald's. The push-up button has no key.
+- A key typed into a text field or pressed with Ctrl, Alt or Cmd moves nothing. A walk also ends when the browser
+  window loses the focus.
 
 ## Movement
 

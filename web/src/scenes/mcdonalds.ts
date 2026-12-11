@@ -42,6 +42,7 @@ type Point = { readonly x: number; readonly y: number };
 export type McDonaldsVisit = {
   readonly isHandShown: (part: McDonaldsHandPart) => boolean;
   readonly openMenu: () => void;
+  readonly isMenuOpen: () => boolean;
   readonly eatNext: () => void;
   readonly passTime: (ms: number) => void;
   readonly layOut: () => void;
@@ -195,6 +196,7 @@ export function startMcDonaldsVisit(scene: Phaser.Scene, texts: McDonaldsTexts):
   return {
     isHandShown: (part) => order.step === (part === 'counter' ? 'none' : 'served'),
     openMenu: () => change(openMenu(order)),
+    isMenuOpen: () => order.step === 'choosing',
     eatNext: () => change(eatNext(order)),
     passTime: (ms) => change(passTime(order, ms)),
     layOut,

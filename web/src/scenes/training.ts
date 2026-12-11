@@ -92,6 +92,7 @@ import { BUTTON_INSET, BUTTON_PITCH, BUTTON_RADIUS, type ButtonPlace } from './b
 import { clockStripHeight } from './clock-place';
 import { addSpeech, CLUB_SIZES, clubLayout, type ClubPart, clubPictures, pushUpButtonPlace } from './club';
 import { CORRIDOR_SIZES, corridorLayout, type CorridorPart, corridorPictures, type LiftRoomName, signPlace } from './corridor';
+import { gameKey, type GameKey, isGameKeyPress } from './game-keys';
 import { HALL_SIZES, hallLayout, type HallPart, hallPictures } from './hall';
 import { KITCHEN_SIZES, kitchenLayout, type KitchenPart, kitchenPictures } from './kitchen';
 import { GROUND_FLOOR, LANDING_SIZE, landings, type LiftRide, liftRide, type LiftTrip } from './lift';
@@ -680,14 +681,17 @@ function walkLimits(width: number, height: number, heightShare: number): WalkLim
   return { min: -drawn.x / scale, max: (width - drawn.x - drawn.width) / scale };
 }
 
-function isAtHand(
-  part: HandName,
-  { width, height, heightShare, offset }: Size & { readonly heightShare: number; readonly offset: number },
-): boolean {
-  const scale = roomScale(width, height);
+type PersonSpot = Size & { readonly heightShare: number; readonly offset: number };
+
+// between the middles of the person and of the hand
+function handDistance(part: HandName, { width, height, heightShare, offset }: PersonSpot): number {
   const drawn = drawnPerson(width, height, heightShare);
-  const middle = drawn.x + drawn.width / 2 + scale * offset;
-  return Math.abs(middle - handPlace(part, width, height).x) < scale * HAND_REACH;
+  const middle = drawn.x + drawn.width / 2 + roomScale(width, height) * offset;
+  return Math.abs(middle - handPlace(part, width, height).x);
+}
+
+function isAtHand(part: HandName, spot: PersonSpot): boolean {
+  return handDistance(part, spot) < roomScale(spot.width, spot.height) * HAND_REACH;
 }
 
 // beside the door, on the side of the middle of the room
@@ -824,12 +828,39 @@ function drawHand(drawing: Phaser.GameObjects.Graphics, isCrossedOut: boolean): 
 
 export class TrainingScene extends Phaser.Scene {
   private onFrame: (delta: number) => void = () => undefined;
+  private readonly heldKeys = new Set<GameKey>();
+  private onKeyPress: (key: GameKey) => void = () => undefined;
 
   constructor() {
     super(TRAINING_SCENE_KEY);
   }
 
-  init(): void {}
+  // Phaser's key captures stay out: they also hold in the setup screen, and would keep a space out of its name fields
+  init(): void {
+    this.heldKeys.clear();
+    // the things of the room before are gone, and those of this one load first
+    this.onKeyPress = () => undefined;
+    this.input.keyboard
+      ?.on('keydown', (event: KeyboardEvent) => {
+        const key = gameKey(event);
+        if (key === undefined || !isGameKeyPress(event)) {
+          return;
+        }
+        this.heldKeys.add(key);
+        if (!event.repeat) {
+          this.onKeyPress(key);
+        }
+      })
+      .on('keyup', (event: KeyboardEvent) => {
+        const key = gameKey(event);
+        if (key !== undefined) {
+          this.heldKeys.delete(key);
+        }
+      });
+    const letGo = (): void => this.heldKeys.clear();
+    this.game.events.on('blur', letGo);
+    this.events.once('shutdown', () => this.game.events.off('blur', letGo));
+  }
 
   preload(): void {
     const character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
@@ -941,9 +972,9 @@ export class TrainingScene extends Phaser.Scene {
       if ((part === 'counter' || part === 'table') && visit?.isHandShown(part) !== true) {
         return false;
       }
-      const { width, height } = this.scale;
-      return isAtHand(part, { width, height, heightShare, offset: motion.offset });
+      return isAtHand(part, personSpot());
     };
+    const personSpot = (): PersonSpot => ({ width: this.scale.width, height: this.scale.height, heightShare, offset: motion.offset });
     // the only way through any door
     const openDoor = (door: RoomDoor | undefined): void => {
       if (opened !== undefined || door === undefined || isBarred(door)) {
@@ -1098,6 +1129,34 @@ export class TrainingScene extends Phaser.Scene {
     for (const { part, circle } of hands) {
       circle.on('pointerdown', uses[part]);
     }
+    const useNearest = (): void => {
+      const shown = allHands().filter(({ part }) => isHandShown(part));
+      // at the same place, a thing in open furniture comes after the furniture
+      const nearest = shown.reduce<Hand | undefined>(
+        (best, hand) => (best !== undefined && handDistance(best.part, personSpot()) < handDistance(hand.part, personSpot()) ? best : hand),
+        undefined,
+      );
+      if (nearest !== undefined) {
+        uses[nearest.part]();
+      }
+    };
+    const jump = (): void => {
+      if (rest === undefined && !isInPushUp()) {
+        motion = startJump(motion);
+      }
+    };
+    // the menu covers the buttons
+    const areKeysOff = (): boolean => visit?.isMenuOpen() === true;
+    this.onKeyPress = (key) => {
+      if (areKeysOff()) {
+        return;
+      }
+      if (key === 'up') {
+        jump();
+      } else if (key === 'use') {
+        useNearest();
+      }
+    };
     for (const door of hasHands ? DOORS[room] : []) {
       imageOf(door.part)
         ?.setInteractive()
@@ -1114,11 +1173,7 @@ export class TrainingScene extends Phaser.Scene {
         continue;
       }
       if (name === 'up') {
-        circle.on('pointerdown', () => {
-          if (rest === undefined && !isInPushUp()) {
-            motion = startJump(motion);
-          }
-        });
+        circle.on('pointerdown', jump);
         continue;
       }
       const fingers = held[name];
@@ -1292,8 +1347,9 @@ export class TrainingScene extends Phaser.Scene {
       if (person === undefined) {
         return;
       }
-      const left = held.left.size > 0;
-      const right = held.right.size > 0;
+      const isHeld = (name: 'left' | 'right'): boolean => held[name].size > 0 || (this.heldKeys.has(name) && !areKeysOff());
+      const left = isHeld('left');
+      const right = isHeld('right');
       const direction = left === right ? 0 : right ? 1 : -1;
       runPushUps(deltaMs);
       watchDoors();
