@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 
-import { allowSoundInSilentMode } from './audio';
+import { allowSoundInSilentMode, wakeAudio } from './audio';
 import { GAME_AUDIO_KEY, GameAudio } from './game-audio';
 import { loadLanguage } from './language';
 import { MEETING_KEY, serverMeeting } from './meet/meeting';
@@ -28,7 +28,18 @@ new Phaser.Game({
   scene: [TitleScene, CharacterSetupScene, TrainingScene, GameSettingsScene],
   callbacks: {
     preBoot: (game) => {
-      game.registry.set(MEETING_KEY, serverMeeting());
+      const meeting = serverMeeting();
+      game.registry.set(MEETING_KEY, meeting);
+      game.events.once('destroy', () => meeting.destroy());
+      if (game.sound && 'context' in game.sound) {
+        const recovery = wakeAudio(game.sound.context, document, game.sound.unlock.bind(game.sound));
+        game.events.off('boot', game.sound.unlock, game.sound);
+        game.events.once('boot', recovery.unlock);
+        game.events.once('destroy', () => {
+          game.events.off('boot', recovery.unlock);
+          recovery.cancel();
+        });
+      }
     },
     // a scene added after the screens lies over them
     postBoot: (game) => {

@@ -40,6 +40,9 @@ Two or more people who play at the same time, each on an own device, see each ot
 
 - The game works alone, with no message. The other characters go away, and the game tries again by itself: after 1, 2,
   4 and up to 30 seconds.
+- Settings departure sends away but keeps the live transport reconnectable.
+- Game destruction permanently disposes its transport: it cancels batching/retry timers, detaches socket handlers and closes the socket.
+  Already queued callbacks cannot send or reconnect after disposal.
 
 ## Safety
 

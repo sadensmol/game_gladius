@@ -51,7 +51,7 @@ import stationSquareStreetUrl from './assets/sounds/location-stationSquareStreet
 import stationSquareSightUrl from './assets/sounds/location-stationSquareSight.wav';
 import firstTrainBackUrl from './assets/sounds/location-firstTrainBack.wav';
 import secondTrainBackUrl from './assets/sounds/location-secondTrainBack.wav';
-import { wakeAudio } from './audio';
+import { type AudioRecovery, wakeAudio } from './audio';
 import { type GameSettings, loadGameSettings } from './game-settings';
 import type { RoomName } from './scenes/training';
 
@@ -119,12 +119,13 @@ export class GameAudio {
   private music: Phaser.Sound.BaseSound | undefined;
   private ambience: Phaser.Sound.BaseSound | undefined;
   private readonly effects = new Set<Phaser.Sound.BaseSound>();
+  private recovery: AudioRecovery | undefined;
 
   constructor(private readonly game: Pick<Phaser.Game, 'sound' | 'cache'>) {
     this.sync = this.sync.bind(this);
     game.sound.on('unlocked', this.sync);
     if ('context' in game.sound) {
-      wakeAudio(game.sound.context, document, game.sound.unlock.bind(game.sound));
+      this.recovery = wakeAudio(game.sound.context, document, game.sound.unlock.bind(game.sound));
     }
   }
 
@@ -227,6 +228,8 @@ export class GameAudio {
       return;
     }
     this.destroyed = true;
+    this.recovery?.cancel();
+    this.recovery = undefined;
     this.game.sound.off('unlocked', this.sync);
     for (const voice of [this.music, this.ambience, ...this.effects]) {
       voice?.destroy();
@@ -254,7 +257,7 @@ export class GameAudio {
       return undefined;
     }
     if ('context' in this.game.sound) {
-      wakeAudio(this.game.sound.context, document, this.game.sound.unlock.bind(this.game.sound));
+      this.recovery = wakeAudio(this.game.sound.context, document, this.game.sound.unlock.bind(this.game.sound));
     }
     if (this.game.sound.locked) {
       return undefined;
