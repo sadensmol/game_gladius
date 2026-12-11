@@ -47,6 +47,7 @@ import {
   MCDONALDS_DOOR,
   MCDONALDS_DOOR_OPEN,
   MCDONALDS_OPEN,
+  PASSENGERS,
   ROOM_FLOOR,
   ROOM_WALLPAPER,
   ROOM_WALLPAPER_BLUE,
@@ -116,7 +117,7 @@ import {
 } from './metro-rooms';
 import { carriedPoint, drawLimbs } from './person-limbs';
 import { pushUpPlace, pushUpPose } from './person-push-up';
-import { NECK, type RestPart, type RestPlace, restPlace } from './person-rest';
+import { isSitting, NECK, type RestPart, type RestPlace, restPlace } from './person-rest';
 import { petStroke, STROKE_MS } from './pet-stroke';
 import {
   type Box,
@@ -137,6 +138,7 @@ import {
 import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
 import { CABINET_PARTS, cabinetBox, CABINETS, type HolderPart, type ItemPart, STORED, STORED_PARTS, type StoredPart } from './storage';
 import { TOILET_SIZES, toiletLayout, type ToiletPart, toiletPictures } from './toilet';
+import { boardPassengers, isTrainSeat, PASSENGER_SIZE, passengerBox, SEATED_PACE, TRAIN_SEATS, type TrainSeat, trainSeatBox } from './train-seats';
 
 export { TRAINING_SCENE_KEY };
 
@@ -159,7 +161,7 @@ export type ButtonName = 'left' | 'right' | 'up';
 
 export type HandPart = RoomDoorPart | 'bedsideTable' | 'bed' | 'sofa' | 'pet';
 
-type HandName = HandPart | DoorPart | HolderPart | StoredPart | McDonaldsHandPart;
+type HandName = HandPart | DoorPart | HolderPart | StoredPart | TrainSeat | McDonaldsHandPart;
 
 type RoomButtonName = ButtonName | 'settings';
 
@@ -231,6 +233,7 @@ const DEPTHS: Readonly<Record<PicturePart, number>> = {
   bed: -2,
   emblem: -2,
   sofa: -2,
+  benches: -2,
   furniture: -2,
   trainer: -2,
   wardrobe: -2,
@@ -400,6 +403,10 @@ const HAND_SHARES: Readonly<Record<Exclude<HandName, StoredPart>, { readonly x: 
   wallCabinet: { x: 0.25, y: 0.5 },
   baseCabinet: { x: 0.25, y: 0.5 },
   wardrobe: { x: 0.5, y: 0.63 },
+  seat1: { x: 0.5, y: 0.5 },
+  seat2: { x: 0.5, y: 0.5 },
+  seat3: { x: 0.5, y: 0.5 },
+  seat4: { x: 0.5, y: 0.5 },
   counter: { x: 0.5, y: 0.5 },
   // under the food, and clear of the button in the corner
   table: { x: 0.3, y: 0.5 },
@@ -618,12 +625,12 @@ function itemTint(item: StoredPart, kimono: Character['kimono']): number {
 
 function clothesPicture(pictures: PersonPictures, { moving, turn }: PersonPose, { rest, kimonoOn }: PersonPlace): Picture {
   if (!kimonoOn) {
-    return rest === 'sofa' ? pictures.clothesSitting : pictures.clothes;
+    return isSitting(rest) ? pictures.clothesSitting : pictures.clothes;
   }
   if (moving) {
     return turn === 0 ? pictures.kimonoMovingFront : pictures.kimonoMovingSide;
   }
-  return rest === 'sofa' ? pictures.kimonoSitting : pictures.kimono;
+  return isSitting(rest) ? pictures.kimonoSitting : pictures.kimono;
 }
 
 // the blanket is flat, so the body of a lying person must not show around it
@@ -794,6 +801,11 @@ function handPartBox(part: HandName, width: number, height: number): Box {
       return cabinetBox(part, width, height);
     case 'wardrobe':
       return toiletLayout(width, height).wardrobe;
+    case 'seat1':
+    case 'seat2':
+    case 'seat3':
+    case 'seat4':
+      return trainSeatBox(part, width, height);
     case 'counter':
     case 'table':
       return mcdonaldsLayout(width, height)[part];
@@ -852,6 +864,9 @@ export class TrainingScene extends Phaser.Scene {
         this.load.audio(key, url);
       }
     }
+    for (const picture of PASSENGERS) {
+      loadAt(picture, PASSENGER_SIZE);
+    }
     loadAt(DOOR_OPEN, DOOR_BOX);
     loadAt(TOILET_DOOR_OPEN, TOILET_DOOR_BOX);
     loadAt(LIFT_DOORS_OPEN, DOOR_BOX);
@@ -886,10 +901,16 @@ export class TrainingScene extends Phaser.Scene {
     const heightShare = character === undefined ? 1 : characterLook(character.gender, character).heightShare;
     const person = character === undefined ? undefined : this.addPerson(character);
     const buttons = character === undefined ? [] : BUTTON_NAMES.map((name) => ({ name, ...this.addButton(name) }));
+    const taken = isTrain(room) ? boardPassengers(Math.random) : undefined;
+    const passengers = [...(taken ?? [])].map(([seat, { key }]) => ({
+      seat,
+      image: this.add.image(0, 0, key).setOrigin(0).setDepth(DEPTHS.benches),
+    }));
+    const freeSeats = taken === undefined ? [] : TRAIN_SEATS.filter((seat) => !taken.has(seat));
     // nothing in the cabin takes a tap: its doors open at the end of the ride
     const hasHands = character !== undefined && room !== 'lift';
     const handParts: readonly HandName[] = hasHands
-      ? [...pictures.map(({ part }) => part).filter(isHandPart), ...(room === 'kitchen' ? CABINET_PARTS : [])]
+      ? [...pictures.map(({ part }) => part).filter(isHandPart), ...(room === 'kitchen' ? CABINET_PARTS : []), ...freeSeats]
       : [];
     let kimonoOn = wornKimono;
     // only until a late player has done all of them
@@ -927,7 +948,7 @@ export class TrainingScene extends Phaser.Scene {
     let metroMoment: MetroMoment = { rideMs: 0, dayMs: undefined };
     let hasOpenTrain = false;
     let sign: RoomSign | undefined;
-    // of real time, in the lift and behind the windows of a train
+    // of real time, in the lift and behind the windows of a train; there faster on a seat
     let rideMs = 0;
     // the door after the tap on it, and the time since then
     let opened: { readonly door: RoomDoor; readonly ms: number; readonly late?: boolean } | undefined;
@@ -1046,6 +1067,8 @@ export class TrainingScene extends Phaser.Scene {
     };
     const clockMs = (): number => gameClock()?.totalMs() ?? 0;
     const cameInMs = isMetroRoom(room) ? clockMs() : 0;
+    // of the clock, and of the lights behind the windows of a train
+    const pace = (): number => (isTrainSeat(rest) ? SEATED_PACE : 1);
     const toggleRest = (part: RestPart): void => {
       rest = rest === undefined ? part : undefined;
       if (rest === 'bed' && kimonoOn) {
@@ -1055,6 +1078,7 @@ export class TrainingScene extends Phaser.Scene {
       } else if (part === 'bed') {
         gameClock()?.wakeUp();
       }
+      gameClock()?.setPace(pace());
       // a jump ends, and the person gets up where it stood
       motion = { ...AT_REST, offset: motion.offset };
       blanket?.destroy();
@@ -1127,6 +1151,10 @@ export class TrainingScene extends Phaser.Scene {
       pet: strokePet,
       wardrobe: () => toggleHolder('wardrobe'),
       kimono: toggleKimono,
+      seat1: () => toggleRest('seat1'),
+      seat2: () => toggleRest('seat2'),
+      seat3: () => toggleRest('seat3'),
+      seat4: () => toggleRest('seat4'),
     };
     for (const { part, circle } of hands) {
       circle.on('pointerdown', uses[part]);
@@ -1278,6 +1306,10 @@ export class TrainingScene extends Phaser.Scene {
         const box = place(width, height);
         image.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
       }
+      for (const { seat, image } of passengers) {
+        const box = passengerBox(seat, width, height);
+        image.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
+      }
       placeMetro(width, height);
       for (const [part, { cabinet }] of openHolders) {
         const box = handPartBox(part, width, height);
@@ -1334,7 +1366,7 @@ export class TrainingScene extends Phaser.Scene {
         motion = moveOn(motion, { direction, deltaMs, gait: person.gait });
       }
       if (isTrain(room) && !hasOpenTrain) {
-        rideMs += deltaMs;
+        rideMs += pace() * deltaMs;
       }
       visit?.passTime(deltaMs);
       placeMetro(this.scale.width, this.scale.height);
@@ -1381,6 +1413,7 @@ export class TrainingScene extends Phaser.Scene {
       if (rest === 'bed') {
         gameClock()?.wakeUp();
       }
+      gameClock()?.setPace(1);
       if (speech !== undefined && character !== undefined) {
         for (const { key } of [TRAINER_HELLO[language], TRAINER_LATE[language][character.gender]]) {
           this.sound.stopByKey(key);
@@ -1491,7 +1524,7 @@ export class TrainingScene extends Phaser.Scene {
       const frameScale = size / PERSON_FRAME;
       const movingPicture = pose.turn === 0 ? pictures.movingFront : pictures.movingSide;
       body
-        .setTexture(roomKey(pose.moving ? movingPicture : rest === 'sofa' ? pictures.bodySitting : pictures.body))
+        .setTexture(roomKey(pose.moving ? movingPicture : isSitting(rest) ? pictures.bodySitting : pictures.body))
         .setFlipX(pose.turn < 0)
         .setPosition(x, y)
         .setAngle(angle)
@@ -1541,7 +1574,7 @@ export class TrainingScene extends Phaser.Scene {
         carriedImage = undefined;
         return;
       }
-      const point = carriedPoint(gender, pose, rest === 'sofa');
+      const point = carriedPoint(gender, pose, isSitting(rest));
       const side = scale * STORED[carried].size;
       carriedImage ??= this.add.image(0, 0, roomKey(STORED[carried].picture)).setDepth(personDepth);
       carriedImage
