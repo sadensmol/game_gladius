@@ -5,7 +5,7 @@ import type { GameClock } from '../../game-clock';
 import { clockStripHeight } from '../../scenes/clock-place';
 import { buttonLayout } from '../../scenes/training';
 import { clockAt, runUntil } from './clock-at';
-import { boxOf, EVERY_WINDOW, FakeGame, FLOOR_TOP, IPAD_LANDSCAPE, ROOM_HEIGHT, ROOM_WIDTH, TOLERANCE, type WindowSize } from './fake-game';
+import { type Box, boxOf, EVERY_WINDOW, FakeGame, FLOOR_TOP, IPAD_LANDSCAPE, ROOM_HEIGHT, ROOM_WIDTH, TOLERANCE, type WindowSize } from './fake-game';
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
@@ -22,6 +22,8 @@ const KNOCK_TIME_MS = 3_000;
 const BESIDE_DOOR_GAP = 10;
 // in the 400x400 frame of a person the drawing is 240 wide
 const DRAWN_WIDTH_SHARE = 240 / 400;
+// two pieces of a wall or a floor may lie over each other by this many pixels, so that no line shows between them
+const SEAM = 2;
 
 // the character in front of the club door
 function atClubDoor(clock: GameClock): FakeGame {
@@ -47,23 +49,29 @@ function expectClosed(game: FakeGame, when: string): void {
   expect(game.isHandCrossedOut('left'), `${when}: a crossed-out hand`).toBe(false);
 }
 
+// pieces in the shape of the picture, side by side over the whole width of the window, each from its top down to its end
+function expectCovered(pieces: readonly Box[], size: { readonly width: number; readonly top: number; readonly bottom: number; readonly shape: number }, label: string): void {
+  expect(pieces.length, `${label}: pieces`).toBeGreaterThan(0);
+  let right = 0;
+  for (const piece of [...pieces].sort((a, b) => a.left - b.left)) {
+    expect(piece.left, `${label}: no gap`).toBeLessThanOrEqual(right + TOLERANCE);
+    right = Math.max(right, piece.left + piece.width);
+    expect(Math.abs(piece.top - size.top), `${label}: top ${piece.top} against ${size.top}`).toBeLessThanOrEqual(SEAM);
+    expect(piece.top + piece.height, `${label}: down to its end`).toBeGreaterThanOrEqual(size.bottom - TOLERANCE);
+    expect(Math.abs(piece.height - piece.width / size.shape), `${label}: shape`).toBeLessThanOrEqual(SEAM);
+  }
+  expect(right, `${label}: up to the right edge`).toBeGreaterThanOrEqual(size.width - TOLERANCE);
+}
+
 // the wall and the mats over the whole window, the trainer in the left half on the mats, the way out at the right end
 function expectClubFills(game: FakeGame): void {
   const { width, height } = game.window;
   const floorTop = (height * FLOOR_TOP) / ROOM_HEIGHT;
-  for (const { picture, top, bottom } of [
-    { picture: CLUB_WALLPAPER, top: 0, bottom: floorTop },
-    { picture: CLUB_FLOOR, top: floorTop, bottom: height },
+  for (const { picture, ...place } of [
+    { picture: CLUB_WALLPAPER, top: 0, bottom: floorTop, shape: 800 / 420 },
+    { picture: CLUB_FLOOR, top: floorTop, bottom: height, shape: 800 / 180 },
   ]) {
-    const label = `${picture.key} in ${width}x${height}`;
-    const found = game.pictures(picture).map(boxOf);
-    expect(found, label).toHaveLength(1);
-    for (const box of found) {
-      expect(box.left, `${label}: left edge`).toBeLessThanOrEqual(TOLERANCE);
-      expect(box.top, `${label}: top`).toBeLessThanOrEqual(top + TOLERANCE);
-      expect(box.left + box.width, `${label}: right edge`).toBeGreaterThanOrEqual(width - TOLERANCE);
-      expect(box.top + box.height, `${label}: bottom`).toBeGreaterThanOrEqual(bottom - TOLERANCE);
-    }
+    expectCovered(game.pictures(picture).map(boxOf), { width, ...place }, `${picture.key} in ${width}x${height}`);
   }
   const trainers = game.pictures(FIGHTER).map(boxOf);
   expect(trainers, `the trainer in ${width}x${height}`).toHaveLength(1);

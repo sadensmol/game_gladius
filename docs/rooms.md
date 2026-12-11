@@ -4,6 +4,16 @@ The training screen shows one room at a time: the player's room, the toilet room
 corridor, the lift cabin or the ground floor. Outside the house it shows the places of [metro.md](metro.md). "Готово" always
 opens the player's room. Its walls, furniture and character are in [character.md](character.md), *Room*.
 
+## Scale
+
+- Every screen fits a big or small window, also after a resize or a turn of the device.
+- In a wide window the wall, floor, doors and furniture have one scale. More wall and floor show at the sides;
+  their pictures repeat, mirrored in turn, without gaps. They do not stretch to fill the width.
+- Only the pattern wallpapers of the player's room, the hall and the kitchen grow with the window.
+- In a tall window the kitchen cabinet, toilet mirror, shelf and towel stay on the wall, not over the floor.
+  Their furniture ends as far below the wall as in a 4:3 window. The wardrobe keeps its place on the floor.
+- The club emblem hangs on the light wall above the blue pads, also in a tall window.
+
 ## Doors
 
 - Doors stand at the ends of the wall, behind the furniture and the character. A left door leads one room
