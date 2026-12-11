@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, describe, expect, it, vi } from 'vitest';
 
 import {
   BEDSIDE_TABLE,
@@ -39,7 +39,9 @@ import {
   WORN_BELT_GREY_WHITE,
   WORN_BELT_WHITE,
 } from '../assets';
-import type { Character, Gender, Kimono } from '../character';
+import { type Belt, type Character, completeCharacter, type Gender, type Kimono, KIMONO_COLORS, withDefaultAnswers } from '../character';
+import { loadCharacterDraft, saveCharacterDraft } from '../character-memory';
+import { METRO_ROOMS } from './metro-rooms';
 import { type Box, type ButtonName, buttonLayout, type ButtonPlace, handPlace, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -112,6 +114,7 @@ type Shown = {
   visible: boolean;
   interactive: boolean;
   flipX: boolean;
+  angle: number;
   // the part of a picture that shows; undefined shows all of it
   crop: readonly unknown[] | undefined;
   // of a drawing
@@ -199,6 +202,7 @@ function gameObject(shown: Shown, sizes: ReadonlyMap<string, WindowSize>, remove
       setTint: (tint: number) => set({ tint }),
       clearTint: () => set({ tint: undefined }),
       setFlipX: (flipX: boolean) => set({ flipX }),
+      setAngle: (angle = 0) => set({ angle }),
       setCrop: (...crop: unknown[]) => set({ crop: crop.length === 0 ? undefined : crop }),
       setVisible: (visible: boolean) => set({ visible }),
       setInteractive: () => set({ interactive: true }),
@@ -251,6 +255,7 @@ function openGame(first: RoomData, player: Character, size: WindowSize = IPAD_LA
       visible: true,
       interactive: false,
       flipX: false,
+      angle: 0,
       crop: undefined,
       colors: [],
       listeners: [],
@@ -291,6 +296,7 @@ function openGame(first: RoomData, player: Character, size: WindowSize = IPAD_LA
         },
       }),
       input: withFallback({}),
+      cache: { audio: { exists: () => false } },
       scene: withFallback({
         start: (key: string) => {
           starts.push(key);
@@ -510,7 +516,7 @@ function expectHanging(game: Game, color: number, label: string): void {
 }
 
 // these clothes only, over the body, under the hair, in the frame of the body
-function expectWears(game: Game, picture: Picture, color: number, label: string): Shown {
+function expectWears(game: Game, picture: Picture, color: number, label: string, belt: Belt = 'white'): Shown {
   const worn = game.pictures(...CLOTHES);
   expect(
     worn.map((shown) => ({ isRight: game.pictures(picture).includes(shown), tint: shown.tint ?? WHITE })),
@@ -522,7 +528,19 @@ function expectWears(game: Game, picture: Picture, color: number, label: string)
   expect(boxOf(clothes), `${label}: the clothes on the body`).toEqual(boxOf(body));
   expect(order.indexOf(clothes), `${label}: the clothes over the body`).toBeGreaterThan(order.indexOf(body));
   expect(order.indexOf(clothes), `${label}: the clothes under the hair`).toBeLessThan(order.indexOf(only(game, label, GIRL_HAIR, BOY_HAIR)));
-  expect(game.pictures(WORN_BELT_WHITE, WORN_BELT_GREY_WHITE), `${label}: no belt`).toEqual([]);
+  const wearsKimono = Object.values(GI).some((pictures) => Object.values(pictures).includes(picture));
+  if (!wearsKimono || belt === 'none') {
+    expect(game.pictures(WORN_BELT_WHITE, WORN_BELT_GREY_WHITE), `${label}: no belt`).toEqual([]);
+  } else {
+    const selected = belt === 'white' ? WORN_BELT_WHITE : WORN_BELT_GREY_WHITE;
+    const wornBelt = only(game, `${label}: selected belt`, selected);
+    expect(game.pictures(WORN_BELT_WHITE, WORN_BELT_GREY_WHITE), `${label}: exactly one belt`).toEqual([wornBelt]);
+    expect(boxOf(wornBelt), `${label}: belt in the body frame`).toEqual(boxOf(body));
+    expect(wornBelt.flipX, `${label}: belt facing`).toBe(body.flipX);
+    expect(wornBelt.angle, `${label}: belt rotation`).toBe(body.angle);
+    expect(wornBelt.depth, `${label}: belt depth`).toBe(body.depth);
+    expect(wornBelt.tint ?? WHITE, `${label}: belt keeps its own color`).toBe(WHITE);
+  }
   return clothes;
 }
 
@@ -727,6 +745,8 @@ describe('the kimono from the wardrobe', () => {
       tapHand(game, 'kimono');
       expectHomeClothes(game, gender, `${gender} after the next tap`);
       expectHanging(game, color, `${gender} after the next tap`);
+      tapHand(game, 'kimono');
+      expectWears(game, GI[gender].standing, color, `${gender} after dressing again`);
     }
   });
 
@@ -791,9 +811,11 @@ describe('the kimono from the wardrobe', () => {
     const clothes = only(game, 'in the bed', BOY_GI);
     expect(clothes.crop, 'the part of the kimono that shows').toBeDefined();
     expect(clothes.crop, 'the kimono cut off where the body is').toEqual(bodyOf(game).crop);
+    expect(only(game, 'belt under the blanket', WORN_BELT_WHITE).crop, 'belt cropped with the covered body').toEqual(bodyOf(game).crop);
     expect(game.pictures(BOY_HOME_CLOTHES), 'home clothes in the bed').toEqual([]);
     tapHand(game, 'bed');
     expect(expectWears(game, BOY_GI, BLUE, 'after the bed').crop, 'the cut after the bed').toBeUndefined();
+    expect(only(game, 'belt after the bed', WORN_BELT_WHITE).crop).toBeUndefined();
   });
 
   it('stays on from the toilet room to the kitchen, also with a thing in the hand (AC6)', () => {
@@ -824,6 +846,130 @@ describe('the kimono from the wardrobe', () => {
     tapHand(game, 'wardrobe');
     expectHanging(game, RED, 'after the settings');
     expectHomeClothes(game, 'girl', 'at the wardrobe');
+  });
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('selected belt with the wardrobe kimono (TECH-142)', () => {
+  it('shows the default white belt immediately after dressing and during ordinary walking', () => {
+    const character = completeCharacter(withDefaultAnswers({ gender: 'girl', name: 'Nika', pet: 'none' }));
+    assert(character !== undefined);
+    expect(character.belt).toBe('white');
+    expect(character.kimono).toBe('black');
+    const game = openGame(TOILET, character);
+    walk(game, 'right');
+    tapHand(game, 'wardrobe');
+    tapHand(game, 'kimono');
+    expect(only(game, 'the default black kimono after dressing', GIRL_GI).tint).toBe(0x2a2a2a);
+    const beltAfterDressing = game.pictures(WORN_BELT_WHITE);
+    game.press('left');
+    game.run(SHORT_MS);
+    only(game, 'ordinary walking in the default black kimono', GIRL_GI_MOVING_SIDE);
+    expect(beltAfterDressing, 'the default white belt immediately after dressing').toHaveLength(1);
+    only(game, 'default belt during ordinary walking', WORN_BELT_WHITE);
+    game.lift('left');
+  });
+
+  it('restores a saved grey-white belt for the youngest boy with the white no-kimono fallback', () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) });
+    saveCharacterDraft({ ...player({ gender: 'boy', age: CHILD_AGE, kimono: 'none' }), belt: 'grey-white' });
+    const character = completeCharacter(withDefaultAnswers(loadCharacterDraft()));
+    assert(character !== undefined);
+    expect(character.belt).toBe('grey-white');
+    const game = openGame(TOILET, character);
+    walk(game, 'right');
+    tapHand(game, 'wardrobe');
+    tapHand(game, 'kimono');
+    expectWears(game, BOY_GI, WHITE, 'saved belt after dressing', 'grey-white');
+    game.press('left');
+    game.run(SHORT_MS);
+    expectWears(game, BOY_GI_MOVING_SIDE, WHITE, 'saved belt while walking', 'grey-white');
+    game.lift('left');
+  });
+
+  it('keeps an explicit no-belt kimono beltless without hiding a selected white belt', () => {
+    for (const belt of ['none', 'white'] as const) {
+      const game = openGame(TOILET, { ...player(), belt });
+      walk(game, 'right');
+      tapHand(game, 'wardrobe');
+      tapHand(game, 'kimono');
+      expectWears(game, GIRL_GI, BLUE, `choice ${belt}`, belt);
+      game.press('left');
+      game.run(SHORT_MS);
+      expectWears(game, GIRL_GI_MOVING_SIDE, BLUE, `walking with choice ${belt}`, belt);
+      game.lift('left');
+    }
+  });
+
+  it('keeps no-belt valid at age 50 with no chosen kimono and still permits the flat exit', () => {
+    const character = { ...player({ gender: 'boy', age: 50, kimono: 'none' }), belt: 'none' } satisfies Character;
+    const game = openGame(TOILET, character);
+    walk(game, 'right');
+    tapHand(game, 'wardrobe');
+    tapHand(game, 'kimono');
+    expectWears(game, BOY_GI, WHITE, 'no-belt fallback kimono', 'none');
+    goThrough(game, 'left', 'leftDoor', BEDSIDE_TABLE);
+    goThrough(game, 'right', 'door', SOFA);
+    goThrough(game, 'right', 'door', KITCHEN_WALLPAPER);
+    goThrough(game, 'right', 'door', CORRIDOR_WALLPAPER);
+    expectWears(game, BOY_GI, WHITE, 'no-belt outfit outside the flat', 'none');
+    const selected = openDressed(TOILET, { ...character, belt: 'grey-white' });
+    expectWears(selected, BOY_GI, WHITE, 'grey-white control for the same fallback outfit', 'grey-white');
+  });
+
+  it('keeps the selected grey-white belt in every gameplay room with a carried plate', () => {
+    const rooms: readonly NonNullable<RoomData['room']>[] = ['bedroom', 'hall', 'kitchen', 'toilet', 'mcdonalds', 'corridor', 'lift', 'ground', ...METRO_ROOMS, 'club'];
+    const counts = rooms.map((room) => {
+      const game = openDressed({ room, carried: 'plate' }, { ...player(), belt: 'grey-white' });
+      game.run(FRAME_MS);
+      expect(game.pictures(...Object.values(GI.girl)).length, `${room}: worn kimono`).toBeGreaterThan(0);
+      only(game, `${room}: carried plate`, PLATE);
+      return { room, belts: game.pictures(WORN_BELT_GREY_WHITE).length, otherBelts: game.pictures(WORN_BELT_WHITE).length };
+    });
+    expect(counts, 'one selected belt in every scene, without an active lesson').toEqual(rooms.map((room) => ({ room, belts: 1, otherBelts: 0 })));
+  });
+
+  it('keeps the belt in the moving body frame across age limits and window rotation', () => {
+    for (const gender of ['girl', 'boy'] as const) {
+      for (const age of [3, 18, 50]) {
+        const game = openDressed({ room: 'hall' }, { ...player({ gender, age }), belt: 'grey-white' });
+        for (const size of [IPAD_PORTRAIT, LANDSCAPE_DESKTOP]) {
+          game.resize(size);
+          for (const way of ['left', 'right'] as const) {
+            game.press(way);
+            game.run(SHORT_MS);
+            expectWears(game, GI[gender].side, BLUE, `${gender} ${age} ${way} ${nameOf(size)}`, 'grey-white');
+            game.lift(way);
+          }
+        }
+      }
+    }
+  });
+
+  it('crops the selected belt with bath foam and restores it after getting up', () => {
+    const game = openDressed(TOILET, { ...player(), belt: 'grey-white' });
+    walkTo(game, 'right', 'bath');
+    expectWears(game, GIRL_GI, BLUE, 'before the bath', 'grey-white');
+    tapHand(game, 'bath');
+    const body = bodyOf(game);
+    expect(body.crop, 'foam covers the body below its head').toBeDefined();
+    expect(only(game, 'belt in the bath', WORN_BELT_GREY_WHITE).crop).toEqual(body.crop);
+    tapHand(game, 'bath');
+    expectWears(game, GIRL_GI, BLUE, 'after the bath', 'grey-white');
+    expect(only(game, 'belt after the bath', WORN_BELT_GREY_WHITE).crop).toBeUndefined();
+  });
+
+  it('keeps both belt textures untinted across every kimono color and the white fallback', () => {
+    for (const { key: kimono, hex } of [...KIMONO_COLORS, { key: 'none', hex: WHITE }] as const) {
+      for (const [belt, texture] of [['white', WORN_BELT_WHITE], ['grey-white', WORN_BELT_GREY_WHITE]] as const) {
+        const game = openDressed(TOILET, { ...player({ kimono }), belt });
+        only(game, `${kimono}: worn kimono`, GIRL_GI);
+        expectWears(game, GIRL_GI, hex, `${belt} on ${kimono}`, belt);
+        expect(only(game, `${belt} on ${kimono}`, texture).tint ?? WHITE).toBe(WHITE);
+      }
+    }
   });
 });
 

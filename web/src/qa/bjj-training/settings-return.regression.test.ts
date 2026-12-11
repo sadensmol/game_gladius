@@ -1,6 +1,6 @@
 import { afterEach, assert, describe, expect, it, vi } from 'vitest';
 
-import { STAR } from '../../assets';
+import { BOY_GI, STAR, WORN_BELT_GREY_WHITE, WORN_BELT_WHITE } from '../../assets';
 import { type Character, CHARACTER_REGISTRY_KEY } from '../../character';
 import type { Meeting } from '../../meet/meeting';
 import { CHARACTER_SETUP_SCENE_KEY } from '../../scenes/scene-keys';
@@ -79,6 +79,7 @@ describe('existing character-settings return', () => {
     game.run(100);
     tap(game, 'Practice');
     game.run(1_800);
+    expect(game.pictures(WORN_BELT_WHITE), 'the initial practice belt').toHaveLength(1);
     expect(meeting.sent.at(-1)).toEqual({
       place: 'club',
       character: { x: expect.any(Number), pose: 'stand', gender: 'girl', age: 30, kimono: 'white' },
@@ -124,6 +125,14 @@ describe('existing character-settings return', () => {
     expect(control(game, 'Frame'), 'settings resizes must not consume demonstration time').toBeUndefined();
     game.run(100);
     expect(control(game, 'Frame')).toBeDefined();
+    expect(game.pictures(WORN_BELT_GREY_WHITE), 'the refreshed practice belt').toHaveLength(1);
+    expect(game.pictures(WORN_BELT_WHITE), 'the old actor belt must be destroyed').toEqual([]);
+    tap(game, 'Close');
+    game.run(20);
+    expect(game.room, 'closing practice stays in the club').toBe('club');
+    expect(game.pictures(BOY_GI).length, 'the changed character still wears the kimono').toBeGreaterThan(0);
+    expect(game.pictures(WORN_BELT_GREY_WHITE), 'the refreshed belt stays on after practice closes').toHaveLength(1);
+    expect(game.pictures(WORN_BELT_WHITE)).toEqual([]);
   });
 
   it('preserves demonstration time and answers when the club resumes with a changed character', () => {
@@ -173,5 +182,23 @@ describe('existing character-settings return', () => {
     tap(game, 'Technical stand-up');
     until(game, () => game.texts().some((words) => words.includes('Well done! All three moves are correct!')) && control(game, 'Practice') !== undefined);
     expect(game.texts().some((words) => words.includes('3 / 3'))).toBe(true);
+    expect(game.room).toBe('club');
+    expect(game.pictures(BOY_GI).length, 'success preserves the changed kimono').toBeGreaterThan(0);
+    expect(game.pictures(WORN_BELT_GREY_WHITE), 'success must not hide the selected belt').toHaveLength(1);
+    expect(game.pictures(WORN_BELT_WHITE), 'success must not revive a stale belt').toEqual([]);
+
+    tap(game, 'Practice');
+    vi.spyOn(scene.registry, 'get').mockImplementation((key) => key === CHARACTER_REGISTRY_KEY ? { ...changed, belt: 'none' } : get(key));
+    game.tap(buttonLayout(game.window.width, game.window.height).settings);
+    game.run(10_000);
+    runtime.resume();
+    expect(game.pictures(WORN_BELT_GREY_WHITE), 'explicit no-belt removes the previous actor belt').toEqual([]);
+    expect(game.pictures(WORN_BELT_WHITE)).toEqual([]);
+    tap(game, 'Close');
+    game.run(20);
+    expect(game.pictures(BOY_GI).length, 'no-belt still wears the kimono after Close').toBeGreaterThan(0);
+    expect(game.pictures(WORN_BELT_GREY_WHITE)).toEqual([]);
+    expect(game.pictures(WORN_BELT_WHITE)).toEqual([]);
+    expect(replace).not.toHaveBeenCalled();
   });
 });
