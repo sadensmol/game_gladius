@@ -471,7 +471,7 @@ export const CROSSED_HAND_COLOR = 0xd0021b;
 const ARROW_ANGLES: Readonly<Record<ButtonName, number>> = { left: -90, right: 90, up: 0 };
 // the middle of each hand, as a share of the width and the height of its thing; a thing that the character can take has it on itself
 const HAND_SHARES: Readonly<Record<Exclude<HandName, StoredPart>, { readonly x: number; readonly y: number }>> = {
-  door: { x: 0.5, y: 0.5 },
+  door: { x: 0.15, y: 0.5 },
   leftDoor: { x: 0.5, y: 0.5 },
   toiletDoor: { x: 0.5, y: 0.5 },
   trainDoor: { x: 0.5, y: 0.5 },
@@ -482,7 +482,7 @@ const HAND_SHARES: Readonly<Record<Exclude<HandName, StoredPart>, { readonly x: 
   pet: { x: 0.5, y: 0.5 },
   wallCabinet: { x: 0.25, y: 0.5 },
   baseCabinet: { x: 0.25, y: 0.5 },
-  wardrobe: { x: 0.5, y: 0.63 },
+  wardrobe: { x: 0.15, y: 0.63 },
   seat1: { x: 0.5, y: 0.5 },
   seat2: { x: 0.5, y: 0.5 },
   seat3: { x: 0.5, y: 0.5 },
@@ -929,7 +929,7 @@ function handPartBox(part: HandName, width: number, height: number): Box {
 export function handPlace(part: HandName, width: number, height: number): ButtonPlace {
   const box = handPartBox(part, width, height);
   const share = isStored(part) ? STORED[part].place : HAND_SHARES[part];
-  return { x: box.x + share.x * box.width, y: box.y + share.y * box.height, radius: handRadius(width, height) };
+  return { x: box.x + (part === 'kimono' ? HAND_SHARES.wardrobe.x : share.x) * box.width, y: box.y + share.y * box.height, radius: handRadius(width, height) };
 }
 
 function drawHand(drawing: Phaser.GameObjects.Graphics, isCrossedOut: boolean): void {
@@ -1536,14 +1536,20 @@ export class TrainingScene extends Phaser.Scene {
       circle.on('pointerdown', uses[part]);
     }
     const useNearest = (): void => {
-      const shown = allHands().filter(({ part }) => isHandShown(part));
+      const peer = others?.hand();
+      const shown = [
+        ...(peer === undefined ? [] : [peer]),
+        ...allHands().filter(({ part }) => isHandShown(part)).map(({ part }) => ({
+          ...handPlace(part, this.scale.width, this.scale.height), use: uses[part],
+        })),
+      ];
       // at the same place, a thing in open furniture comes after the furniture
-      const nearest = shown.reduce<Hand | undefined>(
-        (best, hand) => (best !== undefined && handDistance(best.part, personSpot()) < handDistance(hand.part, personSpot()) ? best : hand),
+      const nearest = shown.reduce<(typeof shown)[number] | undefined>(
+        (best, hand) => (best !== undefined && Math.abs(personMiddle(personSpot()) - best.x) < Math.abs(personMiddle(personSpot()) - hand.x) ? best : hand),
         undefined,
       );
       if (nearest !== undefined) {
-        uses[nearest.part]();
+        nearest.use();
       }
     };
     // the menu covers the buttons
