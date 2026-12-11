@@ -24,7 +24,7 @@ export function allowSoundInSilentMode(page: AudioSessionPage): void {
 
 const waking = new WeakSet<WakeableAudio>();
 
-export function wakeAudio(context: WakeableAudio, page: WakeEvents): void {
+export function wakeAudio(context: WakeableAudio, page: WakeEvents, onRefusedGesture?: () => void): void {
   if (context.state === RUNNING || waking.has(context)) {
     return;
   }
@@ -39,8 +39,12 @@ export function wakeAudio(context: WakeableAudio, page: WakeEvents): void {
     waking.delete(context);
   };
   // a refused try only means this event gave no permission; the next gesture tries again
-  const tryResume = (): void => {
-    void context.resume().then(stopWhenRunning, () => undefined);
+  const tryResume = (event?: Event): void => {
+    void context.resume().then(stopWhenRunning, () => {
+      if (event !== undefined) {
+        onRefusedGesture?.();
+      }
+    });
   };
   for (const gesture of WAKE_GESTURES) {
     page.addEventListener(gesture, tryResume, true);

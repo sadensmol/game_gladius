@@ -15,6 +15,8 @@ Music plays at 30% and ambience at 45% of their generated levels. Trainer record
 The existing Safari playback role and gesture wake remain in use.
 Locked playback waits for permission. Missing decoded audio does not stop navigation or activity timers.
 Failed one-shots do not queue for a later location. The controller retries current loops on unlock or a later room entry.
+After a refused gesture, the existing wake retry re-arms Phaser's unlock API. Only current enabled loops retry.
+Controller teardown destroys its owned voices through Phaser's idempotent sound API. This also works after manager destruction.
 Real iPad Safari audibility, speech balance and subjective sound quality need device listening checks.
 
 ## Source, attribution and reuse terms

@@ -63,6 +63,9 @@ export class GameAudio {
   constructor(private readonly game: Pick<Phaser.Game, 'sound' | 'cache'>) {
     this.sync = this.sync.bind(this);
     game.sound.on('unlocked', this.sync);
+    if ('context' in game.sound) {
+      wakeAudio(game.sound.context, document, game.sound.unlock.bind(game.sound));
+    }
   }
 
   applySettings(settings: GameSettings): void {
@@ -120,13 +123,18 @@ export class GameAudio {
   }
 
   destroy(): void {
+    if (this.destroyed) {
+      return;
+    }
     this.destroyed = true;
     this.game.sound.off('unlocked', this.sync);
-    this.leaveRoom();
-    if (this.music !== undefined) {
-      this.game.sound.remove(this.music);
-      this.music = undefined;
+    for (const voice of [this.music, this.ambience, ...this.effects]) {
+      voice?.destroy();
     }
+    this.room = undefined;
+    this.music = undefined;
+    this.ambience = undefined;
+    this.effects.clear();
   }
 
   private sync(): void {
@@ -146,7 +154,7 @@ export class GameAudio {
       return undefined;
     }
     if ('context' in this.game.sound) {
-      wakeAudio(this.game.sound.context, document);
+      wakeAudio(this.game.sound.context, document, this.game.sound.unlock.bind(this.game.sound));
     }
     if (this.game.sound.locked) {
       return undefined;
