@@ -54,7 +54,7 @@ export function trainStations(train: TrainName): Stations {
   return STATIONS[train];
 }
 
-// in real milliseconds since the departure
+// in milliseconds of the game clock since the departure
 export function trainRide(ms: number, train: TrainName): TrainRide {
   const stations = trainStations(train);
   const passed = Math.min(Math.floor(ms / STOP_MS), stations.length - 1);
