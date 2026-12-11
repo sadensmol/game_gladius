@@ -55,6 +55,9 @@ const DOOR_GAP = 10;
 // between a door and the character that came through it
 const BESIDE_DOOR_GAP = 10;
 
+// from the middle of the character to the middle of the hand, in the 800x600 room
+const HAND_REACH = 75;
+
 const CHILD_AGE = 3;
 const ADULT_AGE = 30;
 
@@ -464,6 +467,16 @@ function walk(game: Game, name: 'left' | 'right'): void {
   game.hold(name, LONG_WALK_MS, WALK_FRAME_MS);
 }
 
+// to the first place where all these hands show
+function walkTo(game: Game, name: 'left' | 'right', ...parts: readonly HandPart[]): void {
+  for (let step = 0; step < 1_000 && !parts.every((part) => isHandShown(game, part)); step += 1) {
+    game.hold(name, FRAME_MS);
+  }
+  for (const part of parts) {
+    expect(isHandShown(game, part), `the hand on the ${part}`).toBe(true);
+  }
+}
+
 function expectBeside(game: Game, picture: Picture, side: 'left' | 'right', label: string): void {
   const { width, height } = game.window();
   const where = `${label} in ${width}x${height}`;
@@ -611,7 +624,7 @@ describe('the toilet door', () => {
     }
   });
 
-  it('shows its hand in each step of a walk only while the character is in front of it, for a child and a grown-up (TECH-122 AC13)', () => {
+  it('shows its hand in each step of a walk only while the character is at it, for a child and a grown-up (TECH-122 AC13)', () => {
     for (const age of [CHILD_AGE, ADULT_AGE]) {
       const game = openGame(BEDROOM, WIDE, { ...PLAYER, age });
       const door = boxOf(only(game, TOILET_DOOR, `age ${age}`));
@@ -620,13 +633,14 @@ describe('the toilet door', () => {
       for (let step = 0; step < 200; step += 1) {
         game.hold('right', LONG_FRAME_MS, LONG_FRAME_MS);
         const { left, right } = personOf(game);
-        const depthIn = Math.min(right - door.left, door.left + door.width - left);
+        const away = Math.abs((left + right) / 2 - door.left - door.width / 2);
+        const depthIn = HAND_REACH * scaleOf(WIDE) - away;
         if (Math.abs(depthIn) > 1) {
           expect(isHandShown(game, 'toiletDoor'), `age ${age}, from ${left} to ${right}: the hand`).toBe(depthIn > 0);
         }
         stepsAtDoor += depthIn > 1 ? 1 : 0;
       }
-      expect(stepsAtDoor, `age ${age}: steps in front of the door`).toBeGreaterThan(0);
+      expect(stepsAtDoor, `age ${age}: steps at the door`).toBeGreaterThan(0);
     }
   });
 
@@ -635,7 +649,7 @@ describe('the toilet door', () => {
     for (const tap of taps) {
       const game = openGame(BEDROOM);
       const closed = boxOf(only(game, TOILET_DOOR, 'the room'));
-      expect(isHandShown(game, 'toiletDoor'), 'the hand in front of the door').toBe(true);
+      walkTo(game, 'left', 'toiletDoor');
 
       tap(game);
       game.run(FRAME_MS);
@@ -658,7 +672,7 @@ describe('the toilet door', () => {
     game.run(2 * DOOR_TIME_MS);
     expect(roomsOpened(game), 'rooms opened away from the door').toEqual([]);
 
-    walk(game, 'right');
+    walkTo(game, 'right', 'toiletDoor', 'door');
     for (let tap = 0; tap < 20; tap += 1) {
       tapHand(game, 'toiletDoor');
       tapHand(game, 'door');

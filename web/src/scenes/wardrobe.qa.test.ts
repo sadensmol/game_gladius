@@ -30,6 +30,7 @@ import {
   KIMONO,
   KITCHEN_WALLPAPER,
   LIFT_WALLPAPER,
+  PLATE,
   SOFA,
   TOILET_FURNITURE,
   TOILET_WALLPAPER,
@@ -56,9 +57,10 @@ const FLOOR_TOP = 420;
 const PERSON_FLOOR_LINE = 580;
 // the clock has the top of the window
 const CLOCK_SHARE = 0.15;
-// in the 400x400 frame of a person the drawing is 240 wide
-const DRAWN_WIDTH_SHARE = 240 / 400;
-const HAND_RADIUS = 50;
+// in pixels, and smaller with the room in a window smaller than 800x600
+const HAND_RADIUS = 30;
+// from the middle of the character to the middle of the hand, in the 800x600 room
+const HAND_REACH = 75;
 const TOLERANCE = 0.5;
 const FRAME_MS = 16;
 const FINGER = { id: 1, pointerId: 11 };
@@ -438,9 +440,17 @@ function tapHand(game: Game, part: HandPart): void {
   game.run(FRAME_MS);
 }
 
-// walks to the door at that end and through it, into the room with this picture
+// walks until the hand of the thing shows
+function walkTo(game: Game, way: Way, part: HandPart): void {
+  for (let step = 0; step < 2_000 && !isHandShown(game, part); step += 1) {
+    hold(game, way, FRAME_MS);
+  }
+  expect(isHandShown(game, part), `the hand on the ${part}`).toBe(true);
+}
+
+// walks to the door on that side and through it, into the room with this picture
 function goThrough(game: Game, way: Way, part: HandPart, landmark: Picture): void {
-  walk(game, way);
+  walkTo(game, way, part);
   tapHand(game, part);
   game.run(DOOR_TIME_MS);
   only(game, `the room behind the ${part}`, landmark);
@@ -579,7 +589,7 @@ function expectHandsApart(game: Game): void {
   for (const part of parts) {
     const label = `${nameOf({ width, height })}, hand of the ${part}`;
     const { x, y, radius } = handPlace(part, width, height);
-    expect(Math.abs(radius - HAND_RADIUS * scale), `${label}: radius`).toBeLessThanOrEqual(TOLERANCE);
+    expect(Math.abs(radius - HAND_RADIUS * Math.min(scale, 1)), `${label}: radius`).toBeLessThanOrEqual(TOLERANCE);
     expect(isHandShown(game, part), `${label}: shown`).toBe(true);
     expect(isInside({ x, y }, wardrobe), `${label}: on the wardrobe`).toBe(true);
     expect(Math.min(x - radius, y - radius), `${label}: left and top edge`).toBeGreaterThanOrEqual(0);
@@ -618,23 +628,24 @@ describe('the wardrobe', () => {
     expect(expectClosed(game, 'after the second tap'), 'place of the closed wardrobe').toEqual(closed);
   });
 
-  it('shows its hand in each step of a walk only while a child or a grown-up is in front of it, and takes no tap from far away (AC2)', () => {
+  it('shows its hand in each step of a walk only while a child or a grown-up is at it, and takes no tap from far away (AC2)', () => {
     for (const age of [CHILD_AGE, ADULT_AGE]) {
       const game = openGame(TOILET, player({ age }));
-      const steps = { away: 0, inFront: 0 };
+      const steps = { away: 0, at: 0 };
       tapHand(game, 'wardrobe');
-      const { x } = expectClosed(game, `age ${age}, after a tap from far away`);
+      const { x, width } = expectClosed(game, `age ${age}, after a tap from far away`);
 
       for (let step = 0; step < 400; step += 1) {
         const body = boxOf(bodyOf(game));
-        const right = body.x + (body.width * (1 + DRAWN_WIDTH_SHARE)) / 2;
-        if (Math.abs(right - x) > TOLERANCE) {
-          expect(isHandShown(game, 'wardrobe'), `age ${age}, character up to ${right}, wardrobe from ${x}: the hand`).toBe(right > x);
-          steps[right > x ? 'inFront' : 'away'] += 1;
+        const away = Math.abs(body.x + body.width / 2 - x - width / 2);
+        const reach = HAND_REACH * scaleOf(game.window());
+        if (Math.abs(away - reach) > TOLERANCE) {
+          expect(isHandShown(game, 'wardrobe'), `age ${age}, character ${away} from the middle of the wardrobe: the hand`).toBe(away < reach);
+          steps[away < reach ? 'at' : 'away'] += 1;
         }
         hold(game, 'right', STEP_MS, STEP_MS);
       }
-      expect(Math.min(steps.away, steps.inFront), `age ${age}: steps away and in front`).toBeGreaterThan(0);
+      expect(Math.min(steps.away, steps.at), `age ${age}: steps away and at the wardrobe`).toBeGreaterThan(0);
     }
   });
 
@@ -755,6 +766,7 @@ describe('the kimono from the wardrobe', () => {
       game.run(JUMP_MS);
       expectWears(game, gi.standing, color, `${gender} after the jump`);
 
+      walkTo(game, 'right', 'sofa');
       tapHand(game, 'sofa');
       only(game, 'the room of the sofa', SOFA);
       expectWears(game, gi.sitting, color, `${gender} on the sofa`);
@@ -765,8 +777,7 @@ describe('the kimono from the wardrobe', () => {
 
   it('is under the blanket while a child lies in the bed, and shows again after it (AC5)', () => {
     const game = openDressed(BEDROOM, player({ gender: 'boy', age: CHILD_AGE }));
-    hold(game, 'left', SHORT_MS);
-    expect(isHandShown(game, 'bed'), 'the hand on the bed').toBe(true);
+    walkTo(game, 'left', 'bed');
     expectWears(game, BOY_GI, BLUE, 'before the bed');
 
     tapHand(game, 'bed');
@@ -780,7 +791,7 @@ describe('the kimono from the wardrobe', () => {
   });
 
   it('stays on from the toilet room to the kitchen, also with a thing in the hand (AC6)', () => {
-    const game = openGame({ ...TOILET, carried: 'gi' }, player({ gender: 'boy' }));
+    const game = openGame({ ...TOILET, carried: 'plate' }, player({ gender: 'boy' }));
     putOn(game, 'boy', BLUE);
 
     goThrough(game, 'left', 'leftDoor', BEDSIDE_TABLE);
@@ -789,7 +800,7 @@ describe('the kimono from the wardrobe', () => {
     expectWears(game, BOY_GI, BLUE, 'in the hall');
     goThrough(game, 'right', 'door', KITCHEN_WALLPAPER);
     expectWears(game, BOY_GI, BLUE, 'in the kitchen');
-    only(game, 'the uniform in the hand', KIMONO);
+    only(game, 'the plate in the hand', PLATE);
   });
 
   it('is back in the wardrobe, in the new color, after the character settings (AC6)', () => {
@@ -802,7 +813,7 @@ describe('the kimono from the wardrobe', () => {
     game.start(BEDROOM, player({ kimono: 'red' }));
 
     expectHomeClothes(game, 'girl', 'after the settings');
-    goThrough(game, 'right', 'toiletDoor', TOILET_WALLPAPER);
+    goThrough(game, 'left', 'toiletDoor', TOILET_WALLPAPER);
     walk(game, 'right');
     tapHand(game, 'wardrobe');
     expectHanging(game, RED, 'after the settings');
@@ -819,11 +830,11 @@ describe('the door from the kitchen to the corridor', () => {
     goThrough(game, 'left', 'leftDoor', SOFA);
   });
 
-  it('does not open while the character only carries the uniform of the bedside table (AC7)', () => {
-    const game = openGame({ ...KITCHEN, carried: 'gi' }, player());
-    only(game, 'the uniform in the hand', KIMONO);
+  it('does not open while the character only carries a thing (AC7)', () => {
+    const game = openGame({ ...KITCHEN, carried: 'plate' }, player());
+    only(game, 'the plate in the hand', PLATE);
 
-    expectKitchenLocked(game, 'with the uniform in the hand');
+    expectKitchenLocked(game, 'with a plate in the hand');
   });
 
   it('opens with the kimono on, and the character rides the lift down and up and comes back to the kitchen (AC8)', () => {
@@ -831,7 +842,7 @@ describe('the door from the kitchen to the corridor', () => {
     const game = openGame(BEDROOM, character);
     const rideMs = character.floor * FLOOR_MS + 2 * DOOR_TIME_MS;
     const expectKimono = (label: string): unknown => expectWears(game, GIRL_GI, BLUE, label);
-    goThrough(game, 'right', 'toiletDoor', TOILET_WALLPAPER);
+    goThrough(game, 'left', 'toiletDoor', TOILET_WALLPAPER);
     putOn(game, 'girl', BLUE);
     goThrough(game, 'left', 'leftDoor', BEDSIDE_TABLE);
     goThrough(game, 'right', 'door', SOFA);

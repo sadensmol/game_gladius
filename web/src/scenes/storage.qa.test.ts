@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   BEDSIDE_TABLE,
+  BEDSIDE_TABLE_OPEN,
   GIRL,
   GIRL_MOVING_FRONT,
   GIRL_MOVING_SIDE,
@@ -16,7 +17,7 @@ import {
 } from '../assets';
 import type { Character, Kimono } from '../character';
 import { kitchenLayout } from './kitchen';
-import type { CabinetPart, ItemPart } from './storage';
+import type { CabinetPart } from './storage';
 import { type Box as ThingBox, type ButtonName, buttonLayout, type ButtonPlace, type HandPart, handPlace, roomLayout, type RoomName, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -31,7 +32,10 @@ const ROOM_HEIGHT = 600;
 const FURNITURE_WIDTH = 460;
 // in the 400x400 frame of a person the drawing is 240 wide
 const DRAWN_WIDTH_SHARE = 240 / 400;
-const HAND_RADIUS = 50;
+// in pixels, and smaller with the room in a window smaller than 800x600
+const HAND_RADIUS = 30;
+// from the middle of the character to the middle of the hand, in the 800x600 room
+const HAND_REACH = 75;
 const TOLERANCE = 0.5;
 const FRAME_MS = 16;
 const FINGER = { id: 1, pointerId: 11 };
@@ -53,7 +57,9 @@ type WindowSize = { readonly width: number; readonly height: number };
 type Point = { readonly x: number; readonly y: number };
 type Picture = { readonly key: string; readonly url: string };
 type RoomData = { readonly room?: RoomName };
-type Part = HandPart | CabinetPart | ItemPart;
+// a thing that the character carries
+type Item = 'plate' | 'mug';
+type Part = HandPart | CabinetPart | Item;
 type PointerEvent = 'pointerdown' | 'pointerup' | 'pointerout';
 type Handler = (...args: unknown[]) => void;
 type Listener = { readonly event: string; readonly handler: Handler; readonly context: unknown };
@@ -98,7 +104,7 @@ const WIDE: WindowSize = { width: 2400, height: 800 };
 
 const CABINETS: readonly CabinetPart[] = ['wallCabinet', 'baseCabinet'];
 const KITCHEN_PARTS: readonly Part[] = ['leftDoor', 'wallCabinet', 'baseCabinet', 'plate', 'mug'];
-const BEDROOM_PARTS: readonly Part[] = ['door', 'bed', 'bedsideTable', 'gi'];
+const BEDROOM_PARTS: readonly Part[] = ['door', 'bed', 'bedsideTable'];
 
 // in the 460x310 picture of the kitchen furniture
 const CABINET_BOXES: Readonly<Record<CabinetPart, ThingBox>> = {
@@ -106,8 +112,9 @@ const CABINET_BOXES: Readonly<Record<CabinetPart, ThingBox>> = {
   baseCabinet: { x: 236, y: 170, width: 220, height: 126 },
 };
 const OPEN_PICTURES: Readonly<Record<CabinetPart, Picture>> = { wallCabinet: KITCHEN_WALL_CABINET_OPEN, baseCabinet: KITCHEN_BASE_CABINET_OPEN };
-const ITEM_PICTURES: Readonly<Record<ItemPart, Picture>> = { gi: KIMONO, plate: PLATE, mug: MUG };
-const HOLDERS: Readonly<Record<ItemPart, 'bedsideTable' | CabinetPart>> = { gi: 'bedsideTable', plate: 'wallCabinet', mug: 'baseCabinet' };
+const ITEM_PICTURES: Readonly<Record<Item, Picture>> = { plate: PLATE, mug: MUG };
+const HOLDERS: Readonly<Record<Item, CabinetPart>> = { plate: 'wallCabinet', mug: 'baseCabinet' };
+const KIMONOS: readonly Kimono[] = ['white', 'blue', 'none'];
 const BODY_URLS: readonly string[] = [GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE, GIRL_SITTING].map(({ url }) => url);
 
 function player({ age = ADULT_AGE, kimono = 'white' }: { readonly age?: number; readonly kimono?: Kimono } = {}): Character {
@@ -365,9 +372,21 @@ function tapHand(game: Game, part: Part): void {
   game.run(FRAME_MS);
 }
 
-// in this window the right edge is in front of the cabinets, and the left edge is at the left door
+// the middle of the character, from the left edge of the window
+function personX(game: Game): number {
+  const { x, width } = boxOf(bodyOf(game));
+  return x + width / 2;
+}
+
+// from the left door to between the hands of the cabinets and of their things, where all four show
 function goToCabinets(game: Game): void {
-  walk(game, 'right');
+  const { width, height } = game.window();
+  const hands = (['wallCabinet', 'baseCabinet', 'plate', 'mug'] as const).map((part) => handPlace(part, width, height).x);
+  const middle = (Math.min(...hands) + Math.max(...hands)) / 2;
+  walk(game, 'left');
+  for (let step = 0; step < 1_000 && personX(game) < middle; step += 1) {
+    hold(game, 'right', FRAME_MS);
+  }
 }
 
 // walks to the door and through it
@@ -385,10 +404,8 @@ function cabinetBoxOf(game: Game, part: CabinetPart): ThingBox {
   return { x: furniture.x + scale * x, y: furniture.y + scale * y, width: scale * width, height: scale * height };
 }
 
-function holderBoxOf(game: Game, item: ItemPart): ThingBox {
-  const holder = HOLDERS[item];
-  const { width, height } = game.window();
-  return holder === 'bedsideTable' ? roomLayout(width, height).bedsideTable : cabinetBoxOf(game, holder);
+function holderBoxOf(game: Game, item: Item): ThingBox {
+  return cabinetBoxOf(game, HOLDERS[item]);
 }
 
 // the things whose hand shows; a round button in any other place is named by its place
@@ -410,16 +427,15 @@ function expectHands(game: Game, parts: readonly Part[], expected: readonly Part
   expect(handsOf(game, parts), `${label}: hands, without the doors`).toEqual([...expected].sort());
 }
 
-// undefined while the standing character only touches the edge of one
+// undefined while the character is at the limit of one
 function cabinetsInReach(game: Game): readonly CabinetPart[] | undefined {
-  const body = boxOf(bodyOf(game));
-  const left = body.x + (body.width * (1 - DRAWN_WIDTH_SHARE)) / 2;
-  const right = left + body.width * DRAWN_WIDTH_SHARE;
-  const boxes = CABINETS.map((part) => ({ part, box: cabinetBoxOf(game, part) }));
-  if (boxes.some(({ box }) => Math.abs(right - box.x) <= TOLERANCE || Math.abs(left - box.x - box.width) <= TOLERANCE)) {
+  const { width, height } = game.window();
+  const reach = HAND_REACH * scaleOf({ width, height });
+  const hands = CABINETS.map((part) => ({ part, away: Math.abs(personX(game) - handPlace(part, width, height).x) }));
+  if (hands.some(({ away }) => Math.abs(away - reach) <= TOLERANCE)) {
     return undefined;
   }
-  return boxes.filter(({ box }) => right > box.x && left < box.x + box.width).map(({ part }) => part);
+  return hands.filter(({ away }) => away < reach).map(({ part }) => part);
 }
 
 function expectHandsOnWalk(age: number, steps: number): void {
@@ -457,7 +473,7 @@ function expectCabinet(game: Game, part: CabinetPart, isOpen: boolean, label: st
   expect(order.indexOf(shown), `${label}: the open ${part} behind the character`).toBeLessThan(order.indexOf(bodyOf(game)));
 }
 
-function expectInPlace(game: Game, item: ItemPart, label: string): Point {
+function expectInPlace(game: Game, item: Item, label: string): Point {
   const shown = only(game, ITEM_PICTURES[item], label);
   const middle = middleOf(shown);
   const order = game.shown();
@@ -473,12 +489,12 @@ function shareOfCabinet(game: Game, item: 'plate' | 'mug', label: string): Thing
   return { x: (x - box.x) / box.width, y: (y - box.y) / box.height, width: width / box.width, height: height / box.height };
 }
 
-function expectNotShown(game: Game, item: ItemPart, label: string): void {
+function expectNotShown(game: Game, item: Item, label: string): void {
   expect(game.pictures(ITEM_PICTURES[item]), `${label}: the ${item}`).toEqual([]);
 }
 
 // one picture of the thing, in the frame of the character and behind the buttons
-function expectInHand(game: Game, item: ItemPart, label: string): Point {
+function expectInHand(game: Game, item: Item, label: string): Point {
   const shown = only(game, ITEM_PICTURES[item], label);
   const order = game.shown();
   const middle = middleOf(shown);
@@ -488,7 +504,7 @@ function expectInHand(game: Game, item: ItemPart, label: string): Point {
 }
 
 // a thing that only lies behind the character does not move with it
-function expectCarried(game: Game, item: ItemPart, away: 'left' | 'right', label: string): void {
+function expectCarried(game: Game, item: Item, away: 'left' | 'right', label: string): void {
   const start = expectInHand(game, item, `${label}, before a walk`);
   hold(game, away, SHORT_MS);
   const end = expectInHand(game, item, `${label}, after a walk to the ${away}`);
@@ -507,7 +523,6 @@ function expectHandPlaces(size: WindowSize): void {
   };
   const boxes: Partial<Record<Part, ThingBox>> = {
     ...bedroom,
-    gi: bedroom.bedsideTable,
     leftDoor: kitchen.leftDoor,
     wallCabinet: cabinet('wallCabinet'),
     plate: cabinet('wallCabinet'),
@@ -519,7 +534,7 @@ function expectHandPlaces(size: WindowSize): void {
     const hands = parts.map((part) => ({ name: part, ...handPlace(part, width, height) }));
     for (const { name, x, y, radius } of hands) {
       const label = `${width}x${height}, hand of the ${name}`;
-      expectNear(radius, HAND_RADIUS * scale, `${label}: radius`);
+      expectNear(radius, HAND_RADIUS * Math.min(scale, 1), `${label}: radius`);
       expect(x - radius, `${label}: left edge`).toBeGreaterThanOrEqual(0);
       expect(y - radius, `${label}: top edge`).toBeGreaterThanOrEqual(0);
       expect(x + radius, `${label}: right edge`).toBeLessThanOrEqual(width);
@@ -534,11 +549,11 @@ function expectHandPlaces(size: WindowSize): void {
 }
 
 describe('the kitchen cabinets', () => {
-  it('show a hand each in every step of a walk, only while the character is in front of them (AC1)', () => {
+  it('show a hand each in every step of a walk, only while the character is at them (AC1)', () => {
     expectHandsOnWalk(ADULT_AGE, 250);
   });
 
-  it('show their hands to a child of 3, which is narrow, only while it is in front of them (AC1)', () => {
+  it('show their hands to a child of 3, which is narrow, only while it is at them (AC1)', () => {
     expectHandsOnWalk(CHILD_AGE, 400);
   });
 
@@ -572,7 +587,7 @@ describe('the kitchen cabinets', () => {
 
     goToCabinets(game);
     tapHand(game, 'wallCabinet');
-    expectCabinet(game, 'wallCabinet', true, 'a tap in front of it');
+    expectCabinet(game, 'wallCabinet', true, 'a tap at it');
     walk(game, 'left');
     tapHand(game, 'wallCabinet');
     expectCabinet(game, 'wallCabinet', true, 'a second tap from the door');
@@ -583,46 +598,53 @@ describe('the kitchen cabinets', () => {
   });
 });
 
-describe('the uniform in the bedside table', () => {
-  it('shows in the chosen kimono color, only while the table is open (AC3)', () => {
-    for (const [kimono, color] of [
-      ['blue', 0x1f4fb4],
-      ['pink', 0xf08cc8],
-    ] as const) {
+describe('the bedside table', () => {
+  it('opens and closes with no uniform in it and no second hand on it, for each kimono of the player (TECH-128 AC1)', () => {
+    for (const kimono of KIMONOS) {
       const game = openBedroom(kimono);
       walk(game, 'left');
-      expectNotShown(game, 'gi', `${kimono}, table closed`);
 
       tapHand(game, 'bedsideTable');
-      expectInPlace(game, 'gi', `${kimono}, table open`);
-      expect(only(game, KIMONO, kimono).tint, `${kimono}: color of the uniform`).toBe(color);
+      only(game, BEDSIDE_TABLE_OPEN, `${kimono}: the open table`);
+      expect(game.pictures(KIMONO), `${kimono}: uniforms in the open table`).toEqual([]);
+      expectHands(game, BEDROOM_PARTS, ['bedsideTable'], `${kimono}: the open table`);
 
       tapHand(game, 'bedsideTable');
-      expectNotShown(game, 'gi', `${kimono}, table closed again`);
+      only(game, BEDSIDE_TABLE, `${kimono}: the closed table`);
+      expect(game.pictures(BEDSIDE_TABLE_OPEN), `${kimono}: the table closed again`).toEqual([]);
     }
   });
 
-  it('is white for a player with no kimono (AC3)', () => {
-    const game = openBedroom('none');
+  it('gives the character nothing on a tap where the uniform was, right of the middle of the table (TECH-128 AC1)', () => {
+    const game = openBedroom('blue');
+    const { width, height } = game.window();
+    const table = roomLayout(width, height).bedsideTable;
     walk(game, 'left');
-
     tapHand(game, 'bedsideTable');
 
-    expectInPlace(game, 'gi', 'no kimono');
-    expect(only(game, KIMONO, 'no kimono').tint ?? WHITE, 'color of the uniform').toBe(WHITE);
+    for (const [across, down] of [
+      [0.82, 0.15],
+      [0.68, 0.17],
+    ] as const) {
+      // where the hand of the table covers it, a tap closes the table and the next one opens it
+      for (let tap = 0; tap < 2; tap += 1) {
+        game.tap({ x: table.x + across * table.width, y: table.y + down * table.height });
+        game.run(FRAME_MS);
+        hold(game, 'right', SHORT_MS);
+        expect(game.pictures(KIMONO), 'uniforms in the room').toEqual([]);
+        walk(game, 'left');
+      }
+    }
   });
 });
 
 describe('the hand of a thing', () => {
-  it('lies on the uniform, the plate and the mug in open furniture, and a tap gives the thing to the character (AC4)', () => {
-    for (const { item, game, parts, others, away } of [
-      { item: 'gi', game: openBedroom(), parts: BEDROOM_PARTS, others: ['bed', 'bedsideTable'], away: 'right' },
-      { item: 'plate', game: openKitchen(), parts: KITCHEN_PARTS, others: CABINETS, away: 'left' },
-      { item: 'mug', game: openKitchen(), parts: KITCHEN_PARTS, others: CABINETS, away: 'left' },
-    ] as const) {
-      walk(game, away === 'left' ? 'right' : 'left');
+  it('lies on the plate and the mug in open furniture, and a tap gives the thing to the character (AC4)', () => {
+    for (const item of ['plate', 'mug'] as const) {
+      const game = openKitchen();
+      goToCabinets(game);
       tapHand(game, HOLDERS[item]);
-      expectHands(game, parts, [...others, item], `the ${item} in open furniture`);
+      expectHands(game, KITCHEN_PARTS, [...CABINETS, item], `the ${item} in open furniture`);
       const place = expectInPlace(game, item, 'before the tap');
       const hand = handPlace(item, IPAD_LANDSCAPE.width, IPAD_LANDSCAPE.height);
       expect(Math.hypot(hand.x - place.x, hand.y - place.y), `the hand on the ${item}`).toBeLessThanOrEqual(hand.radius);
@@ -631,32 +653,26 @@ describe('the hand of a thing', () => {
 
       const carried = expectInHand(game, item, 'after the tap');
       expect(Math.hypot(carried.x - place.x, carried.y - place.y), `the ${item} out of its place`).toBeGreaterThan(TOLERANCE);
-      expectHands(game, parts, [...others, item], `the ${item} in the hand`);
-      expectCarried(game, item, away, 'after the tap');
+      expectHands(game, KITCHEN_PARTS, [...CABINETS, item], `the ${item} in the hand`);
+      expectCarried(game, item, 'left', 'after the tap');
     }
   });
 
-  it('goes away, and takes nothing, with the furniture closed, from far away and in the bed (AC4)', () => {
-    const game = openBedroom();
+  it('goes away, and takes nothing, with the furniture closed and from far away (AC4)', () => {
+    const game = openKitchen();
+    goToCabinets(game);
+    tapHand(game, 'plate');
+    expectHands(game, KITCHEN_PARTS, CABINETS, 'cabinet closed');
+    expectNotShown(game, 'plate', 'cabinet closed');
+
+    tapHand(game, 'wallCabinet');
+    expectHands(game, KITCHEN_PARTS, [...CABINETS, 'plate'], 'cabinet open');
+    const place = expectInPlace(game, 'plate', 'cabinet open');
+
     walk(game, 'left');
-    tapHand(game, 'gi');
-    expectHands(game, BEDROOM_PARTS, ['bed', 'bedsideTable'], 'table closed');
-    expectNotShown(game, 'gi', 'table closed');
-
-    tapHand(game, 'bedsideTable');
-    expectHands(game, BEDROOM_PARTS, ['bed', 'bedsideTable', 'gi'], 'table open');
-    const place = expectInPlace(game, 'gi', 'table open');
-
-    tapHand(game, 'bed');
-    tapHand(game, 'gi');
-    expectHands(game, BEDROOM_PARTS, ['bed'], 'in the bed');
-    expect(expectInPlace(game, 'gi', 'in the bed'), 'place of the uniform').toEqual(place);
-    tapHand(game, 'bed');
-
-    walk(game, 'right');
-    tapHand(game, 'gi');
-    expect(handsOf(game, BEDROOM_PARTS), 'hands far away').not.toContain('gi');
-    expect(expectInPlace(game, 'gi', 'far away'), 'place of the uniform').toEqual(place);
+    tapHand(game, 'plate');
+    expect(handsOf(game, KITCHEN_PARTS), 'hands far away').not.toContain('plate');
+    expect(expectInPlace(game, 'plate', 'far away'), 'place of the plate').toEqual(place);
   });
 });
 
@@ -729,27 +745,25 @@ describe('a carried thing', () => {
     expectCarried(game, 'mug', 'left', 'after the swap');
   });
 
-  it('from another room goes back there when the character takes a thing here (AC6)', () => {
-    const game = openBedroom();
-    walk(game, 'left');
-    tapHand(game, 'bedsideTable');
-    tapHand(game, 'gi');
-    leaveBy(game, 'door', SOFA);
+  it('from another room is back in its place when the character comes back with it and takes another thing (AC6)', () => {
+    const game = openKitchen();
+    goToCabinets(game);
+    tapHand(game, 'wallCabinet');
+    tapHand(game, 'plate');
+    leaveBy(game, 'leftDoor', SOFA);
     leaveBy(game, 'door', KITCHEN_FURNITURE);
     goToCabinets(game);
-    expectInHand(game, 'gi', 'in the kitchen');
+    expectInHand(game, 'plate', 'back in the kitchen');
 
     tapHand(game, 'baseCabinet');
     tapHand(game, 'mug');
-    expectNotShown(game, 'gi', 'in the kitchen, after the swap');
+    expectNotShown(game, 'plate', 'after the swap, cabinet closed');
+    tapHand(game, 'wallCabinet');
+    expectInPlace(game, 'plate', 'after the swap, cabinet open');
 
     leaveBy(game, 'leftDoor', SOFA);
-    leaveBy(game, 'leftDoor', BEDSIDE_TABLE);
-    walk(game, 'left');
-    expectNotShown(game, 'gi', 'table closed');
-    tapHand(game, 'bedsideTable');
-    expectInPlace(game, 'gi', 'table open');
-    expectInHand(game, 'mug', "in the player's room");
+    expectNotShown(game, 'plate', 'in the hall');
+    expectInHand(game, 'mug', 'in the hall');
   });
 });
 
@@ -772,9 +786,9 @@ describe("the hands of the player's room and the kitchen", () => {
     tapHand(game, 'plate');
     const mug = shareOfCabinet(game, 'mug', 'before a turn');
 
-    // in each of these windows the character is still in front of the cabinets
     for (const size of [IPAD_PORTRAIT, LANDSCAPE_DESKTOP, VERY_TALL, IPAD_LANDSCAPE]) {
       game.resize(size);
+      goToCabinets(game);
 
       const label = `${size.width}x${size.height}`;
       expectCabinet(game, 'wallCabinet', true, label);

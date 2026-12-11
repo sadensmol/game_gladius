@@ -53,8 +53,7 @@ const LONG_FRAME_MS = 50;
 const LONG_WALKS_TIMEOUT_MS = 60_000;
 // the next room opens within this time after the tap on the hand
 const DOOR_TIME_MS = 1_000;
-// from beside a door to in front of it, and then clear of it before the next room opens
-const STEP_IN_MS = 100;
+// clear of a door before the next room opens
 const WALK_AWAY_MS = 200;
 
 const DOOR_WIDTH = 150;
@@ -63,7 +62,10 @@ const DOOR_GAP = 10;
 // between a door and the character that came through it
 const BESIDE_DOOR_GAP = 10;
 const PERSON_FLOOR_LINE = 580;
-const HAND_RADIUS = 50;
+// in pixels, and smaller with the room in a window smaller than 800x600
+const HAND_RADIUS = 30;
+// from the middle of the character to the middle of the door
+const HAND_REACH = DOOR_WIDTH / 2;
 
 const CHILD_AGE = 3;
 const ADULT_AGE = 30;
@@ -525,7 +527,7 @@ function expectHandOnDoor(game: Game, end: End, label: string): void {
     return;
   }
 
-  expectNear(button.displayWidth, 2 * HAND_RADIUS * scaleOf({ width, height }), `${where}: width of the hand button`);
+  expectNear(button.displayWidth, 2 * HAND_RADIUS * Math.min(scaleOf({ width, height }), 1), `${where}: width of the hand button`);
   expectNear(button.x, door.left + door.width / 2, `${where}: the hand in the middle of the door, from the left`);
   expectNear(button.y, door.top + door.height / 2, `${where}: the hand in the middle of the door, from the top`);
   const order = game.shown();
@@ -550,6 +552,20 @@ function roomsOpened(game: Game): readonly (RoomName | undefined)[] {
 
 function walk(game: Game, name: 'left' | 'right'): void {
   game.hold(name, LONG_WALK_MS, WALK_FRAME_MS);
+}
+
+// to the first place where the hand of the door shows
+function walkToHand(game: Game, end: End): void {
+  for (let step = 0; step < 400 && handButtonOf(game, end) === undefined; step += 1) {
+    game.hold(end, FRAME_MS);
+  }
+}
+
+// how far the middle of the character is from where the hand of the door shows; negative at the door
+function beforeDoor(game: Game, end: End): number {
+  const { left, right } = personOf(game);
+  const door = boxOf(doorAt(game, end, 'the door'));
+  return Math.abs((left + right) / 2 - door.left - door.width / 2) - HAND_REACH * scaleOf(game.window());
 }
 
 function goThrough(game: Game, end: End, label: string): void {
@@ -628,19 +644,18 @@ describe('the hand button', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
     expect(handDrawingOf(game, 'right'), 'the hand after a walk to the right').toBeDefined();
   });
 
-  it('shows in each step of a walk while any part of the character is in front of the door, for a child and a grown-up (AC3)', () => {
+  it('shows in each step of a walk while the middle of the character is within half a door of the middle of the door, for a child and a grown-up (AC3)', () => {
     for (const age of [CHILD_AGE, ADULT_AGE]) {
       const game = openGame(player(age), WIDE);
-      const { left: doorLeft } = boxOf(doorAt(game, 'right', `age ${age}`));
       let stepsAtDoor = 0;
 
       for (let step = 0; step < 400; step += 1) {
         game.hold('right', FRAME_MS);
-        const { right } = personOf(game);
-        if (Math.abs(right - doorLeft) > TOLERANCE) {
-          expectHandButton(game, 'right', right > doorLeft, `age ${age}, character up to ${right}, door from ${doorLeft}`);
+        const before = beforeDoor(game, 'right');
+        if (Math.abs(before) > TOLERANCE) {
+          expectHandButton(game, 'right', before < 0, `age ${age}, ${before} before the door`);
         }
-        stepsAtDoor += right > doorLeft ? 1 : 0;
+        stepsAtDoor += before < 0 ? 1 : 0;
       }
       expect(stepsAtDoor, `age ${age}: steps in front of the door`).toBeGreaterThan(0);
     }
@@ -795,23 +810,20 @@ describe('the hand button', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
   it('shows in the hall at each of the two doors and takes no tap between them, for a child and a grown-up (TECH-120 AC2)', () => {
     for (const age of [CHILD_AGE, ADULT_AGE]) {
       const game = openGame(player(age), WIDE, { room: 'hall' });
-      const leftDoor = boxOf(doorAt(game, 'left', `age ${age}`));
-      const rightDoor = boxOf(doorAt(game, 'right', `age ${age}`));
       const steps = { atLeft: 0, between: 0, atRight: 0 };
       walk(game, 'left');
 
       // enough for a child, which is slow, to walk to the other edge
       for (let step = 0; step < 300; step += 1) {
         game.hold('right', LONG_FRAME_MS, LONG_FRAME_MS);
-        const { left, right } = personOf(game);
-        const fromLeftDoor = left - (leftDoor.left + leftDoor.width);
-        const fromRightDoor = rightDoor.left - right;
+        const fromLeftDoor = beforeDoor(game, 'left');
+        const fromRightDoor = beforeDoor(game, 'right');
         if (Math.min(Math.abs(fromLeftDoor), Math.abs(fromRightDoor)) <= TOLERANCE) {
           continue;
         }
         const place = fromLeftDoor < 0 ? 'atLeft' : fromRightDoor < 0 ? 'atRight' : 'between';
         steps[place] += 1;
-        const label = `age ${age}, character from ${left} to ${right}`;
+        const label = `age ${age}, ${fromLeftDoor} before the left door, ${fromRightDoor} before the right one`;
         expectHandButton(game, 'left', place === 'atLeft', label);
         expectHandButton(game, 'right', place === 'atRight', label);
         if (place === 'between') {
@@ -852,8 +864,8 @@ describe('the hand button', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
     ] as const) {
       const game = openGame(player(CHILD_AGE), IPAD_LANDSCAPE, { room, from, kimonoOn: from === 'corridor' });
       const label = `the ${end} door of the ${room}`;
-      game.hold(end, STEP_IN_MS);
-      expectHandButton(game, end, true, `a step in front of ${label}`);
+      walkToHand(game, end);
+      expectHandButton(game, end, true, `at ${label}`);
 
       tapHand(game, end);
       game.hold(away, WALK_AWAY_MS);

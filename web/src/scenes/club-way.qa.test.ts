@@ -480,9 +480,9 @@ function atClubDoor(): Game {
   return game;
 }
 
-function expectClubDoorOpen(game: Game, when: string): void {
-  expectDoor(game, CLUB_DOOR_OPEN, 'left');
-  expect(game.pictures(CLUB_DOOR), `the closed club door ${when}`).toEqual([]);
+function expectClubDoorClosed(game: Game, when: string): void {
+  expectDoor(game, CLUB_DOOR, 'left');
+  expect(game.pictures(CLUB_DOOR_OPEN), `the open club door ${when}`).toEqual([]);
   expect(game.opened(), `places opened ${when}`).toEqual([]);
 }
 
@@ -599,18 +599,18 @@ describe("McDonald's", () => {
 });
 
 describe('the club door', () => {
-  it('opens by the hand or by the door and stays open (TECH-127 AC5)', () => {
-    for (const open of [(game: Game) => tapHand(game, 'leftDoor'), (game: Game) => tapDoor(game, 'left')]) {
+  it('stays closed after a tap on its hand or on the door (TECH-128 AC3)', () => {
+    for (const tap of [(game: Game) => tapHand(game, 'leftDoor'), (game: Game) => tapDoor(game, 'left')]) {
       const game = atClubDoor();
-      open(game);
+      tap(game);
       game.run(FRAME_MS);
-      expectClubDoorOpen(game, 'after the tap');
+      expectClubDoorClosed(game, 'after the tap');
 
       const { left } = personOf(game);
       game.run(10 * DOOR_TIME_MS);
       game.hold('right', 200);
-      expectClubDoorOpen(game, 'after a walk');
-      expect(personOf(game).left - left, 'a walk away from the open door').toBeGreaterThan(1);
+      expectClubDoorClosed(game, 'after a walk');
+      expect(personOf(game).left - left, 'a walk away from the door').toBeGreaterThan(1);
     }
   });
 
@@ -626,12 +626,12 @@ describe('the club door', () => {
     expect(game.pictures(CLUB_DOOR_OPEN), 'the open club door').toEqual([]);
   });
 
-  it('changes nothing more after several taps, and the corner still leads back (TECH-127 AC5)', () => {
+  it('stays closed after several taps, and the corner still leads back (TECH-128 AC3)', () => {
     const game = atClubDoor();
     for (const pause of [50, 50, DOOR_TIME_MS, DOOR_TIME_MS]) {
       tapHand(game, 'leftDoor');
       game.run(pause);
-      expectClubDoorOpen(game, 'after another tap');
+      expectClubDoorClosed(game, 'after another tap');
     }
 
     walk(game, 'right');
