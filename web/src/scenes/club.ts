@@ -2,7 +2,7 @@ import type * as Phaser from 'phaser';
 
 import { CLUB_DOOR, CLUB_FLOOR, CLUB_WALLPAPER, EMBLEM, FIGHTER } from '../assets';
 import { fitTextWidth } from '../texts';
-import { BUTTON_INSET, BUTTON_PITCH, BUTTON_RADIUS, type ButtonPlace } from './button-place';
+import { BUTTON_PITCH, BUTTON_RADIUS, type ButtonPlace } from './button-place';
 import {
   type Box,
   DOOR_BOX,
@@ -55,6 +55,7 @@ const BUBBLE_TAIL = 14;
 const BUBBLE_BORDER = 3;
 const WHITE_COLOR = 0xffffff;
 const BLACK_COLOR = 0x000000;
+const ACTION_BUTTON_INSET = 60;
 
 // back to front
 export function clubPictures(): readonly { readonly part: ClubPart; readonly asset: Picture }[] {
@@ -92,8 +93,8 @@ export function pushUpButtonPlace(width: number, height: number): ButtonPlace {
   const scale = roomScale(width, height);
   const radius = Math.max(22, scale * BUTTON_RADIUS);
   return {
-    x: Math.min(width - scale * (BUTTON_INSET + BUTTON_PITCH), width - 3 * radius - 12),
-    y: Math.min(height - scale * BUTTON_INSET, height - radius - 8),
+    x: Math.min(width - scale * (ACTION_BUTTON_INSET + BUTTON_PITCH), width - 3 * radius - 12),
+    y: Math.min(height - scale * ACTION_BUTTON_INSET, height - radius - 8),
     radius,
   };
 }

@@ -1,0 +1,618 @@
+{
+  "fromServer": {
+    "right": [
+      {
+        "name": "a visible peer unavailable for high fives",
+        "message": { "type": "players", "players": [{ "id": 7, "x": 0.42, "pose": "stand", "busy": true, "gender": "girl", "age": 8, "kimono": "black" }] }
+      },
+      {
+        "name": "an explicitly available peer",
+        "message": { "type": "players", "players": [{ "id": 7, "x": 0.42, "pose": "stand", "busy": false, "gender": "girl", "age": 8, "kimono": "black" }] }
+      },
+      {
+        "name": "bounded push-up progress",
+        "message": { "type": "players", "entry": 1, "players": [{ "id": 7, "x": 0.42, "pose": "pushUp", "pushUpMs": 300, "gender": "girl", "age": 8, "kimono": "black" }] }
+      },
+      {
+        "name": "the endpoint of a push-up",
+        "message": { "type": "players", "players": [{ "id": 7, "x": 0.42, "pose": "pushUp", "pushUpMs": 600, "gender": "girl", "age": 8, "kimono": "black" }] }
+      },
+      {
+        "name": "a new place entry",
+        "message": { "type": "players", "entry": 1, "players": [] }
+      },
+      {
+        "name": "high five for the current entry",
+        "message": { "type": "five", "entry": 2, "from": 7 }
+      },
+      {
+        "name": "nobody",
+        "message": {
+          "type": "players",
+          "players": []
+        }
+      },
+      {
+        "name": "one player",
+        "message": {
+          "type": "players",
+          "players": [
+            {
+              "id": 7,
+              "x": 0.42,
+              "pose": "stand",
+              "gender": "girl",
+              "age": 8,
+              "kimono": "black"
+            }
+          ]
+        }
+      },
+      {
+        "name": "seven players with every pose and the limits of each field",
+        "message": {
+          "type": "players",
+          "players": [
+            {
+              "id": 1,
+              "x": 0,
+              "pose": "stand",
+              "gender": "girl",
+              "age": 3,
+              "kimono": "none"
+            },
+            {
+              "id": 2,
+              "x": 1,
+              "pose": "stand",
+              "gender": "boy",
+              "age": 50,
+              "kimono": "light-blue"
+            },
+            {
+              "id": 3,
+              "x": 0.42,
+              "pose": "jump",
+              "gender": "girl",
+              "age": 8,
+              "kimono": "black"
+            },
+            {
+              "id": 4,
+              "x": 0.42,
+              "pose": "pushUp",
+              "gender": "girl",
+              "age": 8,
+              "kimono": "white"
+            },
+            {
+              "id": 5,
+              "x": 0.42,
+              "pose": "stand",
+              "gender": "girl",
+              "age": 8,
+              "kimono": "black"
+            },
+            {
+              "id": 6,
+              "x": 0.42,
+              "pose": "stand",
+              "gender": "girl",
+              "age": 8,
+              "kimono": "black"
+            },
+            {
+              "id": 7,
+              "x": 0.42,
+              "pose": "stand",
+              "gender": "girl",
+              "age": 8,
+              "kimono": "black"
+            }
+          ]
+        }
+      },
+      {
+        "name": "high five",
+        "message": {
+          "type": "five",
+          "from": 7
+        }
+      }
+    ],
+    "repaired": [
+      {
+        "name": "busy eligibility as text",
+        "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"stand\",\"busy\":\"true\",\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
+        "message": { "type": "players", "players": [] }
+      },
+      {
+        "name": "null busy eligibility",
+        "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"stand\",\"busy\":null,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
+        "message": { "type": "players", "players": [] }
+      },
+      {
+        "name": "numeric busy eligibility",
+        "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"stand\",\"busy\":1,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
+        "message": { "type": "players", "players": [] }
+      },
+      {
+        "name": "negative push-up progress",
+        "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":-1,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
+        "message": { "type": "players", "players": [] }
+      },
+      {
+        "name": "push-up progress beyond a repetition",
+        "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":601,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
+        "message": { "type": "players", "players": [] }
+      },
+      {
+        "name": "fractional push-up progress",
+        "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":1.5,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
+        "message": { "type": "players", "players": [] }
+      },
+      {
+        "name": "null push-up progress",
+        "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":null,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
+        "message": { "type": "players", "players": [] }
+      },
+      {
+        "name": "push-up progress as text",
+        "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":\"300\",\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
+        "message": { "type": "players", "players": [] }
+      },
+      {
+        "name": "push-up progress while standing",
+        "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"stand\",\"pushUpMs\":300,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
+        "message": { "type": "players", "players": [] }
+      },
+      {
+        "name": "a wrong player among right ones goes",
+        "text": "{\"type\": \"players\", \"players\": [{\"id\": 7, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}, {\"id\": 8, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 99, \"kimono\": \"black\"}]}",
+        "message": {
+          "type": "players",
+          "players": [
+            {
+              "id": 7,
+              "x": 0.42,
+              "pose": "stand",
+              "gender": "girl",
+              "age": 8,
+              "kimono": "black"
+            }
+          ]
+        }
+      },
+      {
+        "name": "a field that the game does not know goes",
+        "text": "{\"type\": \"players\", \"players\": [{\"id\": 7, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\", \"name\": \"Nika\"}]}",
+        "message": {
+          "type": "players",
+          "players": [
+            {
+              "id": 7,
+              "x": 0.42,
+              "pose": "stand",
+              "gender": "girl",
+              "age": 8,
+              "kimono": "black"
+            }
+          ]
+        }
+      },
+      {
+        "name": "the eighth player goes",
+        "text": "{\"type\": \"players\", \"players\": [{\"id\": 1, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}, {\"id\": 2, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}, {\"id\": 3, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}, {\"id\": 4, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}, {\"id\": 5, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}, {\"id\": 6, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}, {\"id\": 7, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}, {\"id\": 8, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}]}",
+        "message": {
+          "type": "players",
+          "players": [
+            {
+              "id": 1,
+              "x": 0.42,
+              "pose": "stand",
+              "gender": "girl",
+              "age": 8,
+              "kimono": "black"
+            },
+            {
+              "id": 2,
+              "x": 0.42,
+              "pose": "stand",
+              "gender": "girl",
+              "age": 8,
+              "kimono": "black"
+            },
+            {
+              "id": 3,
+              "x": 0.42,
+              "pose": "stand",
+              "gender": "girl",
+              "age": 8,
+              "kimono": "black"
+            },
+            {
+              "id": 4,
+              "x": 0.42,
+              "pose": "stand",
+              "gender": "girl",
+              "age": 8,
+              "kimono": "black"
+            },
+            {
+              "id": 5,
+              "x": 0.42,
+              "pose": "stand",
+              "gender": "girl",
+              "age": 8,
+              "kimono": "black"
+            },
+            {
+              "id": 6,
+              "x": 0.42,
+              "pose": "stand",
+              "gender": "girl",
+              "age": 8,
+              "kimono": "black"
+            },
+            {
+              "id": 7,
+              "x": 0.42,
+              "pose": "stand",
+              "gender": "girl",
+              "age": 8,
+              "kimono": "black"
+            }
+          ]
+        }
+      },
+      {
+        "name": "a player with an unknown pose",
+        "text": "{\"type\": \"players\", \"players\": [{\"id\": 7, \"x\": 0.42, \"pose\": \"fly\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}]}",
+        "message": {
+          "type": "players",
+          "players": []
+        }
+      },
+      {
+        "name": "a player with an unknown gender",
+        "text": "{\"type\": \"players\", \"players\": [{\"id\": 7, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"cat\", \"age\": 8, \"kimono\": \"black\"}]}",
+        "message": {
+          "type": "players",
+          "players": []
+        }
+      },
+      {
+        "name": "a player with an unknown kimono",
+        "text": "{\"type\": \"players\", \"players\": [{\"id\": 7, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"https://example.com/x.svg\"}]}",
+        "message": {
+          "type": "players",
+          "players": []
+        }
+      },
+      {
+        "name": "a player with age 2",
+        "text": "{\"type\": \"players\", \"players\": [{\"id\": 7, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 2, \"kimono\": \"black\"}]}",
+        "message": {
+          "type": "players",
+          "players": []
+        }
+      },
+      {
+        "name": "a player with age 51",
+        "text": "{\"type\": \"players\", \"players\": [{\"id\": 7, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 51, \"kimono\": \"black\"}]}",
+        "message": {
+          "type": "players",
+          "players": []
+        }
+      },
+      {
+        "name": "a player with age 8.5",
+        "text": "{\"type\": \"players\", \"players\": [{\"id\": 7, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8.5, \"kimono\": \"black\"}]}",
+        "message": {
+          "type": "players",
+          "players": []
+        }
+      },
+      {
+        "name": "a player with age as text",
+        "text": "{\"type\": \"players\", \"players\": [{\"id\": 7, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": \"8\", \"kimono\": \"black\"}]}",
+        "message": {
+          "type": "players",
+          "players": []
+        }
+      },
+      {
+        "name": "a player with x below 0",
+        "text": "{\"type\": \"players\", \"players\": [{\"id\": 7, \"x\": -0.1, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}]}",
+        "message": {
+          "type": "players",
+          "players": []
+        }
+      },
+      {
+        "name": "a player with x over 1",
+        "text": "{\"type\": \"players\", \"players\": [{\"id\": 7, \"x\": 1.1, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}]}",
+        "message": {
+          "type": "players",
+          "players": []
+        }
+      },
+      {
+        "name": "a player with x as null",
+        "text": "{\"type\": \"players\", \"players\": [{\"id\": 7, \"x\": null, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}]}",
+        "message": {
+          "type": "players",
+          "players": []
+        }
+      },
+      {
+        "name": "a player with an id that is no whole number",
+        "text": "{\"type\": \"players\", \"players\": [{\"id\": 1.5, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}]}",
+        "message": {
+          "type": "players",
+          "players": []
+        }
+      },
+      {
+        "name": "a player with an id as text",
+        "text": "{\"type\": \"players\", \"players\": [{\"id\": \"7\", \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}]}",
+        "message": {
+          "type": "players",
+          "players": []
+        }
+      }
+    ],
+    "wrong": [
+      { "name": "a negative entry", "text": "{\"type\":\"players\",\"entry\":-1,\"players\":[]}" },
+      { "name": "a fractional entry", "text": "{\"type\":\"players\",\"entry\":1.5,\"players\":[]}" },
+      { "name": "an unsafe entry", "text": "{\"type\":\"players\",\"entry\":9007199254740992,\"players\":[]}" },
+      { "name": "a null entry", "text": "{\"type\":\"players\",\"entry\":null,\"players\":[]}" },
+      { "name": "an entry as text", "text": "{\"type\":\"five\",\"entry\":\"1\",\"from\":7}" },
+      {
+        "name": "nothing",
+        "text": ""
+      },
+      {
+        "name": "no JSON",
+        "text": "players"
+      },
+      {
+        "name": "null",
+        "text": "null"
+      },
+      {
+        "name": "a list",
+        "text": "[]"
+      },
+      {
+        "name": "a number",
+        "text": "5"
+      },
+      {
+        "name": "no type",
+        "text": "{}"
+      },
+      {
+        "name": "an unknown type",
+        "text": "{\"type\": \"chat\", \"text\": \"hi\"}"
+      },
+      {
+        "name": "players that are no list",
+        "text": "{\"type\": \"players\", \"players\": {}}"
+      },
+      {
+        "name": "no players",
+        "text": "{\"type\": \"players\"}"
+      },
+      {
+        "name": "a five from nobody",
+        "text": "{\"type\": \"five\"}"
+      },
+      {
+        "name": "a five from a text",
+        "text": "{\"type\": \"five\", \"from\": \"7\"}"
+      },
+      {
+        "name": "a half message",
+        "text": "{\"type\": \"players\", \"players\": [{\"id\": 7"
+      }
+    ]
+  },
+  "fromPlayer": {
+    "right": [
+      {
+        "name": "here but unavailable for high fives",
+        "message": { "type": "here", "place": "club", "x": 0.42, "pose": "stand", "busy": true, "gender": "girl", "age": 8, "kimono": "black" }
+      },
+      {
+        "name": "here during a push-up",
+        "message": { "type": "here", "entry": 1, "place": "club", "x": 0.42, "pose": "pushUp", "pushUpMs": 300, "gender": "girl", "age": 8, "kimono": "black" }
+      },
+      {
+        "name": "here at the push-up endpoint",
+        "message": { "type": "here", "place": "club", "x": 0.42, "pose": "pushUp", "pushUpMs": 600, "gender": "girl", "age": 8, "kimono": "black" }
+      },
+      {
+        "name": "here on a later entry",
+        "message": { "type": "here", "entry": 1, "place": "samgori", "x": 0.42, "pose": "stand", "gender": "girl", "age": 8, "kimono": "black" }
+      },
+      {
+        "name": "here",
+        "message": {
+          "type": "here",
+          "place": "samgori",
+          "x": 0.42,
+          "pose": "stand",
+          "gender": "girl",
+          "age": 8,
+          "kimono": "black"
+        }
+      },
+      {
+        "name": "here with the limits of each field",
+        "message": {
+          "type": "here",
+          "place": "technicalUniversity",
+          "x": 1,
+          "pose": "pushUp",
+          "gender": "boy",
+          "age": 50,
+          "kimono": "light-blue"
+        }
+      },
+      {
+        "name": "here at the other limits",
+        "message": {
+          "type": "here",
+          "place": "aragveli300",
+          "x": 0,
+          "pose": "jump",
+          "gender": "girl",
+          "age": 3,
+          "kimono": "none"
+        }
+      },
+      {
+        "name": "away",
+        "message": {
+          "type": "away"
+        }
+      },
+      {
+        "name": "high five",
+        "message": {
+          "type": "five",
+          "to": 7
+        }
+      }
+    ],
+    "wrong": [
+      { "name": "busy eligibility as text", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"stand\",\"busy\":\"true\",\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "null busy eligibility", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"stand\",\"busy\":null,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "numeric busy eligibility", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"stand\",\"busy\":1,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "negative push-up progress", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":-1,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "push-up progress beyond a repetition", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":601,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "fractional push-up progress", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":1.5,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "null push-up progress", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":null,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "push-up progress as text", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":\"300\",\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "push-up progress while standing", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"stand\",\"pushUpMs\":300,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "a negative entry", "text": "{\"type\":\"here\",\"entry\":-1,\"place\":\"samgori\",\"x\":0.42,\"pose\":\"stand\",\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "a fractional entry", "text": "{\"type\":\"here\",\"entry\":1.5,\"place\":\"samgori\",\"x\":0.42,\"pose\":\"stand\",\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "an unsafe entry", "text": "{\"type\":\"here\",\"entry\":9007199254740992,\"place\":\"samgori\",\"x\":0.42,\"pose\":\"stand\",\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "a null entry", "text": "{\"type\":\"here\",\"entry\":null,\"place\":\"samgori\",\"x\":0.42,\"pose\":\"stand\",\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "an entry as text", "text": "{\"type\":\"here\",\"entry\":\"1\",\"place\":\"samgori\",\"x\":0.42,\"pose\":\"stand\",\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      {
+        "name": "nothing",
+        "text": ""
+      },
+      {
+        "name": "no JSON",
+        "text": "here"
+      },
+      {
+        "name": "null",
+        "text": "null"
+      },
+      {
+        "name": "a list",
+        "text": "[]"
+      },
+      {
+        "name": "an unknown type",
+        "text": "{\"type\": \"chat\", \"text\": \"hi\"}"
+      },
+      {
+        "name": "a name",
+        "text": "{\"type\": \"here\", \"place\": \"samgori\", \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\", \"name\": \"Nika\"}"
+      },
+      {
+        "name": "a text in the high five",
+        "text": "{\"type\": \"five\", \"to\": 7, \"text\": \"hi\"}"
+      },
+      {
+        "name": "a high five to nobody",
+        "text": "{\"type\": \"five\"}"
+      },
+      {
+        "name": "a high five to a text",
+        "text": "{\"type\": \"five\", \"to\": \"7\"}"
+      },
+      {
+        "name": "no place",
+        "text": "{\"type\": \"here\", \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}"
+      },
+      {
+        "name": "an empty place",
+        "text": "{\"type\": \"here\", \"place\": \"\", \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}"
+      },
+      {
+        "name": "words as the place",
+        "text": "{\"type\": \"here\", \"place\": \"call me 555\", \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}"
+      },
+      {
+        "name": "a place of 33 letters",
+        "text": "{\"type\": \"here\", \"place\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}"
+      },
+      {
+        "name": "a place that is no text",
+        "text": "{\"type\": \"here\", \"place\": 1, \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}"
+      },
+      {
+        "name": "no x",
+        "text": "{\"type\": \"here\", \"place\": \"samgori\", \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}"
+      },
+      {
+        "name": "x below 0",
+        "text": "{\"type\": \"here\", \"place\": \"samgori\", \"x\": -0.1, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}"
+      },
+      {
+        "name": "x over 1",
+        "text": "{\"type\": \"here\", \"place\": \"samgori\", \"x\": 1.1, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}"
+      },
+      {
+        "name": "no age",
+        "text": "{\"type\": \"here\", \"place\": \"samgori\", \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"kimono\": \"black\"}"
+      },
+      {
+        "name": "age 2",
+        "text": "{\"type\": \"here\", \"place\": \"samgori\", \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 2, \"kimono\": \"black\"}"
+      },
+      {
+        "name": "age 51",
+        "text": "{\"type\": \"here\", \"place\": \"samgori\", \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 51, \"kimono\": \"black\"}"
+      },
+      {
+        "name": "age 8.5",
+        "text": "{\"type\": \"here\", \"place\": \"samgori\", \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8.5, \"kimono\": \"black\"}"
+      },
+      {
+        "name": "no pose",
+        "text": "{\"type\": \"here\", \"place\": \"samgori\", \"x\": 0.42, \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}"
+      },
+      {
+        "name": "an unknown pose",
+        "text": "{\"type\": \"here\", \"place\": \"samgori\", \"x\": 0.42, \"pose\": \"fly\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"black\"}"
+      },
+      {
+        "name": "an unknown gender",
+        "text": "{\"type\": \"here\", \"place\": \"samgori\", \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"cat\", \"age\": 8, \"kimono\": \"black\"}"
+      },
+      {
+        "name": "words as the kimono",
+        "text": "{\"type\": \"here\", \"place\": \"samgori\", \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8, \"kimono\": \"call me 555\"}"
+      },
+      {
+        "name": "no kimono",
+        "text": "{\"type\": \"here\", \"place\": \"samgori\", \"x\": 0.42, \"pose\": \"stand\", \"gender\": \"girl\", \"age\": 8}"
+      },
+      {
+        "name": "two messages",
+        "text": "{\"type\": \"away\"}{\"type\": \"away\"}"
+      },
+      {
+        "name": "more than 512 bytes",
+        "text": "{\"type\": \"away\"}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                "
+      }
+    ]
+  }
+}

@@ -65,7 +65,7 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
   let paused = false;
   let laidOut = '';
   const coach = addBjjCoach(scene, 0);
-  const mats = scene.add.graphics().setDepth(-1);
+  const mats = scene.add.graphics().setDepth(-2);
   const caption = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#000000', backgroundColor: '#ffffff', align: 'center' }).setOrigin(0.5, 0).setDepth(2);
   const movementName = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#000000', backgroundColor: '#ffffff' }).setOrigin(0.5).setDepth(2);
   const command = (words: string, use: () => void): Command => {

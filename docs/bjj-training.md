@@ -52,9 +52,11 @@ Close and success restore ordinary drawing and following at the character's reta
 Rotation changes the view, not the character's distance from the gym door.
 A zero-sized window suspends movement and activity time until the window becomes visible again.
 
-World position and view offset are separate. Any multiplayer integration must use the same full gym coordinates
-for the local player, remote people and interaction reach, then project them into each device's view.
+World position and view offset are separate. Multiplayer uses the same full gym coordinates
+for the local player, remote people and interaction reach, then projects them into each device's view.
 View changes alone must never change the normalized position sent to another player.
+Lesson staging changes only the local demonstration view, not the player's shared world center.
+Gathering, demonstration and remote animation use elapsed active-play time, independently of each player's game clock.
 
 ## Repetition
 
@@ -80,6 +82,8 @@ The character settings button pauses the current lesson and opens the existing c
 Done returns to that same lesson with its elapsed time and answers intact, using the changed character.
 The lesson pauses its own speech during settings and resumes it on return.
 The clock remains visible and stops advancing while the training scene is paused.
+The character leaves multiplayer before settings open. Resizes still update layout, but cannot publish presence or permit interactions.
+Only an explicit resume refreshes the character and publishes a new place entry. The lesson keeps its progress throughout.
 Outside a lesson, the existing character settings route still leads home.
 Leaving the club disposes the lesson; another entry follows the ordinary preparation and starts with no lesson answers.
 

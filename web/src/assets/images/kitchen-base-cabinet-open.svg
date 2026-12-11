@@ -2,6 +2,7 @@
   <rect x="0" y="0" width="220" height="126" fill="#B07A47"/>
   <rect x="8" y="22" width="204" height="96" fill="#3B2412"/>
   <rect x="8" y="108" width="204" height="10" fill="#6E4524"/>
+  <rect x="26" y="56" width="168" height="5" fill="#6E4524"/>
   <path d="M56 72 h8 a12 12 0 0 1 0 24 h-8" fill="none" stroke="#B3322B" stroke-width="7"/>
   <rect x="30" y="64" width="28" height="44" rx="5" fill="#D8423A"/>
   <rect x="30" y="64" width="28" height="8" rx="4" fill="#B3322B"/>

@@ -14,9 +14,12 @@ vi.mock('phaser', () => ({
 const DOOR_TIME_MS = 3_000;
 
 function tapFarDoor(game: FakeGame, end: End): void {
-  game.walk(end === 'left' ? 'right' : 'left');
+  if (game.room === 'club') game.holdButton('left', 200);
+  else game.walk(end === 'left' ? 'right' : 'left');
   expect(game.isHandShown(end), 'the hand on the far door').toBe(false);
   const { left, top, width, height } = game.doorAt(end);
+  expect(left + width / 2, 'the far door target remains on screen').toBeGreaterThan(0);
+  expect(left + width / 2, 'the far door target remains on screen').toBeLessThan(game.window.width);
   game.tap({ x: left + width / 2, y: top + 0.95 * height });
   game.run(DOOR_TIME_MS);
 }

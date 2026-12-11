@@ -8,6 +8,7 @@
   <rect x="14" y="46" width="122" height="7" rx="3" fill="#C9C9C9"/>
   <path d="M75 52 L75 84" fill="none" stroke="#E0B84C" stroke-width="4" stroke-linecap="round"/>
   <path d="M75 84 L108 102 L42 102 Z" fill="none" stroke="#E0B84C" stroke-width="5" stroke-linejoin="round"/>
+  <rect x="14" y="215" width="122" height="8" rx="2" fill="#9A6639"/>
   <path d="M0 22 L16 30 L16 302 L0 312 Z" fill="#C08A55" stroke="#9A6639" stroke-width="2" stroke-linejoin="round"/>
   <path d="M150 22 L134 30 L134 302 L150 312 Z" fill="#C08A55" stroke="#9A6639" stroke-width="2" stroke-linejoin="round"/>
   <circle cx="4" cy="172" r="4" fill="#5C3A1E"/>
