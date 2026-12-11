@@ -40,7 +40,7 @@ export const METRO_ROOMS = [
 
 export type MetroRoomName = (typeof METRO_ROOMS)[number];
 
-export type MetroPart = 'wallpaper' | 'floor' | 'train' | 'trainDoor' | 'benches' | 'restaurant' | 'leftDoor' | 'door';
+export type MetroPart = 'wallpaper' | 'floor' | 'train' | 'trainDoor' | 'benches' | 'restaurant' | 'leftDoor' | 'door' | 'emblem';
 
 type Picture = { readonly key: string; readonly url: string };
 
@@ -60,6 +60,7 @@ export const METRO_SIZES: Readonly<Record<MetroPart, Size>> = {
   restaurant: { width: 400, height: 280 },
   leftDoor: DOOR_BOX,
   door: DOOR_BOX,
+  emblem: { width: 0, height: 0 },
 };
 
 // in the picture of the wall of a train, behind its windows; the speed is per millisecond
@@ -172,6 +173,7 @@ export function metroLayout(width: number, height: number): Readonly<Record<Metr
     restaurant: inMiddle(METRO_SIZES.restaurant, width, height),
     leftDoor: leftDoorBox(width, height),
     door: doorBox(width, height),
+    emblem: { x: 0, y: 0, width: 0, height: 0 },
   };
 }
 

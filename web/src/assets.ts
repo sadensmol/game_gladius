@@ -451,3 +451,10 @@ export const TRAINER_LATE: Readonly<Record<Language, Readonly<Record<Gender, Sou
   uk: { girl: { key: 'trainer-late-uk-girl', url: trainerLateUkGirlUrl }, boy: { key: 'trainer-late-uk-boy', url: trainerLateUkBoyUrl } },
   en: { girl: TRAINER_LATE_EN, boy: TRAINER_LATE_EN },
 };
+
+export const TRAINER_START: Readonly<Record<Language, Sound>> = {
+  ka: { key: '', url: '' },
+  ru: { key: '', url: '' },
+  uk: { key: '', url: '' },
+  en: { key: '', url: '' },
+};

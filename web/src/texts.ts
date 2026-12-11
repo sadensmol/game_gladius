@@ -33,6 +33,7 @@ export type Texts = {
   readonly trainerHello: string;
   // to a girl and to a boy
   readonly trainerLate: Readonly<Record<Gender, string>>;
+  readonly trainerStart: string;
 };
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
@@ -87,6 +88,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
     trainerHello: 'გამარჯობა! მოდი ვარჯიშზე!',
     trainerLate: { girl: 'დაიგვიანე! ასი აჯიმანია გააკეთე!', boy: 'დაიგვიანე! ასი აჯიმანია გააკეთე!' },
+    trainerStart: '',
   },
   ru: {
     languageName: 'Русский',
@@ -139,6 +141,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
     trainerHello: 'Привет! Приходи на тренировку!',
     trainerLate: { girl: 'Ты опоздала! Отожмись сто раз!', boy: 'Ты опоздал! Отожмись сто раз!' },
+    trainerStart: '',
   },
   uk: {
     languageName: 'Українська',
@@ -191,6 +194,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
     trainerHello: 'Привіт! Приходь на тренування!',
     trainerLate: { girl: 'Ти запізнилася! Віджмися сто разів!', boy: 'Ти запізнився! Віджмися сто разів!' },
+    trainerStart: '',
   },
   en: {
     languageName: 'English',
@@ -243,6 +247,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
     trainerHello: 'Hi! Come to training!',
     trainerLate: { girl: 'You are late! Do a hundred push-ups!', boy: 'You are late! Do a hundred push-ups!' },
+    trainerStart: '',
   },
 };
 
