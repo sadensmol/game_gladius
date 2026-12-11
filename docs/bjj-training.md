@@ -22,6 +22,40 @@ A bridge raises the hips from planted feet while lying on the back.
 A hip switch turns the hips and changes the position of the bent legs while seated.
 These are grappling movements, not kicks, strikes or partner submissions.
 
+Each choice has its own original, wordless vector picture of the movement, a mat and a localized name.
+The pictures distinguish protective forearms, a hip escape, a posted stand-up, a raised bridge and a seated hip switch.
+The coach uses preparation, action and recovery poses with changing limbs, not only a rotated body.
+The renderer anchors the full limb outline to the mat while the body turns.
+
+## Demonstration space
+
+After the back rolls, the same four classmates walk into two staggered rows beside the lesson player's reserved area.
+Their age and gender control their walking gait. Practice and replay keep these people instead of adding another group.
+On Practice, the group moves into its demonstration places beside the player, away from the coach's moving limbs.
+The lesson shows separate blue and yellow mat areas for the coach and the students.
+
+The five picture-and-name cards stay together at the bottom. Narrow screens use two rows in the same order.
+Lesson buttons have separate touch targets of at least 44 by 44 browser pixels.
+Replay and Close stay below the clock; instructions stay above the actors.
+
+## Larger gym
+
+The gym has a finite floor three times the usual room width: 2,400 reference units.
+The entrance and exit stay at its right wall. The training area stays beside that entrance.
+Outside an active activity, the existing left and right buttons walk through the gym and the view follows.
+The character stops at the real walls. Walking back reaches the same door, with its hand on that door.
+The door still refuses exit during push-ups, warm-up and an active lesson.
+
+The view frames the warm-up group during preparation and the coach and students during practice.
+The clock, settings, movement controls and lesson tray do not scroll with the floor.
+Close and success restore ordinary drawing and following at the character's retained world position.
+Rotation changes the view, not the character's distance from the gym door.
+A zero-sized window suspends movement and activity time until the window becomes visible again.
+
+World position and view offset are separate. Any multiplayer integration must use the same full gym coordinates
+for the local player, remote people and interaction reach, then project them into each device's view.
+View changes alone must never change the normalized position sent to another player.
+
 ## Repetition
 
 One tap selects one movement. The character performs it before another answer can count.
@@ -62,7 +96,7 @@ The top clock strip stays clear. The five choices use picture-and-name touch but
 ## Shared club preparation and settings
 
 The practice readiness condition follows the integrated group warm-up and its final trainer phrase.
-Classmates remain in place. Practice and Watch again never restart arrival or warm-up.
+Classmates remain present and gather beside the player. Practice and Watch again never restart arrival or warm-up.
 The lesson uses the existing character setup return path and shared audio wake hook.
 Independent game/character settings and location music are not part of this version's shared services.
 When those services are added, their return hooks must preserve this lesson's state and retain their own audio ownership.

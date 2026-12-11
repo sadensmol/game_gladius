@@ -80,7 +80,9 @@ character puts it on again before it goes out.
   It stays whole in every window shape and in every door state. A tap passes through it to the door.
 - The streets have no words apart from the letters on the Gladius emblem.
 - Inside, the club has a light wall with blue pads, the Gladius emblem and blue and yellow mats, over the whole window.
-  The trainer, the fighter of the intro screen, stands on the left.
+  The trainer, the fighter of the intro screen, stands on the left of its training area.
+  The gym extends beyond the first view. Left and right follow the character across its finite floor:
+  [bjj-training.md](bjj-training.md), *Larger gym*. Its exit stays at the actual right wall, not the screen edge.
 - The trainer speaks in a bubble and with a recording: [language.md](language.md). In time he says hello, come to
   training.
 - After the full warm-up and final start phrase, Practice offers an ordered BJJ lesson: [bjj-training.md](bjj-training.md).
@@ -110,6 +112,7 @@ character puts it on again before it goes out.
 - After the back rolls the trainer says "Let's start the training!" in a bubble and aloud:
   [language.md](language.md). The classmates stay, and the player can walk, jump and leave again.
   Practice becomes available after that phrase finishes. It starts only when the player asks.
+  The four classmates then gather beside the lesson player's area, leaving the coach clear for demonstrations.
 - A late player does all hundred push-ups alone with the trainer before the hello starts the warm-up.
   Every new visit starts the warm-up again.
 

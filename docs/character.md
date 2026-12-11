@@ -79,8 +79,10 @@ The room of the training screen follows the gender and the age.
   opens the setup screen with the saved answers; "Готово" opens the room again with the changed character.
   During [BJJ practice](bjj-training.md), the same setup screen pauses rather than destroys the lesson.
   Done returns to its unchanged progress with the changed character instead of going home.
-- Left and right: the character walks while the button is held and never leaves the window. It turns
+- Left and right: the character walks while the button is held and stays within the room's walls. It turns
   to the side it walks to, and its arms and legs swing. When it stops, it faces the player.
+  Most rooms fit the window. In the wider gym, the view follows the character without moving the buttons:
+  [bjj-training.md](bjj-training.md), *Larger gym*.
 - Up: one press is one jump, also during a walk. The arms go up and the legs bend.
 
 ## Movement

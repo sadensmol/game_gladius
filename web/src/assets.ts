@@ -16,6 +16,11 @@ import bjjFighterBackArmUpUrl from './assets/images/bjj-fighter-back-arm-up.svg'
 import bjjFighterFrontArmUpUrl from './assets/images/bjj-fighter-front-arm-up.svg';
 import bjjFighterUrl from './assets/images/bjj-fighter.svg';
 import bjjCoachBodyUrl from './assets/images/bjj-coach-body.svg';
+import bjjMoveFrameUrl from './assets/images/bjj-move-frame.svg';
+import bjjMoveHipEscapeUrl from './assets/images/bjj-move-hip-escape.svg';
+import bjjMoveStandUpUrl from './assets/images/bjj-move-technical-stand-up.svg';
+import bjjMoveBridgeUrl from './assets/images/bjj-move-bridge.svg';
+import bjjMoveHipSwitchUrl from './assets/images/bjj-move-hip-switch.svg';
 import boyBeardUrl from './assets/images/boy-beard.svg';
 import boyGiMovingFrontUrl from './assets/images/boy-gi-moving-front.svg';
 import boyGiMovingSideUrl from './assets/images/boy-gi-moving-side.svg';
@@ -166,6 +171,14 @@ export const LOGO: { readonly key: string; readonly url: string } = { key: 'glad
 export const FIGHTER: { readonly key: string; readonly url: string } = { key: 'bjj-fighter', url: bjjFighterUrl };
 
 export const BJJ_COACH = { key: 'bjj-coach-body', url: bjjCoachBodyUrl };
+
+export const BJJ_MOVE_PICTURES = {
+  frame: { key: 'bjj-move-frame', url: bjjMoveFrameUrl },
+  'hip-escape': { key: 'bjj-move-hip-escape', url: bjjMoveHipEscapeUrl },
+  'technical-stand-up': { key: 'bjj-move-technical-stand-up', url: bjjMoveStandUpUrl },
+  bridge: { key: 'bjj-move-bridge', url: bjjMoveBridgeUrl },
+  'hip-switch': { key: 'bjj-move-hip-switch', url: bjjMoveHipSwitchUrl },
+} as const;
 
 export const BJJ_SPEECH: Readonly<Record<Language, Readonly<Record<'watch' | 'turn' | 'retry' | 'success', Sound>>>> = {
   ka: { watch: { key: 'bjj-watch-ka', url: bjjWatchKaUrl }, turn: { key: 'bjj-turn-ka', url: bjjTurnKaUrl }, retry: { key: 'bjj-retry-ka', url: bjjRetryKaUrl }, success: { key: 'bjj-success-ka', url: bjjSuccessKaUrl } },

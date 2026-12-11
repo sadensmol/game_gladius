@@ -19,12 +19,15 @@ import {
 
 export type ClubPart = 'wallpaper' | 'floor' | 'emblem' | 'trainer' | 'door';
 
+export const CLUB_WORLD_WIDTH = 2_400;
+export const CLUB_TRAINING_X = CLUB_WORLD_WIDTH - ROOM_WIDTH;
+
 type Picture = { readonly key: string; readonly url: string };
 
 // what the trainer says, in a bubble over his head
 export type Speech = {
   readonly say: (words: string) => void;
-  readonly layOut: (width: number, height: number) => void;
+  readonly layOut: (width: number, height: number, shiftX?: number) => void;
   readonly setVisible: (visible: boolean) => void;
 };
 
@@ -85,20 +88,24 @@ export function clubLayout(width: number, height: number): Readonly<Record<ClubP
   };
 }
 
-// as far from the right edge of the window as the right arrow is from the left edge
 export function pushUpButtonPlace(width: number, height: number): ButtonPlace {
   const scale = roomScale(width, height);
-  return { x: width - scale * (BUTTON_INSET + BUTTON_PITCH), y: height - scale * BUTTON_INSET, radius: scale * BUTTON_RADIUS };
+  const radius = Math.max(22, scale * BUTTON_RADIUS);
+  return {
+    x: Math.min(width - scale * (BUTTON_INSET + BUTTON_PITCH), width - 3 * radius - 12),
+    y: Math.min(height - scale * BUTTON_INSET, height - radius - 8),
+    radius,
+  };
 }
 
 export function addSpeech(scene: Phaser.Scene, depth: number): Speech {
   const bubble = scene.add.graphics().setDepth(depth);
   const text = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#000000', align: 'center' }).setOrigin(0.5, 1).setDepth(depth);
 
-  const layOut = (width: number, height: number): void => {
+  const layOut = (width: number, height: number, shiftX = 0): void => {
     const scale = roomScale(width, height);
     const { trainer } = clubLayout(width, height);
-    const x = trainer.x + BUBBLE_X * trainer.width;
+    const x = trainer.x + BUBBLE_X * trainer.width + shiftX;
     const bottom = trainer.y + BUBBLE_BOTTOM * trainer.height;
     const padding = scale * BUBBLE_PADDING;
     text.setPosition(x, bottom - padding);

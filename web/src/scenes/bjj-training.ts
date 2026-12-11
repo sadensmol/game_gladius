@@ -1,6 +1,6 @@
 import type * as Phaser from 'phaser';
 
-import { BJJ_SPEECH } from '../assets';
+import { BJJ_MOVE_PICTURES, BJJ_SPEECH } from '../assets';
 import { wakeAudio } from '../audio';
 import { advanceBjjPractice, BJJ_CHOICES, BJJ_SEQUENCE, type BjjPractice, chooseBjjMove, startBjjPractice } from '../bjj-training';
 import type { Character } from '../character';
@@ -12,6 +12,32 @@ import { addBjjCoach, type BjjActorPlace, bjjActorPlace } from './bjj-movement';
 import { clockStripHeight } from './clock-place';
 
 type Command = { readonly hit: Phaser.GameObjects.Rectangle; readonly text: Phaser.GameObjects.Text };
+
+export function bjjStage(width: number, height: number, showChoices = false): {
+  readonly top: number;
+  readonly floorY: number;
+  readonly size: number;
+  readonly columns: number;
+  readonly cardHeight: number;
+  readonly trayTop: number;
+  readonly spectators: readonly { readonly x: number; readonly y: number }[];
+} {
+  const columns = width < 560 ? 3 : 5;
+  const cardHeight = width < 560 ? 108 : 116;
+  const trayTop = height - (showChoices ? (columns === 3 ? 2 : 1) * (cardHeight + 6) + 8 : 12);
+  const top = Math.max(clockStripHeight(width, height) + 8, 60);
+  const floorY = trayTop - 28;
+  const size = Math.max(0, Math.min(width * 0.4, (floorY - top - 108) / 0.9));
+  return {
+    top, floorY, size, columns, cardHeight, trayTop,
+    spectators: [
+      { x: width * 0.80, y: floorY - size * 0.40 },
+      { x: width * 0.93, y: floorY - size * 0.40 },
+      { x: width * 0.80, y: floorY },
+      { x: width * 0.93, y: floorY },
+    ],
+  };
+}
 
 export type BjjLesson = {
   readonly active: boolean;
@@ -39,6 +65,7 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
   let paused = false;
   let laidOut = '';
   const coach = addBjjCoach(scene, 0);
+  const mats = scene.add.graphics().setDepth(-1);
   const caption = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#000000', backgroundColor: '#ffffff', align: 'center' }).setOrigin(0.5, 0).setDepth(2);
   const movementName = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#000000', backgroundColor: '#ffffff' }).setOrigin(0.5).setDepth(2);
   const command = (words: string, use: () => void): Command => {
@@ -87,39 +114,39 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
         layOut();
       }
     }),
-    picture: addBjjCoach(scene, 3),
+    picture: scene.add.image(0, 0, BJJ_MOVE_PICTURES[move].key).setDepth(4).setVisible(false),
   }));
-  const stage = (): { readonly scale: number; readonly size: number; readonly floorY: number } => {
-    const { width, height } = scene.scale;
-    const scale = Math.min(width / 800, height / 600, 1.6);
-    return { scale, size: Math.min(width * 0.43, height * 0.48), floorY: height - 180 * scale };
-  };
   const layOut = (): void => {
     const { width, height } = scene.scale;
     if (width <= 0 || height <= 0) {
       return;
     }
-    const { scale, size, floorY } = stage();
+    const showChoices = state.phase === 'choosing' || state.phase === 'moving';
+    const { top, size, floorY, columns, cardHeight, trayTop } = bjjStage(width, height, showChoices);
     const active = state.phase !== 'idle' && state.phase !== 'complete';
     const shown = state.phase !== 'idle';
     const demonstration = state.phase === 'demonstrating' ? state : undefined;
     const move = demonstration === undefined ? 'frame' : (BJJ_SEQUENCE[Math.floor(demonstration.elapsedMs / 1_800)] ?? 'frame');
     const progress = demonstration === undefined ? 0 : Math.min(1, (demonstration.elapsedMs % 1_800) / 1_500);
-    coach.show(bjjActorPlace({ move, progress }, { middleX: width * 0.25, floorY, size }), active);
+    coach.show(bjjActorPlace({ move, progress }, { middleX: width * 0.28, floorY, size }), active);
     const wanted = `${width} ${height} ${state.phase} ${'correctCount' in state ? state.correctCount : 0} ${'feedback' in state ? state.feedback : ''} ${move} ${ready()} ${paused}`;
     if (wanted === laidOut) {
       return;
     }
     laidOut = wanted;
-    const top = Math.max(clockStripHeight(width, height) + 12 * scale, height * 0.15);
+    mats.clear().setVisible(active);
+    if (active) {
+      mats.fillStyle(0x9dc7e2).fillRoundedRect(8, top + 104, width * 0.47, Math.max(0, floorY - top - 94), 8);
+      mats.fillStyle(0xf5d779).fillRoundedRect(width * 0.50, top + 104, width * 0.48 - 8, Math.max(0, floorY - top - 94), 8);
+    }
     for (const [button, x, y, buttonWidth, visible] of [
-      [start, width / 2, height - 65 * scale, Math.min(300 * scale, width * 0.6), !active && ready()],
-      [replay, width * 0.58, top + 20 * scale, width * 0.28, shown],
-      [close, width * 0.87, top + 20 * scale, width * 0.2, shown],
+      [start, width / 2, height - Math.max(110, 140 * Math.min(width / 800, height / 600)), Math.min(300, width * 0.5), !active && ready()],
+      [replay, width * 0.40, top + 22, width * 0.46, shown],
+      [close, width * 0.82, top + 22, width * 0.32, shown],
     ] as const) {
-      button.hit.setPosition(x, y).setDisplaySize(buttonWidth, 44 * scale).setVisible(visible);
+      button.hit.setPosition(x, y).setDisplaySize(buttonWidth, 44).setVisible(visible);
       button.text.setPosition(x, y).setVisible(visible);
-      fitTextWidth(button.text, 22 * scale, buttonWidth - 16 * scale);
+      fitTextWidth(button.text, 18, buttonWidth - 12);
       if (visible) button.hit.setInteractive();
       else button.hit.disableInteractive();
     }
@@ -135,22 +162,20 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
       instruction = texts.success;
       count = 3;
     }
-    caption.setText(`${instruction}\n${count} / 3`).setPosition(width / 2, top + 54 * scale).setVisible(shown);
-    fitTextWidth(caption, 24 * scale, width - 24 * scale);
+    caption.setText(`${instruction}\n${count} / 3`).setPosition(width / 2, top + 50).setWordWrapWidth(width - 24, true).setFontSize(14).setVisible(shown);
     movementName.setText(demonstration === undefined ? '' : `${Math.floor(demonstration.elapsedMs / 1_800) + 1}. ${texts.moves[move]}`)
-      .setPosition(width * 0.25, floorY + 15 * scale).setVisible(demonstration !== undefined);
-    fitTextWidth(movementName, 19 * scale, width * 0.46);
-    const showChoices = state.phase === 'choosing' || state.phase === 'moving';
-    const cardWidth = (width - 24 * scale) / 5;
-    choices.forEach(({ hit, text, picture, move }, index) => {
-      const x = 12 * scale + cardWidth * (index + 0.5);
-      const y = height - 65 * scale;
-      hit.setPosition(x, y).setDisplaySize(cardWidth - 8 * scale, 110 * scale).setVisible(showChoices);
-      text.setPosition(x, y + 34 * scale).setVisible(showChoices);
-      fitTextWidth(text, 18 * scale, cardWidth - 18 * scale);
+      .setPosition(width * 0.28, floorY + 14).setVisible(demonstration !== undefined);
+    fitTextWidth(movementName, 16, width * 0.46);
+    const cardWidth = (width - 16) / columns;
+    choices.forEach(({ hit, text, picture }, index) => {
+      const x = 8 + cardWidth * ((index % columns) + 0.5);
+      const y = trayTop + Math.floor(index / columns) * (cardHeight + 6) + cardHeight / 2;
+      hit.setPosition(x, y).setDisplaySize(cardWidth - 6, cardHeight).setVisible(showChoices);
+      text.setPosition(x, y + 24).setWordWrapWidth(cardWidth - 18, true).setFontSize(14).setVisible(showChoices);
       if (state.phase === 'choosing' && !paused) hit.setInteractive();
       else hit.disableInteractive();
-      picture.show(bjjActorPlace({ move, progress: 0.58 }, { middleX: x, floorY: y + 13 * scale, size: 78 * scale }), showChoices);
+      const pictureWidth = Math.min(cardWidth - 12, 132);
+      picture.setPosition(x, y - 20).setDisplaySize(pictureWidth, pictureWidth * 140 / 240).setVisible(showChoices);
     });
   };
   layOut();
@@ -175,16 +200,17 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
       if (state.phase === 'idle' || state.phase === 'complete') {
         return undefined;
       }
-      const { size, floorY } = stage();
+      const { size, floorY } = bjjStage(scene.scale.width, scene.scale.height, state.phase === 'choosing' || state.phase === 'moving');
       const character = player();
       return bjjActorPlace({ move: state.phase === 'moving' ? state.move : 'frame', progress: state.phase === 'moving' ? state.elapsedMs / 1_500 : 0 },
-        { middleX: scene.scale.width * 0.75, floorY, size: size * characterLook(character.gender, character).heightShare });
+        { middleX: scene.scale.width * 0.62, floorY, size: size * 0.85 * characterLook(character.gender, character).heightShare });
     },
     pause: () => { paused = true; voice?.pause(); },
     resume: () => { paused = false; voice?.resume(); layOut(); },
     destroy: () => {
       stopSpeech();
       coach.destroy();
+      mats.destroy();
       caption.destroy();
       movementName.destroy();
       for (const { hit, text } of [start, replay, close, ...choices]) { hit.destroy(); text.destroy(); }
