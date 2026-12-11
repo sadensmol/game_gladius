@@ -88,17 +88,33 @@ station to another one.
 - The hand shows on the doors only while they are open. A tap leads to the platform of that station.
 - The character boards in front of the doors, in the middle of the window. It gets off there too; on a platform where it
   can board again, it comes out beside the doors.
+- At an intermediate stop, the train the player just left remains available for the rest of its open-door period.
+  The platform sign follows that arrival. Getting off does not restart or extend the stop.
 
 ## Seats
 
 - Each train has four seats, two on each side of the doors. They stand on the floor and fit the window with the
-  character.
+  character. The benches stand farther back, leaving a deeper aisle for walking and waiting passengers.
+  The seats keep their full size and horizontal positions; the central doors and movement buttons stay clear.
 - Each time the character boards, two or three different people sit on seats chosen at random, so at least one seat is
-  always free. They stay there until the end of the ride.
+  initially free. They stay there until the end of the ride.
+- When the doors open at another stop, one new passenger enters if room remains. The passenger walks from the doorway
+  to a free seat, with moving arms and legs. Its age and gender set its gait, as for the player.
+  Closing the doors does not cancel a walk already inside. A stop admits at most one newcomer, including the last stop.
+- The first ten real seconds after player entry give the player time to reach any initially free seat.
+  New passengers can walk during that time but cannot sit yet. Faster game time does not shorten this opportunity.
+- A walking passenger does not reserve its target. The free-seat hand remains usable until someone sits.
+  If the player takes the seat first, the passenger walks to another free seat or waits beside the doorway, clear of it.
+  A waiting passenger can take a seat the player later leaves. Nobody displaces a seated player or shares an occupied seat.
+- A full carriage admits nobody. Skipping stops does not create a crowd, and resizing does not restart a passenger's walk.
+  Leaving the scene discards its boarding work. These passengers are local scenery, separate from the other players
+  described in [together.md](together.md); they have no high-five hands or shared player identities.
 - The hand shows on a free seat when the character is at it. A tap seats the character, in its kimono; the next tap
   makes it stand up where it stood: [rooms.md](rooms.md), *The hand*. A taken seat has no hand.
-- While the character sits, the game clock and the ride run four times as fast. When it stands up or the player opens
-  the settings, they run as usual again.
+- In solo play, while the character sits, the game clock and the ride run four times as fast. When it stands up or the
+  player opens the settings, they run as usual again. Seating never accelerates a shared clock.
+- Boarding passengers and a full carriage do not change the player's carried item, its hand/lap rendering or movement
+  controls. Held-item actions keep their own controls; passengers do not intercept taps.
 - The train stops at every station for a sitting character too: *In the train*. The character gets off there only after
   it stands up.
 

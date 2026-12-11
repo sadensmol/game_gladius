@@ -66,7 +66,7 @@ const STATIONS: Readonly<Record<TrainName, Stations>> = {
   secondTrainBack: ['technicalUniversity', 'tsereteli', 'stationSquare'],
 };
 
-const STOP_MS = 3 * MINUTE_MS;
+export const TRAIN_STOP_MS = 3 * MINUTE_MS;
 // of these three minutes the train stands at the station
 const OPEN_MS = 2 * MINUTE_MS;
 
@@ -82,14 +82,14 @@ export function trainStations(train: TrainName): Stations {
 export function trainRide(ms: number, train: TrainName, boardedAt?: Station): TrainRide {
   const stations = trainStations(train);
   const first = boardedAt === undefined ? 0 : Math.max(stations.indexOf(boardedAt), 0);
-  const passed = Math.min(first + Math.floor(ms / STOP_MS), stations.length - 1);
+  const passed = Math.min(first + Math.floor(ms / TRAIN_STOP_MS), stations.length - 1);
   const next = stations[passed + 1];
   return { station: stations[passed] ?? stations[0], next, arrived: next === undefined };
 }
 
 // not at the station where the player boards
 export function isTrainOpen(ms: number, train: TrainName, boardedAt?: Station): boolean {
-  return trainRide(ms, train, boardedAt).arrived || (ms >= STOP_MS && ms % STOP_MS < OPEN_MS);
+  return trainRide(ms, train, boardedAt).arrived || (ms >= TRAIN_STOP_MS && ms % TRAIN_STOP_MS < OPEN_MS);
 }
 
 function sinceStop({ stopsAtMs }: Timetable, dayMs: number): number {
