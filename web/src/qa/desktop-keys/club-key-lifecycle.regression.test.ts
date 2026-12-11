@@ -1,8 +1,11 @@
 import type * as Phaser from 'phaser';
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { BED_BLANKET } from '../../assets';
+import { pushUpButtonPlace } from '../../scenes/club';
 import { CHARACTER_SETUP_SCENE_KEY } from '../../scenes/scene-keys';
 import { buttonLayout, TrainingScene } from '../../scenes/training';
+import { clearLog, shownNotices } from '../notices/notice-log';
 import { FakeKeyboardGame, FRAME_MS } from './fake-keyboard-game';
 
 const runtime = vi.hoisted(() => ({
@@ -90,6 +93,7 @@ function tapCommand(game: FakeKeyboardGame, words: string): void {
 }
 
 beforeEach(() => {
+  clearLog();
   vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'gladius.language' ? 'en' : null, setItem: () => undefined });
 });
 
@@ -104,8 +108,19 @@ describe('club keyboard lifecycle', () => {
     const game = new FakeKeyboardGame({ room: 'club', from: 'clubStreet', kimonoOn: true });
 
     for (const key of ['ArrowLeft', 'ArrowRight'] as const) {
+      clearLog();
       game.keyDown(key);
+      expect.soft(shownNotices(), `${key}: warm-up refusal before Up`).toEqual(['finishWarmUp']);
+      clearLog();
+      for (let repeat = 0; repeat < 3; repeat += 1) {
+        game.repeatKey(key);
+        game.run(100);
+        quiet.run(100);
+      }
+      expect(shownNotices(), `${key}: repeats and frames emit no extra notices`).toEqual([]);
+      expect(game.place(), `${key}: horizontal input preserves automatic movement`).toEqual(quiet.place());
       game.tapKey('ArrowUp');
+      expect(shownNotices(), 'Up independently explains its refusal').toEqual(['finishWarmUp']);
       game.run(SHORT_MS);
       quiet.run(SHORT_MS);
       expect(game.place(), `${key}: only automatic warm-up movement`).toEqual(quiet.place());
@@ -122,6 +137,45 @@ describe('club keyboard lifecycle', () => {
     game.tapKey('Space');
     game.run(JUMP_MS);
     expect(game.opened).toEqual(['clubStreet']);
+  });
+
+  it.each(['resting', 'doing push-ups'] as const)('explains each horizontal refusal while %s without repeat spam', (state) => {
+    const data = state === 'resting'
+      ? { room: 'bedroom' as const }
+      : { room: 'club' as const, from: 'clubStreet' as const, kimonoOn: true, late: true };
+    const quiet = new FakeKeyboardGame(data);
+    const game = new FakeKeyboardGame(data);
+    const notice = state === 'resting' ? 'getUp' : 'doPushUps';
+    for (const player of [quiet, game]) {
+      if (state === 'resting') {
+        player.walkTo('bed');
+        player.tapKey('Space');
+        expect(player.isPictureShown(BED_BLANKET)).toBe(true);
+      } else {
+        player.tap(pushUpButtonPlace(WINDOW.width, WINDOW.height));
+        expect(player.isTextShown('1 / 100')).toBe(true);
+      }
+    }
+
+    for (const key of ['ArrowLeft', 'ArrowRight'] as const) {
+      clearLog();
+      game.keyDown(key);
+      expect.soft(shownNotices(), `${key}: ${state} refusal before Up`).toEqual([notice]);
+      clearLog();
+      for (let repeat = 0; repeat < 3; repeat += 1) {
+        game.repeatKey(key);
+        game.run(100);
+        quiet.run(100);
+      }
+      expect(shownNotices(), `${key}: repeats and frames emit no extra notices`).toEqual([]);
+      expect(game.place(), `${key}: only the existing ${state} pose changes`).toEqual(quiet.place());
+      game.tapKey('ArrowUp');
+      expect(shownNotices(), 'Up independently explains its refusal').toEqual([notice]);
+      game.run(SHORT_MS);
+      quiet.run(SHORT_MS);
+      expect(game.place(), `${key}: movement remains blocked after Up`).toEqual(quiet.place());
+      game.keyUp(key);
+    }
   });
 
   it('blocks ordinary keys during practice and restores them after the third completed answer', () => {
