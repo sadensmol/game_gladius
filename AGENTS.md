@@ -35,6 +35,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The corridor has a lift. It goes down from the floor of the character setup screen to the ground floor, 0, and back up. Rules: [docs/rooms.md](docs/rooms.md).
 - The ground floor of the house has a door to the street, at its left end. On the street the character walks to the metro and goes down to the Varketili platform. Rules: [docs/metro.md](docs/metro.md).
 - A train comes every 10 minutes of the game clock. The first one goes 8 stops to Station Square; there a passage leads to the second one, which goes 2 stops to Technical University. Rules: [docs/metro.md](docs/metro.md).
+- People sit in the metro train. The player can take a free seat with the hand; while the character sits there, time runs faster. Rules: [docs/metro.md](docs/metro.md).
 - From the Technical University platform stairs lead up to a street. The way to the jiu-jitsu club goes straight along it, then to the left along another street past a McDonald's. Rules: [docs/metro.md](docs/metro.md).
 - On the second street to the club the character can go into the McDonald's. At the counter the player chooses dishes from a menu and orders them, waits, and the character eats them at the table. Rules: [docs/mcdonalds.md](docs/mcdonalds.md).
 - On a training day the club door is open before the training. The trainer, the fighter in the orange kimono, meets the player inside and says hello, come to training. Rules: [docs/metro.md](docs/metro.md).
