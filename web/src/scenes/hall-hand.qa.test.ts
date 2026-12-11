@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { inventoryLayout } from './inventory-bar';
 
 import {
   BED,
@@ -501,10 +502,11 @@ function limbsOf(game: Game): readonly Shown[] {
   return game.shown().filter(({ kind, x, y }) => kind === 'graphics' && body !== undefined && Math.hypot(x - body.x, y - body.y) <= TOLERANCE);
 }
 
-// the icon of the settings button and the hands
 function iconsOf(game: Game): readonly Shown[] {
   const limbs = limbsOf(game);
-  return game.shown().filter((shown) => shown.kind === 'graphics' && !limbs.includes(shown));
+  const { width, height } = game.window();
+  const slots = inventoryLayout(width, height);
+  return game.shown().filter((shown) => shown.kind === 'graphics' && !limbs.includes(shown) && !slots.some((box) => Math.hypot(shown.x - box.x - box.width / 2, shown.y - box.y - box.height / 2) <= TOLERANCE));
 }
 
 // the things whose hand shows; a hand or a drawing in any other place is named by its place

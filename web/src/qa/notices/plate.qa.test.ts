@@ -37,6 +37,8 @@ const WINDOWS: readonly WindowSize[] = [
 // the words that the owner reads in the plan
 const WORDS: Readonly<Record<Language, Readonly<Record<Notice, string>>>> = {
   ka: {
+    inventoryFull: 'ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე.',
+    inventoryBusy: 'ჯერ დაასრულე ნივთის გამოყენება.',
     closePractice: 'ჯერ დახურე მოძრაობების ვარჯიში.',
     finishWarmUp: 'ჯერ გახურება დაასრულე!',
     putOnKimono: 'ჯერ კიმონო ჩაიცვი! ის საპირფარეშოს კარადაშია.',
@@ -53,6 +55,8 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Notice, string>>>> = {
     noKimono: 'კიმონო არჩეული არ არის. კარადაში თეთრი იქნება.',
   },
   ru: {
+    inventoryFull: 'Инвентарь полон. Сначала верни вещь на её место.',
+    inventoryBusy: 'Сначала закончи использовать вещь.',
     closePractice: 'Сначала закрой упражнение.',
     finishWarmUp: 'Сначала закончи разминку!',
     putOnKimono: 'Сначала надень кимоно! Оно в шкафу в туалете.',
@@ -69,6 +73,8 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Notice, string>>>> = {
     noKimono: 'Кимоно не выбрано. В шкафу будет белое.',
   },
   uk: {
+    inventoryFull: 'Інвентар повний. Спочатку поверни річ на її місце.',
+    inventoryBusy: 'Спочатку закінчи використовувати річ.',
     closePractice: 'Спочатку закрий вправу.',
     finishWarmUp: 'Спочатку закінчи розминку!',
     putOnKimono: 'Спочатку одягни кімоно! Воно в шафі в туалеті.',
@@ -85,6 +91,8 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Notice, string>>>> = {
     noKimono: 'Кімоно не вибрано. У шафі буде біле.',
   },
   en: {
+    inventoryFull: 'Inventory is full. Return an item to its original place first.',
+    inventoryBusy: 'Finish using the current item first.',
     closePractice: 'Close practice first.',
     finishWarmUp: 'Finish the warm-up first!',
     putOnKimono: 'Put on the kimono first! It is in the wardrobe in the toilet room.',

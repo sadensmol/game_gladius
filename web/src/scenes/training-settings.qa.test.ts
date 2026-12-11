@@ -480,11 +480,12 @@ function expectSettingsButton(game: Game): void {
   );
   expect(
     shown
-      .filter(({ kind, interactive }) => interactive && kind !== 'circle')
+      .filter(({ kind, interactive }) => interactive && kind === 'image')
       .map(({ texture }) => texture)
       .sort(),
     `${label}: only the doors take taps beside the round buttons`,
   ).toEqual([DOOR.key, TOILET_DOOR.key]);
+  expect(shown.filter(({ kind, interactive }) => interactive && kind !== 'circle' && kind !== 'image').map(({ kind }) => kind), `${label}: four inventory slot targets`).toEqual(['rectangle', 'rectangle', 'rectangle', 'rectangle']);
 }
 
 function expectArrowsWork(game: Game, label: string): void {

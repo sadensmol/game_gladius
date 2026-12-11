@@ -80,6 +80,7 @@ type Room = {
   // back to front
   readonly shown: readonly Shown[];
   readonly otherCalls: readonly string[];
+  readonly texts: () => readonly string[];
   readonly window: () => WindowSize;
   readonly person: () => Person;
   readonly fire: (name: ButtonName, event: PointerEvent, finger: Finger) => void;
@@ -170,6 +171,7 @@ function trainingScreen(): (character: Character, size: WindowSize) => Room {
   return (character, size) => {
     const shown: Shown[] = [];
     const otherCalls: string[] = [];
+    const texts: { text: string; visible: boolean }[] = [];
     const resizeListeners: Listener[] = [];
     let now = 1_000;
 
@@ -193,6 +195,19 @@ function trainingScreen(): (character: Character, size: WindowSize) => Room {
       image: (x: number, y: number, key: string) => draw('image', x, y, 0, 0, key),
       circle: (x = 0, y = 0, radius = 128) => draw('circle', x, y, 2 * radius, 2 * radius),
       triangle: (x = 0, y = 0) => draw('triangle', x, y, 1, 1),
+      text: (_x: number, _y: number, words: string) => {
+        otherCalls.push('add.text');
+        const text = { text: words, visible: true };
+        texts.push(text);
+        let fontSize = 16;
+        const handle: object = withFallback({
+          get width() { return text.text.length * fontSize * 0.6; },
+          setText: (words: string) => { text.text = words; return handle; },
+          setFontSize: (size: string | number) => { fontSize = Number.parseFloat(String(size)); return handle; },
+          setVisible: (visible: boolean) => { text.visible = visible; return handle; },
+        });
+        return handle;
+      },
     };
     const scale = withFallback({
       width: size.width,
@@ -226,6 +241,7 @@ function trainingScreen(): (character: Character, size: WindowSize) => Room {
     return {
       shown,
       otherCalls,
+      texts: () => texts.filter(({ visible }) => visible).map(({ text }) => text),
       window: () => ({ width: scale.width, height: scale.height }),
       person: () => {
         const [body, ...rest] = shown.filter((item) => item.kind === 'image' && !isRoomPicture(item));
@@ -595,6 +611,8 @@ describe('the buttons of the training room', () => {
     const furniture = (): unknown[] => room.shown.filter(isRoomPicture).map(drawnBox);
     const start = room.person();
     const before = furniture();
+    const beforeCalls = room.otherCalls.length;
+    const beforeTexts = room.texts();
 
     room.run(SHORT_MS);
     expect(room.person(), 'nobody moves before a press').toEqual(start);
@@ -607,9 +625,11 @@ describe('the buttons of the training room', () => {
 
     expect(furniture(), 'the room pictures').toEqual(before);
     expect(
-      room.otherCalls.filter((call) => /^(add|make)\.(text|bitmapText|dom)|^scene\.(start|launch|switch|run|restart)/.test(call)),
-      'texts or other screens',
+      room.otherCalls.slice(beforeCalls).filter((call) => /^(add|make)\.(text|bitmapText|dom)|^scene\.(start|launch|switch|run|restart)/.test(call)),
+      'extra texts or other screens after movement',
     ).toEqual([]);
+    expect(beforeTexts, 'the existing inventory caption').toEqual(['ინვენტარი · ცარიელი']);
+    expect(room.texts(), 'movement adds no text').toEqual(beforeTexts);
   });
 
   it('find the person at its first place and at rest when the screen opens again (AC7)', () => {
