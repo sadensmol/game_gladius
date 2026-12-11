@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { BED, BED_BOY, BED_GIRL, BEDSIDE_TABLE, DOOR, EMBLEM, ROOM_FLOOR, ROOM_WALLPAPER, ROOM_WALLPAPER_BLUE, TOILET_DOOR } from '../assets';
 import type { Character } from '../character';
 import { isSchoolGoal, type RecordedText, recordSceneText } from '../qa/school98/legacy-goal';
+import { nativeHud } from '../qa/school98/native-hud';
 import { type ButtonName, buttonLayout, type ButtonPlace, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -219,12 +220,15 @@ function trainingScreen(): (character: Character, size: WindowSize) => Room {
       input: withFallback({}),
       registry: { get: (key: string) => (key === CHARACTER_KEY ? character : undefined), has: (key: string) => key === CHARACTER_KEY },
     });
+    const hud = nativeHud(scene);
+    Object.assign(scene, { scene: hud.plugin });
     scene.preload();
     scene.create();
 
     const frame = (ms: number): void => {
       now += ms;
       scene.update(now, ms);
+      hud.update();
     };
 
     return {

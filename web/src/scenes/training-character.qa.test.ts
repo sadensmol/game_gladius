@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { BED, BEDSIDE_TABLE, DOOR, ROOM_FLOOR, ROOM_WALLPAPER, TOILET_DOOR } from '../assets';
 import type { Character, Gender } from '../character';
 import { isSchoolGoal, type RecordedText, recordSceneText } from '../qa/school98/legacy-goal';
+import { nativeHud } from '../qa/school98/native-hud';
 import { TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -181,6 +182,7 @@ function trainingScreen(): Screen {
         cameras: recorder('cameras', []),
         registry: { get: (key: string) => registry.get(key), has: (key: string) => registry.has(key) },
       });
+      Object.assign(scene, { scene: nativeHud(scene).plugin });
       scene.preload();
       scene.create();
       return {

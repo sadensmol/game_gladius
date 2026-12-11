@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { BED } from '../assets';
 import type { Character, Gender } from '../character';
+import { nativeHud } from '../qa/school98/native-hud';
 import { TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -46,6 +47,7 @@ function shownSvgUrls(character: Character): string[] {
     load: withFallback({ svg: (key: string, url: string) => urls.set(key, url) }),
     registry: { get: (key: string) => (key === CHARACTER_KEY ? character : undefined), has: (key: string) => key === CHARACTER_KEY },
   });
+  Object.assign(scene, { scene: nativeHud(scene).plugin });
   scene.preload();
   scene.create();
   return keys.map((key) => urls.get(key) ?? '');
