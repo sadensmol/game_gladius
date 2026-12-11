@@ -39,6 +39,8 @@ const FLOOR_TOP = 420;
 // in the 400x400 frame of a person the drawing is 240 wide
 const DRAWN_WIDTH_SHARE = 240 / 400;
 const TOLERANCE = 0.5;
+// two pieces of a wall or a floor may lie over each other by this many pixels, so that no line shows between them
+const SEAM = 2;
 const FRAME_MS = 10;
 const FINGER = { id: 1, pointerId: 11 };
 
@@ -568,7 +570,7 @@ function trainPlaces(game: Game): readonly number[] {
 function expectBoarding(start: RoomData, train: RoomName): void {
   for (const moment of [STANDING, JUST_BEFORE_DEPARTURE]) {
     const game = openGame(start);
-    expect(game.pictures(METRO_WALLPAPER), `${start.room}: the platform`).toHaveLength(1);
+    expect(game.pictures(METRO_WALLPAPER).length, `${start.room}: the platform`).toBeGreaterThan(0);
     walkToTrainDoors(game);
     game.waitFor(moment);
     expect(isHandShown(game, 'trainDoor'), `${start.room}: the hand ${moment} ms after the train came`).toBe(true);
@@ -663,24 +665,31 @@ function expectClosedOnTheWay(start: RoomData, rideMs: number): void {
   expect(game.opened(), `${start.room}: places opened on the way`).toEqual([]);
 }
 
+// pieces in the shape of the picture, side by side over the whole width of the window, each from its top down to its end
+function expectCovered(pieces: readonly Box[], size: { readonly width: number; readonly top: number; readonly bottom: number; readonly shape: number }, label: string): void {
+  expect(pieces.length, `${label}: pieces`).toBeGreaterThan(0);
+  let right = 0;
+  for (const piece of [...pieces].sort((a, b) => a.left - b.left)) {
+    expect(piece.left, `${label}: no gap`).toBeLessThanOrEqual(right + TOLERANCE);
+    right = Math.max(right, piece.left + piece.width);
+    expect(Math.abs(piece.top - size.top), `${label}: top ${piece.top} against ${size.top}`).toBeLessThanOrEqual(SEAM);
+    expect(piece.top + piece.height, `${label}: down to its end`).toBeGreaterThanOrEqual(size.bottom - TOLERANCE);
+    expect(Math.abs(piece.height - piece.width / size.shape), `${label}: shape`).toBeLessThanOrEqual(SEAM);
+  }
+  expect(right, `${label}: up to the right edge`).toBeGreaterThanOrEqual(size.width - TOLERANCE);
+}
+
 function expectFilled(game: Game, { room, wallpaper, floor }: Place): void {
   const { width, height } = game.window();
   const floorTop = (height * FLOOR_TOP) / ROOM_HEIGHT;
+  // the wall of a train has the scale of its doors, with the ceiling above it
+  const wallTop = wallpaper === TRAIN_WALLPAPER ? floorTop - FLOOR_TOP * scaleOf({ width, height }) : 0;
   const covered = [
-    { picture: wallpaper, top: 0, bottom: floorTop },
-    { picture: floor, top: floorTop, bottom: height },
+    { picture: wallpaper, top: wallTop, bottom: floorTop, shape: 800 / 420 },
+    { picture: floor, top: floorTop, bottom: height, shape: 800 / 180 },
   ];
-  for (const { picture, top, bottom } of covered) {
-    const label = `${room} in ${width}x${height}: ${picture.key}`;
-    const [shown] = game.pictures(picture);
-    expect(shown, label).toBeDefined();
-    if (shown !== undefined) {
-      const box = boxOf(shown);
-      expectNear(box.left, 0, `${label}: left edge`);
-      expectNear(box.top, top, `${label}: top`);
-      expect(box.width, `${label}: up to the right edge`).toBeGreaterThanOrEqual(width - TOLERANCE);
-      expect(box.top + box.height, `${label}: down to its end`).toBeGreaterThanOrEqual(bottom - TOLERANCE);
-    }
+  for (const { picture, ...place } of covered) {
+    expectCovered(game.pictures(picture).map(boxOf), { width, ...place }, `${room} in ${width}x${height}: ${picture.key}`);
   }
 }
 
@@ -691,11 +700,11 @@ function expectClockStripFree(game: Game, { room, wallpaper }: Place): void {
   const { settings } = buttonLayout(width, height);
   for (let moment = 0; moment < TRAIN_PERIOD_MS; moment += 1_500) {
     const label = `${room} in ${width}x${height} after ${moment} ms`;
-    const [wall] = game.pictures(wallpaper);
-    expect(wall, `${label}: ${wallpaper.key}`).toBeDefined();
+    const walls = game.pictures(wallpaper);
+    expect(walls.length, `${label}: ${wallpaper.key}`).toBeGreaterThan(0);
     const over = game
       .shown()
-      .filter((shown) => shown.kind !== 'graphics' && (shown.kind !== 'text' || shown.text !== '') && shown !== wall)
+      .filter((shown) => shown.kind !== 'graphics' && (shown.kind !== 'text' || shown.text !== '') && !walls.includes(shown))
       .filter((shown) => Math.hypot(shown.x - settings.x, shown.y - settings.y) > TOLERANCE)
       .filter((shown) => boxOf(shown).top < strip - TOLERANCE && boxOf(shown).left < width && boxOf(shown).left + boxOf(shown).width > 0);
     expect(
