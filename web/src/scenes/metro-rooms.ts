@@ -1,6 +1,7 @@
 import {
   CITY_WALLPAPER,
   CLUB_DOOR,
+  EMBLEM,
   HOUSE_DOOR,
   MCDONALDS,
   METRO_ENTRANCE,
@@ -22,7 +23,7 @@ import { timeText } from '../game-clock';
 import { nextTrainTime, type Station, type TrainMoment, type TrainName, trainRide } from '../metro';
 import type { Texts } from '../texts';
 import { clockPlace, clockStripHeight } from './clock-place';
-import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, FURNITURE_FLOOR_LINE, leftDoorBox, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallpaperAndFloor } from './room-geometry';
+import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, FURNITURE_FLOOR_LINE, leftDoorBox, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallAndFloorTiles } from './room-geometry';
 
 // the streets, the platforms, the passage between the two lines and the trains
 export const METRO_ROOMS = [
@@ -40,7 +41,7 @@ export const METRO_ROOMS = [
 
 export type MetroRoomName = (typeof METRO_ROOMS)[number];
 
-export type MetroPart = 'wallpaper' | 'floor' | 'train' | 'trainDoor' | 'benches' | 'restaurant' | 'leftDoor' | 'door';
+export type MetroPart = 'wallpaper' | 'floor' | 'train' | 'trainDoor' | 'benches' | 'restaurant' | 'leftDoor' | 'door' | 'emblem';
 
 type Picture = { readonly key: string; readonly url: string };
 
@@ -60,12 +61,18 @@ export const METRO_SIZES: Readonly<Record<MetroPart, Size>> = {
   restaurant: { width: 400, height: 280 },
   leftDoor: DOOR_BOX,
   door: DOOR_BOX,
+  // as in the player's room and in the club, which show the same picture
+  emblem: { width: 266, height: 266 },
 };
 
 // in the picture of the wall of a train, behind its windows; the speed is per millisecond
 export const TUNNEL_LIGHT = { pitch: 320, y: 168, width: 90, height: 12, speed: 0.8 };
 
 const RESTAURANT_DOORS: Box = { x: 156, y: 178, width: 88, height: 102 };
+
+// over the glass of the club door, clear of the settings button
+const EMBLEM_SIZE = 90;
+const EMBLEM_UNDER_DOOR_TOP = 30;
 
 const SIGN_FONT_SIZE = 22;
 // between the clock and the sign
@@ -122,7 +129,7 @@ export function metroPictures(room: MetroRoomName): readonly PlacedPicture[] {
     case 'universityStreet':
       return [...city, { part: 'leftDoor', asset: METRO_ENTRANCE }];
     case 'clubStreet':
-      return [...city, { part: 'restaurant', asset: MCDONALDS }, { part: 'leftDoor', asset: CLUB_DOOR }];
+      return [...city, { part: 'restaurant', asset: MCDONALDS }, { part: 'leftDoor', asset: CLUB_DOOR }, { part: 'emblem', asset: EMBLEM }];
     case 'firstTrain':
     case 'secondTrain':
       return [
@@ -162,16 +169,25 @@ export function restaurantDoorBox(width: number, height: number): Box {
   };
 }
 
-export function metroLayout(width: number, height: number): Readonly<Record<MetroPart, Box>> {
+// on the house of the club, in the middle over its door
+function emblemBox(width: number, height: number): Box {
+  const scale = roomScale(width, height);
+  const door = leftDoorBox(width, height);
+  const size = scale * EMBLEM_SIZE;
+  return { x: door.x + (door.width - size) / 2, y: door.y + scale * EMBLEM_UNDER_DOOR_TOP, width: size, height: size };
+}
+
+export function metroLayout(width: number, height: number, train = false): Readonly<Record<MetroPart, Box>> {
   const benches = inMiddle(METRO_SIZES.benches, width, height);
   return {
-    ...wallpaperAndFloor(width, height),
+    ...wallAndFloorTiles(width, height, train ? roomScale(width, height) : height / ROOM_HEIGHT),
     train: inMiddle(METRO_SIZES.train, width, height),
     trainDoor: trainDoorBox(width, height),
     benches: { ...benches, y: (height * FURNITURE_FLOOR_LINE) / ROOM_HEIGHT - benches.height },
     restaurant: inMiddle(METRO_SIZES.restaurant, width, height),
     leftDoor: leftDoorBox(width, height),
     door: doorBox(width, height),
+    emblem: emblemBox(width, height),
   };
 }
 
@@ -212,7 +228,7 @@ export function metroSign(room: MetroRoomName, { rideMs, dayMs }: MetroMoment, {
 
 // under the clock and beside the settings button
 export function metroSignPlace(width: number, height: number): MetroSignPlace {
-  const { x, maxWidth } = clockPlace(width, height);
+  const { x, maxWidth, fontSize } = clockPlace(width, height);
   const scale = roomScale(width, height);
-  return { x, y: clockStripHeight(width, height) + SIGN_GAP * scale, fontSize: SIGN_FONT_SIZE * scale, maxWidth };
+  return { x, y: clockStripHeight(width, height) + SIGN_GAP * scale, fontSize: Math.min(SIGN_FONT_SIZE * scale, fontSize), maxWidth };
 }

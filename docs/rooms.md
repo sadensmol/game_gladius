@@ -1,8 +1,19 @@
 # Rooms
 
 The training screen shows one room at a time: the player's room, the toilet room, the hall, the kitchen, the
-corridor, the lift cabin or the ground floor. Outside the house it shows the places of [metro.md](metro.md). "Готово" always
-opens the player's room. Its walls, furniture and character are in [character.md](character.md), *Room*.
+corridor, the lift cabin or the ground floor. Outside the house it shows the places of [metro.md](metro.md).
+"Готово" opens the player's room, except when settings return to an ongoing [BJJ lesson](bjj-training.md).
+Its walls, furniture and character are in [character.md](character.md), *Room*.
+
+## Scale
+
+- Every screen fits a big or small window, also after a resize or a turn of the device.
+- In a wide window the wall, floor, doors and furniture have one scale. More wall and floor show at the sides;
+  their pictures repeat, mirrored in turn, without gaps. They do not stretch to fill the width.
+- Only the pattern wallpapers of the player's room, the hall and the kitchen grow with the window.
+- In a tall window the kitchen cabinet, toilet mirror, shelf and towel stay on the wall, not over the floor.
+  Their furniture ends as far below the wall as in a 4:3 window. The wardrobe keeps its place on the floor.
+- The club emblem hangs on the light wall above the blue pads, also in a tall window.
 
 ## Doors
 
@@ -23,9 +34,12 @@ opens the player's room. Its walls, furniture and character are in [character.md
 
 - The door from the kitchen to the corridor leads out of the flat. It opens only while the character wears the
   kimono from the wardrobe.
-- A door that the character cannot enter has a crossed-out hand, and a tap on the hand or on the door changes nothing.
+- A door that the character cannot enter has a crossed-out hand. A tap on the hand or on the door does not open it: a
+  notification says why ([notices.md](notices.md)).
   Now these are the door out of the flat, while the character wears no kimono, and the door of the club on a day without
-  training and, from inside, during the push-ups: [metro.md](metro.md), *The club*, *Push-ups*.
+  training and, from inside, during the push-ups and warm-up: [metro.md](metro.md), *The club*, *Push-ups*, *Warm-up*.
+  During active [BJJ practice](bjj-training.md), an exit tap asks the player to close practice first.
+  Close returns to the ordinary controls before the player can use the exit.
 - While the plain hand shows on a door, a tap on the hand or anywhere on the door opens it. Half a second
   later its room opens. More taps change nothing. On the closed door of the club the player knocks first:
   [metro.md](metro.md), *The club*.
@@ -47,7 +61,7 @@ A round button with a hand and no text. It lies right on the thing that it uses.
 
 | Thing | Tap | Next tap |
 |---|---|---|
-| door, also of the toilet, the lift and the McDonald's | opens, and leads to its room; a crossed-out hand does nothing | – |
+| door, also of the toilet, the lift and the McDonald's | opens, and leads to its room; a crossed-out hand opens nothing, and a notification says why | – |
 | bed | the character lies in it, with its head on the pillow and the blanket over it, and sleeps until 8:00 the next day, or rests one hour in the kimono: [clock.md](clock.md), *Bed* | the character stands where it stood before |
 | bedside table | opens, and stays open until the player leaves the room | closes |
 | kitchen cabinet: on the wall, or under the sink | opens, and stays open until the player leaves the room | closes |
@@ -59,7 +73,7 @@ A round button with a hand and no text. It lies right on the thing that it uses.
 | pet | strokes it for about a second: the pet moves, and hearts rise | strokes it again |
 
 While the character lies or sits, only the hand of that bed, sofa or seat shows. Only that hand makes it get
-up: the arrows and the doors do nothing. The settings button works.
+up: the arrows and the doors only show a notification ([notices.md](notices.md)). The settings button works.
 
 ## Things to take
 
@@ -73,7 +87,8 @@ up: the arrows and the doors do nothing. The settings button works.
 - The character carries the thing in its hand, on a walk, in a jump and to the other rooms. On the sofa and on
   a seat in a train the thing lies on its lap; in the bed it does not show.
 - It carries one thing. When it takes another one, the first one is back in its place.
-- After the character settings every thing is back in its place.
+- When character settings return home, every carried thing is back in its place.
+  The [lesson settings return](bjj-training.md) preserves the carried thing instead.
 - The bedside table opens and closes, and it is empty.
 
 ## Wardrobe
@@ -82,7 +97,8 @@ up: the arrows and the doors do nothing. The settings button works.
   "no kimono". It is the only kimono of the flat, and the character never carries it in its hand.
 - The character wears the kimono in place of the T-shirt and the trousers, with no belt. Its hand stays on its
   place in the open wardrobe.
-- The kimono stays on in every room. After the character settings it is back in the wardrobe.
+- The kimono stays on in every room. When character settings return home, it is back in the wardrobe.
+  The [lesson settings return](bjj-training.md) preserves the worn kimono instead.
 - The character can carry a thing while it wears the kimono.
 
 ## Hall

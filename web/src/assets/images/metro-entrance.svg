@@ -2,9 +2,9 @@
   <rect x="0" y="74" width="150" height="256" rx="4" fill="#8E99A3"/>
   <rect x="0" y="74" width="150" height="18" rx="4" fill="#6C7883"/>
   <rect x="0" y="86" width="150" height="6" fill="#D8433B"/>
-  <circle cx="75" cy="38" r="37" fill="#FFFFFF"/>
-  <circle cx="75" cy="38" r="34" fill="#D8433B"/>
-  <polygon points="56,56 56,18 65.5,18 75,37 84.5,18 94,18 94,56 84.5,56 84.5,35.1 75,52.2 65.5,35.1 65.5,56" fill="#FFFFFF"/>
+  <circle cx="100" cy="52" r="30" fill="#FFFFFF"/>
+  <circle cx="100" cy="52" r="27" fill="#D8433B"/>
+  <polygon points="85,66 85,36 92.5,36 100,51 107.5,36 115,36 115,66 107.5,66 107.5,49.5 100,63 92.5,49.5 92.5,66" fill="#FFFFFF"/>
   <rect x="14" y="102" width="122" height="228" fill="#39434C"/>
   <rect x="14" y="102" width="122" height="10" fill="#2A333B"/>
   <polygon points="66,118 84,118 84,150 98,150 75,180 52,150 66,150" fill="#F2C063"/>

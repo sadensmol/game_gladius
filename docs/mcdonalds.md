@@ -21,7 +21,7 @@ buttons, the hand and the carried thing of [rooms.md](rooms.md). The street is i
 | Step | What happens |
 |---|---|
 | choose | The hand on the counter opens the menu: six dishes, each with a picture and a name. A tap on a dish chooses it, with a black frame; a second tap takes it back. Several dishes are possible, each once. |
-| order | The order button works only with a chosen dish. The close button orders nothing and forgets the choice. While the menu is open, nothing behind it takes a tap. |
+| order | The order button works only with a chosen dish; without one it shows a notification ([notices.md](notices.md)). The close button orders nothing and forgets the choice. While the menu is open, nothing behind it takes a tap. |
 | wait | The food takes ten real seconds, at any speed of the game clock. The sign counts them down, and the character walks. |
 | eat | The chosen dishes lie on the tray. Each tap on the hand at the table eats one: it goes to the mouth of the standing character, gets smaller and is gone after 1.5 seconds. |
 

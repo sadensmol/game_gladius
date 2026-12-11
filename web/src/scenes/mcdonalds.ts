@@ -2,6 +2,7 @@ import type * as Phaser from 'phaser';
 
 import { MCDONALDS_COUNTER, MCDONALDS_DOOR, MCDONALDS_FLOOR, MCDONALDS_TABLE, MCDONALDS_WALLPAPER } from '../assets';
 import { closeMenu, type Dish, EATING_MS, eatNext, NO_ORDER, openMenu, type Order, passTime, placeOrder, toggleDish } from '../mcdonalds-order';
+import { showNotice } from '../notices';
 import { fitTextWidth, type McDonaldsTexts } from '../texts';
 import { DISH_PICTURES } from './mcdonalds-dishes';
 import { addMenu, type Menu } from './mcdonalds-menu';
@@ -17,7 +18,7 @@ import {
   roomScale,
   type Size,
   WALLPAPER_BOX,
-  wallpaperAndFloor,
+  wallAndFloorTiles,
 } from './room-geometry';
 
 export { DISH_PICTURES };
@@ -98,7 +99,7 @@ export function mcdonaldsLayout(width: number, height: number): McDonaldsLayout 
   const { counter, table } = MCDONALDS_SIZES;
   const door = doorBox(width, height);
   return {
-    ...wallpaperAndFloor(width, height),
+    ...wallAndFloorTiles(width, height),
     counter: stand(counter, (width - scale * counter.width) / 2, FURNITURE_FLOOR_LINE),
     // at the right end, where the other rooms have a door
     table: stand(table, door.x + door.width - scale * table.width, TABLE_FLOOR_LINE),
@@ -143,7 +144,12 @@ export function startMcDonaldsVisit(scene: Phaser.Scene, texts: McDonaldsTexts):
     }
     menu ??= addMenu(scene, texts, {
       toggle: (dish) => change(toggleDish(order, dish)),
-      order: () => change(placeOrder(order)),
+      order: () => {
+        if (order.step === 'choosing' && order.dishes.length === 0) {
+          showNotice('chooseDish');
+        }
+        change(placeOrder(order));
+      },
       close: () => change(closeMenu(order)),
     });
     menu.show(order.dishes, width, height);

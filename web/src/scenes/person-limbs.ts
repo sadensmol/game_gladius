@@ -6,6 +6,9 @@ import { type LimbPose, PERSON_FRAME, type PersonPose, radians, SHIN, THIGH } fr
 
 export type Point = { readonly x: number; readonly y: number };
 
+// a round end of a drawing
+export type RoundPoint = Point & { readonly radius: number };
+
 // the joint at the body, the knee or elbow, and the ankle or wrist
 type Joints = readonly [Point, Point, Point];
 
@@ -51,6 +54,14 @@ const TOES = 12;
 export const TOE_TIP: Point = { x: MIDDLE_X + TOES + FOOT_WIDTH / 2, y: SOLE_Y - FOOT_HEIGHT / 2 };
 // the hand on the right of the window of a standing person, as its picture shows it
 const STANDING_HANDS: Readonly<Record<Gender, Point>> = { girl: { x: 288, y: 272 }, boy: { x: 266, y: 258 } };
+// the head, the shoulders and the hips of a person turned to the right
+const TURNED_BODY: readonly RoundPoint[] = [
+  { x: 203, y: 88, radius: 46 },
+  { x: 170, y: 152, radius: 20 },
+  { x: 230, y: 152, radius: 20 },
+  { x: 170, y: 250, radius: 20 },
+  { x: 232, y: 250, radius: 20 },
+];
 const LAP: Point = { x: MIDDLE_X, y: 250 };
 const SHADOW_Y = 384;
 const SHADOW_WIDTH = 230;
@@ -116,6 +127,31 @@ function joints(start: Point, { upper, lower }: LimbPose, side: Side, lengths: r
 
 function armJoints(x: number, limb: LimbPose, side: Side): Joints {
   return joints({ x, y: SHOULDER_Y }, limb, side, [UPPER_ARM, FOREARM]);
+}
+
+// of a person turned to the right: the circles that hold its head, trunk, arms and legs
+export function turnedOutline({ arms, legs }: PersonPose): readonly RoundPoint[] {
+  return [
+    ...TURNED_BODY,
+    ...[arms.left, arms.right].flatMap((limb) => {
+      const [, elbow, wrist] = armJoints(MIDDLE_X, limb, 1);
+      return [
+        { ...elbow, radius: SLEEVE_WIDTH / 2 + OUTLINE },
+        { ...wrist, radius: HAND_RADIUS },
+      ];
+    }),
+    ...[legs.left, legs.right].flatMap((limb) => {
+      const [, knee, ankle] = joints({ x: MIDDLE_X, y: HIP_Y }, limb, 1, [THIGH, SHIN]);
+      const radius = FOOT_HEIGHT / 2;
+      const foot = { x: ankle.x + TOES, y: ankle.y + SOLE_UNDER_ANKLE - radius, radius };
+      const reach = FOOT_WIDTH / 2 - radius;
+      return [
+        { ...knee, radius: TROUSERS_WIDTH / 2 + OUTLINE },
+        { ...foot, x: foot.x - reach },
+        { ...foot, x: foot.x + reach },
+      ];
+    }),
+  ];
 }
 
 // the middle of a thing that the person carries, in the frame of the person
