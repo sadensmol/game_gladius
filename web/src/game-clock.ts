@@ -69,6 +69,9 @@ export class GameClock {
     }
   }
 
+  // how many times as fast as usual the time runs while the character is awake
+  setPace(pace: number): void {}
+
   // until the morning of the next calendar day, also after midnight
   fallAsleep(): void {
     this.sleep = { endMs: (Math.floor(this.passedMs / DAY_MS) + 1) * DAY_MS + MORNING_MS, speed: NIGHT_SPEED };

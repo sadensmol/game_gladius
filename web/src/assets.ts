@@ -335,6 +335,11 @@ export const TRAIN_WALLPAPER: { readonly key: string; readonly url: string } = {
 
 export const TRAIN_FLOOR: { readonly key: string; readonly url: string } = { key: 'train-floor', url: trainFloorUrl };
 
+export const TRAIN_BENCHES: { readonly key: string; readonly url: string } = { key: 'train-benches', url: '' };
+
+// the people that sit in a train
+export const PASSENGERS: readonly { readonly key: string; readonly url: string }[] = [];
+
 export const CITY_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'city-wallpaper', url: cityWallpaperUrl };
 
 export const STREET_CORNER: { readonly key: string; readonly url: string } = { key: 'street-corner', url: streetCornerUrl };

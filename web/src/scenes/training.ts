@@ -119,6 +119,7 @@ import {
 import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
 import { CABINET_PARTS, cabinetBox, CABINETS, type HolderPart, type ItemPart, STORED, STORED_PARTS, type StoredPart } from './storage';
 import { TOILET_SIZES, toiletLayout, type ToiletPart, toiletPictures } from './toilet';
+import { type TrainSeat, trainSeatBox } from './train-seats';
 
 export { TRAINING_SCENE_KEY };
 
@@ -141,7 +142,7 @@ export type ButtonName = 'left' | 'right' | 'up';
 
 export type HandPart = RoomDoorPart | 'bedsideTable' | 'bed' | 'sofa' | 'pet';
 
-type HandName = HandPart | DoorPart | HolderPart | StoredPart;
+type HandName = HandPart | DoorPart | HolderPart | StoredPart | TrainSeat;
 
 type RoomButtonName = ButtonName | 'settings';
 
@@ -363,6 +364,10 @@ const HAND_SHARES: Readonly<Record<Exclude<HandName, StoredPart>, { readonly x: 
   wallCabinet: { x: 0.25, y: 0.5 },
   baseCabinet: { x: 0.25, y: 0.5 },
   wardrobe: { x: 0.5, y: 0.63 },
+  seat1: { x: 0, y: 0 },
+  seat2: { x: 0, y: 0 },
+  seat3: { x: 0, y: 0 },
+  seat4: { x: 0, y: 0 },
 };
 const SIGN_FONT_SIZE = 36;
 const SIGN_COLOR = '#f2c063';
@@ -733,6 +738,11 @@ function handPartBox(part: HandName, width: number, height: number): Box {
       return cabinetBox(part, width, height);
     case 'wardrobe':
       return toiletLayout(width, height).wardrobe;
+    case 'seat1':
+    case 'seat2':
+    case 'seat3':
+    case 'seat4':
+      return trainSeatBox(part, width, height);
   }
 }
 
@@ -933,6 +943,10 @@ export class TrainingScene extends Phaser.Scene {
       pet: strokePet,
       wardrobe: () => toggleHolder('wardrobe'),
       kimono: toggleKimono,
+      seat1: () => undefined,
+      seat2: () => undefined,
+      seat3: () => undefined,
+      seat4: () => undefined,
     };
     for (const { part, circle } of hands) {
       circle.on('pointerdown', uses[part]);
