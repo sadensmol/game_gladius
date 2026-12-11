@@ -18,13 +18,22 @@ import {
   TRAIN_WALLPAPER,
 } from '../assets';
 import { timeText } from '../game-clock';
-import { nextTrainTime, type Station, type TrainMoment, type TrainName, trainRide } from '../metro';
+import { CITY_STATIONS, type CityStation, nextTrainTime, type Station, type TrainMoment, type TrainName, trainRide, WAY_STATIONS, type WayStation } from '../metro';
 import type { Texts } from '../texts';
 import { clockPlace, clockStripHeight } from './clock-place';
 import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, leftDoorBox, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallpaperAndFloor } from './room-geometry';
 
-// the streets, the platforms, the passage between the two lines and the trains
-export const METRO_ROOMS = [
+// the platform of a station on the way, the two streets over a station, and the trains back
+export type StopRoomName = WayStation | `${CityStation}Street` | `${CityStation}Sight` | 'firstTrainBack' | 'secondTrainBack';
+
+export const STOP_ROOMS: readonly StopRoomName[] = [
+  ...WAY_STATIONS,
+  ...CITY_STATIONS.flatMap((station) => [`${station}Street`, `${station}Sight`] as const),
+  'firstTrainBack',
+  'secondTrainBack',
+];
+
+const TRIP_ROOMS = [
   'street',
   'varketili',
   'firstTrain',
@@ -37,7 +46,10 @@ export const METRO_ROOMS = [
   'clubStreet',
 ] as const;
 
-export type MetroRoomName = (typeof METRO_ROOMS)[number];
+export type MetroRoomName = (typeof TRIP_ROOMS)[number] | StopRoomName;
+
+// the streets, the platforms, the passage between the two lines and the trains
+export const METRO_ROOMS: readonly MetroRoomName[] = [...TRIP_ROOMS, ...STOP_ROOMS];
 
 export type MetroPart = 'wallpaper' | 'floor' | 'train' | 'trainDoor' | 'restaurant' | 'leftDoor' | 'door';
 
@@ -77,12 +89,19 @@ export function isMetroRoom(room: string): room is MetroRoomName {
   return METRO_ROOMS.some((name) => name === room);
 }
 
+export function isStopRoom(room: string): room is StopRoomName {
+  return STOP_ROOMS.some((name) => name === room);
+}
+
 export function isTrain(room: string | undefined): room is TrainName {
-  return room === 'firstTrain' || room === 'secondTrain';
+  return room === 'firstTrain' || room === 'secondTrain' || room === 'firstTrainBack' || room === 'secondTrainBack';
 }
 
 // back to front: a train passes behind the stairs and the arch
 export function metroPictures(room: MetroRoomName): readonly PlacedPicture[] {
+  if (isStopRoom(room)) {
+    return [];
+  }
   const platform: readonly PlacedPicture[] = [
     { part: 'wallpaper', asset: METRO_WALLPAPER },
     { part: 'floor', asset: METRO_FLOOR },

@@ -2,6 +2,9 @@ import ageCheeksUrl from './assets/images/age-cheeks.svg';
 import ageHeadbandUrl from './assets/images/age-headband.svg';
 import ageLaughLinesUrl from './assets/images/age-laugh-lines.svg';
 import ageSmileUrl from './assets/images/age-smile.svg';
+import appleUrl from './assets/images/apple.svg';
+import bathFrontUrl from './assets/images/bath-front.svg';
+import bathUrl from './assets/images/bath.svg';
 import bedBlanketUrl from './assets/images/bed-blanket.svg';
 import bedBoyBlanketUrl from './assets/images/bed-boy-blanket.svg';
 import bedBoyUrl from './assets/images/bed-boy.svg';
@@ -34,9 +37,12 @@ import clubDoorOpenUrl from './assets/images/club-door-open.svg';
 import clubDoorUrl from './assets/images/club-door.svg';
 import clubFloorUrl from './assets/images/club-floor.svg';
 import clubWallpaperUrl from './assets/images/club-wallpaper.svg';
+import cookedPastaUrl from './assets/images/cooked-pasta.svg';
+import cookiesUrl from './assets/images/cookies.svg';
 import corridorWallpaperUrl from './assets/images/corridor-wallpaper.svg';
 import doorOpenUrl from './assets/images/door-open.svg';
 import doorUrl from './assets/images/door.svg';
+import fridgeOpenUrl from './assets/images/fridge-open.svg';
 import girlBraidsUrl from './assets/images/girl-braids.svg';
 import girlBunUrl from './assets/images/girl-bun.svg';
 import girlGiMovingFrontUrl from './assets/images/girl-gi-moving-front.svg';
@@ -58,10 +64,12 @@ import hallWallpaperUrl from './assets/images/hall-wallpaper.svg';
 import heartUrl from './assets/images/heart.svg';
 import houseDoorOpenUrl from './assets/images/house-door-open.svg';
 import houseDoorUrl from './assets/images/house-door.svg';
+import jamUrl from './assets/images/jam.svg';
 import kimonoUrl from './assets/images/kimono.svg';
 import kitchenBaseCabinetOpenUrl from './assets/images/kitchen-base-cabinet-open.svg';
 import kitchenFloorUrl from './assets/images/kitchen-floor.svg';
 import kitchenFurnitureUrl from './assets/images/kitchen-furniture.svg';
+import kitchenTableUrl from './assets/images/kitchen-table.svg';
 import kitchenWallCabinetOpenUrl from './assets/images/kitchen-wall-cabinet-open.svg';
 import kitchenWallpaperUrl from './assets/images/kitchen-wallpaper.svg';
 import liftDoorsUrl from './assets/images/lift-doors.svg';
@@ -74,18 +82,34 @@ import metroEntranceUrl from './assets/images/metro-entrance.svg';
 import metroFloorUrl from './assets/images/metro-floor.svg';
 import metroStairsUrl from './assets/images/metro-stairs.svg';
 import metroWallpaperUrl from './assets/images/metro-wallpaper.svg';
+import milkUrl from './assets/images/milk.svg';
 import mugUrl from './assets/images/mug.svg';
 import passageArchUrl from './assets/images/passage-arch.svg';
+import pastaUrl from './assets/images/pasta.svg';
 import petCatSittingUrl from './assets/images/pet-cat-sitting.svg';
 import petCatUrl from './assets/images/pet-cat.svg';
 import petDogSittingUrl from './assets/images/pet-dog-sitting.svg';
 import petDogUrl from './assets/images/pet-dog.svg';
 import petRabbitUrl from './assets/images/pet-rabbit.svg';
+import pieUrl from './assets/images/pie.svg';
 import plateUrl from './assets/images/plate.svg';
 import roomFloorUrl from './assets/images/room-floor.svg';
 import roomWallpaperBlueUrl from './assets/images/room-wallpaper-blue.svg';
 import roomWallpaperUrl from './assets/images/room-wallpaper.svg';
+import shampooUrl from './assets/images/shampoo.svg';
+import sight300AragveliUrl from './assets/images/sight-300-aragveli.svg';
+import sightAvlabariUrl from './assets/images/sight-avlabari.svg';
+import sightIsaniUrl from './assets/images/sight-isani.svg';
+import sightLibertySquareUrl from './assets/images/sight-liberty-square.svg';
+import sightMarjanishviliUrl from './assets/images/sight-marjanishvili.svg';
+import sightRustaveliUrl from './assets/images/sight-rustaveli.svg';
+import sightSamgoriUrl from './assets/images/sight-samgori.svg';
+import sightStationSquareUrl from './assets/images/sight-station-square.svg';
+import sightTsereteliUrl from './assets/images/sight-tsereteli.svg';
+import sightVarketiliUrl from './assets/images/sight-varketili.svg';
+import soapUrl from './assets/images/soap.svg';
 import sofaUrl from './assets/images/sofa.svg';
+import starUrl from './assets/images/star.svg';
 import streetCornerUrl from './assets/images/street-corner.svg';
 import streetFloorUrl from './assets/images/street-floor.svg';
 import streetWallpaperUrl from './assets/images/street-wallpaper.svg';
@@ -93,7 +117,9 @@ import toiletDoorUrl from './assets/images/toilet-door.svg';
 import toiletDoorOpenUrl from './assets/images/toilet-door-open.svg';
 import toiletFloorUrl from './assets/images/toilet-floor.svg';
 import toiletFurnitureUrl from './assets/images/toilet-furniture.svg';
+import toiletOpenUrl from './assets/images/toilet-open.svg';
 import toiletWallpaperUrl from './assets/images/toilet-wallpaper.svg';
+import towelUrl from './assets/images/towel.svg';
 import trainDoorsOpenUrl from './assets/images/train-doors-open.svg';
 import trainDoorsUrl from './assets/images/train-doors.svg';
 import trainFloorUrl from './assets/images/train-floor.svg';
@@ -101,6 +127,7 @@ import trainWallpaperUrl from './assets/images/train-wallpaper.svg';
 import trainUrl from './assets/images/train.svg';
 import wardrobeUrl from './assets/images/wardrobe.svg';
 import wardrobeOpenUrl from './assets/images/wardrobe-open.svg';
+import washCabinetOpenUrl from './assets/images/wash-cabinet-open.svg';
 import wornBeltGreyWhiteUrl from './assets/images/worn-belt-grey-white.svg';
 import wornBeltWhiteUrl from './assets/images/worn-belt-white.svg';
 import knockUrl from './assets/sounds/knock.wav';
@@ -120,6 +147,7 @@ import trainerWelcomeRuUrl from './assets/sounds/trainer-welcome-ru.wav';
 import trainerWelcomeUkUrl from './assets/sounds/trainer-welcome-uk.wav';
 import type { Gender } from './character';
 import type { Language } from './language';
+import type { CityStation } from './metro';
 
 export const LOGO: { readonly key: string; readonly url: string } = { key: 'gladius-logo', url: gladiusLogoUrl };
 
@@ -394,4 +422,51 @@ export const TRAINER_LATE: Readonly<Record<Language, Readonly<Record<Gender, Sou
   ru: { girl: { key: 'trainer-late-ru-girl', url: trainerLateRuGirlUrl }, boy: { key: 'trainer-late-ru-boy', url: trainerLateRuBoyUrl } },
   uk: { girl: { key: 'trainer-late-uk-girl', url: trainerLateUkGirlUrl }, boy: { key: 'trainer-late-uk-boy', url: trainerLateUkBoyUrl } },
   en: { girl: TRAINER_LATE_EN, boy: TRAINER_LATE_EN },
+};
+
+export const FRIDGE_OPEN: { readonly key: string; readonly url: string } = { key: 'fridge-open', url: fridgeOpenUrl };
+
+export const PASTA: { readonly key: string; readonly url: string } = { key: 'pasta', url: pastaUrl };
+
+export const COOKED_PASTA: { readonly key: string; readonly url: string } = { key: 'cooked-pasta', url: cookedPastaUrl };
+
+export const PIE: { readonly key: string; readonly url: string } = { key: 'pie', url: pieUrl };
+
+export const APPLE: { readonly key: string; readonly url: string } = { key: 'apple', url: appleUrl };
+
+export const MILK: { readonly key: string; readonly url: string } = { key: 'milk', url: milkUrl };
+
+export const COOKIES: { readonly key: string; readonly url: string } = { key: 'cookies', url: cookiesUrl };
+
+export const JAM: { readonly key: string; readonly url: string } = { key: 'jam', url: jamUrl };
+
+export const KITCHEN_TABLE: { readonly key: string; readonly url: string } = { key: 'kitchen-table', url: kitchenTableUrl };
+
+export const TOILET_OPEN: { readonly key: string; readonly url: string } = { key: 'toilet-open', url: toiletOpenUrl };
+
+export const WASH_CABINET_OPEN: { readonly key: string; readonly url: string } = { key: 'wash-cabinet-open', url: washCabinetOpenUrl };
+
+export const SOAP: { readonly key: string; readonly url: string } = { key: 'soap', url: soapUrl };
+
+export const SHAMPOO: { readonly key: string; readonly url: string } = { key: 'shampoo', url: shampooUrl };
+
+export const TOWEL: { readonly key: string; readonly url: string } = { key: 'towel', url: towelUrl };
+
+export const BATH: { readonly key: string; readonly url: string } = { key: 'bath', url: bathUrl };
+
+export const BATH_FRONT: { readonly key: string; readonly url: string } = { key: 'bath-front', url: bathFrontUrl };
+
+export const STAR: { readonly key: string; readonly url: string } = { key: 'star', url: starUrl };
+
+export const SIGHTS: Readonly<Record<CityStation, { readonly key: string; readonly url: string }>> = {
+  varketili: { key: 'sight-varketili', url: sightVarketiliUrl },
+  samgori: { key: 'sight-samgori', url: sightSamgoriUrl },
+  isani: { key: 'sight-isani', url: sightIsaniUrl },
+  aragveli300: { key: 'sight-300-aragveli', url: sight300AragveliUrl },
+  avlabari: { key: 'sight-avlabari', url: sightAvlabariUrl },
+  libertySquare: { key: 'sight-liberty-square', url: sightLibertySquareUrl },
+  rustaveli: { key: 'sight-rustaveli', url: sightRustaveliUrl },
+  marjanishvili: { key: 'sight-marjanishvili', url: sightMarjanishviliUrl },
+  stationSquare: { key: 'sight-station-square', url: sightStationSquareUrl },
+  tsereteli: { key: 'sight-tsereteli', url: sightTsereteliUrl },
 };

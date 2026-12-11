@@ -24,6 +24,9 @@ export type KitchenLayout = {
 
 export type KitchenPart = Exclude<keyof KitchenLayout, 'room'>;
 
+// a thing of the kitchen with a hand, in the picture of the furniture or at the table
+export type KitchenThing = 'stove' | 'sink' | 'chair1' | 'chair2' | 'chair3';
+
 type Picture = { readonly key: string; readonly url: string };
 
 // in the 800x600 room

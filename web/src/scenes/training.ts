@@ -1,6 +1,8 @@
 import * as Phaser from 'phaser';
 
 import {
+  BATH,
+  BATH_FRONT,
   BED,
   BED_BLANKET,
   BED_BOY,
@@ -25,6 +27,7 @@ import {
   DOOR,
   DOOR_OPEN,
   EMBLEM,
+  FRIDGE_OPEN,
   GIRL,
   GIRL_GI,
   GIRL_GI_MOVING_FRONT,
@@ -39,6 +42,7 @@ import {
   HEART,
   HOUSE_DOOR,
   HOUSE_DOOR_OPEN,
+  KITCHEN_TABLE,
   KNOCK,
   LIFT_DOORS,
   LIFT_DOORS_OPEN,
@@ -46,15 +50,19 @@ import {
   ROOM_FLOOR,
   ROOM_WALLPAPER,
   ROOM_WALLPAPER_BLUE,
+  SIGHTS,
   type Sound,
+  STAR,
   TOILET_DOOR,
   TOILET_DOOR_OPEN,
+  TOILET_OPEN,
   TRAIN_DOORS,
   TRAIN_DOORS_OPEN,
   TRAINER_HELLO,
   TRAINER_LATE,
   WARDROBE,
   WARDROBE_OPEN,
+  WASH_CABINET_OPEN,
 } from '../assets';
 import { wakeAudio } from '../audio';
 import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender, KIMONO_COLORS } from '../character';
@@ -87,12 +95,14 @@ import { fitTextWidth, TEXTS } from '../texts';
 import { BUTTON_INSET, BUTTON_PITCH, BUTTON_RADIUS, type ButtonPlace } from './button-place';
 import { clockStripHeight } from './clock-place';
 import { addSpeech, CLUB_SIZES, clubLayout, type ClubPart, clubPictures, pushUpButtonPlace } from './club';
+import type { Cooking } from './cooking';
 import { CORRIDOR_SIZES, corridorLayout, type CorridorPart, corridorPictures, type LiftRoomName, signPlace } from './corridor';
 import { HALL_SIZES, hallLayout, type HallPart, hallPictures } from './hall';
-import { KITCHEN_SIZES, kitchenLayout, type KitchenPart, kitchenPictures } from './kitchen';
+import { KITCHEN_SIZES, kitchenLayout, type KitchenPart, kitchenPictures, type KitchenThing } from './kitchen';
 import { GROUND_FLOOR, LANDING_SIZE, landings, type LiftRide, liftRide, type LiftTrip } from './lift';
 import {
   isMetroRoom,
+  isStopRoom,
   isTrain,
   METRO_ROOMS,
   METRO_SIZES,
@@ -103,6 +113,7 @@ import {
   type MetroRoomName,
   metroSign,
   metroSignPlace,
+  type StopRoomName,
   trainDoorBox,
   trainShift,
   TUNNEL_LIGHT,
@@ -129,7 +140,7 @@ import {
 } from './room-geometry';
 import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
 import { CABINET_PARTS, cabinetBox, CABINETS, type HolderPart, type ItemPart, STORED, STORED_PARTS, type StoredPart } from './storage';
-import { TOILET_SIZES, toiletLayout, type ToiletPart, toiletPictures } from './toilet';
+import { TOILET_SIZES, toiletLayout, type ToiletPart, toiletPictures, type ToiletThing } from './toilet';
 
 export { TRAINING_SCENE_KEY };
 
@@ -152,7 +163,7 @@ export type ButtonName = 'left' | 'right' | 'up';
 
 export type HandPart = RoomDoorPart | 'bedsideTable' | 'bed' | 'sofa' | 'pet';
 
-type HandName = HandPart | DoorPart | HolderPart | StoredPart;
+type HandName = HandPart | DoorPart | HolderPart | StoredPart | KitchenThing | ToiletThing;
 
 type RoomButtonName = ButtonName | 'settings';
 
@@ -167,14 +178,15 @@ type DoorPart = RoomDoorPart | 'trainDoor';
 // a door that needs the kimono opens only while the character wears it
 type RoomDoor = { readonly part: DoorPart; readonly leadsTo: RoomName; readonly needsKimono?: boolean };
 
-// the room to show, the room the character comes from, the thing in its hand, whether it wears the kimono, and whether it comes
-// late to the training in the club
+// the room to show, the room the character comes from, the thing in its hand, whether it wears the kimono, whether it comes
+// late to the training in the club, and what is on the stove
 type RoomData = {
   readonly room?: RoomName;
   readonly from?: RoomName;
   readonly carried?: ItemPart;
   readonly kimonoOn?: boolean;
   readonly late?: boolean;
+  readonly cooking?: Cooking;
 };
 
 type Button = { readonly circle: Phaser.GameObjects.Arc; readonly icon: Phaser.GameObjects.Triangle | Phaser.GameObjects.Graphics };
@@ -249,7 +261,7 @@ const ROOMS: readonly RoomName[] = [
   'club',
 ];
 
-const DOORS: Readonly<Record<RoomName, readonly RoomDoor[]>> = {
+const DOORS: Readonly<Record<Exclude<RoomName, StopRoomName>, readonly RoomDoor[]>> = {
   bedroom: [
     { part: 'door', leadsTo: 'hall' },
     { part: 'toiletDoor', leadsTo: 'toilet' },
@@ -306,6 +318,10 @@ const DOORS: Readonly<Record<RoomName, readonly RoomDoor[]>> = {
   ],
   club: [{ part: 'door', leadsTo: 'clubStreet' }],
 };
+
+function doorsOf(room: RoomName): readonly RoomDoor[] {
+  return isStopRoom(room) ? [] : DOORS[room];
+}
 
 const DOOR_PLACES: Readonly<Record<DoorPart, (width: number, height: number) => Box>> = {
   door: doorBox,
@@ -384,6 +400,16 @@ const HAND_SHARES: Readonly<Record<Exclude<HandName, StoredPart>, { readonly x: 
   wallCabinet: { x: 0.25, y: 0.5 },
   baseCabinet: { x: 0.25, y: 0.5 },
   wardrobe: { x: 0.5, y: 0.63 },
+  fridge: { x: 0.5, y: 0.5 },
+  stove: { x: 0.5, y: 0.5 },
+  sink: { x: 0.5, y: 0.5 },
+  chair1: { x: 0.5, y: 0.5 },
+  chair2: { x: 0.5, y: 0.5 },
+  chair3: { x: 0.5, y: 0.5 },
+  toilet: { x: 0.5, y: 0.5 },
+  washbasin: { x: 0.5, y: 0.5 },
+  washCabinet: { x: 0.5, y: 0.5 },
+  bath: { x: 0.5, y: 0.5 },
 };
 const SIGN_FONT_SIZE = 36;
 const SIGN_COLOR = '#f2c063';
@@ -534,6 +560,9 @@ function placedPictures<Part extends PicturePart>(
 }
 
 function roomPictures(room: RoomName, character: Character | undefined): readonly RoomPicture[] {
+  if (isMetroRoom(room)) {
+    return placedPictures(metroPictures(room), METRO_SIZES, metroLayout);
+  }
   switch (room) {
     case 'bedroom':
       return placedPictures(bedroomPictures(character), ROOM_BOXES, roomLayout);
@@ -547,17 +576,6 @@ function roomPictures(room: RoomName, character: Character | undefined): readonl
     case 'lift':
     case 'ground':
       return placedPictures(corridorPictures(room), CORRIDOR_SIZES, corridorLayout);
-    case 'street':
-    case 'varketili':
-    case 'firstTrain':
-    case 'stationSquare':
-    case 'passage':
-    case 'stationSquare2':
-    case 'secondTrain':
-    case 'technicalUniversity':
-    case 'universityStreet':
-    case 'clubStreet':
-      return placedPictures(metroPictures(room), METRO_SIZES, metroLayout);
     case 'club':
       return placedPictures(clubPictures(), CLUB_SIZES, clubLayout);
   }
@@ -691,7 +709,7 @@ function startOffset(width: number, height: number, { heightShare, room, from }:
     return offsetAtTrain(width, height, heightShare);
   }
   // "Готово" names no room the character comes from, and then the player's room has no door to come out of
-  const entry = DOORS[room].find(({ part, leadsTo }) => (from === undefined ? part === 'leftDoor' : leadsTo === from));
+  const entry = doorsOf(room).find(({ part, leadsTo }) => (from === undefined ? part === 'leftDoor' : leadsTo === from));
   return entry === undefined ? 0 : offsetBesideDoor(width, height, heightShare, entry.part);
 }
 
@@ -768,6 +786,17 @@ function handPartBox(part: HandName, width: number, height: number): Box {
       return cabinetBox(part, width, height);
     case 'wardrobe':
       return toiletLayout(width, height).wardrobe;
+    case 'fridge':
+    case 'stove':
+    case 'sink':
+    case 'chair1':
+    case 'chair2':
+    case 'chair3':
+    case 'toilet':
+    case 'washbasin':
+    case 'washCabinet':
+    case 'bath':
+      return { x: 0, y: 0, width: 0, height: 0 };
   }
 }
 
@@ -833,6 +862,16 @@ export class TrainingScene extends Phaser.Scene {
     loadAt(BEDSIDE_TABLE_OPEN, ROOM_BOXES.bedsideTable);
     loadAt(bedPictures(character).blanket, ROOM_BOXES.bed);
     loadAt(HEART, { width: HEART_SIZE, height: HEART_SIZE });
+    loadAt(STAR, { width: HEART_SIZE, height: HEART_SIZE });
+    loadAt(FRIDGE_OPEN, { width: 112, height: 290 });
+    loadAt(KITCHEN_TABLE, { width: 205, height: 150 });
+    loadAt(TOILET_OPEN, { width: 100, height: 140 });
+    loadAt(WASH_CABINET_OPEN, { width: 150, height: 92 });
+    loadAt(BATH, { width: 200, height: 130 });
+    loadAt(BATH_FRONT, { width: 200, height: 130 });
+    for (const sight of Object.values(SIGHTS)) {
+      loadAt(sight, { width: 400, height: 280 });
+    }
     for (const { openPicture, box } of Object.values(CABINETS)) {
       loadAt(openPicture, box);
     }
@@ -863,7 +902,7 @@ export class TrainingScene extends Phaser.Scene {
     const gameClock = (): GameClock | undefined => this.registry.get(GAME_CLOCK_KEY);
     const isBarred = ({ leadsTo, needsKimono = false }: RoomDoor): boolean =>
       (needsKimono && !kimonoOn) || (leadsTo === 'club' && clubDoorState(gameClock()) === 'barred') || pushUps !== undefined;
-    const isPartBarred = (part: HandName): boolean => DOORS[room].some((door) => door.part === part && isBarred(door));
+    const isPartBarred = (part: HandName): boolean => doorsOf(room).some((door) => door.part === part && isBarred(door));
     const crossedParts = new Set(handParts.filter(isPartBarred));
     const hands: readonly Hand[] = handParts.map((part) => ({ part, ...this.addHandButton(crossedParts.has(part)) }));
     const language = loadLanguage();
@@ -966,7 +1005,7 @@ export class TrainingScene extends Phaser.Scene {
       motion = { ...AT_REST, offset: motion.offset };
       placePushUps(this.scale.width, this.scale.height);
     };
-    const doorOf = (part: DoorPart): RoomDoor | undefined => DOORS[room].find((door) => door.part === part);
+    const doorOf = (part: DoorPart): RoomDoor | undefined => doorsOf(room).find((door) => door.part === part);
     // the player sees the pet while the person sits beside it or strokes it
     const orderPerson = (): void => {
       const depth = rest === undefined && strokedMs === undefined ? 0 : BEHIND_PET_DEPTH;
@@ -1044,14 +1083,34 @@ export class TrainingScene extends Phaser.Scene {
       baseCabinet: () => toggleHolder('baseCabinet'),
       plate: () => toggleItem('plate'),
       mug: () => toggleItem('mug'),
+      pasta: () => toggleItem('pasta'),
+      apple: () => toggleItem('apple'),
+      milk: () => toggleItem('milk'),
+      cookies: () => toggleItem('cookies'),
+      jam: () => toggleItem('jam'),
+      pie: () => toggleItem('pie'),
+      cookedPasta: () => toggleItem('cookedPasta'),
+      soap: () => toggleItem('soap'),
+      shampoo: () => toggleItem('shampoo'),
+      towel: () => toggleItem('towel'),
       pet: strokePet,
       wardrobe: () => toggleHolder('wardrobe'),
       kimono: toggleKimono,
+      fridge: () => undefined,
+      stove: () => undefined,
+      sink: () => undefined,
+      chair1: () => undefined,
+      chair2: () => undefined,
+      chair3: () => undefined,
+      toilet: () => undefined,
+      washbasin: () => undefined,
+      washCabinet: () => undefined,
+      bath: () => undefined,
     };
     for (const { part, circle } of hands) {
       circle.on('pointerdown', uses[part]);
     }
-    for (const door of hasHands ? DOORS[room] : []) {
+    for (const door of hasHands ? doorsOf(room) : []) {
       imageOf(door.part)
         ?.setInteractive()
         .on('pointerdown', () => {
@@ -1476,7 +1535,7 @@ export class TrainingScene extends Phaser.Scene {
   private addOpenHolder(part: HolderPart, character: Character | undefined): OpenHolder {
     const addImage = (key: string): Phaser.GameObjects.Image => this.add.image(0, 0, key).setDepth(DEPTHS.furniture);
     return {
-      cabinet: part === 'bedsideTable' || part === 'wardrobe' ? undefined : addImage(CABINETS[part].openPicture.key).setOrigin(0),
+      cabinet: part === 'bedsideTable' || part === 'wardrobe' || part === 'fridge' || part === 'washCabinet' ? undefined : addImage(CABINETS[part].openPicture.key).setOrigin(0),
       items: STORED_PARTS.filter((item) => STORED[item].holder === part).map((item) => ({
         item,
         image: addImage(roomKey(STORED[item].picture)).setTint(itemTint(item, character?.kimono ?? 'none')),

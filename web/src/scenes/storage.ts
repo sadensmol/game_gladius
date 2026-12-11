@@ -1,14 +1,42 @@
-import { KIMONO, KITCHEN_BASE_CABINET_OPEN, KITCHEN_WALL_CABINET_OPEN, MUG, PLATE } from '../assets';
+import {
+  APPLE,
+  COOKED_PASTA,
+  COOKIES,
+  JAM,
+  KIMONO,
+  KITCHEN_BASE_CABINET_OPEN,
+  KITCHEN_WALL_CABINET_OPEN,
+  MILK,
+  MUG,
+  PASTA,
+  PIE,
+  PLATE,
+  SHAMPOO,
+  SOAP,
+  TOWEL,
+} from '../assets';
 import { kitchenLayout } from './kitchen';
 import { type Box, roomScale } from './room-geometry';
 
 export type CabinetPart = 'wallCabinet' | 'baseCabinet';
 
 // the furniture that opens
-export type HolderPart = 'bedsideTable' | 'wardrobe' | CabinetPart;
+export type HolderPart = 'bedsideTable' | 'wardrobe' | 'fridge' | 'washCabinet' | CabinetPart;
 
 // a thing that the character carries
-export type ItemPart = 'plate' | 'mug';
+export type ItemPart =
+  | 'plate'
+  | 'mug'
+  | 'pasta'
+  | 'apple'
+  | 'milk'
+  | 'cookies'
+  | 'jam'
+  | 'pie'
+  | 'cookedPasta'
+  | 'soap'
+  | 'shampoo'
+  | 'towel';
 
 // a thing that the character puts on
 export type ClothesPart = 'kimono';
@@ -24,7 +52,8 @@ export type Stored = {
   readonly picture: Picture;
   // of the square picture, in the 800x600 room
   readonly size: number;
-  readonly holder: HolderPart;
+  // a dish stands on the stove
+  readonly holder: HolderPart | 'stove';
   // the middle of the thing in its open furniture
   readonly place: Share;
 };
@@ -37,6 +66,16 @@ export const STORED: Readonly<Record<StoredPart, Stored>> = {
   plate: { picture: PLATE, size: 60, holder: 'wallCabinet', place: { x: 0.6, y: 0.52 } },
   mug: { picture: MUG, size: 60, holder: 'baseCabinet', place: { x: 0.66, y: 0.65 } },
   kimono: { picture: KIMONO, size: 120, holder: 'wardrobe', place: { x: 0.5, y: 0.33 } },
+  pasta: { picture: PASTA, size: 60, holder: 'fridge', place: { x: 0.5, y: 0.5 } },
+  apple: { picture: APPLE, size: 60, holder: 'fridge', place: { x: 0.5, y: 0.5 } },
+  milk: { picture: MILK, size: 60, holder: 'fridge', place: { x: 0.5, y: 0.5 } },
+  cookies: { picture: COOKIES, size: 60, holder: 'wallCabinet', place: { x: 0.5, y: 0.5 } },
+  jam: { picture: JAM, size: 60, holder: 'baseCabinet', place: { x: 0.5, y: 0.5 } },
+  pie: { picture: PIE, size: 60, holder: 'stove', place: { x: 0.5, y: 0.5 } },
+  cookedPasta: { picture: COOKED_PASTA, size: 60, holder: 'stove', place: { x: 0.5, y: 0.5 } },
+  soap: { picture: SOAP, size: 60, holder: 'washCabinet', place: { x: 0.5, y: 0.5 } },
+  shampoo: { picture: SHAMPOO, size: 60, holder: 'washCabinet', place: { x: 0.5, y: 0.5 } },
+  towel: { picture: TOWEL, size: 60, holder: 'wardrobe', place: { x: 0.5, y: 0.5 } },
 };
 
 // where a cabinet is in the picture of the kitchen furniture

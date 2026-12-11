@@ -13,7 +13,26 @@ export type Station =
   | 'tsereteli'
   | 'technicalUniversity';
 
-export type TrainName = 'firstTrain' | 'secondTrain';
+// the stations that had no platform before the doors opened on the way
+export const WAY_STATIONS = [
+  'samgori',
+  'isani',
+  'aragveli300',
+  'avlabari',
+  'libertySquare',
+  'rustaveli',
+  'marjanishvili',
+  'tsereteli',
+] as const satisfies readonly Station[];
+
+export type WayStation = (typeof WAY_STATIONS)[number];
+
+// the stations with two streets of the city over them
+export const CITY_STATIONS = ['varketili', ...WAY_STATIONS, 'stationSquare'] as const satisfies readonly Station[];
+
+export type CityStation = (typeof CITY_STATIONS)[number];
+
+export type TrainName = 'firstTrain' | 'secondTrain' | 'firstTrainBack' | 'secondTrainBack';
 
 export type TrainRide = {
   // the station that the train is at or left last
@@ -36,6 +55,8 @@ type Stations = readonly [Station, ...Station[]];
 const STATIONS: Readonly<Record<TrainName, Stations>> = {
   firstTrain: ['varketili', 'samgori', 'isani', 'aragveli300', 'avlabari', 'libertySquare', 'rustaveli', 'marjanishvili', 'stationSquare'],
   secondTrain: ['stationSquare', 'tsereteli', 'technicalUniversity'],
+  firstTrainBack: ['stationSquare'],
+  secondTrainBack: ['stationSquare'],
 };
 
 const STOP_MS = 3 * MINUTE_MS;
@@ -54,12 +75,16 @@ export function trainStations(train: TrainName): Stations {
   return STATIONS[train];
 }
 
-// in milliseconds of the game clock since the departure
-export function trainRide(ms: number, train: TrainName): TrainRide {
+// in milliseconds of the game clock since the departure from the station where the player boards: the first one of the train, if not given
+export function trainRide(ms: number, train: TrainName, _boardedAt?: Station): TrainRide {
   const stations = trainStations(train);
   const passed = Math.min(Math.floor(ms / STOP_MS), stations.length - 1);
   const next = stations[passed + 1];
   return { station: stations[passed] ?? stations[0], next, arrived: next === undefined };
+}
+
+export function isTrainOpen(ms: number, train: TrainName, boardedAt?: Station): boolean {
+  return trainRide(ms, train, boardedAt).arrived;
 }
 
 // in milliseconds of the game clock since midnight

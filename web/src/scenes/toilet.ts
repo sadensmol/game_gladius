@@ -12,6 +12,9 @@ export type ToiletLayout = {
 
 export type ToiletPart = Exclude<keyof ToiletLayout, 'room'>;
 
+// a thing of the toilet room with a hand, beside the furniture that opens
+export type ToiletThing = 'toilet' | 'washbasin' | 'bath';
+
 type Picture = { readonly key: string; readonly url: string };
 
 // in the 800x600 room
