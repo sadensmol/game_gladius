@@ -8,12 +8,14 @@ export type Weekday = (typeof WEEKDAYS)[number];
 // 24 hours
 export type ClockTime = { readonly hour: number; readonly minute: number };
 
-// in real time
+// in the time of the game clock
 export const MINUTE_MS = 1_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
 const MORNING_MS = 8 * HOUR_MS;
+// awake, a game minute takes three real seconds
+const EVERYDAY_SPEED = 1 / 3;
 // asleep, a real second is six hours
 const NIGHT_SPEED = 360;
 // in a nap, a real second is an hour
@@ -55,13 +57,18 @@ export class GameClock {
     return this.passedMs % DAY_MS;
   }
 
+  // in milliseconds since the midnight before the first Monday
+  totalMs(): number {
+    return this.passedMs;
+  }
+
   trainingTime(): ClockTime | undefined {
     return TRAININGS[this.weekday()];
   }
 
   run(realMs: number): void {
     if (this.sleep === undefined) {
-      this.passedMs += this.pace * realMs;
+      this.passedMs += this.pace * EVERYDAY_SPEED * realMs;
       return;
     }
     this.passedMs += this.sleep.speed * realMs;
@@ -70,7 +77,7 @@ export class GameClock {
     }
   }
 
-  // how many times as fast as usual the time runs while the character is awake
+  // how many times the everyday speed the time runs while the character is awake
   setPace(pace: number): void {
     this.pace = pace;
   }

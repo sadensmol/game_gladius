@@ -55,18 +55,23 @@ const JUMP_MS = 2_000;
 // the next place opens within this time after the tap on the hand
 const DOOR_TIME_MS = 1_000;
 
-// a minute of the game clock is a second
-const MORNING_MS = 8 * 60 * 1_000;
-const TRAIN_PERIOD_MS = 10_000;
-// moments of the timetable, from the arrival of a train
-const STANDING = 1_000;
-const JUST_BEFORE_DEPARTURE = 3_900;
-const NO_TRAIN = 6_000;
-const STOP_MS = 3_000;
+// of real time: a minute of the game clock takes three seconds
+const MINUTE_MS = 3_000;
+const MORNING_MS = 8 * 60 * MINUTE_MS;
+const TRAIN_PERIOD_MS = 10 * MINUTE_MS;
+// moments of the timetable, from the arrival of a train. at one minute a second the first one has no train, and the last one has
+const STANDING = 8_000;
+const JUST_BEFORE_DEPARTURE = 11_700;
+const NO_TRAIN = 20_000;
+const DEPARTURE_MS = 4 * MINUTE_MS;
+const STOP_MS = 9_000;
 const FIRST_RIDE_MS = 8 * STOP_MS;
 const SECOND_RIDE_MS = 2 * STOP_MS;
 // from the arrival of a train that the player is in
 const MOMENT_MS = 300;
+const WALK_MS = 1_000;
+// a grown man walks 240 units of the room a second, a woman 15 % more
+const WALK_UNITS = 276;
 
 const FIRST_STOPS = [
   'Самгори',
@@ -119,6 +124,8 @@ type Game = {
   readonly shown: () => readonly Shown[];
   // all words on the screen
   readonly sign: () => string;
+  // of the game clock
+  readonly time: () => string;
   readonly pictures: (picture: Picture) => readonly Shown[];
   readonly window: () => WindowSize;
   // the game clock runs along
@@ -392,6 +399,10 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, dayMs = MO
         .filter(({ kind }) => kind === 'text')
         .map(({ text }) => text)
         .join('\n'),
+    time: () => {
+      const { hour, minute } = clock.time();
+      return `${hour}:${String(minute).padStart(2, '0')}`;
+    },
     pictures: ({ url }) => visible().filter(({ kind, key }) => kind === 'image' && url !== '' && textures.get(key)?.url === url),
     window: () => ({ width: scale.width, height: scale.height }),
     run,
@@ -604,6 +615,26 @@ function stopsOf(game: Game, rideMs: number, names: readonly string[]): readonly
   return stops;
 }
 
+// the sign changes every nine seconds, and the train is there at this time of the game clock
+function expectRideTime(game: Game, stops: readonly string[], arrival: string): void {
+  game.run(STOP_MS - MOMENT_MS);
+  stops.forEach((stop, index) => {
+    const label = `${game.room()}, stop ${index + 1}`;
+    expect(game.sign(), `${label}: the sign before it`).toContain(stop);
+    expect(isHandShown(game, 'trainDoor'), `${label}: the hand before it`).toBe(false);
+
+    game.run(2 * MOMENT_MS);
+
+    expect(game.sign(), `${label}: the sign after it`).toContain(stops[index + 1] ?? stop);
+    const isLast = index === stops.length - 1;
+    expect(isHandShown(game, 'trainDoor'), `${label}: the hand after it`).toBe(isLast);
+    if (!isLast) {
+      game.run(STOP_MS - 2 * MOMENT_MS);
+    }
+  });
+  expect(game.time(), `${game.room()}: the time at the end`).toBe(arrival);
+}
+
 // the doors open at the end, and the train waits for the tap
 function expectGettingOff(start: RoomData, rideMs: number, to: RoomName): void {
   const game = openGame(start);
@@ -658,7 +689,7 @@ function expectClockStripFree(game: Game, { room, wallpaper }: Place): void {
   const { width, height } = game.window();
   const strip = clockStripHeight(width, height);
   const { settings } = buttonLayout(width, height);
-  for (let moment = 0; moment < TRAIN_PERIOD_MS; moment += 500) {
+  for (let moment = 0; moment < TRAIN_PERIOD_MS; moment += 1_500) {
     const label = `${room} in ${width}x${height} after ${moment} ms`;
     const [wall] = game.pictures(wallpaper);
     expect(wall, `${label}: ${wallpaper.key}`).toBeDefined();
@@ -671,7 +702,7 @@ function expectClockStripFree(game: Game, { room, wallpaper }: Place): void {
       over.map(({ kind, key, text, y }) => `${kind} ${key}${text} at ${y}`),
       `${label}: under the clock`,
     ).toEqual([]);
-    game.run(500, 100);
+    game.run(1_500, 300);
   }
 }
 
@@ -752,7 +783,7 @@ describe('a platform', () => {
   });
 
   it('names the train of 0:00 late in the evening (TECH-126 AC4)', () => {
-    const game = openGame(METRO_TO_STREET.start, IPAD_LANDSCAPE, 23 * 60_000 + 57_000);
+    const game = openGame(METRO_TO_STREET.start, IPAD_LANDSCAPE, (23 * 60 + 57) * MINUTE_MS);
     game.run(FRAME_MS);
 
     expect(game.sign().match(/\d+:\d\d/g)).toEqual(['0:00']);
@@ -766,13 +797,13 @@ describe('a platform', () => {
       for (let moment = 50; moment < 2 * TRAIN_PERIOD_MS; moment += 100) {
         const sinceTrain = moment % TRAIN_PERIOD_MS;
         const label = `${room} ${moment} ms after 8:00`;
-        const isStanding = sinceTrain < 4_000;
+        const isStanding = sinceTrain < DEPARTURE_MS;
         expect(game.pictures(TRAIN_DOORS_OPEN).length > 0, `${label}: open doors`).toBe(isStanding);
         if (isStanding) {
           expect(trainPlaces(game).length, `${label}: the train`).toBeGreaterThan(0);
-        } else if (sinceTrain > 5_000 && sinceTrain < 9_000) {
+        } else if (sinceTrain > 5 * MINUTE_MS && sinceTrain < 9 * MINUTE_MS) {
           expect(trainPlaces(game), `${label}: the train`).toEqual([]);
-        } else if (sinceTrain > 9_000) {
+        } else if (sinceTrain > 9 * MINUTE_MS) {
           trainPlaces(game).forEach((left) => arriving.add(left));
         }
         game.run(100);
@@ -804,6 +835,24 @@ describe('the first train', () => {
     expect(stopsOf(openGame(START), FIRST_RIDE_MS, ['Варкетили', ...FIRST_STOPS])).toEqual(FIRST_STOPS);
   });
 
+  it('takes nine real seconds to each stop, and 24 minutes of the clock (TECH-129 AC6)', () => {
+    chooseLanguage('ru');
+
+    expectRideTime(openGame(START), FIRST_STOPS, '8:24');
+  });
+
+  it('keeps its time over midnight, also while it waits at the last stop (TECH-129 AC6)', () => {
+    chooseLanguage('ru');
+    expectRideTime(openGame(START, IPAD_LANDSCAPE, (23 * 60 + 50) * MINUTE_MS), FIRST_STOPS, '0:14');
+
+    const game = openGame(START, IPAD_LANDSCAPE, (23 * 60 + 30) * MINUTE_MS);
+    expectRideTime(game, FIRST_STOPS, '23:54');
+    game.run(TRAIN_PERIOD_MS, WALK_FRAME_MS);
+    expect(game.time(), 'the time after the wait').toBe('0:04');
+    expect(game.sign(), 'the sign after the wait').toContain(FIRST_STOPS.at(-1));
+    expect(isHandShown(game, 'trainDoor'), 'the hand after the wait').toBe(true);
+  });
+
   it('opens its doors at the last stop and waits until the player gets off (TECH-126 AC8)', () => {
     expectGettingOff(START, FIRST_RIDE_MS, 'stationSquare');
   });
@@ -826,8 +875,52 @@ describe('the second train', () => {
     expect(openGame({ room: 'technicalUniversity', from: 'secondTrain' }).sign()).toContain('Технический университет');
   });
 
+  it('takes nine real seconds to each stop, and 6 minutes of the clock (TECH-129 AC6)', () => {
+    chooseLanguage('ru');
+
+    expectRideTime(openGame(START), SECOND_STOPS, '8:06');
+  });
+
   it('keeps its doors closed on the way, also after taps (TECH-126 AC10)', () => {
     expectClosedOnTheWay(START, SECOND_RIDE_MS);
+  });
+});
+
+describe('the slow clock', () => {
+  it('lets the character walk as fast as ever (TECH-129 AC7)', () => {
+    const game = openGame(STREET_TO_METRO.start);
+    const { left } = personOf(game);
+
+    game.hold('right', WALK_MS);
+
+    expectNear(personOf(game).left - left, WALK_UNITS * scaleOf(IPAD_LANDSCAPE), 'a walk of a second');
+    expect(game.time(), 'the time after the walk').toBe('8:00');
+  });
+
+  it('opens a door half a second after the tap, and no sooner (TECH-129 AC7)', () => {
+    const game = openGame(STREET_TO_METRO.start);
+    walk(game, 'right');
+    tapHand(game, 'door');
+
+    game.run(400);
+    expect(game.room(), 'just before half a second').toBe('street');
+
+    game.run(200);
+    expect(game.room(), 'just after half a second').toBe('varketili');
+    // 40.6 seconds
+    expect(game.time(), 'the time behind the door').toBe('8:13');
+  });
+
+  it('lets the lift pass one floor a second (TECH-129 AC7)', () => {
+    const game = openGame({ room: 'lift', from: 'corridor' });
+
+    game.run(PLAYER.floor * 1_000 - MOMENT_MS);
+    expect(game.sign(), 'just before the ground floor').toBe('1');
+    expect(game.time(), 'the time just before the ground floor').toBe('8:00');
+
+    game.run(2 * MOMENT_MS);
+    expect(game.sign(), 'on the ground floor').toBe('0');
+    expect(game.time(), 'the time on the ground floor').toBe('8:01');
   });
 });
 

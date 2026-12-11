@@ -176,6 +176,7 @@ export function trainShift({ state, share }: TrainMoment, width: number, height:
 }
 
 export type MetroMoment = {
+  // of the game clock since the departure of a train
   readonly rideMs: number;
   // of the game clock since midnight; undefined without a clock
   readonly dayMs: number | undefined;

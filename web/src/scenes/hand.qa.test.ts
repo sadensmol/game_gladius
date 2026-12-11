@@ -25,7 +25,7 @@ const FRAME_MS = 16;
 const STEP_MS = 50;
 // longer than the walk of a grandmother, who barely walks, through the widest window
 const LONG_WALK_MS = 300_000;
-const LONG_FRAME_MS = 5_000;
+const LONG_FRAME_MS = 100_000;
 // longer than a door takes to open
 const DOOR_TIME_MS = 1_000;
 

@@ -847,6 +847,7 @@ export class TrainingScene extends Phaser.Scene {
     let metroMoment: MetroMoment = { rideMs: 0, dayMs: undefined };
     let hasOpenTrain = false;
     let sign: RoomSign | undefined;
+    // of real time, in the lift and behind the windows of a train; there faster on a seat
     let rideMs = 0;
     // the door after the tap on it, and the time since then
     let opened: { readonly door: RoomDoor; readonly ms: number } | undefined;
@@ -881,7 +882,9 @@ export class TrainingScene extends Phaser.Scene {
       person?.setDepth(depth);
     };
     const gameClock = (): GameClock | undefined => this.registry.get(GAME_CLOCK_KEY);
-    // of the clock and of the train
+    const clockMs = (): number => gameClock()?.totalMs() ?? 0;
+    const cameInMs = isMetroRoom(room) ? clockMs() : 0;
+    // of the clock, and of the lights behind the windows of a train
     const pace = (): number => (isTrainSeat(rest) ? SEATED_PACE : 1);
     const toggleRest = (part: RestPart): void => {
       rest = rest === undefined ? part : undefined;
@@ -1046,12 +1049,12 @@ export class TrainingScene extends Phaser.Scene {
       }
       // a train waits for the character that goes through its doors
       if (opened?.door.part !== 'trainDoor') {
-        metroMoment = { rideMs, dayMs: gameClock()?.dayMs() };
+        metroMoment = { rideMs: clockMs() - cameInMs, dayMs: gameClock()?.dayMs() };
       }
       const { dayMs } = metroMoment;
       const doors = imageOf('trainDoor');
       if (isTrain(room)) {
-        hasOpenTrain = trainRide(rideMs, room).arrived;
+        hasOpenTrain = trainRide(metroMoment.rideMs, room).arrived;
         if (hasOpenTrain) {
           doors?.setTexture(TRAIN_DOORS_OPEN.key);
         }
@@ -1121,7 +1124,7 @@ export class TrainingScene extends Phaser.Scene {
       if (rest === undefined) {
         motion = moveOn(motion, { direction, deltaMs, gait: person.gait });
       }
-      if (isTrain(room) && !trainRide(rideMs, room).arrived) {
+      if (isTrain(room) && !hasOpenTrain) {
         rideMs += pace() * deltaMs;
       }
       placeMetro(this.scale.width, this.scale.height);
