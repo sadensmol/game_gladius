@@ -829,6 +829,8 @@ export class TrainingScene extends Phaser.Scene {
     super(TRAINING_SCENE_KEY);
   }
 
+  init(): void {}
+
   preload(): void {
     const character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
     // the pictures of all rooms, each once: the floor of the player's room is also in the hall
