@@ -15,6 +15,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - Time flows slowly, so the player has time to do things: in the rooms one minute of the game takes three real seconds. Rules: [docs/clock.md](docs/clock.md).
 - Trainings are on Tuesday and Thursday at 10:00 and on Saturday at 17:00. Rules: [docs/clock.md](docs/clock.md).
 - Every character with an age and a gender moves by them, on every screen: an adult walks faster and jumps higher than a child, a grandmother barely walks, a boy jumps higher than a girl, and a girl walks faster than a boy. Rules: [docs/character.md](docs/character.md).
+- Players can be children. The game sends to other players only what their screen must draw: never a name, never a text. There is no chat.
 
 ## Platform
 
@@ -45,6 +46,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - On a door that the character cannot enter, the hand is crossed out and a tap changes nothing. Rules: [docs/rooms.md](docs/rooms.md).
 - A wardrobe in one of the rooms of the flat holds the kimono that the player chose. The kimono is only there, never in the bedside table, and the character wears it and never carries it. The door out of the flat opens only while the character wears it; then the character can take the lift. Rules: [docs/rooms.md](docs/rooms.md).
 - The player can take a thing out of open furniture: food out of the fridge, food or dishes out of the kitchen cabinets, soap or shampoo out of the cabinet under the washbasin, a towel out of the wardrobe. The character carries it. The character can eat the food everywhere. Rules: [docs/rooms.md](docs/rooms.md).
+- Two people who play at the same time meet in the metro, on the streets and in the club. They see each other move and can give a high five. Rules: [docs/together.md](docs/together.md).
 
 ## Style
 

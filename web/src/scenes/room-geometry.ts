@@ -12,6 +12,7 @@ export const FLOOR_BOX: Box = { x: 0, y: 420, width: ROOM_WIDTH, height: 180 };
 export const DOOR_BOX: Box = { x: 640, y: 90, width: 150, height: 330 };
 // next to the other door
 export const TOILET_DOOR_BOX: Box = { x: 525, y: 120, width: 110, height: 300 };
+export const BED_BOX: Box = { x: 195, y: 280, width: 540, height: 270 };
 
 export function roomScale(width: number, height: number): number {
   return Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);

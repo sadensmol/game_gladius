@@ -9,6 +9,9 @@ a single page with sprites, text, sound and music.
   code, so a lost connection never leaves a later screen without its pictures.
 - `cmd/`, `internal/`: a Go server. It serves the built game and answers `/version`
   and `/healthz`. The game files are embedded in the binary.
+- `/meet` on the same port is a WebSocket. It connects the players who are in the same place:
+  [docs/together.md](docs/together.md). The server stores nothing of it. A proxy in front of the
+  server must pass WebSockets and keep the `Host`; without that each player plays alone.
 
 This is the project skeleton. It runs, opens on the intro screen with the logo and the fighter,
 then the character setup screen, and deploys. The game itself comes as issues in the Linear
@@ -22,8 +25,8 @@ Needs Go and Node.js.
   `go vet`.
 - `make run-local` builds the game and starts the server on `:8080`. Open
   `http://localhost:8080`. `curl localhost:8080/version` prints `game_gladius <version>`.
-- `make run-web` starts the Vite dev server with hot reload. It sends `/version` to the Go
-  server on `:8080`.
+- `make run-web` starts the Vite dev server with hot reload. It sends `/version` and `/meet` to the
+  Go server on `:8080`.
 - `make test-start` builds and starts the server on `127.0.0.1:8120` in the background;
   `make test-stop` stops it. The autopilot **Test** button runs them and opens the game
   through a cloudflared tunnel.

@@ -1,0 +1,114 @@
+package meet
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"regexp"
+	"slices"
+)
+
+const (
+	minAge = 3
+	maxAge = 50
+)
+
+// errWrongMessage holds nothing of the message: what players send never reaches the log
+var errWrongMessage = errors.New("a message is wrong")
+
+var (
+	genders = []string{"girl", "boy"}
+	poses   = []string{"stand", "jump", "pushUp"}
+	// the name of a place or of a color, too short and too plain for a text
+	word = regexp.MustCompile(`^[A-Za-z0-9-]{1,32}$`)
+)
+
+type playerID int64
+
+// character is all that another screen needs to draw a player
+type character struct {
+	// the share of the way between the two walls of the window
+	X      float64 `json:"x"`
+	Pose   string  `json:"pose"`
+	Gender string  `json:"gender"`
+	Age    int     `json:"age"`
+	Kimono string  `json:"kimono"`
+}
+
+func (c character) isRight() bool {
+	return c.X >= 0 && c.X <= 1 &&
+		slices.Contains(poses, c.Pose) &&
+		slices.Contains(genders, c.Gender) &&
+		c.Age >= minAge && c.Age <= maxAge &&
+		word.MatchString(c.Kimono)
+}
+
+type hereMessage struct {
+	Type  string `json:"type"`
+	Place string `json:"place"`
+	character
+}
+
+type awayMessage struct {
+	Type string `json:"type"`
+}
+
+type giveFiveMessage struct {
+	Type string   `json:"type"`
+	To   playerID `json:"to"`
+}
+
+type otherPlayer struct {
+	ID playerID `json:"id"`
+	character
+}
+
+type playersMessage struct {
+	Type    string        `json:"type"`
+	Players []otherPlayer `json:"players"`
+}
+
+type takeFiveMessage struct {
+	Type string   `json:"type"`
+	From playerID `json:"from"`
+}
+
+// readMessage returns a hereMessage, an awayMessage or a giveFiveMessage
+func readMessage(text []byte) (any, error) {
+	var kind struct {
+		Type string `json:"type"`
+	}
+	if json.Unmarshal(text, &kind) != nil {
+		return nil, errWrongMessage
+	}
+	switch kind.Type {
+	case "here":
+		// a message without x stays wrong
+		message := hereMessage{character: character{X: -1}}
+		if !readFields(text, &message) || !word.MatchString(message.Place) || !message.character.isRight() {
+			return nil, errWrongMessage
+		}
+		return message, nil
+	case "away":
+		var message awayMessage
+		if !readFields(text, &message) {
+			return nil, errWrongMessage
+		}
+		return message, nil
+	case "five":
+		var message giveFiveMessage
+		if !readFields(text, &message) || message.To < 1 {
+			return nil, errWrongMessage
+		}
+		return message, nil
+	default:
+		return nil, errWrongMessage
+	}
+}
+
+// readFields reports whether the message has no other fields
+func readFields(text []byte, message any) bool {
+	decoder := json.NewDecoder(bytes.NewReader(text))
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(message) == nil
+}

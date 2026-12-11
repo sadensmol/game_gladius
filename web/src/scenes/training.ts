@@ -71,6 +71,8 @@ import { clubDoorState, PUSH_UPS } from '../club';
 import { GAME_CLOCK_KEY, type GameClock, MINUTE_MS } from '../game-clock';
 import { loadLanguage } from '../language';
 import { EATING_MS } from '../mcdonalds-order';
+import { type Meeting, MEETING_KEY } from '../meet/meeting';
+import type { MeetingPose } from '../meet/wire';
 import { isTrainOpen, type Station, trainRide, trainStations } from '../metro';
 import {
   AT_REST,
@@ -88,11 +90,10 @@ import {
   radians,
   startJump,
   stepLift,
-  type WalkLimits,
 } from '../person-motion';
 import { addPushUp, arePushUpsOver, movePushUps, NO_PUSH_UPS, pushUpDepth, type PushUps } from '../push-ups';
 import { fitTextWidth, TEXTS } from '../texts';
-import { BUTTON_INSET, BUTTON_PITCH, BUTTON_RADIUS, type ButtonPlace } from './button-place';
+import { BUTTON_INSET, BUTTON_PITCH, BUTTON_RADIUS, type ButtonPlace, handRadius } from './button-place';
 import { clockStripHeight } from './clock-place';
 import { addSpeech, CLUB_SIZES, clubLayout, type ClubPart, clubPictures, pushUpButtonPlace } from './club';
 import { type Cooking, COOKING_MS } from './cooking';
@@ -128,11 +129,14 @@ import {
   trainShift,
   TUNNEL_LIGHT,
 } from './metro-rooms';
+import { addOthers } from './others';
 import { carriedPoint, drawLimbs, type Point } from './person-limbs';
+import { drawnPerson, HAND_REACH, PERSON_DRAWN_SHARE, personBox, personMiddle, type StandingPerson, walkedShare, walkLimits } from './person-place';
 import { pushUpPlace, pushUpPose } from './person-push-up';
 import { isCovered, isSitting, NECK, type RestPart, type RestPlace, restPlace } from './person-rest';
 import { petStroke, STROKE_MS } from './pet-stroke';
 import {
+  BED_BOX,
   type Box,
   DOOR_BOX,
   doorBox,
@@ -204,7 +208,7 @@ type Button = { readonly circle: Phaser.GameObjects.Arc; readonly icon: Phaser.G
 
 type Picture = { readonly key: string; readonly url: string };
 
-type Hand = { readonly part: HandName; readonly circle: Phaser.GameObjects.Arc; readonly drawing: Phaser.GameObjects.Graphics };
+type Hand = HandButton & { readonly part: HandName };
 
 type StoredItem = { readonly item: StoredPart; readonly image: Phaser.GameObjects.Image; readonly hand: Hand };
 
@@ -420,31 +424,23 @@ const ROOM_BOXES: Readonly<Record<RoomPart, Box>> = {
   wallpaper: WALLPAPER_BOX,
   floor: FLOOR_BOX,
   bedsideTable: { x: 24, y: 370, width: 165, height: 180 },
-  bed: { x: 195, y: 280, width: 540, height: 270 },
+  bed: BED_BOX,
   emblem: { x: 267, y: 57, width: 266, height: 266 },
   door: DOOR_BOX,
   toiletDoor: TOILET_DOOR_BOX,
 };
 
-// a person stands on this line of the room height, nearer than the furniture
-const PERSON_FLOOR_LINE = 580;
 // the top of a bed picture is mostly empty: the wall shows this share of its height, down to the mattress
 const WALL_OVER_BED_SHARE = 0.37;
 const EMBLEM_WALL_SHARE = 0.7;
 const EMBLEM_MAX_WIDTH_SHARE = 0.5;
 const EMBLEM_DOOR_GAP = 10;
-// the drawing of a person takes the middle 60 % of its square picture
-const PERSON_DRAWN_SHARE = 0.6;
 // between a door and the person that came through it
 const BESIDE_DOOR_GAP = 10;
 
 const BUTTON_ALPHA = 0.6;
 const BUTTON_BORDER_WIDTH = 4;
-// in pixels; in a window smaller than the 800x600 room it shrinks with the room
-const HAND_RADIUS = 30;
 const HAND_ALPHA = 0.5;
-// from the middle of a person to the middle of a hand, in the 800x600 room
-const HAND_REACH = DOOR_BOX.width / 2;
 const ARROW_WIDTH = 48;
 const ARROW_HEIGHT = 40;
 // from the tap on the hand to the next room
@@ -613,17 +609,22 @@ type PersonPlace = RestPlace & {
   // only while the person does push-ups
   readonly pushUpPose: PersonPose | undefined;
   readonly carried: ItemPart | undefined;
-  // while the person eats the thing in its hand: how much of it is left
-  readonly foodShare: number | undefined;
-  readonly mouth: Point;
+  // only while the person eats the thing in its hand
+  readonly eating: { readonly leftShare: number; readonly mouth: Point } | undefined;
   readonly kimonoOn: boolean;
 };
 
-type RoomPerson = {
+// what the pictures of a person need to know
+export type PersonLook = Pick<Character, 'gender' | 'age' | 'kimono'>;
+
+export type RoomPerson = {
   readonly gait: PersonGait;
   readonly show: (place: PersonPlace, motion: PersonMotion, scale: number) => void;
   readonly setDepth: (depth: number) => void;
+  readonly remove: () => void;
 };
+
+export type HandButton = { readonly circle: Phaser.GameObjects.Arc; readonly drawing: Phaser.GameObjects.Graphics };
 
 // back to front: the furniture stands in front of the wall and the floor
 function bedroomPictures(character: Character | undefined): readonly { readonly part: RoomPart; readonly asset: Picture }[] {
@@ -725,7 +726,7 @@ function detailPlace(detail: AgeDetail): LayerPlace {
 }
 
 // over the body, back to front, all in the same square frame
-function personLayers(character: Character): readonly PersonLayer[] {
+function personLayers(character: PersonLook): readonly PersonLayer[] {
   const { clothes, hair } = PERSONS[character.gender];
   const look = characterLook(character.gender, character);
   return [
@@ -737,40 +738,21 @@ function personLayers(character: Character): readonly PersonLayer[] {
   ];
 }
 
-function personBox(width: number, height: number, heightShare: number): Box {
-  const scale = roomScale(width, height);
-  const size = PERSON_SIZE * heightShare * scale;
-  const drawnWidth = PERSON_DRAWN_SHARE * size;
-  return {
-    // right of the bed, or at the right edge of the window when there is no space
-    x: Math.min(scale * (ROOM_BOXES.bed.x + ROOM_BOXES.bed.width), width - drawnWidth) - (size - drawnWidth) / 2,
-    y: (height * PERSON_FLOOR_LINE) / ROOM_HEIGHT - size,
-    width: size,
-    height: size,
-  };
+function personPictures(character: PersonLook): readonly Picture[] {
+  const { body, bodySitting, clothesSitting, movingFront, movingSide, kimono, kimonoSitting, kimonoMovingFront, kimonoMovingSide } =
+    PERSONS[character.gender];
+  const worn = [kimono, kimonoSitting, kimonoMovingFront, kimonoMovingSide];
+  return [body, bodySitting, clothesSitting, movingFront, movingSide, ...worn, ...personLayers(character).map(({ picture }) => picture)];
 }
 
-// the left edge and the width of the drawing at the first place of the person
-function drawnPerson(width: number, height: number, heightShare: number): Pick<Box, 'x' | 'width'> {
-  const box = personBox(width, height, heightShare);
-  return { x: box.x + ((1 - PERSON_DRAWN_SHARE) / 2) * box.width, width: PERSON_DRAWN_SHARE * box.width };
+// the street of the house is not one: two homes can be at two stops
+function isMeetingPlace(room: RoomName): boolean {
+  return room === 'club' || (isMetroRoom(room) && room !== 'street');
 }
 
-// the drawing of a person never leaves the window
-function walkLimits(width: number, height: number, heightShare: number): WalkLimits {
-  const scale = roomScale(width, height);
-  const drawn = drawnPerson(width, height, heightShare);
-  return { min: -drawn.x / scale, max: (width - drawn.x - drawn.width) / scale };
-}
-
-function isAtHand(
-  part: HandName,
-  { width, height, heightShare, offset }: Size & { readonly heightShare: number; readonly offset: number },
-): boolean {
-  const scale = roomScale(width, height);
-  const drawn = drawnPerson(width, height, heightShare);
-  const middle = drawn.x + drawn.width / 2 + scale * offset;
-  return Math.abs(middle - handPlace(part, width, height).x) < scale * HAND_REACH;
+function isAtHand(part: HandName, person: StandingPerson): boolean {
+  const { width, height } = person;
+  return Math.abs(personMiddle(person) - handPlace(part, width, height).x) < roomScale(width, height) * HAND_REACH;
 }
 
 // beside the door, on the side of the middle of the room
@@ -900,7 +882,7 @@ function handPartBox(part: HandName, width: number, height: number): Box {
 export function handPlace(part: HandName, width: number, height: number): ButtonPlace {
   const box = handPartBox(part, width, height);
   const share = isStored(part) ? STORED[part].place : HAND_SHARES[part];
-  return { x: box.x + share.x * box.width, y: box.y + share.y * box.height, radius: HAND_RADIUS * Math.min(roomScale(width, height), 1) };
+  return { x: box.x + share.x * box.width, y: box.y + share.y * box.height, radius: handRadius(width, height) };
 }
 
 function drawHand(drawing: Phaser.GameObjects.Graphics, isCrossedOut: boolean): void {
@@ -937,13 +919,7 @@ export class TrainingScene extends Phaser.Scene {
       loadAt(asset, size);
     }
     if (character !== undefined) {
-      const { body, bodySitting, clothesSitting, movingFront, movingSide, kimono, kimonoSitting, kimonoMovingFront, kimonoMovingSide } =
-        PERSONS[character.gender];
-      const worn = [kimono, kimonoSitting, kimonoMovingFront, kimonoMovingSide];
-      const layers = personLayers(character).map(({ picture }) => picture);
-      for (const picture of [body, bodySitting, clothesSitting, movingFront, movingSide, ...worn, ...layers]) {
-        loadAt({ key: roomKey(picture), url: picture.url }, { width: PERSON_SIZE, height: PERSON_SIZE });
-      }
+      personPictures(character).forEach((picture) => this.loadPersonPicture(picture));
       const language = loadLanguage();
       for (const { key, url } of [KNOCK, TRAINER_HELLO[language], TRAINER_LATE[language][character.gender]]) {
         this.load.audio(key, url);
@@ -1045,6 +1021,22 @@ export class TrainingScene extends Phaser.Scene {
 
     // from the first push-up to the end of the last one
     const isInPushUp = (): boolean => pushUps !== undefined && pushUps.done > 0;
+    const jump = (): void => {
+      if (rest === undefined && !isInPushUp()) {
+        motion = startJump(motion);
+      }
+    };
+    const meeting: Meeting | undefined = isMeetingPlace(room) ? this.registry.get(MEETING_KEY) : undefined;
+    const others =
+      meeting === undefined
+        ? undefined
+        : addOthers(meeting, {
+            loadPerson: this.otherPersonLoader(),
+            addPerson: (look) => this.addPerson(look),
+            addHand: () => this.addHandButton(),
+            addStar: () => this.add.image(0, 0, STAR.key).setDepth(WASH_DEPTH),
+            jump,
+          });
     const isHandShown = (part: HandName): boolean => {
       if (rest !== undefined) {
         return part === rest;
@@ -1353,11 +1345,7 @@ export class TrainingScene extends Phaser.Scene {
         continue;
       }
       if (name === 'up') {
-        circle.on('pointerdown', () => {
-          if (rest === undefined && !isInPushUp()) {
-            motion = startJump(motion);
-          }
-        });
+        circle.on('pointerdown', jump);
         continue;
       }
       const fingers = held[name];
@@ -1395,8 +1383,8 @@ export class TrainingScene extends Phaser.Scene {
         x: place.x + box.width * (0.5 + (FACE_SHIFT * motion.direction) / PERSON_FRAME),
         y: place.y + box.height * MOUTH_SHARE - scale * heightAboveFloor(motion, person.gait),
       };
-      const foodShare = eatenMs === undefined ? undefined : leftShare(eatenMs);
-      person.show({ ...place, size: box.width, rest, pushUpPose: pose, carried, foodShare, mouth, kimonoOn }, motion, scale);
+      const eating = eatenMs === undefined ? undefined : { leftShare: leftShare(eatenMs), mouth };
+      person.show({ ...place, size: box.width, rest, pushUpPose: pose, carried, eating, kimonoOn }, motion, scale);
       visit?.placeEaten(mouth);
       if (restingOn !== undefined) {
         cover?.setPosition(restingOn.x, restingOn.y).setDisplaySize(restingOn.width, restingOn.height);
@@ -1407,6 +1395,25 @@ export class TrainingScene extends Phaser.Scene {
         circle.setVisible(isShown);
         drawing.setVisible(isShown);
       }
+    };
+    const meetOthers = (deltaMs: number): void => {
+      const { width, height } = this.scale;
+      if (meeting === undefined || character === undefined || roomScale(width, height) === 0) {
+        return;
+      }
+      const { gender, age, kimono } = character;
+      const me = { width, height, heightShare, offset: motion.offset };
+      const pose: MeetingPose = isInPushUp() ? 'pushUp' : motion.jumpedMs === undefined ? 'stand' : 'jump';
+      meeting.here(room, { x: Number(walkedShare(me).toFixed(3)), pose, gender, age, kimono });
+      others?.move(deltaMs, {
+        me,
+        isBusy: rest !== undefined || isInPushUp(),
+        buttons: [
+          ...Object.values(buttonLayout(width, height)),
+          pushUpButtonPlace(width, height),
+          ...hands.filter(({ part }) => isHandShown(part)).map(({ part }) => handPlace(part, width, height)),
+        ],
+      });
     };
     const placeFoodButton = (width: number, height: number): void => {
       const food = foodToEat();
@@ -1539,6 +1546,7 @@ export class TrainingScene extends Phaser.Scene {
       placeLift(width, height);
       placePushUps(width, height);
       speech?.layOut(width, height);
+      meetOthers(0);
     };
     layOut(this.scale.width, this.scale.height);
     watchDoors();
@@ -1573,6 +1581,7 @@ export class TrainingScene extends Phaser.Scene {
       visit?.passTime(deltaMs);
       placeMetro(this.scale.width, this.scale.height);
       placePerson(this.scale.width, this.scale.height);
+      meetOthers(deltaMs);
       if (strokedMs !== undefined) {
         strokedMs += deltaMs;
         if (strokedMs >= STROKE_MS) {
@@ -1611,6 +1620,7 @@ export class TrainingScene extends Phaser.Scene {
     this.scale.on('resize', onResize);
     this.events.once('shutdown', () => {
       this.scale.off('resize', onResize);
+      meeting?.away();
       if (rest === 'bed') {
         gameClock()?.wakeUp();
       }
@@ -1703,7 +1713,29 @@ export class TrainingScene extends Phaser.Scene {
     return { show };
   }
 
-  private addPerson(character: Character): RoomPerson {
+  private loadPersonPicture(picture: Picture): void {
+    const side = RASTER_SCALE * PERSON_SIZE;
+    this.load.svg(roomKey(picture), picture.url, { width: side, height: side });
+  }
+
+  // the pictures of every person at once are too much for the memory of a tablet, so the others' ones come with them
+  private otherPersonLoader(): (look: PersonLook) => boolean {
+    const asked = new Set<string>();
+    return (look) => {
+      const missing = personPictures(look).filter((picture) => !this.textures.exists(roomKey(picture)));
+      const unasked = missing.filter(({ key }) => !asked.has(key));
+      for (const picture of unasked) {
+        asked.add(picture.key);
+        this.loadPersonPicture(picture);
+      }
+      if (unasked.length > 0 && !this.load.isLoading()) {
+        this.load.start();
+      }
+      return missing.length === 0;
+    };
+  }
+
+  private addPerson(character: PersonLook): RoomPerson {
     const { gender } = character;
     const gait = personGait(gender, character.age);
     const pictures = PERSONS[gender];
@@ -1719,7 +1751,7 @@ export class TrainingScene extends Phaser.Scene {
     let personDepth = 0;
 
     const show = (personPlace: PersonPlace, motion: PersonMotion, scale: number): void => {
-      const { x, y: floorY, angle, size, rest, pushUpPose: lyingPose, carried, foodShare, mouth, kimonoOn } = personPlace;
+      const { x, y: floorY, angle, size, rest, pushUpPose: lyingPose, carried, eating, kimonoOn } = personPlace;
       const pose = lyingPose ?? personPose(motion, gait);
       const y = floorY - scale * heightAboveFloor(motion, gait);
       const frameScale = size / PERSON_FRAME;
@@ -1776,8 +1808,8 @@ export class TrainingScene extends Phaser.Scene {
         return;
       }
       const inHand = carriedPoint(gender, pose, isSitting(rest));
-      const point = foodShare === undefined ? { x: x + frameScale * inHand.x, y: y + frameScale * inHand.y } : mouth;
-      const side = scale * STORED[carried].size * (foodShare ?? 1);
+      const point = eating?.mouth ?? { x: x + frameScale * inHand.x, y: y + frameScale * inHand.y };
+      const side = scale * STORED[carried].size * (eating?.leftShare ?? 1);
       carriedImage ??= this.add.image(0, 0, roomKey(STORED[carried].picture)).setDepth(personDepth);
       carriedImage
         .setTexture(roomKey(STORED[carried].picture))
@@ -1785,14 +1817,21 @@ export class TrainingScene extends Phaser.Scene {
         .setDisplaySize(side, side)
         .setVisible(!isCovered(rest) && lyingPose === undefined);
     };
+    const drawn = [behind, body, ...layers.map(({ image }) => image), inFront];
     const setDepth = (depth: number): void => {
-      for (const object of [behind, body, ...layers.map(({ image }) => image), inFront]) {
+      for (const object of drawn) {
         object.setDepth(depth);
       }
       personDepth = depth;
       carriedImage?.setDepth(depth);
     };
-    return { gait, show, setDepth };
+    const remove = (): void => {
+      for (const object of drawn) {
+        object.destroy();
+      }
+      carriedImage?.destroy();
+    };
+    return { gait, show, setDepth, remove };
   }
 
   private addOpenHolder(part: HolderPart, character: Character | undefined): OpenHolder {
@@ -1873,7 +1912,7 @@ export class TrainingScene extends Phaser.Scene {
     this.sound.play(key);
   }
 
-  private addHandButton(isCrossedOut = false): { readonly circle: Phaser.GameObjects.Arc; readonly drawing: Phaser.GameObjects.Graphics } {
+  private addHandButton(isCrossedOut = false): HandButton {
     const circle = this.addRoundButton(1).setAlpha(HAND_ALPHA);
     const drawing = this.add.graphics().setDepth(BUTTON_DEPTH).setAlpha(HAND_ALPHA);
     drawHand(drawing, isCrossedOut);

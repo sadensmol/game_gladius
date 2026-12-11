@@ -29,6 +29,6 @@ export function arePushUpsOver({ done, movedMs, endMs }: PushUps): boolean {
 }
 
 // 0 on straight arms, 1 down at the floor
-export function pushUpDepth({ movedMs }: PushUps): number {
+export function pushUpDepth({ movedMs }: Pick<PushUps, 'movedMs'>): number {
   return (1 - Math.cos((2 * Math.PI * movedMs) / PUSH_UP_MS)) / 2;
 }
