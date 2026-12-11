@@ -1507,7 +1507,13 @@ export class TrainingScene extends Phaser.Scene {
         held.left.clear();
         held.right.clear();
       },
-      table: () => visit?.eatNext(),
+      table: () => {
+        if (inventory.using !== undefined) {
+          showNotice('inventoryBusy');
+          return;
+        }
+        visit?.eatNext();
+      },
       bed: () => toggleRest('bed'),
       sofa: () => toggleRest('sofa'),
       bedsideTable: () => toggleHolder('bedsideTable'),
