@@ -15,8 +15,8 @@ vi.mock('phaser', () => ({
 }));
 
 const LANGUAGE_KEY = 'gladius.language';
-// one real second is one game minute
-const MINUTE_MS = 1_000;
+// of real time: a game minute takes three seconds
+const MINUTE_MS = 3_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 const FRAME_MS = 16;
@@ -291,7 +291,7 @@ describe('ClockScene', () => {
     expect(screen.words(), 'in the room').toBe('Monday, 8:01');
   });
 
-  it('shows a minute more on each second in the room, and the next day after 23:59', () => {
+  it('shows a minute more on each three seconds in the room, and the next day after 23:59', () => {
     const screen = startClock();
     screen.open('training');
 
@@ -330,7 +330,7 @@ describe('ClockScene', () => {
     expect(screen.words()).toBe('Tuesday, 8:00 · Training 10:00');
   });
 
-  it('runs fast over the room while the character sleeps, hour after hour until 8:00, and then a minute a second', () => {
+  it('runs fast over the room while the character sleeps, hour after hour until 8:00, and then at the everyday speed', () => {
     const screen = startClock();
     expect(screen.words(), 'before the night').toBe('Monday, 8:00');
     screen.open('training');
@@ -360,7 +360,7 @@ describe('ClockScene', () => {
       'Tuesday, 6:30 · Training 10:00',
       'Tuesday, 8:00 · Training 10:00',
     ]);
-    // half a second over, so the frame that ends the night cannot decide the minute
+    // half a minute over, so the frame that ends the night cannot decide the minute
     screen.run(1.5 * MINUTE_MS, NIGHT_FRAME_MS);
     expect(screen.words(), 'in the morning').toBe('Tuesday, 8:01 · Training 10:00');
   });

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { GameClock } from './game-clock';
 
-// one real second is one game minute
-const MINUTE_MS = 1_000;
+// of real time: a game minute takes three seconds
+const MINUTE_MS = 3_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 const FRAMES_PER_SECOND = 60;
@@ -51,7 +51,7 @@ describe('GameClock, the nap', () => {
     expect(momentOf(longFrame), 'one long frame').toBe('monday 14:20');
   });
 
-  it('runs a minute a second after the hour, and keeps the time when it wakes up then', () => {
+  it('runs at the everyday speed after the hour, and keeps the time when it wakes up then', () => {
     const clock = clockAfter(TO_13_20_MS);
     clock.nap();
     clock.run(1_000);

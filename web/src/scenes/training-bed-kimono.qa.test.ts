@@ -19,8 +19,8 @@ const WALK_FRAMES = 600;
 const ACTION_MS = 2_500;
 const TOLERANCE = 0.5;
 const PLAYER: Character = { gender: 'girl', name: 'Nika', age: 30, belt: 'white', floor: 1, kimono: 'white', pet: 'cat', petName: 'Мурка' };
-// one real second is one game minute
-const MINUTE_MS = 1_000;
+// of real time: a game minute takes three seconds
+const MINUTE_MS = 3_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 // from the start, Monday 8:00
@@ -186,7 +186,7 @@ describe('TrainingScene, the bed in the kimono', () => {
     expect(room.moment(), 'a second later').toBe('monday 14:20');
 
     room.clock.run(NIGHT_MS);
-    expect(room.moment(), 'ten seconds later').toBe('monday 14:30');
+    expect(room.moment(), 'ten seconds later').toBe('monday 14:23');
   });
 
   it('stays in the bed after the hour while the time runs as usual, and getting up keeps the time', () => {
@@ -202,7 +202,7 @@ describe('TrainingScene, the bed in the kimono', () => {
     room.tapHand('bed');
     expect(room.moment(), 'after getting up').toBe('monday 14:21');
 
-    // a character that the tap lays down again would pass an hour in this second
+    // a character that the tap lays down again would pass an hour in this minute
     room.clock.run(MINUTE_MS);
     expect(room.moment(), 'a minute after getting up').toBe('monday 14:22');
   });
