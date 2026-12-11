@@ -7,12 +7,21 @@ import type { Language } from './language';
 import type { Dish } from './mcdonalds-order';
 import type { Station } from './metro';
 import type { Notice } from './notices';
+import type { ItemPart } from './scenes/storage';
+
+export type InventoryTexts = {
+  readonly title: string;
+  readonly empty: string;
+  readonly eat: string;
+  readonly items: Readonly<Record<ItemPart, string>>;
+};
 
 export type McDonaldsTexts = {
   readonly dishes: Readonly<Record<Dish, string>>;
   readonly order: string;
   readonly cooking: string;
   readonly enjoy: string;
+  readonly takeaway: string;
 };
 
 export type BjjTexts = {
@@ -50,10 +59,12 @@ export type Texts = {
   readonly trainerLate: Readonly<Record<Gender, string>>;
   readonly trainerStart: string;
   readonly notices: Readonly<Record<Notice, string>>;
+  readonly inventory: InventoryTexts;
 };
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
   ka: {
+    inventory: { title: 'ინვენტარი', empty: 'ცარიელი', eat: 'ჭამა', items: { plate: 'თეფში', mug: 'ჭიქა', pasta: 'უმი მაკარონი', apple: 'ვაშლი', milk: 'რძე', cookies: 'ორცხობილა', jam: 'მურაბა', pie: 'ღვეზელი', cookedPasta: 'მოხარშული მაკარონი', soap: 'საპონი', shampoo: 'შამპუნი', towel: 'პირსახოცი' } },
     languageName: 'ქართული',
     subtitle: 'BJJ ვარჯიში და სწავლება',
     pageTitle: 'Gladius — BJJ ვარჯიში',
@@ -102,6 +113,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       order: 'შეკვეთა',
       cooking: 'შეკვეთა მზადდება',
       enjoy: 'გემრიელად მიირთვით!',
+      takeaway: 'თან წაღება',
     },
     bjj: {
       practice: 'ვარჯიში', replay: 'კიდევ მაჩვენე', close: 'დახურვა',
@@ -113,6 +125,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     trainerLate: { girl: 'დაიგვიანე! ასი აჯიმანია გააკეთე!', boy: 'დაიგვიანე! ასი აჯიმანია გააკეთე!' },
     trainerStart: 'ვიწყებთ ვარჯიშს!',
     notices: {
+      inventoryFull: 'ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე.',
+      inventoryBusy: 'ჯერ დაასრულე ნივთის გამოყენება.',
       closePractice: 'ჯერ დახურე მოძრაობების ვარჯიში.',
       finishWarmUp: 'ჯერ გახურება დაასრულე!',
       putOnKimono: 'ჯერ კიმონო ჩაიცვი! ის საპირფარეშოს კარადაშია.',
@@ -130,6 +144,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   ru: {
+    inventory: { title: 'Инвентарь', empty: 'Пусто', eat: 'Есть', items: { plate: 'Тарелка', mug: 'Кружка', pasta: 'Сырые макароны', apple: 'Яблоко', milk: 'Молоко', cookies: 'Печенье', jam: 'Варенье', pie: 'Пирог', cookedPasta: 'Варёные макароны', soap: 'Мыло', shampoo: 'Шампунь', towel: 'Полотенце' } },
     languageName: 'Русский',
     subtitle: 'Тренировки и обучение BJJ',
     pageTitle: 'Gladius — тренировки BJJ',
@@ -178,6 +193,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       order: 'Заказать',
       cooking: 'Заказ готовится',
       enjoy: 'Приятного аппетита!',
+      takeaway: 'Взять с собой',
     },
     bjj: {
       practice: 'Тренироваться', replay: 'Показать ещё раз', close: 'Закрыть',
@@ -189,6 +205,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     trainerLate: { girl: 'Ты опоздала! Отожмись сто раз!', boy: 'Ты опоздал! Отожмись сто раз!' },
     trainerStart: 'Начинаем тренировку!',
     notices: {
+      inventoryFull: 'Инвентарь полон. Сначала верни вещь на её место.',
+      inventoryBusy: 'Сначала закончи использовать вещь.',
       closePractice: 'Сначала закрой упражнение.',
       finishWarmUp: 'Сначала закончи разминку!',
       putOnKimono: 'Сначала надень кимоно! Оно в шкафу в туалете.',
@@ -206,6 +224,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   uk: {
+    inventory: { title: 'Інвентар', empty: 'Порожньо', eat: 'Їсти', items: { plate: 'Тарілка', mug: 'Кухоль', pasta: 'Сирі макарони', apple: 'Яблуко', milk: 'Молоко', cookies: 'Печиво', jam: 'Варення', pie: 'Пиріг', cookedPasta: 'Варені макарони', soap: 'Мило', shampoo: 'Шампунь', towel: 'Рушник' } },
     languageName: 'Українська',
     subtitle: 'Тренування та навчання BJJ',
     pageTitle: 'Gladius — тренування BJJ',
@@ -254,6 +273,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       order: 'Замовити',
       cooking: 'Замовлення готується',
       enjoy: 'Смачного!',
+      takeaway: 'Взяти з собою',
     },
     bjj: {
       practice: 'Тренуватися', replay: 'Показати ще раз', close: 'Закрити',
@@ -265,6 +285,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     trainerLate: { girl: 'Ти запізнилася! Віджмися сто разів!', boy: 'Ти запізнився! Віджмися сто разів!' },
     trainerStart: 'Починаємо тренування!',
     notices: {
+      inventoryFull: 'Інвентар повний. Спочатку поверни річ на її місце.',
+      inventoryBusy: 'Спочатку закінчи використовувати річ.',
       closePractice: 'Спочатку закрий вправу.',
       finishWarmUp: 'Спочатку закінчи розминку!',
       putOnKimono: 'Спочатку одягни кімоно! Воно в шафі в туалеті.',
@@ -282,6 +304,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   en: {
+    inventory: { title: 'Inventory', empty: 'Empty', eat: 'Eat', items: { plate: 'Plate', mug: 'Mug', pasta: 'Raw pasta', apple: 'Apple', milk: 'Milk', cookies: 'Cookies', jam: 'Jam', pie: 'Pie', cookedPasta: 'Cooked pasta', soap: 'Soap', shampoo: 'Shampoo', towel: 'Towel' } },
     languageName: 'English',
     subtitle: 'BJJ training and teaching',
     pageTitle: 'Gladius — BJJ training',
@@ -330,6 +353,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       order: 'Order',
       cooking: 'Your order is cooking',
       enjoy: 'Enjoy your meal!',
+      takeaway: 'Take away',
     },
     bjj: {
       practice: 'Practice', replay: 'Watch again', close: 'Close',
@@ -341,6 +365,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     trainerLate: { girl: 'You are late! Do a hundred push-ups!', boy: 'You are late! Do a hundred push-ups!' },
     trainerStart: "Let's start the training!",
     notices: {
+      inventoryFull: 'Inventory is full. Return an item to its original place first.',
+      inventoryBusy: 'Finish using the current item first.',
       closePractice: 'Close practice first.',
       finishWarmUp: 'Finish the warm-up first!',
       putOnKimono: 'Put on the kimono first! It is in the wardrobe in the toilet room.',

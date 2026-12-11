@@ -92,10 +92,10 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
   character carries the thing.
 - The character carries the thing in its hand, on a walk, in a jump and to the other rooms. On the sofa, a
   chair, the toilet or a seat in a train the thing lies on its lap; in the bed and in the bath it does not show.
-- It carries one thing. When it takes another one, the first one is back in its place.
-- When character settings return home, every carried thing is back in its place.
-  The [lesson settings return](bjj-training.md) preserves the carried thing instead.
-- The bedside table opens and closes, and it is empty.
+- Four inventory slots retain the things the player takes. Selecting one supplies the carried thing: [inventory.md](inventory.md).
+- Taking another item never returns a possession automatically. Tap its original source hand for an explicit return.
+- The bedside table opens and closes, and holds cookies. Its kimono remains only in the wardrobe.
+- Room transitions preserve slots, selection and unfinished use. Both settings screens must preserve the same state; the actual TECH-138 hooks still require integration.
 
 ### Cooking
 
@@ -104,8 +104,8 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
   counts the minutes down. While it cooks, a tap on the stove changes nothing.
 - The ready pie or pasta stands on the stove with its own hand. Its place is there until the character has eaten it.
   Then the stove cooks again.
-- Food never runs out. Settings that return home reset the stove.
-  Settings opened during a BJJ lesson preserve the current scene and its cooking state, like its carried item and worn kimono.
+- Food never runs out. The stove follows its current game-clock preparation time across rooms.
+  The incoming TECH-138 settings hooks must preserve cooking with the rest of the scene; settings acceptance remains pending until integration.
 
 ### Eating
 
@@ -116,6 +116,7 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 - The button does not show in the bed, in the bath and during push-ups. In the McDonald's it does not show while the menu
   is open or food is on the tray: the hand at the table is there.
 - In the club the button also hides during automatic warm-up and active BJJ practice. It returns when the activity ends or practice closes.
+- Takeaway dishes use this same selected-food path. Unfinished use locks its slot until completion: [inventory.md](inventory.md).
 
 ## Wardrobe
 

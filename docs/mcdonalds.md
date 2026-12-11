@@ -27,5 +27,8 @@ buttons, the hand and the carried thing of [rooms.md](rooms.md). The street is i
 
 - The dishes are a burger, French fries, nuggets, a cola, an ice cream and an apple pie.
 - The hand on the counter shows only without an order, so the next order starts after the last dish is eaten.
-- The food costs nothing. An order is gone when the character leaves the room or the player opens the settings.
+- The food costs nothing. Leaving the room keeps the uncollected portions and preparation progress during the current game.
+- Near a served table, Take away transfers its next portion to a free inventory slot. Full refusal leaves it on the tray.
+- The player can eat takeaway in other places through the shared selected-food action: [inventory.md](inventory.md).
+- Actual continuity through both settings screens remains a required TECH-138 integration check.
 - Every word of the menu and the sign is in [language.md](language.md).

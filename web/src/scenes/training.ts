@@ -75,9 +75,11 @@ import { type AgeDetail, characterLook } from '../character-look';
 import { DETAIL_PICTURES } from '../character-pictures';
 import { clubDoorState, PUSH_UPS } from '../club';
 import { GAME_CLOCK_KEY, type GameClock, MINUTE_MS } from '../game-clock';
-import type { Inventory } from '../inventory';
+import { advanceItemUse, emptyInventory, type Inventory, type InventoryEntry, type InventoryItem, returnItem, selectInventorySlot, startItemUse, takeItem } from '../inventory';
+import { saveInventory } from '../inventory-memory';
+import { ITEM_SOURCES } from '../item-sources';
 import { loadLanguage } from '../language';
-import { EATING_MS } from '../mcdonalds-order';
+import { NO_ORDER, type Order, passTime as passOrderTime } from '../mcdonalds-order';
 import { type Meeting, MEETING_KEY } from '../meet/meeting';
 import type { MeetingPose } from '../meet/wire';
 import { isTrainOpen, type Station, trainRide, trainStations } from '../metro';
@@ -111,6 +113,7 @@ import { type Cooking, COOKING_MS } from './cooking';
 import { CORRIDOR_SIZES, corridorLayout, type CorridorPart, corridorPictures, type LiftRoomName, signPlace } from './corridor';
 import { type Food, isFood, leftShare } from './eating';
 import { drawFoodIcon } from './food-icons';
+import { addInventoryBar } from './inventory-bar';
 import { HALL_SIZES, hallLayout, type HallPart, hallPictures } from './hall';
 import { KITCHEN_SIZES, kitchenLayout, type KitchenPart, kitchenPictures, type KitchenThing, kitchenThingBox } from './kitchen';
 import { GROUND_FLOOR, LANDING_SIZE, landings, type LiftRide, liftRide, type LiftTrip } from './lift';
@@ -192,7 +195,7 @@ export type ButtonName = 'left' | 'right' | 'up';
 
 export type HandPart = RoomDoorPart | 'bedsideTable' | 'bed' | 'sofa' | 'pet';
 
-type HandName = HandPart | DoorPart | HolderPart | StoredPart | McDonaldsHandPart | KitchenThing | ToiletThing | TrainSeat | 'bath';
+type HandName = HandPart | DoorPart | HolderPart | StoredPart | McDonaldsHandPart | KitchenThing | ToiletThing | TrainSeat | 'bath' | 'bedsideCookies' | 'streetApple';
 
 type RoomButtonName = ButtonName | 'settings';
 
@@ -212,11 +215,12 @@ type RoomDoor = { readonly part: DoorPart; readonly leadsTo: RoomName; readonly 
 type RoomData = {
   readonly room?: RoomName;
   readonly from?: RoomName;
-  readonly carried?: ItemPart;
+  readonly carried?: InventoryItem;
   readonly inventory?: Inventory;
   readonly kimonoOn?: boolean;
   readonly late?: boolean;
   readonly cooking?: Cooking;
+  readonly order?: Order;
 };
 
 type Button = { readonly circle: Phaser.GameObjects.Arc; readonly icon: Phaser.GameObjects.Triangle | Phaser.GameObjects.Graphics };
@@ -472,6 +476,8 @@ export const CROSSED_HAND_COLOR = 0xd0021b;
 const ARROW_ANGLES: Readonly<Record<ButtonName, number>> = { left: -90, right: 90, up: 0 };
 // the middle of each hand, as a share of the width and the height of its thing; a thing that the character can take has it on itself
 const HAND_SHARES: Readonly<Record<Exclude<HandName, StoredPart>, { readonly x: number; readonly y: number }>> = {
+  bedsideCookies: { x: 0.65, y: 0.5 },
+  streetApple: { x: 0.5, y: 0.5 },
   door: { x: 0.5, y: 0.5 },
   leftDoor: { x: 0.5, y: 0.5 },
   toiletDoor: { x: 0.5, y: 0.5 },
@@ -628,7 +634,7 @@ type PersonPlace = RestPlace & {
   readonly rest: RestPart | undefined;
   readonly floorPose: PersonPose | undefined;
   readonly practice?: boolean;
-  readonly carried: ItemPart | undefined;
+  readonly carried: InventoryItem | undefined;
   // only while the person eats the thing in its hand
   readonly eating?: { readonly leftShare: number; readonly mouth: Point } | undefined;
   readonly kimonoOn: boolean;
@@ -891,8 +897,14 @@ function handPartBox(part: HandName, width: number, height: number): Box {
     case 'restaurant':
       return DOOR_PLACES[part](width, height);
     case 'bedsideTable':
+    case 'bedsideCookies':
+      return roomLayout(width, height).bedsideTable;
     case 'bed':
       return roomLayout(width, height)[part];
+    case 'streetApple': {
+      const scale = roomScale(width, height);
+      return { x: width / 2 - 30 * scale, y: height * FURNITURE_FLOOR_LINE / ROOM_HEIGHT - 60 * scale, width: 60 * scale, height: 60 * scale };
+    }
     case 'sofa':
     case 'pet':
       return hallLayout(width, height)[part];
@@ -1028,7 +1040,7 @@ export class TrainingScene extends Phaser.Scene {
     }
   }
 
-  create({ room = 'bedroom', from, carried: broughtItem, kimonoOn: wornKimono = false, late = false, cooking: startedCooking }: RoomData = {}): void {
+  create({ room = 'bedroom', from, carried: broughtItem, inventory: broughtInventory, kimonoOn: wornKimono = false, late = false, cooking: startedCooking, order: startedOrder }: RoomData = {}): void {
     let character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
     const pictures = roomPictures(room, character).map(({ part, asset, place }) => {
       const tiles: Phaser.GameObjects.Image[] = [];
@@ -1096,11 +1108,15 @@ export class TrainingScene extends Phaser.Scene {
     // the blanket or the foam, only while the person lies under it
     let cover: Phaser.GameObjects.Image | undefined;
     const openHolders = new Map<HolderPart, OpenHolder>();
-    let carried = broughtItem;
+    let inventory = broughtInventory ?? (broughtItem === undefined ? emptyInventory() : takeItem(emptyInventory(), { item: broughtItem, ...((broughtItem in ITEM_SOURCES) ? { sourceId: ITEM_SOURCES[broughtItem as ItemPart] } : {}) }).inventory);
+    let carried = inventory.selected === undefined ? undefined : inventory.slots[inventory.selected]?.item;
     // only while the character eats the thing in its hand
-    let eatenMs: number | undefined;
+    let eatenMs = inventory.using?.elapsedMs;
     // a dish is on the stove, or in the hand, until the character has eaten it
-    let cooking = startedCooking;
+    const ownedDish = inventory.slots.find((entry) => entry?.sourceId === ITEM_SOURCES.pie || entry?.sourceId === ITEM_SOURCES.cookedPasta)?.item;
+    let cooking = startedCooking ?? (ownedDish === 'pie' || ownedDish === 'cookedPasta'
+      ? { dish: ownedDish, startedMs: (gameClock()?.totalMs() ?? 0) - COOKING_MS }
+      : undefined);
     // only when it is ready
     let dish: StoredItem | undefined;
     let cookingCount: Phaser.GameObjects.Text | undefined;
@@ -1112,7 +1128,23 @@ export class TrainingScene extends Phaser.Scene {
     let hearts: readonly Phaser.GameObjects.Image[] = [];
     const trip = character === undefined ? undefined : liftTrip(room, from, character.floor);
     const lift = trip === undefined ? undefined : this.addLift(trip);
-    const visit = room === 'mcdonalds' && character !== undefined ? startMcDonaldsVisit(this, TEXTS[language].mcdonalds) : undefined;
+    const meal = { order: startedOrder ?? NO_ORDER };
+    const visit = room === 'mcdonalds' && character !== undefined ? startMcDonaldsVisit(this, TEXTS[language].mcdonalds, {
+      state: meal,
+      accept: (item) => acquire({ item }),
+      nearTable: () => !meetingSuspended && rest === undefined && isAtHand('table', { width: this.scale.width, height: this.scale.height, heightShare, offset: motion.offset }),
+    }) : undefined;
+    const bar = character === undefined ? undefined : addInventoryBar(this, TEXTS[language], (slot) => {
+      if (meetingSuspended || opened !== undefined) return;
+      if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
+      changeInventory(selectInventorySlot(inventory, slot));
+      layOut(this.scale.width, this.scale.height);
+    });
+    const outdoor = room === 'street' && character !== undefined ? {
+      item: 'apple' as const,
+      image: this.add.image(0, 0, roomKey(STORED.apple.picture)).setDepth(DEPTHS.furniture),
+      hand: { part: 'streetApple' as const, ...this.addHandButton() },
+    } : undefined;
     const tunnel = isTrain(room) ? this.addTunnel() : undefined;
     const boardedAt = isTrain(room) ? trainStations(room).find((station) => station === from) : undefined;
     let metroMoment: MetroMoment = { rideMs: 0, boardedAt, dayMs: undefined };
@@ -1323,8 +1355,8 @@ export class TrainingScene extends Phaser.Scene {
       if (openHolder === undefined) {
         const added = this.addOpenHolder(part, character);
         openHolders.set(part, added);
-        for (const { item, hand } of added.items) {
-          hand.circle.on('pointerdown', uses[item]);
+        for (const { hand } of added.items) {
+          hand.circle.on('pointerdown', uses[hand.part]);
         }
       } else {
         openHolders.delete(part);
@@ -1334,9 +1366,27 @@ export class TrainingScene extends Phaser.Scene {
       layOut(this.scale.width, this.scale.height);
     };
     const toggleItem = (item: ItemPart): void => {
-      carried = carried === item ? undefined : item;
-      eatenMs = undefined;
+      if (meetingSuspended || opened !== undefined) return;
+      if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
+      const sourceId = sourceOf(item);
+      if (inventory.slots.some((entry) => entry?.sourceId === sourceId)) changeInventory(returnItem(inventory, sourceId));
+      else acquire({ item, sourceId });
       layOut(this.scale.width, this.scale.height);
+    };
+    const sourceOf = (item: ItemPart): string => room === 'bedroom' && item === 'cookies' ? 'bedroom.bedsideTable.cookies' : room === 'street' && item === 'apple' ? 'street.apple' : ITEM_SOURCES[item];
+    const changeInventory = (next: Inventory, persist = true): void => {
+      inventory = next;
+      carried = inventory.selected === undefined ? undefined : inventory.slots[inventory.selected]?.item;
+      eatenMs = inventory.using?.elapsedMs;
+      if (persist) saveInventory(inventory);
+    };
+    const acquire = (entry: InventoryEntry): boolean => {
+      const result = takeItem(inventory, entry);
+      if (result.outcome === 'full') showNotice('inventoryFull');
+      if (result.outcome === 'busy') showNotice('inventoryBusy');
+      if (result.outcome !== 'taken') return false;
+      changeInventory(result.inventory);
+      return true;
     };
     // what a tap on the button would eat
     const foodToEat = (): Food | undefined => {
@@ -1347,28 +1397,31 @@ export class TrainingScene extends Phaser.Scene {
       if (eatenMs === undefined) {
         return;
       }
-      eatenMs += deltaMs;
-      if (eatenMs < EATING_MS) {
-        return;
-      }
-      eatenMs = undefined;
-      if (carried === cooking?.dish) {
+      const used = inventory.using === undefined ? undefined : inventory.slots[inventory.using.slot];
+      changeInventory(advanceItemUse(inventory, deltaMs), false);
+      if (inventory.using !== undefined) return;
+      if (used?.sourceId === (cooking === undefined ? undefined : ITEM_SOURCES[cooking.dish]) && cooking !== undefined) {
         cooking = undefined;
         if (dish !== undefined) {
           removeItem(dish);
           dish = undefined;
         }
       }
-      carried = undefined;
+      saveInventory(inventory);
       layOut(this.scale.width, this.scale.height);
     };
     const cook = (): void => {
+      if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
       if (cooking !== undefined) {
         return;
       }
       const isPasta = carried === 'pasta';
       cooking = { dish: isPasta ? 'cookedPasta' : 'pie', startedMs: clockMs() };
-      carried = isPasta ? undefined : carried;
+      if (isPasta && inventory.selected !== undefined) {
+        const slots: [InventoryEntry | undefined, InventoryEntry | undefined, InventoryEntry | undefined, InventoryEntry | undefined] = [...inventory.slots];
+        slots[inventory.selected] = undefined;
+        changeInventory({ slots, selected: inventory.selected });
+      }
       layOut(this.scale.width, this.scale.height);
     };
     const watchStove = (): void => {
@@ -1429,7 +1482,7 @@ export class TrainingScene extends Phaser.Scene {
       kimonoOn = !kimonoOn;
       layOut(this.scale.width, this.scale.height);
     };
-    const storedItems = (): readonly StoredItem[] => [...[...openHolders.values()].flatMap(({ items }) => items), ...(dish === undefined ? [] : [dish])];
+    const storedItems = (): readonly StoredItem[] => [...[...openHolders.values()].flatMap(({ items }) => items), ...(dish === undefined ? [] : [dish]), ...(outdoor === undefined ? [] : [outdoor])];
     const allHands = (): readonly Hand[] => [...hands, ...storedItems().map(({ hand }) => hand)];
     const strokePet = (): void => {
       if (strokedMs !== undefined) {
@@ -1441,6 +1494,8 @@ export class TrainingScene extends Phaser.Scene {
       placePet(this.scale.width, this.scale.height);
     };
     const uses: Readonly<Record<HandName, () => void>> = {
+      bedsideCookies: () => toggleItem('cookies'),
+      streetApple: () => toggleItem('apple'),
       door: () => openDoor(doorOf('door')),
       leftDoor: () => openDoor(doorOf('leftDoor')),
       toiletDoor: () => openDoor(doorOf('toiletDoor')),
@@ -1491,6 +1546,7 @@ export class TrainingScene extends Phaser.Scene {
     for (const { part, circle } of hands) {
       circle.on('pointerdown', uses[part]);
     }
+    outdoor?.hand.circle.on('pointerdown', uses.streetApple);
     for (const door of hasHands ? doors : []) {
       imageOf(door.part)
         ?.setInteractive()
@@ -1500,6 +1556,7 @@ export class TrainingScene extends Phaser.Scene {
     for (const { name, circle } of buttons) {
       if (name === 'settings') {
         circle.on('pointerdown', () => {
+          saveInventory(inventory);
           if (lesson?.shown) {
             meetingSuspended = true;
             lesson.pause();
@@ -1661,7 +1718,7 @@ export class TrainingScene extends Phaser.Scene {
       if (food !== undefined && foodButton === undefined) {
         foodButton = { circle: this.addRoundButton(), icon: this.add.graphics().setDepth(BUTTON_DEPTH) };
         foodButton.circle.on('pointerdown', () => {
-          eatenMs = foodToEat() === undefined ? eatenMs : 0;
+          if (foodToEat() !== undefined) changeInventory(startItemUse(inventory));
         });
       }
       const { x, y, radius } = pushUpButtonPlace(width, height);
@@ -1671,6 +1728,13 @@ export class TrainingScene extends Phaser.Scene {
         drawFoodIcon(foodButton.icon, food);
         shownFood = food;
       }
+      bar?.show(inventory, {
+        raiseBy: room === 'club' ? 140 : 0,
+        slotsVisible: !meetingSuspended && !lesson?.active && (meal.order.step !== 'choosing'),
+        ...(food === undefined ? {} : { action: { label: TEXTS[language].inventory.eat, use: () => {
+          if (foodToEat() !== undefined) changeInventory(startItemUse(inventory));
+        } } }),
+      });
     };
     const placePet = (width: number, height: number): void => {
       const scale = roomScale(width, height);
@@ -1778,14 +1842,15 @@ export class TrainingScene extends Phaser.Scene {
       }
       const toilet = handPartBox('toilet', width, height);
       toiletOpen?.setPosition(toilet.x, toilet.y).setDisplaySize(toilet.width, toilet.height);
-      for (const { item, image } of storedItems()) {
-        const { place, size } = STORED[item];
-        const box = handPartBox(item, width, height);
+      for (const { item, image, hand } of storedItems()) {
+        const { size } = STORED[item];
+        const place = isStored(hand.part) ? STORED[item].place : HAND_SHARES[hand.part];
+        const box = handPartBox(hand.part, width, height);
         const side = roomScale(width, height) * size;
         image
           .setPosition(box.x + place.x * box.width, box.y + place.y * box.height)
           .setDisplaySize(side, side)
-          .setVisible(item === 'kimono' ? !kimonoOn : item !== carried);
+          .setVisible(item === 'kimono' ? !kimonoOn : !inventory.slots.some((entry) => entry?.sourceId === sourceOf(item)));
       }
       visit?.layOut();
       placePerson(width, height);
@@ -1862,7 +1927,9 @@ export class TrainingScene extends Phaser.Scene {
       if (isTrain(room) && !hasOpenTrain) {
         rideMs += pace() * deltaMs;
       }
-      visit?.passTime(deltaMs);
+      if (visit === undefined) meal.order = passOrderTime(meal.order, deltaMs);
+      else visit.passTime(deltaMs);
+      visit?.layOut();
       placeMetro(this.scale.width, this.scale.height);
       placePerson(this.scale.width, this.scale.height);
       meetOthers(deltaMs);
@@ -1904,10 +1971,13 @@ export class TrainingScene extends Phaser.Scene {
         }
       }
       if (ms < DOOR_OPENS_MS && opened.ms >= DOOR_OPENS_MS) {
-        this.scene.restart({ room: door.leadsTo, from: room, carried, kimonoOn, late: isLate, cooking } satisfies RoomData);
+        saveInventory(inventory);
+        this.scene.restart({ room: door.leadsTo, from: room, inventory, carried, kimonoOn, late: isLate, cooking, order: meal.order } satisfies RoomData);
       }
     };
 
+    const checkpoint = (): void => saveInventory(inventory);
+    globalThis.addEventListener?.('pagehide', checkpoint);
     const onResize = (gameSize: Phaser.Structs.Size): void => layOut(gameSize.width, gameSize.height);
     const onResume = (): void => {
       const changed: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
@@ -1924,6 +1994,8 @@ export class TrainingScene extends Phaser.Scene {
     this.scale.on('resize', onResize);
     this.events.on('resume', onResume);
     this.events.once('shutdown', () => {
+      globalThis.removeEventListener?.('pagehide', checkpoint);
+      saveInventory(inventory);
       this.scale.off('resize', onResize);
       meeting?.away();
       this.events.off('resume', onResume);
@@ -2129,10 +2201,13 @@ export class TrainingScene extends Phaser.Scene {
       }
       const inHand = carriedPoint(gender, pose, isSitting(rest));
       const point = eating?.mouth ?? { x: x + frameScale * inHand.x, y: y + frameScale * inHand.y };
-      const side = scale * STORED[carried].size * (eating?.leftShare ?? 1);
-      carriedImage ??= this.add.image(0, 0, roomKey(STORED[carried].picture)).setDepth(personDepth);
+      const stored = (carried in STORED) ? STORED[carried as ItemPart] : undefined;
+      const picture = stored?.picture ?? DISH_PICTURES[carried as keyof typeof DISH_PICTURES];
+      const side = scale * (stored?.size ?? 60) * (eating?.leftShare ?? 1);
+      const texture = stored === undefined ? picture.key : roomKey(picture);
+      carriedImage ??= this.add.image(0, 0, texture).setDepth(personDepth);
       carriedImage
-        .setTexture(roomKey(STORED[carried].picture))
+        .setTexture(texture)
         .setPosition(point.x, point.y)
         .setDisplaySize(side, side)
         .setVisible(!isCovered(rest) && floorPose === undefined);
@@ -2159,15 +2234,16 @@ export class TrainingScene extends Phaser.Scene {
   private addOpenHolder(part: HolderPart, character: Character | undefined): OpenHolder {
     return {
       picture: isBuiltIn(part) ? this.add.image(0, 0, BUILT_IN[part].openPicture.key).setOrigin(0).setDepth(DEPTHS.furniture) : undefined,
-      items: STORED_PARTS.filter((item) => STORED[item].holder === part).map((item) => this.addStoredItem(item, character)),
+      items: part === 'bedsideTable' ? [this.addStoredItem('cookies', character, 'bedsideCookies')]
+        : STORED_PARTS.filter((item) => STORED[item].holder === part).map((item) => this.addStoredItem(item, character)),
     };
   }
 
-  private addStoredItem(item: StoredPart, character: Character | undefined): StoredItem {
+  private addStoredItem(item: StoredPart, character: Character | undefined, handPart: HandName = item): StoredItem {
     return {
       item,
       image: this.add.image(0, 0, roomKey(STORED[item].picture)).setDepth(DEPTHS.furniture).setTint(itemTint(item, character?.kimono ?? 'none')),
-      hand: { part: item, ...this.addHandButton() },
+      hand: { part: handPart, ...this.addHandButton() },
     };
   }
 

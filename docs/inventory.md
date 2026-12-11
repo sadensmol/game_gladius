@@ -1,0 +1,80 @@
+# Inventory
+
+The player has four fixed slots. Each slot holds one object or food portion.
+There are no automatic stacks. Two apples from different sources use two slots.
+A blue frame marks the selected slot. Its object follows the character's hand or lap.
+Tapping an empty slot clears the hand without removing any belongings.
+
+## Sources and returns
+
+Open furniture and approach its item hand to take an object.
+The fridge, both kitchen cabinets, washbasin cabinet, wardrobe towel and cooked stove dishes use the same inventory.
+The bedside table holds cookies. An apple lies on the home street.
+These sources are separate from the kitchen cookies and fridge apple.
+The kimono and belt remain equipment, not inventory entries.
+
+A pickup fills the first empty slot and selects it. It never returns another object automatically.
+An owned source hides its object but keeps its nearby return hand.
+Tap that hand to return that exact object, even when another slot is selected.
+The source then shows the object again. A source cannot supply a second copy while its object remains owned.
+Food sources replenish after consumption, as before. A full bag leaves the refused source unchanged.
+The full-inventory notice explains the refusal in the selected language.
+
+## Use and cooking
+
+The selected food offers Eat and the existing food-picture button.
+Eating takes 1.5 active real seconds. Repeated taps cannot restart it or eat another slot.
+While it runs, pickup, return and selection cannot replace that portion. A notice explains the refusal.
+The character can eat food in other rooms, subject to the existing activity restrictions in [rooms.md](rooms.md).
+Raw pasta, soap, shampoo, towel, plate and mug have no eating action.
+
+The stove cooks selected raw pasta only. Pasta in an unselected slot stays there.
+Cooking removes that one raw portion and leaves all other slots unchanged.
+The stove retains its existing game-clock preparation time and one-dish lifecycle.
+Taking another object never returns an owned cooked dish to the stove.
+
+## Restaurant
+
+The table hand still eats the next served dish. Take away transfers the next served portion into one slot.
+It appears only near a served table, outside an unfinished table meal.
+Successful transfer removes that portion from the tray. Full or busy refusal changes neither the tray nor the inventory.
+All six dishes use the same carry and food-use path outside the restaurant.
+Four empty slots accept four portions of a six-dish order. The other two stay on the tray.
+Uncollected portions and unfinished preparation survive room visits during the current game.
+Preparation advances in active real time even while the player is outside the restaurant.
+
+## Device save and lifecycle
+
+The browser stores belongings under `gladius.inventory`, separately from character answers, language and audio settings.
+The record holds four slot positions, optional selection and optional unfinished-use progress.
+Each source-backed entry includes its source identity. Validation rejects unknown kinds and mismatched or duplicate sources.
+Invalid fields default independently. Loading does not repair or overwrite the original record.
+Accepted changes save immediately. Room exits and settings checkpoint unfinished use without advancing it offline.
+If storage refuses a write, the current in-memory inventory remains usable.
+A new launch retains the intro and existing new-game clock convention; this is not a whole-game save.
+Restaurant orders and obsolete stove timestamps do not restore across a browser reload.
+
+Room transitions carry the complete inventory and current restaurant order explicitly.
+An explicit fresh scene start without inventory data is not a settings-return operation.
+The incoming TECH-138 settings lifecycle must retain the same scene, inventory, use progress and order through both screens.
+Until that code merges, ordinary settings still use the older destructive room route; saved inventory alone cannot prove full continuity.
+Incoming TECH-139 gym scrolling, TECH-140 shared time/reconnect and TECH-142 belt rendering need combined QA verification.
+Inventory and source identities never enter multiplayer presence messages.
+
+## TECH-144 handoff
+
+TECH-144 owns the kitchen drinking-water bottle and remaining-water state.
+It must extend the typed entry, source validation and saved format with the actual bottle's remaining amount.
+A sip updates that same entry. It must not consume the whole bottle or replace it with a new full bottle.
+Full refusal and room/settings changes must keep the remaining amount unchanged.
+
+The inventory bar accepts a contextual action independently of slot visibility.
+Its action callback is separate from movement buttons and lesson-answer handlers.
+The food adapter supplies Eat only when existing food rules allow it.
+TECH-144 must supply an accessible drink action during lessons without enabling blocked lesson answers or movement.
+Combined routing and viewport checks remain part of TECH-139 integration; a food-only gate does not prove lesson drinking.
+
+The accepted hydration default is three sips every twelve game minutes.
+TECH-144 owns reminders, drinking during training and temporary illness/missed-training consequences.
+It must use the actual game clock, including the incoming shared-time contract, not the food-animation timer.
+This inventory foundation contains no bottle identifier, sip counter, hydration schedule or penalty.

@@ -50,6 +50,7 @@ import {
 } from '../character';
 import { characterLook, type CharacterLook } from '../character-look';
 import { loadCharacterDraft, saveCharacterDraft } from '../character-memory';
+import { loadInventory } from '../inventory-memory';
 import { DETAIL_PICTURES, type DetailPicture } from '../character-pictures';
 import { loadLanguage } from '../language';
 import type { Station } from '../metro';
@@ -57,7 +58,6 @@ import { hideNotice, type Notice, showNotice } from '../notices';
 import { fitTextWidth, type Texts, TEXTS } from '../texts';
 import { clockStripHeight } from './clock-place';
 import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
-import type { RoomName } from './training';
 
 // a portrait column laid out like the owner's drawing; it scales as a whole to fit the window
 const COLUMN_WIDTH = 720;
@@ -380,7 +380,7 @@ export class CharacterSetupScene extends Phaser.Scene {
           this.scene.resume(TRAINING_SCENE_KEY);
           this.scene.stop();
         } else {
-          this.scene.start(TRAINING_SCENE_KEY, { room: 'bedroom' } satisfies { readonly room: RoomName });
+          this.scene.start(TRAINING_SCENE_KEY, { room: 'bedroom', inventory: loadInventory() });
         }
         return;
       }

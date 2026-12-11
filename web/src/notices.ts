@@ -1,4 +1,6 @@
 export type Notice =
+  | 'inventoryFull'
+  | 'inventoryBusy'
   | 'closePractice'
   | 'finishWarmUp'
   | 'putOnKimono'

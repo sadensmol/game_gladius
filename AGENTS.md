@@ -52,7 +52,11 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The hand is small and half transparent on every device, also on an iPad. It shows only when the character has come right up to the thing. Rules: [docs/rooms.md](docs/rooms.md).
 - On a door that the character cannot enter, the hand is crossed out. A tap does not open it: a notification says why. Rules: [docs/rooms.md](docs/rooms.md).
 - A wardrobe in one of the rooms of the flat holds the kimono that the player chose. The kimono is only there, never in the bedside table, and the character wears it and never carries it. The door out of the flat opens only while the character wears it; then the character can take the lift. Rules: [docs/rooms.md](docs/rooms.md).
-- The player can take a thing out of open furniture: food out of the fridge, food or dishes out of the kitchen cabinets, soap or shampoo out of the cabinet under the washbasin, a towel out of the wardrobe. The character carries it. The character can eat the food everywhere. Rules: [docs/rooms.md](docs/rooms.md).
+- The player keeps takeable things and food from furniture, bedside storage, outdoor finds and McDonald's takeaway in a default four-slot inventory. Rules: [docs/inventory.md](docs/inventory.md).
+- The selected inventory item is the thing the character carries. Food can be eaten wherever the current activity permits. Rules: [docs/inventory.md](docs/inventory.md).
+- Inventory belongs to the individual player. Its items, amounts, unfinished use and selected slot survive rooms, gameplay pauses and both settings screens. Valid saved inventory returns on this device. Rules: [docs/inventory.md](docs/inventory.md).
+- A full inventory refuses another item with a notification in the chosen language. It never silently replaces, duplicates or loses an item. Rules: [docs/inventory.md](docs/inventory.md).
+- Equipped kimono and the selected worn belt remain clothing, not inventory items. Rules: [docs/inventory.md](docs/inventory.md).
 - Two people who play at the same time meet in the metro, on the streets and in the club. They see each other move and can give a high five. Rules: [docs/together.md](docs/together.md).
 
 ## Style
