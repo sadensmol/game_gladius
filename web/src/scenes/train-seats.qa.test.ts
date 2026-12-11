@@ -573,7 +573,13 @@ function hasOpenDoors(game: Game): boolean {
   return game.pictures(TRAIN_DOORS_OPEN).length > 0;
 }
 
-// until the doors open or the game has run this long; the stations of the sign on the way, each once, in their order
+// the doors also open at each station on the way
+function isAtLastStation(game: Game, train: TrainRoom): boolean {
+  const last = STOPS[train].at(-1) ?? expect.fail(`${train}: no stations`);
+  return hasOpenDoors(game) && game.sign().includes(last);
+}
+
+// until the doors open at the last station or the game has run this long; the stations of the sign on the way, each once, in their order
 function ride(game: Game, train: TrainRoom, endMs: number): readonly string[] {
   const stops: string[] = [];
   for (;;) {
@@ -582,7 +588,7 @@ function ride(game: Game, train: TrainRoom, endMs: number): readonly string[] {
         stops.push(name);
       }
     }
-    if (hasOpenDoors(game) || game.passedMs() >= endMs) {
+    if (isAtLastStation(game, train) || game.passedMs() >= endMs) {
       return stops;
     }
     game.run(Math.min(RIDE_FRAME_MS, endMs - game.passedMs()), RIDE_FRAME_MS);
@@ -591,7 +597,7 @@ function ride(game: Game, train: TrainRoom, endMs: number): readonly string[] {
 
 function rideToTheEnd(game: Game, train: TrainRoom): void {
   ride(game, train, LONG_RIDE_MS);
-  expect(hasOpenDoors(game), `${train}: open doors at the end`).toBe(true);
+  expect(isAtLastStation(game, train), `${train}: open doors at the last station`).toBe(true);
 }
 
 // the real time of a ride without a seat, to one frame
@@ -836,6 +842,7 @@ describe('a taken seat', () => {
 
 describe('a character on a seat of a train', () => {
   it('stands up where it stood on the next tap, sits down again, and gets off at the last station (TECH-130 AC5)', () => {
+    chooseRussian();
     for (const train of TRAINS) {
       const { game, seat, place } = boardAndWalkToSeat(train);
       for (let time = 0; time < 2; time += 1) {
@@ -857,6 +864,7 @@ describe('a character on a seat of a train', () => {
   });
 
   it('does nothing on the buttons and the doors and shows only the hand of its seat, on the way and at the last station (TECH-130 AC5)', () => {
+    chooseRussian();
     for (const train of TRAINS) {
       const { game, seat, place } = boardAndWalkToSeat(train);
       sitOn(game, seat);

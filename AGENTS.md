@@ -7,10 +7,10 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - Gladius is a browser game for learning Brazilian jiu-jitsu, training and teaching: one page with sprites, text, sound and music.
 - Gladius is exclusively Brazilian jiu-jitsu (BJJ). Interpret every project request in the BJJ context. Use only BJJ techniques and combat rules in every setting, including the street and the gym. Do not use strikes.
 - Warm-ups and exercises support BJJ training.
-- The player makes a character first: girl or boy, name, age 3–50, belt, floor 1–5, pet and its name, kimono color. Rules: [docs/character.md](docs/character.md).
+- The player makes a character first: girl or boy, name, age 3–50, belt, floor 1–5, the metro stop where it lives, pet and its name, kimono color. Rules: [docs/character.md](docs/character.md).
 - On the character setup screen a hint at the top says what is missing, for example that no kimono is chosen. Rules: [docs/notices.md](docs/notices.md).
 - The game remembers every answer of the character setup screen on this device, in the browser. On a later launch the setup screen opens with the saved answers filled in.
-- On a first launch the setup screen has a white belt, a black kimono, floor 1 and age 8 already chosen. A saved answer always wins. Rules: [docs/character.md](docs/character.md).
+- On a first launch the setup screen has a white belt, a black kimono, floor 1, age 8 and the stop Varketili already chosen. A saved answer always wins. Rules: [docs/character.md](docs/character.md).
 - The pictures of the girl and the boy on the setup screen follow the answers: both wear the selected kimono color and belt and show the age — a smaller body, a child's details and a smile with all teeth for a child, stubble and then a beard for a man, no braids for a grown woman. Hair turns grey only after 40, a beard only after 45. Rules: [docs/character.md](docs/character.md).
 - Every option selected on the setup screen, from a saved previous run or from a default, shows on the pictures from the first moment the screen opens, on the girl and the boy alike. They change together and without a jump. Rules: [docs/character.md](docs/character.md).
 - The current time and the day of the week show at the top of every screen, also of a new one. Rules: [docs/clock.md](docs/clock.md).
@@ -19,6 +19,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - Time flows slowly, so the player has time to do things: in the rooms one minute of the game takes three real seconds. Rules: [docs/clock.md](docs/clock.md).
 - Trainings are on Tuesday and Thursday at 10:00 and on Saturday at 17:00. Rules: [docs/clock.md](docs/clock.md).
 - Every character with an age and a gender moves by them, on every screen: an adult walks faster and jumps higher than a child, a grandmother barely walks, a boy jumps higher than a girl, and a girl walks faster than a boy. Rules: [docs/character.md](docs/character.md).
+- Players can be children. The game sends to other players only what their screen must draw: never a name, never a text. There is no chat.
 
 ## Platform
 
@@ -36,12 +37,13 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The training screen has left and right movement buttons, a jump button, the existing top-left character settings button, and a separate top-right game settings button. Character movement stays natural. Rules: [docs/character.md](docs/character.md) and [docs/settings.md](docs/settings.md).
 - Character settings and game settings are separate. Character edits continue the same running game, location, clock and progress instead of starting again. Rules: [docs/settings.md](docs/settings.md).
 - The player's room has two doors on the right: the right one to the hall and, next to it, a smaller one with a toilet sign to the toilet room. When the character comes to a door, a hand appears right on the door; a tap on the hand or on the door opens it and leads to the next room. Rules: [docs/rooms.md](docs/rooms.md).
-- The toilet room looks beautiful: patterned tiles, flowers and a gold mirror. Its door, on the left, leads back to the player's room. Rules: [docs/rooms.md](docs/rooms.md).
+- The toilet room looks beautiful: patterned tiles, flowers and a gold mirror. The character can use the toilet, wash its hands and take a bath there. Its door, on the left, leads back to the player's room. Rules: [docs/rooms.md](docs/rooms.md).
 - The next room is the hall: blue wallpaper, a wooden floor and a big blue sofa with the player's pet sitting on it. It has two doors: the left one leads back to the player's room, the right one to the kitchen. Rules: [docs/rooms.md](docs/rooms.md).
-- Behind the hall is the kitchen. Its left door leads back to the hall, its right door leads out of the flat, to the corridor. Rules: [docs/rooms.md](docs/rooms.md).
+- Behind the hall is the kitchen. It has a table with three chairs and a stove that cooks pasta and bakes a pie. Its left door leads back to the hall, its right door leads out of the flat, to the corridor. Rules: [docs/rooms.md](docs/rooms.md).
 - The corridor has a lift. It goes down from the floor of the character setup screen to the ground floor, 0, and back up. Rules: [docs/rooms.md](docs/rooms.md).
-- The ground floor of the house has a door to the street, at its left end. On the street the character walks to the metro and goes down to the Varketili platform. Rules: [docs/metro.md](docs/metro.md).
-- A train comes every 10 minutes of the game clock. The first one goes 8 stops to Station Square; there a passage leads to the second one, which goes 2 stops to Technical University. Rules: [docs/metro.md](docs/metro.md).
+- The ground floor of the house has a door to the street, at its left end. On the street the character walks to the metro and goes down to the platform of the metro stop where it lives. Rules: [docs/metro.md](docs/metro.md).
+- A train comes every 10 minutes of the game clock. The first one goes 8 stops to Station Square; there a passage leads to the second one, which goes 2 stops to Technical University. Trains go both ways. Rules: [docs/metro.md](docs/metro.md).
+- At every stop the train opens its doors: the player can get off, walk around the city there, come back and ride on with the next train. Rules: [docs/metro.md](docs/metro.md).
 - People sit in the metro train. The player can take a free seat with the hand; while the character sits there, time runs faster. Rules: [docs/metro.md](docs/metro.md).
 - From the Technical University platform stairs lead up to a street. The way to the jiu-jitsu club goes straight along it, then to the left along another street past a McDonald's. Rules: [docs/metro.md](docs/metro.md).
 - On the second street to the club the character can go into the McDonald's. At the counter the player chooses dishes from a menu and orders them, waits, and the character eats them at the table. Rules: [docs/mcdonalds.md](docs/mcdonalds.md).
@@ -50,11 +52,12 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The Gladius emblem hangs outside the club, over its door. Rules: [docs/metro.md](docs/metro.md).
 - In the club, after the trainer's hello, the other people come in. All run in a circle, do forward rolls and back rolls together, and then the trainer starts the training. Rules: [docs/metro.md](docs/metro.md).
 - In BJJ training, the coach demonstrates three movements. The player repeats them in the same order using five movement choices at the bottom. Rules: [docs/bjj-training.md](docs/bjj-training.md).
-- The hand also appears right on the bed, the bedside table, the kitchen cabinets, the sofa and the pet when the character comes to them. A tap on it: the character lies down in the bed or gets up, the bedside table or the cabinet opens or closes, the character sits down on the sofa or gets up, the pet is stroked. Rules: [docs/rooms.md](docs/rooms.md).
+- The hand also appears right on the bed, the bedside table, the sofa, the pet and everything in the kitchen and in the toilet room — the fridge, the stove, the sink, the cabinets, the chairs, the toilet, the washbasin and the bath — when the character comes to them. A tap on it: the character lies down in the bed or gets up, the bedside table, the fridge or the cabinet opens or closes, the character sits down on the sofa or a chair or gets up, the pet is stroked. Rules: [docs/rooms.md](docs/rooms.md).
 - The hand is small and half transparent on every device, also on an iPad. It shows only when the character has come right up to the thing. Rules: [docs/rooms.md](docs/rooms.md).
 - On a door that the character cannot enter, the hand is crossed out. A tap does not open it: a notification says why. Rules: [docs/rooms.md](docs/rooms.md).
 - A wardrobe in one of the rooms of the flat holds the kimono that the player chose. The kimono is only there, never in the bedside table, and the character wears it and never carries it. The door out of the flat opens only while the character wears it; then the character can take the lift. Rules: [docs/rooms.md](docs/rooms.md).
-- The player can take a thing out of open furniture: a plate or a mug out of the kitchen cabinets. The character carries it. Rules: [docs/rooms.md](docs/rooms.md).
+- The player can take a thing out of open furniture: food out of the fridge, food or dishes out of the kitchen cabinets, soap or shampoo out of the cabinet under the washbasin, a towel out of the wardrobe. The character carries it. The character can eat the food everywhere. Rules: [docs/rooms.md](docs/rooms.md).
+- Two people who play at the same time meet in the metro, on the streets and in the club. They see each other move and can give a high five. Rules: [docs/together.md](docs/together.md).
 
 ## Style
 

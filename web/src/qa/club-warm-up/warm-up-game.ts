@@ -10,7 +10,7 @@ import { TEXTS } from '../../texts';
 import { CharacterSetupScene } from '../../scenes/character-setup';
 import { ClockScene } from '../../scenes/clock';
 import { GameSettingsScene } from '../../scenes/game-settings';
-import { type ButtonName, buttonLayout, TrainingScene } from '../../scenes/training';
+import { type ButtonName, buttonLayout, handPlace, type RoomName, TrainingScene } from '../../scenes/training';
 import { clockAt } from '../club-entrance/clock-at';
 import { FakeGame, type Point, type Shown, type WindowSize } from '../club-entrance/fake-game';
 
@@ -140,8 +140,12 @@ class SpeechVoice extends EventEmitter {
   }
 }
 
-export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka') {
-  const storage = new Map([['gladius.character', JSON.stringify(SETTINGS_PLAYER)], ['gladius.language', language]]);
+type SceneData = NonNullable<Parameters<TrainingScene['create']>[0]> & { readonly resumeTraining?: boolean };
+type SettingsOptions = { readonly roomData?: SceneData; readonly player?: Partial<Omit<Character, 'pet' | 'petName'>>; readonly allowTravel?: boolean };
+
+export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka', options: SettingsOptions = {}) {
+  const player: Character = { ...SETTINGS_PLAYER, ...options.player };
+  const storage = new Map([['gladius.character', JSON.stringify(player)], ['gladius.language', language]]);
   vi.stubGlobal('localStorage', { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) });
   vi.stubGlobal('document', { createElement: () => {
     let input: Handler = () => undefined;
@@ -172,13 +176,20 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka')
   const transitions: string[] = [];
   const launches: { key: string; data: { readonly resumeTraining?: boolean } | undefined }[] = [];
   const registry = new Map<string, unknown>([
-    [CHARACTER_REGISTRY_KEY, SETTINGS_PLAYER],
+    [CHARACTER_REGISTRY_KEY, player],
     [GAME_AUDIO_KEY, audio],
   ]);
   const registryApi = { get: (key: string) => registry.get(key), set: (key: string, value: unknown) => registry.set(key, value), has: (key: string) => registry.has(key) };
   let current = 'training';
+  let room: RoomName = options.roomData?.room ?? 'club';
   let time = 0;
   let next: (() => void) | undefined;
+  const resizeListeners = new Set<(size: { width: number; height: number }) => void>();
+  const scale = {
+    ...SETTINGS_SIZE,
+    on: (event: string, listener: (size: { width: number; height: number }) => void) => { if (event === 'resize') resizeListeners.add(listener); },
+    off: (event: string, listener: (size: { width: number; height: number }) => void) => { if (event === 'resize') resizeListeners.delete(listener); },
+  };
   const state = (key: string): SceneState => states.get(key) ?? expect.fail(`missing scene ${key}`);
   const shown = (key = current): Shown[] => state(key).shown.filter(({ visible }) => visible).sort((a, b) => a.depth - b.depth);
   const objects = (key: string) => {
@@ -208,18 +219,26 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka')
       text: (x: number, y: number, words: string) => draw('text', x, y, 100, 24, words),
       circle: (x: number, y: number, radius: number) => draw('circle', x, y, 2 * radius, 2 * radius),
       rectangle: (x: number, y: number, width: number, height: number) => draw('rectangle', x, y, width, height),
-      graphics: () => draw('graphics'), triangle: () => draw('triangle'), container: () => fluent({}),
+      graphics: () => draw('graphics'), triangle: () => draw('triangle'),
+      container: () => {
+        const children: { destroy: () => void }[] = [];
+        const object: object = fluent({
+          add: (nodes: { destroy: () => void } | readonly { destroy: () => void }[]) => { children.push(...(Array.isArray(nodes) ? nodes : [nodes])); return object; },
+          destroy: () => { for (const child of children) child.destroy(); children.length = 0; },
+        });
+        return object;
+      },
       dom: (_x: number, _y: number, field: Field) => { state(key).fields.push(field); return fluent({}); },
     };
   };
   const emit = (key: string, event: string): void => { for (const handler of [...(state(key).handlers.get(event) ?? [])]) handler(); };
-  const open = (key: string, data?: { readonly resumeTraining?: boolean }): void => {
+  const open = (key: string, data?: SceneData): void => {
     const scene = scenes.get(key) ?? expect.fail(`unknown scene ${key}`);
     states.set(key, { shown: [], fields: [], handlers: new Map(), active: true });
     current = key;
     const handlers = state(key).handlers;
     Object.assign(scene, {
-      add: objects(key), registry: registryApi, scale: fluent({ ...SETTINGS_SIZE }), input: fluent({}), tweens: fluent({}),
+      add: objects(key), registry: registryApi, scale, input: fluent({}), tweens: fluent({}),
       cameras: { main: { setBackgroundColor: vi.fn().mockReturnThis() } },
       cache, sound,
       load: fluent({ svg: (key: string, url: string) => urls.set(key, url), audio: (key: string) => loaded.add(key) }),
@@ -237,29 +256,33 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka')
         wake: (other: string) => { transitions.push(`wake:${other}`); next = () => { current = other; state(other).active = true; emit(other, 'wake'); }; },
         stop: () => { transitions.push(`stop:${key}`); emit(key, 'shutdown'); states.delete(key); },
         start: () => expect.fail('settings must not start a replacement training scene'),
-        restart: () => expect.fail('settings must not restart training'),
+        restart: (data?: SceneData) => {
+          if (!options.allowTravel) expect.fail('settings must not restart training');
+          transitions.push('restart:training');
+          next = () => { emit(key, 'shutdown'); open(key, data); };
+        },
       },
     });
     if ('preload' in scene) scene.preload();
-    if (scene instanceof TrainingScene) scene.create({ room: 'club', from: 'clubStreet', kimonoOn: true });
+    if (scene instanceof TrainingScene) { room = data?.room ?? 'club'; scene.create(data); }
     else if (scene instanceof CharacterSetupScene) scene.create(data);
     else scene.create();
   };
   states.set('clock', { shown: [], fields: [], handlers: new Map(), active: true });
   const overlay = new ClockScene();
-  Object.assign(overlay, { add: objects('clock'), registry: registryApi, scale: fluent({ ...SETTINGS_SIZE }),
+  Object.assign(overlay, { add: objects('clock'), registry: registryApi, scale,
     scene: { isActive: (key: string) => states.get(key)?.active === true } });
   overlay.create();
   const clock = registry.get(GAME_CLOCK_KEY) as GameClock;
   clock.run(25 * 60 * 3_000);
-  open('training');
+  open('training', { room: 'club', from: 'clubStreet', kimonoOn: true, ...options.roomData });
   const fire = (node: Shown, event = 'pointerdown'): void => {
     for (const listener of node.listeners.filter((listener) => listener.event === event)) listener.handler.call(listener.context, FINGER, 0, 0, { stopPropagation: () => undefined });
     const action = next; next = undefined; action?.();
   };
-  const tap = ({ x, y }: Point): void => {
+  const tap = ({ x, y }: Point, event = 'pointerdown'): void => {
     const control = shown().filter((node) => node.interactive && Math.abs(x - node.x) <= node.displayWidth / 2 && Math.abs(y - node.y) <= node.displayHeight / 2).at(-1);
-    fire(control ?? expect.fail(`no control at ${x},${y}`));
+    fire(control ?? expect.fail(`no control at ${x},${y}`), event);
   };
   const run = (ms: number): void => {
     for (let elapsed = 0; elapsed < ms;) {
@@ -267,14 +290,17 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka')
       for (const voice of [...voices]) voice.advance(delta);
       overlay.update(time, delta);
       if (state('training').active) training.update(time, delta);
+      const action = next; next = undefined; action?.();
     }
   };
   const button = (name: keyof ReturnType<typeof buttonLayout>): Shown => {
-    const { x, y } = buttonLayout(SETTINGS_SIZE.width, SETTINGS_SIZE.height)[name];
+    const { x, y } = buttonLayout(scale.width, scale.height)[name];
     return shown().find((node) => node.kind === 'circle' && node.interactive && node.x === x && node.y === y) ?? expect.fail(`no ${name}`);
   };
   return {
-    run, tap, effects, voices, launches, transitions, clock, window: SETTINGS_SIZE,
+    run, tap, effects, voices, launches, transitions, clock, window: scale,
+    room: () => room,
+    resize: (size: { width: number; height: number }) => { Object.assign(scale, size); for (const listener of [...resizeListeners]) listener(size); },
     current: () => current,
     shown: () => shown(),
     character: () => registry.get(CHARACTER_REGISTRY_KEY),
@@ -284,8 +310,18 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka')
     noticeWords: () => shown('clock').filter((node) => node.kind === 'text' && Object.values(TEXTS[language].notices).includes(node.text)).map(({ text }) => text),
     button: (name: keyof ReturnType<typeof buttonLayout>) => fire(button(name)),
     holdButton: (name: ButtonName, ms: number) => { const node = button(name); fire(node); run(ms); fire(node, 'pointerup'); },
-    words: (text: string) => { const label = shown().find((node) => node.kind === 'text' && node.text === text) ?? expect.fail(`no text ${text}`); tap(label); },
+    words: (text: string, event = 'pointerdown') => { const label = shown().find((node) => node.kind === 'text' && node.text === text) ?? expect.fail(`no text ${text}`); tap(label, event); },
     picture: (key: string) => { const picture = shown().find((node) => node.kind === 'image' && node.key === key) ?? expect.fail(`no picture ${key}`); tap(picture); },
     field: (index: number, value: string) => { const field = state(current).fields[index] ?? expect.fail(`no field ${index}`); field.value = value; field.fire(); },
+    useHand: (part: Parameters<typeof handPlace>[0]) => {
+      const hand = handPlace(part, scale.width, scale.height);
+      for (let step = 0; step < 300; step += 1) {
+        if (shown().some((node) => node.kind === 'circle' && node.interactive && Math.hypot(node.x - hand.x, node.y - hand.y) < 0.5)) { tap(hand); return; }
+        const body = shown().find(({ kind, key }) => kind === 'image' && /^room-(boy|girl)(-moving-(front|side))?$/.test(key)) ?? expect.fail(`no body while approaching ${part}`);
+        const arrow = button(body.x + body.displayWidth / 2 < hand.x ? 'right' : 'left');
+        fire(arrow); run(40); fire(arrow, 'pointerup');
+      }
+      expect.fail(`never reached ${part}`);
+    },
   };
 }

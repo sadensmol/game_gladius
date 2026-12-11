@@ -47,6 +47,8 @@ Done returns to that lesson with its elapsed time and answers intact, using the 
 Back from game settings also continues the same lesson. Settings never provide a shortcut home.
 The lesson pauses its owned speech during settings and resumes it on return, unless the player turned sound effects off.
 The clock remains visible and stops advancing while the training scene sleeps.
+The character leaves multiplayer before settings open. Resizes still update layout, but cannot publish presence or permit interactions.
+Only an explicit resume refreshes the character and publishes a new place entry. The lesson keeps its progress throughout.
 Leaving the club disposes the lesson; another entry follows the ordinary preparation and starts with no lesson answers.
 
 ## Language, audio and screen

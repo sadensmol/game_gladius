@@ -31,6 +31,11 @@ Removing a pet ends that pet's stroke animation, without changing another activi
 A floor edit does not change the endpoints or elapsed time of an active lift trip.
 The corridor and later trips use the new home floor.
 No settings visit clears training counters or sends the player home.
+Changing the home stop updates the current platform's home exit and future travel without moving the character to another place.
+The stove, unfinished food, washing, toilet and bath state also stay in the retained scene.
+
+Before either settings screen opens, multiplayer presence leaves and high fives stop.
+Resizing a hidden room updates its layout only. Returning refreshes the character before publishing a new public-place entry.
 
 ## Game settings
 

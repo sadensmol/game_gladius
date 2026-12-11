@@ -22,7 +22,7 @@ Real iPad Safari audibility, speech balance and subjective sound quality need de
 
 ## Source, attribution and reuse terms
 
-All twenty assets below are original mathematical synthesis for Gladius TECH-138 (2026).
+All fifty assets below are original mathematical synthesis for Gladius TECH-138 (2026).
 Source: `web/scripts/generate-location-audio.mjs` in this repository.
 Attribution: Gladius project, original deterministic synthesis; reuse follows this repository's [MIT license](../LICENSE).
 No external samples, music library, model, recording or recognizable borrowed melody supplied these assets.
@@ -30,7 +30,7 @@ These terms cover only the new assets listed below, not the existing trainer rec
 
 The generator uses Node built-ins only. It writes mono, 16-bit PCM WAV at 22,050 Hz.
 Each ambience lasts eight seconds; the music lasts sixteen seconds.
-The ambience seed is `138 + index`, where the catalog order below gives indices 0–18.
+The ambience seed is `138 + index`, where the catalog order below gives indices 0–48.
 The recipe combines a low sine tone, seeded filtered noise and room-specific pulses.
 The pulse pitch, period and duration distinguish each place. A 15 ms taper avoids boundary clicks.
 The original music uses a soft pentatonic-style melody and bass envelopes, with zero-amplitude phrase boundaries.
@@ -57,6 +57,36 @@ These are stylized synthetic soundscapes, not field recordings.
 | `location-clubStreet.wav` | 16 | Club street: quiet city tone and pedestrian-like pulses |
 | `location-mcdonalds.wav` | 17 | Restaurant: ventilation and tray-like taps |
 | `location-club.wav` | 18 | Club: soft mat/cloth-like noise, without strikes |
+| `location-samgori.wav` | 19 | Samgori platform: ventilation and a station chime |
+| `location-isani.wav` | 20 | Isani platform: hum and a distinct chime |
+| `location-aragveli300.wav` | 21 | 300 Aragveli platform: air and paired tones |
+| `location-avlabari.wav` | 22 | Avlabari platform: ventilation and a rounded chime |
+| `location-libertySquare.wav` | 23 | Liberty Square platform: air and higher tones |
+| `location-rustaveli.wav` | 24 | Rustaveli platform: ventilation and paired chimes |
+| `location-marjanishvili.wav` | 25 | Marjanishvili platform: hum and station tones |
+| `location-tsereteli.wav` | 26 | Tsereteli platform: air and sparse high chimes |
+| `location-varketiliStreet.wav` | 27 | Varketili city street: gentle traffic |
+| `location-varketiliSight.wav` | 28 | Varketili playground: light outdoor tones |
+| `location-samgoriStreet.wav` | 29 | Samgori city street: road noise |
+| `location-samgoriSight.wav` | 30 | Samgori market: light taps and outdoor air |
+| `location-isaniStreet.wav` | 31 | Isani city street: gentle traffic |
+| `location-isaniSight.wav` | 32 | Isani shopping centre: light taps |
+| `location-aragveli300Street.wav` | 33 | 300 Aragveli city street: quiet traffic |
+| `location-aragveli300Sight.wav` | 34 | Memorial park: soft outdoor air and tones |
+| `location-avlabariStreet.wav` | 35 | Avlabari city street: distant traffic |
+| `location-avlabariSight.wav` | 36 | Cathedral surroundings: distant bell-like tones |
+| `location-libertySquareStreet.wav` | 37 | Liberty Square street: broad city traffic |
+| `location-libertySquareSight.wav` | 38 | Liberty Square sight: city air and light tones |
+| `location-rustaveliStreet.wav` | 39 | Rustaveli street: road noise |
+| `location-rustaveliSight.wav` | 40 | Opera surroundings: soft bell-like tones |
+| `location-marjanishviliStreet.wav` | 41 | Marjanishvili street: city traffic |
+| `location-marjanishviliSight.wav` | 42 | Theatre surroundings: city air and light tones |
+| `location-tsereteliStreet.wav` | 43 | Tsereteli street: quiet traffic |
+| `location-tsereteliSight.wav` | 44 | Garden and toy train: high whistle-like tones |
+| `location-stationSquareStreet.wav` | 45 | Station Square street: road noise |
+| `location-stationSquareSight.wav` | 46 | Railway station surroundings: distant chimes |
+| `location-firstTrainBack.wav` | 47 | First return train: lower rail rhythm |
+| `location-secondTrainBack.wav` | 48 | Second return train: distinct motor and wheel rhythm |
 | `background-music.wav` | — | Original calm instrumental loop |
 
 ## Reproduce and verify
@@ -74,5 +104,5 @@ node web/scripts/generate-location-audio.mjs --check
 ```
 
 Each command prints duration, peak level, RMS level and SHA-256 for every asset.
-Check nonzero RMS, peaks below clipping, twenty distinct hashes and exact byte matches in check mode.
-Vite imports all twenty files through `web/src/game-audio.ts`; the existing Go build embeds the built assets.
+Check nonzero RMS, peaks below clipping, fifty distinct hashes and exact byte matches in check mode.
+Vite imports all fifty files through `web/src/game-audio.ts`; the existing Go build embeds the built assets.

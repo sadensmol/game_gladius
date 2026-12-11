@@ -10,6 +10,15 @@ const ROOMS: readonly RoomName[] = [
   'firstTrain', 'stationSquare', 'passage', 'stationSquare2', 'secondTrain', 'technicalUniversity',
   'universityStreet', 'clubStreet', 'mcdonalds', 'club',
 ];
+const ALL_ROOMS: readonly RoomName[] = [
+  ...ROOMS,
+  'samgori', 'isani', 'aragveli300', 'avlabari', 'libertySquare', 'rustaveli', 'marjanishvili', 'tsereteli',
+  'varketiliStreet', 'varketiliSight', 'samgoriStreet', 'samgoriSight', 'isaniStreet', 'isaniSight',
+  'aragveli300Street', 'aragveli300Sight', 'avlabariStreet', 'avlabariSight',
+  'libertySquareStreet', 'libertySquareSight', 'rustaveliStreet', 'rustaveliSight',
+  'marjanishviliStreet', 'marjanishviliSight', 'tsereteliStreet', 'tsereteliSight',
+  'stationSquareStreet', 'stationSquareSight', 'firstTrainBack', 'secondTrainBack',
+];
 const BOTH = { musicEnabled: true, sfxEnabled: true };
 
 class Voice {
@@ -71,14 +80,14 @@ function audioRig(): {
 
 describe('TECH-138 game audio', () => {
   it('assigns all nineteen locations their own bundled ambience and a separate music track', () => {
-    expect(Object.keys(LOCATION_SOUNDS).sort()).toEqual([...ROOMS].sort());
-    const catalog = [...ROOMS.map((room) => LOCATION_SOUNDS[room]), BACKGROUND_MUSIC];
+    expect(Object.keys(LOCATION_SOUNDS).sort()).toEqual([...ALL_ROOMS].sort());
+    const catalog = [...ALL_ROOMS.map((room) => LOCATION_SOUNDS[room]), BACKGROUND_MUSIC];
     for (const sound of catalog) {
       expect(sound.key, 'nonempty cache key').toMatch(/\S/);
       expect(sound.url, sound.key).toMatch(/\S/);
     }
-    expect(new Set(catalog.map(({ key }) => key)).size).toBe(20);
-    expect(new Set(catalog.map(({ url }) => url)).size).toBe(20);
+    expect(new Set(catalog.map(({ key }) => key)).size).toBe(50);
+    expect(new Set(catalog.map(({ url }) => url)).size).toBe(50);
   });
 
   it('plays music alone then ambience and effects alone with immediate independent switches', () => {

@@ -1,13 +1,17 @@
 import { afterEach, assert, describe, expect, it, vi } from 'vitest';
 
+import { BOY, COOKED_PASTA, FRIDGE_OPEN, GIRL_GI, METRO_STAIRS, MUG, PASSENGERS, STAR, TRAIN_DOORS_OPEN } from '../../assets';
 import { type Character, CHARACTER_REGISTRY_KEY } from '../../character';
 import { BACKGROUND_MUSIC } from '../../game-audio';
 import { BJJ_SPEECH } from '../../assets';
+import type { Meeting } from '../../meet/meeting';
 import { CHARACTER_SETUP_SCENE_KEY } from '../../scenes/scene-keys';
-import { buttonLayout, TrainingScene } from '../../scenes/training';
+import { buttonLayout, handPlace, TrainingScene } from '../../scenes/training';
+import { TEXTS } from '../../texts';
 import { clockAt } from '../club-entrance/clock-at';
 import { boxOf, FakeGame, type Shown } from '../club-entrance/fake-game';
 import { comeInWithSettings } from '../club-warm-up/warm-up-game';
+import { BOY_PLAYER, FakeMeeting, meetIn, otherHands } from '../together/fake-meeting';
 
 const runtime = vi.hoisted(() => ({ scene: undefined as unknown, resume: undefined as (() => void) | undefined }));
 
@@ -60,6 +64,72 @@ function until(game: Pick<FakeGame, 'run'>, reached: () => boolean): void {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('existing character-settings return', () => {
+  it('announces multiplayer departure on lesson pause and shares only the changed appearance on resume (TECH-129 merge privacy)', () => {
+    const meeting = new FakeMeeting();
+    const transport: Meeting = meeting;
+    const publish = vi.spyOn(transport, 'here');
+    meetIn(transport);
+    vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'gladius.language' ? 'en' : null, setItem: () => undefined });
+    const game = new FakeGame({ room: 'club', from: 'clubStreet', kimonoOn: true }, { clock: clockAt('tuesday', 9), hasSounds: false, player: { age: 30 } });
+    const scene = runtime.scene;
+    assert(scene instanceof TrainingScene);
+    const launch = vi.fn();
+    scene.scene.launch = launch;
+    scene.scene.sleep = vi.fn();
+    until(game, () => control(game, 'Practice') !== undefined);
+    const presence = meeting.sent.at(-1);
+    assert(presence !== undefined);
+    meeting.players = [{ ...BOY_PLAYER, x: presence.character.x }];
+    game.run(100);
+    tap(game, 'Practice');
+    game.run(1_800);
+    expect(meeting.sent.at(-1)).toEqual({
+      place: 'club',
+      character: { x: expect.any(Number), pose: 'stand', gender: 'girl', age: 30, kimono: 'white' },
+    });
+
+    game.tap(buttonLayout(game.window.width, game.window.height).settings);
+    expect(launch).toHaveBeenLastCalledWith(CHARACTER_SETUP_SCENE_KEY, { resumeTraining: true });
+    expect(meeting.aways, 'pause must announce departure without relying on scene shutdown').toBe(1);
+    const published = publish.mock.calls.length;
+    const lessonBeforePause = game.texts().filter((words) => words.includes('0 / 3') || words.startsWith('2.'));
+    expect(lessonBeforePause.length).toBeGreaterThan(0);
+    for (const size of [{ width: 820, height: 1180 }, { width: 800, height: 900 }, { width: 1280, height: 720 }]) {
+      meeting.comingFives = [BOY_PLAYER.id];
+      game.resize(size);
+      expect(publish.mock.calls, 'positive-size resize must not re-enter while settings remain open').toHaveLength(published);
+      game.run(1_000);
+      expect(publish.mock.calls, 'paused frame must not publish presence').toHaveLength(published);
+      expect(otherHands(game), 'paused scene must not offer a public action').toEqual([]);
+      expect(meeting.given).toEqual([]);
+      expect(game.pictures(STAR)).toEqual([]);
+      expect(game.texts().filter((words) => words.includes('0 / 3') || words.startsWith('2.'))).toEqual(lessonBeforePause);
+      expect(control(game, 'Frame')).toBeUndefined();
+    }
+
+    const changed: Character = {
+      gender: 'boy', name: 'Private Player', petName: 'Private Pet', age: 50, belt: 'grey-white', floor: 4,
+      kimono: 'black', pet: 'cat', homeStop: 'isani',
+    };
+    const get = scene.registry.get.bind(scene.registry);
+    vi.spyOn(scene.registry, 'get').mockImplementation((key) => key === CHARACTER_REGISTRY_KEY ? changed : get(key));
+    assert(runtime.resume !== undefined);
+    runtime.resume();
+    expect(publish.mock.calls.length, 'only explicit resume republishes').toBeGreaterThan(published);
+    expect(publish.mock.calls.at(-1)?.[2], 'resumed active practice stays unavailable').toBe(true);
+    expect(meeting.sent.at(-1), 'resume must publish the new appearance without names, home, pet, floor, or belt').toEqual({
+      place: 'club',
+      character: { x: expect.any(Number), pose: 'stand', gender: 'boy', age: 50, kimono: 'black' },
+    });
+    expect(meeting.aways).toBe(1);
+    expect(meeting.given).toEqual([]);
+    expect(game.pictures(STAR)).toEqual([]);
+    game.run(3_500);
+    expect(control(game, 'Frame'), 'settings resizes must not consume demonstration time').toBeUndefined();
+    game.run(100);
+    expect(control(game, 'Frame')).toBeDefined();
+  });
+
   it('preserves demonstration time and answers when the club resumes with a changed character', () => {
     vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'gladius.language' ? 'en' : null, setItem: () => undefined });
     const game = new FakeGame({ room: 'club', from: 'clubStreet', kimonoOn: true }, { clock: clockAt('tuesday', 9), hasSounds: false, player: { age: 30 } });
@@ -172,5 +242,151 @@ describe('existing character-settings return', () => {
     expect(music.plays).toBe(1);
     expect(game.transitions.filter((value) => value === 'sleep:training')).toHaveLength(3);
     expect(game.transitions.filter((value) => value === 'wake:training')).toHaveLength(3);
+  });
+
+  it('refreshes live home-stop exit hands and routes without moving the player or keeping a removed exit', () => {
+    const game = comeInWithSettings('en', {
+      roomData: { room: 'technicalUniversity', from: 'secondTrain' }, player: { homeStop: 'varketili' }, allowTravel: true,
+    });
+    game.holdButton('left', 3_000);
+    const left = handPlace('leftDoor', game.window.width, game.window.height);
+    const hasExitHand = () => game.shown().some((node) => node.kind === 'circle' && node.interactive && Math.hypot(node.x - left.x, node.y - left.y) < 0.5);
+    const center = () => { const body = game.bodies()[0] ?? expect.fail('missing player'); return body.x + body.displayWidth / 2; };
+    const stairs = game.pictures(METRO_STAIRS).length;
+    const position = center();
+    const time = game.clock.totalMs();
+    expect(hasExitHand()).toBe(false);
+    const changeHome = (before: 'varketili' | 'technicalUniversity' | 'isani', after: 'technicalUniversity' | 'isani') => {
+      game.button('settings');
+      game.words(TEXTS.en.stations[before], 'pointerup');
+      game.words(TEXTS.en.stations[after], 'pointerup');
+      game.words(TEXTS.en.ready);
+      expect(game.room()).toBe('technicalUniversity');
+      expect(center()).toBeCloseTo(position, 6);
+      expect(game.clock.totalMs()).toBe(time);
+      expect(game.character()).toMatchObject({ homeStop: after });
+    };
+    changeHome('varketili', 'technicalUniversity');
+    expect(hasExitHand()).toBe(true);
+    expect(game.pictures(METRO_STAIRS)).toHaveLength(stairs + 1);
+    changeHome('technicalUniversity', 'isani');
+    expect(hasExitHand()).toBe(false);
+    expect(game.pictures(METRO_STAIRS)).toHaveLength(stairs);
+    changeHome('isani', 'technicalUniversity');
+    expect(hasExitHand()).toBe(true);
+    expect(game.transitions.filter((event) => event.startsWith('restart:'))).toEqual([]);
+    game.tap(left);
+    game.run(1_000);
+    expect(game.room(), 'the refreshed exit callback leads to the home street').toBe('street');
+  });
+
+  it('keeps real public presence absent through both settings and publishes only validated appearance on return', () => {
+    const meeting = new FakeMeeting();
+    const transport: Meeting = meeting;
+    const publish = vi.spyOn(transport, 'here');
+    meetIn(transport);
+    const game = comeInWithSettings('en', { roomData: { room: 'varketiliStreet', from: 'varketili' } });
+    game.run(200);
+    const initial = meeting.sent.at(-1) ?? expect.fail('missing public presence');
+    meeting.players = [{ ...BOY_PLAYER, x: initial.character.x }];
+    game.run(200);
+    for (const entry of ['gameSettings', 'settings'] as const) {
+      const active = game.character();
+      const beforeAway = meeting.aways;
+      game.button(entry);
+      expect(meeting.aways).toBeGreaterThan(beforeAway);
+      const published = publish.mock.calls.length;
+      for (const size of [{ width: 820, height: 1180 }, { width: 0, height: 0 }, { width: 1280, height: 720 }]) {
+        game.resize(size);
+        game.run(1_000);
+        expect(publish.mock.calls, 'hidden resize and elapsed time cannot publish').toHaveLength(published);
+        expect(meeting.given).toEqual([]);
+        expect(game.pictures(STAR)).toEqual([]);
+      }
+      if (entry === 'settings') {
+        game.field(0, '   ');
+        game.words('Done');
+        game.run(1_000);
+        expect(game.current()).toBe('character-setup');
+        expect(game.character()).toBe(active);
+        expect(publish.mock.calls).toHaveLength(published);
+        game.field(0, 'Private changed name');
+        game.picture(BOY.key);
+      }
+      game.words(entry === 'settings' ? 'Done' : 'Back');
+      expect(game.current()).toBe('training');
+      expect(publish.mock.calls.length).toBeGreaterThan(published);
+      expect(publish.mock.calls.at(-1)?.[2]).toBe(false);
+      expect(meeting.sent.at(-1)).toEqual({
+        place: 'varketiliStreet',
+        character: { x: expect.any(Number), pose: 'stand', gender: entry === 'settings' ? 'boy' : 'girl', age: 30, kimono: 'white' },
+      });
+    }
+  });
+
+  it('retains actual stove progress open furniture and worn clothes through both real settings screens', () => {
+    const reference = comeInWithSettings('en', { roomData: { room: 'kitchen', from: 'hall' } });
+    const game = comeInWithSettings('en', { roomData: { room: 'kitchen', from: 'hall' } });
+    for (const part of ['fridge', 'pasta', 'stove'] as const) { game.useHand(part); reference.useHand(part); }
+    game.run(1_000); reference.run(1_000);
+    expect(game.pictures(FRIDGE_OPEN)).toHaveLength(1);
+    expect(game.pictures(GIRL_GI)).toHaveLength(1);
+    expect(game.pictures(COOKED_PASTA)).toHaveLength(0);
+    for (const entry of ['gameSettings', 'settings'] as const) {
+      const time = game.clock.totalMs();
+      const countdown = [...game.texts()];
+      game.button(entry);
+      game.run(12_000);
+      expect(game.clock.totalMs()).toBe(time);
+      expect(game.texts()).toEqual(countdown);
+      expect(game.pictures(COOKED_PASTA)).toHaveLength(0);
+      game.words(entry === 'settings' ? 'Done' : 'Back');
+      expect(game.room()).toBe('kitchen');
+      expect(game.pictures(FRIDGE_OPEN)).toHaveLength(1);
+      expect(game.pictures(GIRL_GI)).toHaveLength(1);
+      game.run(200); reference.run(200);
+      expect(game.texts()).toEqual(reference.texts());
+    }
+    for (let ms = 0; ms < 30_000 && game.pictures(COOKED_PASTA).length === 0; ms += 40) {
+      game.run(40); reference.run(40);
+      expect(game.pictures(COOKED_PASTA).length, 'same remaining cooking time').toBe(reference.pictures(COOKED_PASTA).length);
+    }
+    expect(game.pictures(COOKED_PASTA)).toHaveLength(1);
+    expect(game.transitions.filter((event) => event.startsWith('restart:'))).toEqual([]);
+  });
+
+  it('retains a return-train ride passengers and carried item through both real settings screens', () => {
+    const data = { room: 'firstTrainBack', from: 'stationSquare', carried: 'mug' } as const;
+    const reference = comeInWithSettings('en', { roomData: data });
+    const game = comeInWithSettings('en', { roomData: data });
+    for (let ms = 0; ms < 20_000 && game.pictures(TRAIN_DOORS_OPEN).length > 0; ms += 40) { game.run(40); reference.run(40); }
+    game.run(1_000); reference.run(1_000);
+    expect(game.pictures(TRAIN_DOORS_OPEN)).toHaveLength(0);
+    const passengers = PASSENGERS.flatMap((picture) => game.pictures(picture));
+    expect(passengers.length).toBeGreaterThanOrEqual(2);
+    expect(passengers.length).toBeLessThanOrEqual(3);
+    expect(game.pictures(MUG)).toHaveLength(1);
+    for (const entry of ['settings', 'gameSettings'] as const) {
+      const time = game.clock.totalMs();
+      const sign = [...game.texts()];
+      game.button(entry);
+      game.run(12_000);
+      expect(game.clock.totalMs()).toBe(time);
+      expect(game.texts()).toEqual(sign);
+      game.words(entry === 'settings' ? 'Done' : 'Back');
+      const current = PASSENGERS.flatMap((picture) => game.pictures(picture));
+      expect(current).toHaveLength(passengers.length);
+      for (const person of passengers) expect(current.includes(person)).toBe(true);
+      expect(game.pictures(MUG)).toHaveLength(1);
+      expect(game.room()).toBe('firstTrainBack');
+      game.run(200); reference.run(200);
+      expect(game.texts()).toEqual(reference.texts());
+    }
+    for (let ms = 0; ms < 60_000 && game.pictures(TRAIN_DOORS_OPEN).length === 0; ms += 40) {
+      game.run(40); reference.run(40);
+      expect(game.pictures(TRAIN_DOORS_OPEN).length, 'same remaining leg time').toBe(reference.pictures(TRAIN_DOORS_OPEN).length);
+    }
+    expect(game.pictures(TRAIN_DOORS_OPEN)).toHaveLength(1);
+    expect(game.transitions.filter((event) => event.startsWith('restart:'))).toEqual([]);
   });
 });

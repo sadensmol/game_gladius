@@ -43,6 +43,7 @@ export type Texts = {
   readonly petQuestion: string;
   readonly kimonoQuestion: string;
   readonly petNameQuestion: string;
+  readonly homeStopQuestion: string;
   readonly ready: string;
   readonly weekdays: Readonly<Record<Weekday, string>>;
   readonly training: string;
@@ -75,6 +76,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     petQuestion: 'რომელი ცხოველი?',
     kimonoQuestion: 'რომელი კიმონო?',
     petNameQuestion: 'რა ჰქვია შენს ცხოველს?',
+    homeStopQuestion: 'რომელ გაჩერებაზე ცხოვრობ?',
     ready: 'მზადაა',
     weekdays: {
       monday: 'ორშაბათი',
@@ -156,6 +158,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     petQuestion: 'Какое животное?',
     kimonoQuestion: 'Какое кимоно?',
     petNameQuestion: 'Как зовут питомца?',
+    homeStopQuestion: 'На какой остановке живёшь?',
     ready: 'Готово',
     weekdays: {
       monday: 'Понедельник',
@@ -237,6 +240,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     petQuestion: 'Яка тварина?',
     kimonoQuestion: 'Яке кімоно?',
     petNameQuestion: 'Як звати улюбленця?',
+    homeStopQuestion: 'На якій зупинці живеш?',
     ready: 'Готово',
     weekdays: {
       monday: 'Понеділок',
@@ -318,6 +322,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     petQuestion: 'Which pet?',
     kimonoQuestion: 'Which kimono?',
     petNameQuestion: "What is your pet's name?",
+    homeStopQuestion: 'Which stop do you live at?',
     ready: 'Done',
     weekdays: {
       monday: 'Monday',

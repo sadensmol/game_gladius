@@ -21,6 +21,36 @@ import universityStreetUrl from './assets/sounds/location-universityStreet.wav';
 import clubStreetUrl from './assets/sounds/location-clubStreet.wav';
 import clubUrl from './assets/sounds/location-club.wav';
 import musicUrl from './assets/sounds/background-music.wav';
+import samgoriUrl from './assets/sounds/location-samgori.wav';
+import isaniUrl from './assets/sounds/location-isani.wav';
+import aragveli300Url from './assets/sounds/location-aragveli300.wav';
+import avlabariUrl from './assets/sounds/location-avlabari.wav';
+import libertySquareUrl from './assets/sounds/location-libertySquare.wav';
+import rustaveliUrl from './assets/sounds/location-rustaveli.wav';
+import marjanishviliUrl from './assets/sounds/location-marjanishvili.wav';
+import tsereteliUrl from './assets/sounds/location-tsereteli.wav';
+import varketiliStreetUrl from './assets/sounds/location-varketiliStreet.wav';
+import varketiliSightUrl from './assets/sounds/location-varketiliSight.wav';
+import samgoriStreetUrl from './assets/sounds/location-samgoriStreet.wav';
+import samgoriSightUrl from './assets/sounds/location-samgoriSight.wav';
+import isaniStreetUrl from './assets/sounds/location-isaniStreet.wav';
+import isaniSightUrl from './assets/sounds/location-isaniSight.wav';
+import aragveli300StreetUrl from './assets/sounds/location-aragveli300Street.wav';
+import aragveli300SightUrl from './assets/sounds/location-aragveli300Sight.wav';
+import avlabariStreetUrl from './assets/sounds/location-avlabariStreet.wav';
+import avlabariSightUrl from './assets/sounds/location-avlabariSight.wav';
+import libertySquareStreetUrl from './assets/sounds/location-libertySquareStreet.wav';
+import libertySquareSightUrl from './assets/sounds/location-libertySquareSight.wav';
+import rustaveliStreetUrl from './assets/sounds/location-rustaveliStreet.wav';
+import rustaveliSightUrl from './assets/sounds/location-rustaveliSight.wav';
+import marjanishviliStreetUrl from './assets/sounds/location-marjanishviliStreet.wav';
+import marjanishviliSightUrl from './assets/sounds/location-marjanishviliSight.wav';
+import tsereteliStreetUrl from './assets/sounds/location-tsereteliStreet.wav';
+import tsereteliSightUrl from './assets/sounds/location-tsereteliSight.wav';
+import stationSquareStreetUrl from './assets/sounds/location-stationSquareStreet.wav';
+import stationSquareSightUrl from './assets/sounds/location-stationSquareSight.wav';
+import firstTrainBackUrl from './assets/sounds/location-firstTrainBack.wav';
+import secondTrainBackUrl from './assets/sounds/location-secondTrainBack.wav';
 import { wakeAudio } from './audio';
 import { type GameSettings, loadGameSettings } from './game-settings';
 import type { RoomName } from './scenes/training';
@@ -49,6 +79,36 @@ export const LOCATION_SOUNDS: Readonly<Record<RoomName, Sound>> = {
   universityStreet: { key: 'location-universityStreet', url: universityStreetUrl },
   clubStreet: { key: 'location-clubStreet', url: clubStreetUrl },
   club: { key: 'location-club', url: clubUrl },
+  samgori: { key: 'location-samgori', url: samgoriUrl },
+  isani: { key: 'location-isani', url: isaniUrl },
+  aragveli300: { key: 'location-aragveli300', url: aragveli300Url },
+  avlabari: { key: 'location-avlabari', url: avlabariUrl },
+  libertySquare: { key: 'location-libertySquare', url: libertySquareUrl },
+  rustaveli: { key: 'location-rustaveli', url: rustaveliUrl },
+  marjanishvili: { key: 'location-marjanishvili', url: marjanishviliUrl },
+  tsereteli: { key: 'location-tsereteli', url: tsereteliUrl },
+  varketiliStreet: { key: 'location-varketiliStreet', url: varketiliStreetUrl },
+  varketiliSight: { key: 'location-varketiliSight', url: varketiliSightUrl },
+  samgoriStreet: { key: 'location-samgoriStreet', url: samgoriStreetUrl },
+  samgoriSight: { key: 'location-samgoriSight', url: samgoriSightUrl },
+  isaniStreet: { key: 'location-isaniStreet', url: isaniStreetUrl },
+  isaniSight: { key: 'location-isaniSight', url: isaniSightUrl },
+  aragveli300Street: { key: 'location-aragveli300Street', url: aragveli300StreetUrl },
+  aragveli300Sight: { key: 'location-aragveli300Sight', url: aragveli300SightUrl },
+  avlabariStreet: { key: 'location-avlabariStreet', url: avlabariStreetUrl },
+  avlabariSight: { key: 'location-avlabariSight', url: avlabariSightUrl },
+  libertySquareStreet: { key: 'location-libertySquareStreet', url: libertySquareStreetUrl },
+  libertySquareSight: { key: 'location-libertySquareSight', url: libertySquareSightUrl },
+  rustaveliStreet: { key: 'location-rustaveliStreet', url: rustaveliStreetUrl },
+  rustaveliSight: { key: 'location-rustaveliSight', url: rustaveliSightUrl },
+  marjanishviliStreet: { key: 'location-marjanishviliStreet', url: marjanishviliStreetUrl },
+  marjanishviliSight: { key: 'location-marjanishviliSight', url: marjanishviliSightUrl },
+  tsereteliStreet: { key: 'location-tsereteliStreet', url: tsereteliStreetUrl },
+  tsereteliSight: { key: 'location-tsereteliSight', url: tsereteliSightUrl },
+  stationSquareStreet: { key: 'location-stationSquareStreet', url: stationSquareStreetUrl },
+  stationSquareSight: { key: 'location-stationSquareSight', url: stationSquareSightUrl },
+  firstTrainBack: { key: 'location-firstTrainBack', url: firstTrainBackUrl },
+  secondTrainBack: { key: 'location-secondTrainBack', url: secondTrainBackUrl },
 };
 
 export class GameAudio {

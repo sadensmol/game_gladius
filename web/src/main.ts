@@ -3,6 +3,7 @@ import * as Phaser from 'phaser';
 import { allowSoundInSilentMode } from './audio';
 import { GAME_AUDIO_KEY, GameAudio } from './game-audio';
 import { loadLanguage } from './language';
+import { MEETING_KEY, serverMeeting } from './meet/meeting';
 import { CharacterSetupScene } from './scenes/character-setup';
 import { ClockScene } from './scenes/clock';
 import { GameSettingsScene } from './scenes/game-settings';
@@ -26,6 +27,9 @@ new Phaser.Game({
   dom: { createContainer: true },
   scene: [TitleScene, CharacterSetupScene, TrainingScene, GameSettingsScene],
   callbacks: {
+    preBoot: (game) => {
+      game.registry.set(MEETING_KEY, serverMeeting());
+    },
     // a scene added after the screens lies over them
     postBoot: (game) => {
       const audio = new GameAudio(game);

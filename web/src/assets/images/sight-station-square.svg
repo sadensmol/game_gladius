@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="280" viewBox="0 0 400 280">
+  <rect x="0" y="272" width="400" height="8" fill="#9FA8AE"/>
+  <rect x="0" y="110" width="400" height="162" fill="#CBD3D8"/>
+  <rect x="0" y="100" width="400" height="14" fill="#8E9BA4"/>
+  <rect x="8" y="124" width="24" height="64" fill="#7FAFC9"/>
+  <polygon points="11,186 22,126 28,126 17,186" fill="#B4D6E6"/>
+  <rect x="8" y="196" width="24" height="10" fill="#E9EEF2"/>
+  <rect x="40" y="124" width="24" height="64" fill="#7FAFC9"/>
+  <polygon points="43,186 54,126 60,126 49,186" fill="#B4D6E6"/>
+  <rect x="40" y="196" width="24" height="10" fill="#E9EEF2"/>
+  <rect x="72" y="124" width="24" height="64" fill="#7FAFC9"/>
+  <polygon points="75,186 86,126 92,126 81,186" fill="#B4D6E6"/>
+  <rect x="72" y="196" width="24" height="10" fill="#E9EEF2"/>
+  <rect x="104" y="124" width="24" height="64" fill="#7FAFC9"/>
+  <polygon points="107,186 118,126 124,126 113,186" fill="#B4D6E6"/>
+  <rect x="104" y="196" width="24" height="10" fill="#E9EEF2"/>
+  <rect x="136" y="124" width="24" height="64" fill="#7FAFC9"/>
+  <polygon points="139,186 150,126 156,126 145,186" fill="#B4D6E6"/>
+  <rect x="136" y="196" width="24" height="10" fill="#E9EEF2"/>
+  <rect x="168" y="124" width="24" height="64" fill="#7FAFC9"/>
+  <polygon points="171,186 182,126 188,126 177,186" fill="#B4D6E6"/>
+  <rect x="168" y="196" width="24" height="10" fill="#E9EEF2"/>
+  <rect x="200" y="124" width="24" height="64" fill="#7FAFC9"/>
+  <polygon points="203,186 214,126 220,126 209,186" fill="#B4D6E6"/>
+  <rect x="200" y="196" width="24" height="10" fill="#E9EEF2"/>
+  <rect x="232" y="124" width="24" height="64" fill="#7FAFC9"/>
+  <polygon points="235,186 246,126 252,126 241,186" fill="#B4D6E6"/>
+  <rect x="232" y="196" width="24" height="10" fill="#E9EEF2"/>
+  <rect x="264" y="124" width="24" height="64" fill="#7FAFC9"/>
+  <polygon points="267,186 278,126 284,126 273,186" fill="#B4D6E6"/>
+  <rect x="264" y="196" width="24" height="10" fill="#E9EEF2"/>
+  <rect x="296" y="124" width="24" height="64" fill="#7FAFC9"/>
+  <polygon points="299,186 310,126 316,126 305,186" fill="#B4D6E6"/>
+  <rect x="296" y="196" width="24" height="10" fill="#E9EEF2"/>
+  <rect x="328" y="124" width="24" height="64" fill="#7FAFC9"/>
+  <polygon points="331,186 342,126 348,126 337,186" fill="#B4D6E6"/>
+  <rect x="328" y="196" width="24" height="10" fill="#E9EEF2"/>
+  <rect x="360" y="124" width="24" height="64" fill="#7FAFC9"/>
+  <polygon points="363,186 374,126 380,126 369,186" fill="#B4D6E6"/>
+  <rect x="360" y="196" width="24" height="10" fill="#E9EEF2"/>
+  <rect x="392" y="124" width="24" height="64" fill="#7FAFC9"/>
+  <polygon points="395,186 406,126 412,126 401,186" fill="#B4D6E6"/>
+  <rect x="392" y="196" width="24" height="10" fill="#E9EEF2"/>
+  <rect x="110" y="44" width="180" height="228" fill="#E9EEF2"/>
+  <rect x="102" y="34" width="196" height="14" fill="#5E6B74"/>
+  <path d="M126 206 V126 C126 60 274 60 274 126 V206 Z" fill="#4E7C99"/>
+  <path d="M134 206 V128 C134 70 266 70 266 128 V206 Z" fill="#8FC3DE"/>
+  <rect x="166" y="84" width="4" height="122" fill="#4E7C99"/>
+  <rect x="198" y="84" width="4" height="122" fill="#4E7C99"/>
+  <rect x="230" y="84" width="4" height="122" fill="#4E7C99"/>
+  <rect x="134" y="126" width="132" height="4" fill="#4E7C99"/>
+  <rect x="134" y="166" width="132" height="4" fill="#4E7C99"/>
+  <rect x="110" y="204" width="180" height="10" fill="#5E6B74"/>
+  <rect x="0" y="264" width="400" height="4" fill="#5E6B74"/>
+  <rect x="4" y="268" width="14" height="6" fill="#7A4E2D"/>
+  <rect x="28" y="268" width="14" height="6" fill="#7A4E2D"/>
+  <rect x="52" y="268" width="14" height="6" fill="#7A4E2D"/>
+  <rect x="76" y="268" width="14" height="6" fill="#7A4E2D"/>
+  <rect x="100" y="268" width="14" height="6" fill="#7A4E2D"/>
+  <rect x="124" y="268" width="14" height="6" fill="#7A4E2D"/>
+  <rect x="148" y="268" width="14" height="6" fill="#7A4E2D"/>
+  <rect x="172" y="268" width="14" height="6" fill="#7A4E2D"/>
+  <rect x="196" y="268" width="14" height="6" fill="#7A4E2D"/>
+  <rect x="220" y="268" width="14" height="6" fill="#7A4E2D"/>
+  <rect x="244" y="268" width="14" height="6" fill="#7A4E2D"/>
+  <rect x="268" y="268" width="14" height="6" fill="#7A4E2D"/>
+  <rect x="292" y="268" width="14" height="6" fill="#7A4E2D"/>
+  <rect x="316" y="268" width="14" height="6" fill="#7A4E2D"/>
+  <rect x="340" y="268" width="14" height="6" fill="#7A4E2D"/>
+  <rect x="364" y="268" width="14" height="6" fill="#7A4E2D"/>
+  <rect x="388" y="268" width="14" height="6" fill="#7A4E2D"/>
+  <path d="M140 264 V196 C140 178 160 170 200 170 C240 170 260 178 260 196 V264 Z" fill="#C8252C"/>
+  <path d="M152 222 V198 C152 186 170 182 200 182 C230 182 248 186 248 198 V222 Z" fill="#2B3B46"/>
+  <path d="M160 218 V200 C160 192 172 189 196 189 V218 Z" fill="#5E88A0"/>
+  <rect x="140" y="230" width="120" height="9" fill="#FFFFFF"/>
+  <circle cx="160" cy="250" r="7" fill="#FFF3C4"/>
+  <circle cx="240" cy="250" r="7" fill="#FFF3C4"/>
+  <rect x="184" y="244" width="32" height="12" rx="3" fill="#8E1B20"/>
+  <rect x="134" y="262" width="132" height="8" rx="3" fill="#4A5560"/>
+  <rect x="12" y="214" width="96" height="50" fill="#8E9BA4"/>
+  <rect x="18" y="222" width="20" height="42" fill="#5E88A0"/>
+  <rect x="50" y="222" width="20" height="42" fill="#5E88A0"/>
+  <rect x="82" y="222" width="20" height="42" fill="#5E88A0"/>
+  <rect x="292" y="214" width="96" height="50" fill="#8E9BA4"/>
+  <rect x="298" y="222" width="20" height="42" fill="#5E88A0"/>
+  <rect x="330" y="222" width="20" height="42" fill="#5E88A0"/>
+  <rect x="362" y="222" width="20" height="42" fill="#5E88A0"/>
+  <rect x="144.5" y="8" width="3" height="28" fill="#5E6B74"/>
+  <polygon points="147.5,8 170,12 147.5,20" fill="#C8252C"/>
+  <rect x="198.5" y="8" width="3" height="28" fill="#5E6B74"/>
+  <polygon points="201.5,8 224,12 201.5,20" fill="#FFFFFF"/>
+  <rect x="252.5" y="8" width="3" height="28" fill="#5E6B74"/>
+  <polygon points="255.5,8 278,12 255.5,20" fill="#C8252C"/>
+</svg>
