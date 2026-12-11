@@ -631,12 +631,13 @@ describe('the settings button of the training room', () => {
     expect(person(game).height, 'a taller person').toBeGreaterThan(child.height + 1);
   });
 
-  it('leads back to the same character at its first place when the player changes nothing (AC5)', () => {
+  it('leads back to the same character at its current place when the player changes nothing (AC5)', () => {
     const game = playInRoom(BOY_ANSWERS);
     const start = person(game);
     fireArrow(game, 'pointerdown', 'left');
     game.run(SHORT_MS);
     expect(person(game).left, 'it walked away').toBeLessThan(start.left - 1);
+    const walked = person(game);
 
     tapSettings(game);
     tapReady(game);
@@ -644,7 +645,8 @@ describe('the settings button of the training room', () => {
     expect(game.opened, 'screens').toEqual([SETUP, TRAINING, SETUP, TRAINING]);
     expect(pictureUrl(game, WALLPAPER_INDEX), 'walls of a boy').toBe(ROOM_WALLPAPER_BLUE.url);
     expect(game.urlOf(bodyImage(game).texture), 'a boy in the room').toBe(BOY.url);
-    expect(person(game), 'place of the person').toEqual(start);
+    expect(person(game).left, 'current horizontal place of the person').toEqual(walked.left);
+    expect(person(game).height, 'unchanged character size').toEqual(start.height);
   });
 
   it('leaves the three arrow buttons working and opening no screen, also after a return to the room (AC6)', () => {

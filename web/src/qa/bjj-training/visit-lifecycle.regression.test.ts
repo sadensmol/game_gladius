@@ -235,7 +235,7 @@ beforeEach(() => {
 afterEach(() => { runtime.configure = undefined; vi.unstubAllGlobals(); });
 
 describe('consecutive club visit lifecycles', () => {
-  it('returns to a fresh bedroom after lesson settings then ordinary settings reuse retained scene data (B1)', () => {
+  it('retains the club after lesson settings then ordinary settings reuse retained scene data (B1)', () => {
     const app = new ClubApplication();
     app.until(() => app.currentStart()?.isPlaying === true);
     app.currentStart()?.complete();
@@ -249,9 +249,9 @@ describe('consecutive club visit lifecycles', () => {
     app.tap('Close');
     const previous = app.game;
     app.settings();
-    expect(app.stopped).toBe(true);
+    expect(app.paused).toBe(true);
     app.done();
-    expect({ room: app.game.room, freshScene: app.game !== previous, stopped: app.stopped }).toEqual({ room: 'bedroom', freshScene: true, stopped: false });
+    expect({ room: app.game.room, freshScene: app.game !== previous, stopped: app.stopped }).toEqual({ room: 'club', freshScene: false, stopped: false });
   });
 
   it('waits for the current trainer-start cue after interruption and destroys only owned cues (B2)', () => {
@@ -261,9 +261,9 @@ describe('consecutive club visit lifecycles', () => {
     assert(first !== undefined);
     expect(app.game.texts()).not.toContain('Practice');
     app.settings();
-    expect(app.stopped).toBe(true);
+    expect(app.paused).toBe(true);
     app.done();
-    expect(app.game.room).toBe('bedroom');
+    expect(app.game.room).toBe('club');
     app.enterClub();
     app.until(() => app.currentStart() !== first && app.currentStart()?.isPlaying === true);
     const current = app.currentStart();
@@ -275,7 +275,7 @@ describe('consecutive club visit lifecycles', () => {
     }).toEqual({ practice: false, currentPlaying: true, interruptedCueDestroyed: true, backgroundPlaying: true, globalAudioCalls: [] });
     current.complete();
     app.until(() => !current.isPlaying && app.game.texts().includes('Practice'));
-    app.settings();
+    app.enterClub();
     expect(current.pendingRemove, 'cleanup destroys the owned current cue').toBe(true);
     expect(app.background.isPlaying).toBe(true);
     expect(app.globalAudioCalls).toEqual([]);
