@@ -1,5 +1,6 @@
 import type * as Phaser from 'phaser';
 
+import type { Gender } from './character';
 import type { Weekday } from './game-clock';
 import type { Language } from './language';
 import type { Station } from './metro';
@@ -20,6 +21,9 @@ export type Texts = {
   readonly training: string;
   readonly train: string;
   readonly stations: Readonly<Record<Station, string>>;
+  readonly trainerHello: string;
+  // to a girl and to a boy
+  readonly trainerLate: Readonly<Record<Gender, string>>;
 };
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
@@ -59,6 +63,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       tsereteli: 'წერეთელი',
       technicalUniversity: 'ტექნიკური უნივერსიტეტი',
     },
+    trainerHello: 'გამარჯობა! მოდი ვარჯიშზე!',
+    trainerLate: { girl: 'დაიგვიანე! ასი აჯიმანია გააკეთე!', boy: 'დაიგვიანე! ასი აჯიმანია გააკეთე!' },
   },
   ru: {
     languageName: 'Русский',
@@ -96,6 +102,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       tsereteli: 'Церетели',
       technicalUniversity: 'Технический университет',
     },
+    trainerHello: 'Привет! Приходи на тренировку!',
+    trainerLate: { girl: 'Ты опоздала! Отожмись сто раз!', boy: 'Ты опоздал! Отожмись сто раз!' },
   },
   uk: {
     languageName: 'Українська',
@@ -133,6 +141,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       tsereteli: 'Церетелі',
       technicalUniversity: 'Технічний університет',
     },
+    trainerHello: 'Привіт! Приходь на тренування!',
+    trainerLate: { girl: 'Ти запізнилася! Віджмися сто разів!', boy: 'Ти запізнився! Віджмися сто разів!' },
   },
   en: {
     languageName: 'English',
@@ -170,6 +180,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       tsereteli: 'Tsereteli',
       technicalUniversity: 'Technical University',
     },
+    trainerHello: 'Hi! Come to training!',
+    trainerLate: { girl: 'You are late! Do a hundred push-ups!', boy: 'You are late! Do a hundred push-ups!' },
   },
 };
 
