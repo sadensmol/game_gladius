@@ -20,8 +20,8 @@ window keeps the strip under the clock free; a room keeps its wallpaper there.
 | Thursday | 10:00 |
 | Saturday | 17:00 |
 
-On these days the clock also names the training: "Tuesday, 8:05 · Training 10:00". Nothing starts at
-that time yet.
+On these days the clock also names the training: "Tuesday, 8:05 · Training 10:00". The start
+closes the door of the club: [metro.md](metro.md), *The club*.
 
 ## Bed
 

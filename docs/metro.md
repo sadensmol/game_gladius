@@ -22,7 +22,8 @@ character puts it on again before it goes out.
 | Station Square, second platform | to the passage | – | the second train |
 | Technical University | – | the stairs up, to the first street to the club | – |
 | first street to the club | the metro entrance, to Technical University | the corner, to the second street | – |
-| second street to the club | the club door | the corner, to the first street | – |
+| second street to the club | the club door, to the club | the corner, to the first street | – |
+| club | – | the club door, to the second street | – |
 
 ## Trains
 
@@ -61,9 +62,31 @@ character puts it on again before it goes out.
 ## The club
 
 - A McDonald's with its yellow arches stands in the middle of the second street, between the corner and the club.
-- The club is for now a simple blue door in a brick house. There is no room behind it yet, so the hand on it is crossed
-  out and the door stays closed: [rooms.md](rooms.md), *Doors*.
+- The club is behind a simple blue door in a brick house. The door follows the game clock and the trainings of
+  [clock.md](clock.md), also while the player watches it:
+
+  | Time | Door | Tap |
+  |---|---|---|
+  | a training day, before the start | open | the character goes in, in time |
+  | a training day, from the start until midnight | closed | three knocks are heard, the door opens, and the character goes in, late |
+  | any other day | closed, with a crossed-out hand: [rooms.md](rooms.md), *Doors* | nothing |
+
 - The streets have no words.
+- Inside, the club has a light wall with blue pads, the Gladius emblem and blue and yellow mats, over the whole window.
+  The trainer, the fighter of the intro screen, stands on the left.
+- The trainer speaks in a bubble and with a recording: [language.md](language.md). In time he says hello, come to
+  training.
+
+## Push-ups
+
+- To a late player the trainer says "you are late" and orders a hundred push-ups. A push-up button shows beside the up
+  button, and the counter "0 / 100" over it.
+- Each tap is one push-up, also a fast one. The character lies on its hands and toes and goes down and up.
+  The arrows do nothing until the last push-up.
+- The hand on the door out is crossed out until then. The settings button works.
+- After the hundredth push-up the button and the counter go, the character stands up, and the trainer says hello, come to
+  training.
+- The next late entry starts from 0.
 
 ## Place of the clock
 
