@@ -1,0 +1,119 @@
+import type * as Phaser from 'phaser';
+
+import { CLUB_DOOR, CLUB_FLOOR, CLUB_WALLPAPER, EMBLEM, FIGHTER } from '../assets';
+import { fitTextWidth } from '../texts';
+import { BUTTON_INSET, BUTTON_PITCH, BUTTON_RADIUS, type ButtonPlace } from './button-place';
+import {
+  type Box,
+  DOOR_BOX,
+  doorBox,
+  FLOOR_BOX,
+  FURNITURE_FLOOR_LINE,
+  ROOM_HEIGHT,
+  ROOM_WIDTH,
+  roomScale,
+  type Size,
+  WALLPAPER_BOX,
+  wallpaperAndFloor,
+} from './room-geometry';
+
+export type ClubPart = 'wallpaper' | 'floor' | 'emblem' | 'trainer' | 'door';
+
+type Picture = { readonly key: string; readonly url: string };
+
+// what the trainer says, in a bubble over his head
+export type Speech = { readonly say: (words: string) => void; readonly layOut: (width: number, height: number) => void };
+
+// in the 800x600 room
+export const CLUB_SIZES: Readonly<Record<ClubPart, Size>> = {
+  wallpaper: WALLPAPER_BOX,
+  floor: FLOOR_BOX,
+  // as in the player's room, which shows the same picture
+  emblem: { width: 266, height: 266 },
+  trainer: { width: 420, height: 420 },
+  door: DOOR_BOX,
+};
+
+const TRAINER_X = 20;
+const EMBLEM_BOX: Box = { x: 505, y: 125, width: 120, height: 120 };
+
+// the middle of the bubble and the top of the trainer's head, as shares of his picture
+const BUBBLE_X = 0.69;
+const BUBBLE_BOTTOM = 0.11;
+const SPEECH_FONT_SIZE = 30;
+const SPEECH_WIDTH = 340;
+const BUBBLE_PADDING = 12;
+const BUBBLE_RADIUS = 14;
+const BUBBLE_TAIL = 14;
+const BUBBLE_BORDER = 3;
+const WHITE_COLOR = 0xffffff;
+const BLACK_COLOR = 0x000000;
+
+// back to front
+export function clubPictures(): readonly { readonly part: ClubPart; readonly asset: Picture }[] {
+  return [
+    { part: 'wallpaper', asset: CLUB_WALLPAPER },
+    { part: 'floor', asset: CLUB_FLOOR },
+    { part: 'emblem', asset: EMBLEM },
+    { part: 'door', asset: CLUB_DOOR },
+    // its own key, because the intro screen has loaded the fighter smaller
+    { part: 'trainer', asset: { key: `room-${FIGHTER.key}`, url: FIGHTER.url } },
+  ];
+}
+
+export function clubLayout(width: number, height: number): Readonly<Record<ClubPart, Box>> {
+  const scale = roomScale(width, height);
+  const left = (width - scale * ROOM_WIDTH) / 2;
+  // from the floor up, as far as in the 800x600 room
+  const inMiddle = (box: Box, line: number): Box => ({
+    x: left + scale * box.x,
+    y: (height * line) / ROOM_HEIGHT - scale * (line - box.y),
+    width: scale * box.width,
+    height: scale * box.height,
+  });
+  const { width: trainerWidth, height: trainerHeight } = CLUB_SIZES.trainer;
+  const trainer = { x: TRAINER_X, y: FURNITURE_FLOOR_LINE - trainerHeight, width: trainerWidth, height: trainerHeight };
+  return {
+    ...wallpaperAndFloor(width, height),
+    emblem: inMiddle(EMBLEM_BOX, FLOOR_BOX.y),
+    trainer: inMiddle(trainer, FURNITURE_FLOOR_LINE),
+    door: doorBox(width, height),
+  };
+}
+
+// as far from the right edge of the window as the right arrow is from the left edge
+export function pushUpButtonPlace(width: number, height: number): ButtonPlace {
+  const scale = roomScale(width, height);
+  return { x: width - scale * (BUTTON_INSET + BUTTON_PITCH), y: height - scale * BUTTON_INSET, radius: scale * BUTTON_RADIUS };
+}
+
+export function addSpeech(scene: Phaser.Scene, depth: number): Speech {
+  const bubble = scene.add.graphics().setDepth(depth);
+  const text = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#000000', align: 'center' }).setOrigin(0.5, 1).setDepth(depth);
+
+  const layOut = (width: number, height: number): void => {
+    const scale = roomScale(width, height);
+    const { trainer } = clubLayout(width, height);
+    const x = trainer.x + BUBBLE_X * trainer.width;
+    const bottom = trainer.y + BUBBLE_BOTTOM * trainer.height;
+    const padding = scale * BUBBLE_PADDING;
+    text.setPosition(x, bottom - padding);
+    fitTextWidth(text, scale * SPEECH_FONT_SIZE, scale * SPEECH_WIDTH);
+    const box = { x: x - text.width / 2 - padding, y: bottom - text.height - 2 * padding, width: text.width + 2 * padding, height: text.height + 2 * padding };
+    const tail = scale * BUBBLE_TAIL;
+    bubble
+      .clear()
+      .fillStyle(WHITE_COLOR)
+      .lineStyle(scale * BUBBLE_BORDER, BLACK_COLOR)
+      .fillRoundedRect(box.x, box.y, box.width, box.height, scale * BUBBLE_RADIUS)
+      .strokeRoundedRect(box.x, box.y, box.width, box.height, scale * BUBBLE_RADIUS)
+      .fillTriangle(x - tail, bottom - tail / 2, x + tail, bottom - tail / 2, x, bottom + tail)
+      .lineBetween(x - tail, bottom, x, bottom + tail)
+      .lineBetween(x + tail, bottom, x, bottom + tail);
+  };
+  return {
+    // each sentence on its own line
+    say: (words) => text.setText(words.replace('! ', '!\n')),
+    layOut,
+  };
+}

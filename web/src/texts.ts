@@ -1,5 +1,6 @@
 import type * as Phaser from 'phaser';
 
+import type { Gender } from './character';
 import type { Weekday } from './game-clock';
 import type { Language } from './language';
 import type { Dish } from './mcdonalds-order';
@@ -29,6 +30,9 @@ export type Texts = {
   readonly train: string;
   readonly stations: Readonly<Record<Station, string>>;
   readonly mcdonalds: McDonaldsTexts;
+  readonly trainerHello: string;
+  // to a girl and to a boy
+  readonly trainerLate: Readonly<Record<Gender, string>>;
 };
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
@@ -81,6 +85,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       cooking: 'შეკვეთა მზადდება',
       enjoy: 'გემრიელად მიირთვით!',
     },
+    trainerHello: 'გამარჯობა! მოდი ვარჯიშზე!',
+    trainerLate: { girl: 'დაიგვიანე! ასი აჯიმანია გააკეთე!', boy: 'დაიგვიანე! ასი აჯიმანია გააკეთე!' },
   },
   ru: {
     languageName: 'Русский',
@@ -131,6 +137,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       cooking: 'Заказ готовится',
       enjoy: 'Приятного аппетита!',
     },
+    trainerHello: 'Привет! Приходи на тренировку!',
+    trainerLate: { girl: 'Ты опоздала! Отожмись сто раз!', boy: 'Ты опоздал! Отожмись сто раз!' },
   },
   uk: {
     languageName: 'Українська',
@@ -181,6 +189,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       cooking: 'Замовлення готується',
       enjoy: 'Смачного!',
     },
+    trainerHello: 'Привіт! Приходь на тренування!',
+    trainerLate: { girl: 'Ти запізнилася! Віджмися сто разів!', boy: 'Ти запізнився! Віджмися сто разів!' },
   },
   en: {
     languageName: 'English',
@@ -231,6 +241,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       cooking: 'Your order is cooking',
       enjoy: 'Enjoy your meal!',
     },
+    trainerHello: 'Hi! Come to training!',
+    trainerLate: { girl: 'You are late! Do a hundred push-ups!', boy: 'You are late! Do a hundred push-ups!' },
   },
 };
 

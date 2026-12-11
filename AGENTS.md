@@ -12,6 +12,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - Every option selected on the setup screen, from a saved previous run or from a default, shows on the pictures from the first moment the screen opens, on the girl and the boy alike. They change together and without a jump. Rules: [docs/character.md](docs/character.md).
 - The current time and the day of the week show at the top of every screen, also of a new one. Rules: [docs/clock.md](docs/clock.md).
 - The game starts on Monday, when the character wakes up at 8:00. While the character sleeps in the bed without the kimono, the clock is seen running fast until 8:00 the next day. In the kimono from the wardrobe it runs only one hour on. Rules: [docs/clock.md](docs/clock.md).
+- Time flows slowly, so the player has time to do things: in the rooms one minute of the game takes three real seconds. Rules: [docs/clock.md](docs/clock.md).
 - Trainings are on Tuesday and Thursday at 10:00 and on Saturday at 17:00. Rules: [docs/clock.md](docs/clock.md).
 - Every character with an age and a gender moves by them, on every screen: an adult walks faster and jumps higher than a child, a grandmother barely walks, a boy jumps higher than a girl, and a girl walks faster than a boy. Rules: [docs/character.md](docs/character.md).
 
@@ -34,8 +35,10 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The corridor has a lift. It goes down from the floor of the character setup screen to the ground floor, 0, and back up. Rules: [docs/rooms.md](docs/rooms.md).
 - The ground floor of the house has a door to the street, at its left end. On the street the character walks to the metro and goes down to the Varketili platform. Rules: [docs/metro.md](docs/metro.md).
 - A train comes every 10 minutes of the game clock. The first one goes 8 stops to Station Square; there a passage leads to the second one, which goes 2 stops to Technical University. Rules: [docs/metro.md](docs/metro.md).
-- From the Technical University platform stairs lead up to a street. The way to the jiu-jitsu club goes straight along it, then to the left along another street past a McDonald's. For now the club is a simple door in a building. Rules: [docs/metro.md](docs/metro.md).
+- From the Technical University platform stairs lead up to a street. The way to the jiu-jitsu club goes straight along it, then to the left along another street past a McDonald's. Rules: [docs/metro.md](docs/metro.md).
 - On the second street to the club the character can go into the McDonald's. At the counter the player chooses dishes from a menu and orders them, waits, and the character eats them at the table. Rules: [docs/mcdonalds.md](docs/mcdonalds.md).
+- On a training day the club door is open before the training. The trainer, the fighter in the orange kimono, meets the player inside and says hello, come to training. Rules: [docs/metro.md](docs/metro.md).
+- After the start of the training the club door is closed and the player must knock. The trainer says that the player is late, and the player does 100 push-ups with a push-up button. Rules: [docs/metro.md](docs/metro.md).
 - The hand also appears right on the bed, the bedside table, the kitchen cabinets, the sofa and the pet when the character comes to them. A tap on it: the character lies down in the bed or gets up, the bedside table or the cabinet opens or closes, the character sits down on the sofa or gets up, the pet is stroked. Rules: [docs/rooms.md](docs/rooms.md).
 - The hand is small and half transparent on every device, also on an iPad. It shows only when the character has come right up to the thing. Rules: [docs/rooms.md](docs/rooms.md).
 - On a door that the character cannot enter, the hand is crossed out and a tap changes nothing. Rules: [docs/rooms.md](docs/rooms.md).

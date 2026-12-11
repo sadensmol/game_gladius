@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { type ClockTime, GameClock, type Weekday } from './game-clock';
 
-// one real second is one game minute
-const MINUTE_MS = 1_000;
+// of real time: a game minute takes three seconds
+const MINUTE_MS = 3_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 const FRAMES_PER_SECOND = 60;
@@ -33,26 +33,26 @@ describe('GameClock', () => {
     expect(momentOf(new GameClock())).toEqual({ day: 'monday', time: MORNING });
   });
 
-  it('moves one minute on each real second', () => {
-    expect(momentOf(clockAfter(MINUTE_MS))).toEqual({ day: 'monday', time: { hour: 8, minute: 1 } });
-    expect(momentOf(clockAfter(90 * MINUTE_MS))).toEqual({ day: 'monday', time: { hour: 9, minute: 30 } });
+  it('moves one minute on each three real seconds (TECH-129 AC1)', () => {
+    expect(momentOf(clockAfter(3_000)), 'after 3 seconds').toEqual({ day: 'monday', time: { hour: 8, minute: 1 } });
+    expect(momentOf(clockAfter(90_000)), 'after 90 seconds').toEqual({ day: 'monday', time: { hour: 8, minute: 30 } });
   });
 
   it('adds up parts of a minute from short frames, and shows only whole minutes', () => {
     const clock = new GameClock();
 
-    clock.run(400);
-    clock.run(400);
-    expect(momentOf(clock), 'before the first second').toEqual({ day: 'monday', time: MORNING });
+    clock.run(1_200);
+    clock.run(1_200);
+    expect(momentOf(clock), 'before the first three seconds').toEqual({ day: 'monday', time: MORNING });
 
-    clock.run(400);
-    expect(momentOf(clock), 'after the first second').toEqual({ day: 'monday', time: { hour: 8, minute: 1 } });
+    clock.run(1_200);
+    expect(momentOf(clock), 'after the first three seconds').toEqual({ day: 'monday', time: { hour: 8, minute: 1 } });
 
-    // 30.5 seconds end far from a whole minute, so a rounding of the frames cannot decide it
-    for (let frame = 0; frame < 30.5 * FRAMES_PER_SECOND; frame += 1) {
+    // 91.5 seconds end far from a whole minute, so a rounding of the frames cannot decide it
+    for (let frame = 0; frame < 91.5 * FRAMES_PER_SECOND; frame += 1) {
       clock.run(1_000 / FRAMES_PER_SECOND);
     }
-    expect(momentOf(clock), 'after 30 seconds of frames').toEqual({ day: 'monday', time: { hour: 8, minute: 31 } });
+    expect(momentOf(clock), 'after 90 seconds of frames').toEqual({ day: 'monday', time: { hour: 8, minute: 31 } });
   });
 
   it('starts the next day after 23:59', () => {
@@ -148,7 +148,7 @@ describe('GameClock', () => {
     }
   });
 
-  it('ends the night exactly at 8:00, also in short frames, and then runs a minute a second', () => {
+  it('ends the night exactly at 8:00, also in short frames, and then runs at the everyday speed', () => {
     const clock = clockAfter(37 * MINUTE_MS);
     expect(momentOf(clock), 'before the night').toEqual({ day: 'monday', time: { hour: 8, minute: 37 } });
 
@@ -163,7 +163,7 @@ describe('GameClock', () => {
     expect(momentOf(clock), 'in the morning').toEqual({ day: 'tuesday', time: { hour: 9, minute: 30 } });
   });
 
-  it('wakes up at 8:00 of the next day at once during the night, and then runs a minute a second', () => {
+  it('wakes up at 8:00 of the next day at once during the night, and then runs at the everyday speed', () => {
     const clock = new GameClock();
     expect(momentOf(clock), 'before the night').toEqual({ day: 'monday', time: MORNING });
     clock.fallAsleep();
@@ -173,7 +173,7 @@ describe('GameClock', () => {
     expect(momentOf(clock), 'awake').toEqual({ day: 'tuesday', time: MORNING });
 
     clock.run(MINUTE_MS);
-    expect(momentOf(clock), 'a second later').toEqual({ day: 'tuesday', time: { hour: 8, minute: 1 } });
+    expect(momentOf(clock), 'a minute later').toEqual({ day: 'tuesday', time: { hour: 8, minute: 1 } });
   });
 
   it('wakes up in the morning of the same night when it is past midnight', () => {

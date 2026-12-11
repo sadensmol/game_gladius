@@ -19,8 +19,8 @@ const WALK_FRAMES = 600;
 const ACTION_MS = 2_500;
 const TOLERANCE = 0.5;
 const PLAYER: Character = { gender: 'girl', name: 'Nika', age: 30, belt: 'white', floor: 1, kimono: 'white', pet: 'cat', petName: 'Мурка' };
-// one real second is one game minute
-const MINUTE_MS = 1_000;
+// of real time: a game minute takes three seconds
+const MINUTE_MS = 3_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 const TUESDAY_MORNING = 'tuesday 8:00';
@@ -148,8 +148,8 @@ class Room {
     this.leave();
   }
 
-  // a night that has begun passes six hours in this second
-  momentASecondLater(): string {
+  // a night that has begun passes many hours in this minute
+  momentAMinuteLater(): string {
     this.clock.run(MINUTE_MS);
     return this.moment();
   }
@@ -229,7 +229,7 @@ describe('TrainingScene, the bed and the time', () => {
 
     expect(room.moment(), 'on the setup screen').toBe(TUESDAY_MORNING);
     room.clock.run(MINUTE_MS);
-    expect(room.moment(), 'a second later in the room').toBe('tuesday 8:01');
+    expect(room.moment(), 'a minute later in the room').toBe('tuesday 8:01');
   });
 
   it('keeps the time when the player opens the settings after the night, in the bed or out of it', () => {
@@ -256,17 +256,17 @@ describe('TrainingScene, the bed and the time', () => {
     expect(room.moment(), 'after the night').toBe(TUESDAY_MORNING);
 
     room.use('bedsideTable', 'left');
-    expect(room.momentASecondLater(), 'the bedside table is open').toBe('tuesday 8:01');
+    expect(room.momentAMinuteLater(), 'the bedside table is open').toBe('tuesday 8:01');
     room.tapHand('bedsideTable');
-    expect(room.momentASecondLater(), 'the bedside table is closed').toBe('tuesday 8:02');
+    expect(room.momentAMinuteLater(), 'the bedside table is closed').toBe('tuesday 8:02');
 
     room.use('door', 'right');
     room.run(ACTION_MS);
-    expect(room.momentASecondLater(), 'through the door to the hall').toBe('tuesday 8:03');
+    expect(room.momentAMinuteLater(), 'through the door to the hall').toBe('tuesday 8:03');
 
     room.use('leftDoor', 'left');
     room.run(ACTION_MS);
-    expect(room.momentASecondLater(), 'through the door back').toBe('tuesday 8:04');
+    expect(room.momentAMinuteLater(), 'through the door back').toBe('tuesday 8:04');
   });
 
   it('keeps the time on the sofa and with the pet', () => {
@@ -277,15 +277,15 @@ describe('TrainingScene, the bed and the time', () => {
     room.use('door', 'right');
     room.run(ACTION_MS);
 
-    expect(room.momentASecondLater(), 'in the hall').toBe('tuesday 8:01');
+    expect(room.momentAMinuteLater(), 'in the hall').toBe('tuesday 8:01');
 
     room.use('sofa', 'right');
-    expect(room.momentASecondLater(), 'on the sofa').toBe('tuesday 8:02');
+    expect(room.momentAMinuteLater(), 'on the sofa').toBe('tuesday 8:02');
     room.tapHand('sofa');
-    expect(room.momentASecondLater(), 'up from the sofa').toBe('tuesday 8:03');
+    expect(room.momentAMinuteLater(), 'up from the sofa').toBe('tuesday 8:03');
 
     room.use('pet', 'right');
     room.run(ACTION_MS);
-    expect(room.momentASecondLater(), 'after stroking the pet').toBe('tuesday 8:04');
+    expect(room.momentAMinuteLater(), 'after stroking the pet').toBe('tuesday 8:04');
   });
 });

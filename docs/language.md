@@ -56,6 +56,9 @@ The game speaks Georgian, Russian, Ukrainian or English.
 | McDonald's: order button | შეკვეთა | Заказать | Замовити | Order |
 | McDonald's: wait | შეკვეთა მზადდება | Заказ готовится | Замовлення готується | Your order is cooking |
 | McDonald's: meal | გემრიელად მიირთვით! | Приятного аппетита! | Смачного! | Enjoy your meal! |
+| Trainer: hello | გამარჯობა! მოდი ვარჯიშზე! | Привет! Приходи на тренировку! | Привіт! Приходь на тренування! | Hi! Come to training! |
+| Trainer: late, to a boy | დაიგვიანე! ასი აჯიმანია გააკეთე! | Ты опоздал! Отожмись сто раз! | Ти запізнився! Віджмися сто разів! | You are late! Do a hundred push-ups! |
+| Trainer: late, to a girl | დაიგვიანე! ასი აჯიმანია გააკეთე! | Ты опоздала! Отожмись сто раз! | Ти запізнилася! Віджмися сто разів! | You are late! Do a hundred push-ups! |
 
 ## Trainer's greeting
 
@@ -67,3 +70,5 @@ A tap on the fighter plays a recording of the greeting in the chosen language.
 | Russian | Добро пожаловать в Гладиус! Я ваш тренер. | piper `ru_RU-denis-medium` |
 | Ukrainian | Ласкаво просимо до Гладіуса! Я ваш тренер. | piper `uk_UA-oleksa-high` |
 | English | Welcome to Gladius! I am your trainer. | piper `en_US-joe-medium` |
+
+In the club the trainer speaks the texts *Trainer: hello* and *Trainer: late* with the same voices.
