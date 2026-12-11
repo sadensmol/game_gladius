@@ -133,6 +133,10 @@ import starUrl from './assets/images/star.svg';
 import streetCornerUrl from './assets/images/street-corner.svg';
 import streetFloorUrl from './assets/images/street-floor.svg';
 import streetWallpaperUrl from './assets/images/street-wallpaper.svg';
+import streetDogBukhankaUrl from './assets/images/street-dog-bukhanka.svg';
+import streetDogChernopsUrl from './assets/images/street-dog-chernops.svg';
+import streetDogBellopsUrl from './assets/images/street-dog-bellops.svg';
+import streetDogTatushkaUrl from './assets/images/street-dog-tatushka.svg';
 import toiletDoorUrl from './assets/images/toilet-door.svg';
 import toiletDoorOpenUrl from './assets/images/toilet-door-open.svg';
 import toiletFloorUrl from './assets/images/toilet-floor.svg';
@@ -441,6 +445,11 @@ export const PASSENGERS: readonly { readonly key: string; readonly url: string }
 export const CITY_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'city-wallpaper', url: cityWallpaperUrl };
 
 export const STREET_CORNER: { readonly key: string; readonly url: string } = { key: 'street-corner', url: streetCornerUrl };
+
+export const STREET_DOG_BUKHANKA = { key: 'street-dog-bukhanka', url: streetDogBukhankaUrl };
+export const STREET_DOG_CHERNOPS = { key: 'street-dog-chernops', url: streetDogChernopsUrl };
+export const STREET_DOG_BELLOPS = { key: 'street-dog-bellops', url: streetDogBellopsUrl };
+export const STREET_DOG_TATUSHKA = { key: 'street-dog-tatushka', url: streetDogTatushkaUrl };
 
 export const MCDONALDS: { readonly key: string; readonly url: string } = { key: 'mcdonalds', url: mcdonaldsUrl };
 

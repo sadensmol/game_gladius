@@ -166,6 +166,7 @@ import {
 } from './room-geometry';
 import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
 import { BUILT_IN, type HolderPart, isBuiltIn, type ItemPart, STORED, STORED_PARTS, type StoredPart } from './storage';
+import { addStreetDogs, STREET_DOGS, STREET_DOG_SIZE } from './street-dogs';
 import { TOILET_SIZES, toiletLayout, type ToiletPart, toiletPictures, type ToiletThing, toiletThingBox } from './toilet';
 import { boardPassengers, isTrainSeat, PASSENGER_SIZE, passengerBox, SEATED_PACE, TRAIN_SEATS, type TrainSeat, trainSeatBox } from './train-seats';
 import { drawWash, TAPS, WASHING_MS, type WashPart } from './washing';
@@ -1000,6 +1001,9 @@ export class TrainingScene extends Phaser.Scene {
     for (const picture of PASSENGERS) {
       loadAt(picture, PASSENGER_SIZE);
     }
+    for (const { picture } of STREET_DOGS) {
+      loadAt(picture, STREET_DOG_SIZE);
+    }
     loadAt(DOOR_OPEN, DOOR_BOX);
     loadAt(TOILET_DOOR_OPEN, TOILET_DOOR_BOX);
     loadAt(LIFT_DOORS_OPEN, DOOR_BOX);
@@ -1041,6 +1045,8 @@ export class TrainingScene extends Phaser.Scene {
     let heightShare = character === undefined ? 1 : characterLook(character.gender, character).heightShare;
     let person = character === undefined ? undefined : this.addPerson(character);
     const homeStop = homeStopOf(character ?? {});
+    const streetDogs = addStreetDogs(this, room === 'street' ? homeStop : streetStation(room) ?? sightStation(room));
+    let streetElapsedMs = 0;
     const buttons = character === undefined ? [] : BUTTON_NAMES.map((name) => ({ name, ...this.addButton(name) }));
     const taken = isTrain(room) ? boardPassengers(Math.random) : undefined;
     const passengers = [...(taken ?? [])].map(([seat, { key }]) => ({
@@ -1770,6 +1776,7 @@ export class TrainingScene extends Phaser.Scene {
         image.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
       }
       placeMetro(width, height);
+      streetDogs.show(streetElapsedMs);
       for (const [part, { picture }] of openHolders) {
         const box = handPartBox(part, width, height);
         picture?.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
@@ -1834,6 +1841,8 @@ export class TrainingScene extends Phaser.Scene {
     }
 
     this.onFrame = (deltaMs) => {
+      streetElapsedMs += deltaMs;
+      streetDogs.show(streetElapsedMs);
       if (person === undefined || meetingSuspended) {
         return;
       }
