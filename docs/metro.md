@@ -74,7 +74,7 @@ character puts it on again before it goes out.
   |---|---|---|
   | a training day, before the start | open | the character goes in, in time |
   | a training day, from the start until midnight | closed | three knocks are heard, the door opens, and the character goes in, late |
-  | any other day | closed, with a crossed-out hand: [rooms.md](rooms.md), *Doors* | nothing |
+  | any other day | closed, with a crossed-out hand: [rooms.md](rooms.md), *Doors* | a notification: no training today ([notices.md](notices.md)) |
 
 - The streets have no words.
 - Inside, the club has a light wall with blue pads, the Gladius emblem and blue and yellow mats, over the whole window.
@@ -87,7 +87,7 @@ character puts it on again before it goes out.
 - To a late player the trainer says "you are late" and orders a hundred push-ups. A push-up button shows beside the up
   button, and the counter "0 / 100" over it.
 - Each tap is one push-up, also a fast one. The character lies on its hands and toes and goes down and up.
-  The arrows do nothing until the last push-up.
+  The arrows only show a notification until the last push-up: [notices.md](notices.md).
 - The hand on the door out is crossed out until then. The settings button works.
 - After the hundredth push-up the button and the counter go, the character stands up, and the trainer says hello, come to
   training.
