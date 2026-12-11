@@ -350,6 +350,7 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, dayMs = MO
       input: withFallback({}),
       scene: withFallback({
         start: (key: string) => starts.push(key),
+        launch: (key: string) => starts.push(key),
         restart: (next?: RoomData) => {
           opened.push(next?.room);
           data = next ?? data;
@@ -697,7 +698,7 @@ function expectFilled(game: Game, { room, wallpaper, floor }: Place): void {
 function expectClockStripFree(game: Game, { room, wallpaper }: Place): void {
   const { width, height } = game.window();
   const strip = clockStripHeight(width, height);
-  const { settings } = buttonLayout(width, height);
+  const { settings, gameSettings } = buttonLayout(width, height);
   for (let moment = 0; moment < TRAIN_PERIOD_MS; moment += 1_500) {
     const label = `${room} in ${width}x${height} after ${moment} ms`;
     const walls = game.pictures(wallpaper);
@@ -706,6 +707,7 @@ function expectClockStripFree(game: Game, { room, wallpaper }: Place): void {
       .shown()
       .filter((shown) => shown.kind !== 'graphics' && (shown.kind !== 'text' || shown.text !== '') && !walls.includes(shown))
       .filter((shown) => Math.hypot(shown.x - settings.x, shown.y - settings.y) > TOLERANCE)
+      .filter((shown) => shown.kind !== 'circle' || Math.hypot(shown.x - gameSettings.x, shown.y - gameSettings.y) > TOLERANCE)
       .filter((shown) => boxOf(shown).top < strip - TOLERANCE && boxOf(shown).left < width && boxOf(shown).left + boxOf(shown).width > 0);
     expect(
       over.map(({ kind, key, text, y }) => `${kind} ${key}${text} at ${y}`),

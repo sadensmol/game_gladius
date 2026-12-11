@@ -179,7 +179,7 @@ function openGame(character: Character, size: WindowSize, room: RoomName = 'kitc
         textures.set(key, textures.get(key) ?? { url, width: raster?.width ?? 0, height: raster?.height ?? 0 }),
     }),
     input: withFallback({}),
-    scene: withFallback({ start: (key: string) => starts.push(key) }),
+    scene: withFallback({ start: (key: string) => starts.push(key), launch: (key: string) => starts.push(key) }),
     registry: { get: (key: string) => (key === CHARACTER_KEY ? character : undefined), has: (key: string) => key === CHARACTER_KEY },
   });
   scene.preload();

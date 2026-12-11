@@ -292,6 +292,7 @@ function openGame(first: RoomData, player: Character, size: WindowSize = IPAD_LA
       }),
       input: withFallback({}),
       scene: withFallback({
+        launch: (key: string) => starts.push(key),
         start: (key: string) => {
           starts.push(key);
           isLeft = true;

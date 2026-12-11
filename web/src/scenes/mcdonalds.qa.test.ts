@@ -291,6 +291,7 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE): Game {
       input: withFallback({}),
       scene: withFallback({
         start: (key: string) => starts.push(key),
+        launch: (key: string) => starts.push(key),
         restart: (next?: RoomData) => {
           opened.push(next?.room);
           data = next ?? data;
@@ -602,12 +603,13 @@ function expectRoomFits(game: Game): void {
       expect(areApart(box, other), `${label}: ${index} apart from the next thing`).toBe(true);
     }
   }
-  const { settings } = buttonLayout(width, height);
+  const { settings, gameSettings } = buttonLayout(width, height);
   const walls = game.pictures(MCDONALDS_WALLPAPER);
   const underClock = game
     .shown()
     .filter((shown) => !walls.includes(shown) && shown.kind !== 'graphics' && (shown.kind !== 'text' || shown.text !== ''))
     .filter((shown) => Math.hypot(shown.x - settings.x, shown.y - settings.y) > TOLERANCE)
+    .filter((shown) => shown.kind !== 'circle' || Math.hypot(shown.x - gameSettings.x, shown.y - gameSettings.y) > TOLERANCE)
     .filter((shown) => boxOf(shown).y < clockStripHeight(width, height) - TOLERANCE);
   expect(underClock.map(({ kind, key, text }) => `${kind} ${key}${text}`), `${label}: under the clock`).toEqual([]);
 }

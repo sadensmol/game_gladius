@@ -292,6 +292,7 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
       input: withFallback({}),
       scene: withFallback({
         start: (key: string) => opened.push(key),
+        launch: (key: string) => opened.push(key),
         restart: (next?: RoomData) => {
           restarts.push(next);
           data = next ?? data;

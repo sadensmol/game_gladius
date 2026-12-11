@@ -47,7 +47,7 @@ const WIDE: WindowSize = { width: 2400, height: 800 };
 const EVERY_WINDOW = [IPAD_LANDSCAPE, IPAD_PORTRAIT, LANDSCAPE_DESKTOP, VERY_WIDE, VERY_TALL, WIDE];
 
 const BUTTONS: readonly ButtonName[] = ['left', 'right', 'up'];
-const SETTINGS_BUTTONS = 1;
+const SETTINGS_BUTTONS = 2;
 // the hands of the bedside table, the bed and the two doors
 const HAND_BUTTONS = 4;
 const WALKS = [
@@ -329,6 +329,9 @@ function expectButtonsShown(room: Room): void {
   const lastPicture = room.shown.map(({ kind }) => kind).lastIndexOf('image');
 
   expect(buttonsOf(room), `${label}: buttons`).toHaveLength(BUTTONS.length + SETTINGS_BUTTONS + HAND_BUTTONS);
+  for (const name of ['settings', 'gameSettings'] as const) {
+    expect(room.shown.filter((item) => isButtonAt(item, layout[name])), `${label}: ${name}`).toHaveLength(1);
+  }
   for (const name of BUTTONS) {
     const { x, y, radius } = layout[name];
     const circle = room.shown.findIndex((item) => isButtonAt(item, layout[name]));

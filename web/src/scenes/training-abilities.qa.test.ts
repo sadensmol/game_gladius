@@ -59,6 +59,9 @@ function openRoom(gender: Gender, age: number, roomName: RoomName = 'bedroom') {
   const setup = new CharacterSetupScene();
   const urls = new Map<string, string>();
   let shown: Shown[] = [];
+  let trainingShown: Shown[] = [];
+  let sleeping = false;
+  let wakeHandlers: Handler[] = [];
   let now = 1_000;
 
   const draw = (kind: Shown['kind'], x = 0, y = 0, width = 0, height = 0, label = ''): object => {
@@ -69,17 +72,21 @@ function openRoom(gender: Gender, age: number, roomName: RoomName = 'bedroom') {
         setPosition: (newX = 0, newY = newX) => Object.assign(item, { x: newX, y: newY }) && self,
         setX: (newX: number) => Object.assign(item, { x: newX }) && self,
         setY: (newY: number) => Object.assign(item, { y: newY }) && self,
+        destroy: () => { shown = shown.filter((other) => other !== item); },
         on: (event: string, handler: Handler) => item.listeners.push({ event, handler }) && self,
       }),
     );
     return self;
   };
-  const open = (key: string): void => {
+  const open = (key: string, data?: { readonly resumeTraining?: boolean }): void => {
     const scene = key === SETUP ? setup : training;
     shown = [];
     Object.assign(scene, {
       scale: withFallback({ ...WINDOW }),
-      events: withFallback({}),
+      events: withFallback({
+        on: (event: string, handler: Handler) => { if (event === 'wake') wakeHandlers.push(handler); },
+        off: (event: string, handler: Handler) => { if (event === 'wake') wakeHandlers = wakeHandlers.filter((other) => other !== handler); },
+      }),
       input: withFallback({}),
       tweens: withFallback({}),
       load: withFallback({ svg: (picture: string, url: string) => urls.set(picture, url) }),
@@ -94,10 +101,21 @@ function openRoom(gender: Gender, age: number, roomName: RoomName = 'bedroom') {
         dom: () => withFallback({}),
       },
       registry,
-      scene: { start: open },
+      scene: {
+        start: open,
+        sleep: () => { sleeping = true; trainingShown = shown; },
+        launch: open,
+        wake: () => {
+          shown = trainingShown;
+          sleeping = false;
+          for (const handler of wakeHandlers) handler();
+        },
+        stop: () => undefined,
+      },
     });
     scene.preload();
-    scene.create({ room: roomName });
+    if (scene instanceof TrainingScene) scene.create({ room: roomName });
+    else scene.create(data);
   };
   open('training');
 
@@ -144,7 +162,7 @@ function openRoom(gender: Gender, age: number, roomName: RoomName = 'bedroom') {
     lift: (name: RoomButtonName): void => fireButton(name, 'pointerup'),
     frame: (): void => {
       now += FRAME_MS;
-      training.update(now, FRAME_MS);
+      if (!sleeping) training.update(now, FRAME_MS);
     },
     // the player changes the answers on the setup screen and comes back to the room
     changeTo: (newGender: Gender, newAge: number): void => {

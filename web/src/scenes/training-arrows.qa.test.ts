@@ -114,7 +114,7 @@ function openRoom(size: WindowSize) {
     events: withFallback({}),
     add: withFallback({ triangle: addTriangle }),
     load: withFallback({}),
-    registry: { get: () => PLAYER, has: () => true },
+    registry: { get: (key: string) => key === 'character' ? PLAYER : undefined, has: (key: string) => key === 'character' },
   });
   scene.preload();
   scene.create();
