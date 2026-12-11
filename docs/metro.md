@@ -24,6 +24,7 @@ character puts it on again before it goes out.
 | first street to the club | the metro entrance, to Technical University | the corner, to the second street | – |
 | second street to the club | the club door, to the club | the corner, to the first street | – |
 | club | – | the club door, to the second street | – |
+| McDonald's | to the second street | – | – |
 
 ## Trains
 
@@ -61,7 +62,8 @@ character puts it on again before it goes out.
 
 ## The club
 
-- A McDonald's with its yellow arches stands in the middle of the second street, between the corner and the club.
+- A McDonald's with its yellow arches stands in the middle of the second street, between the corner and the club. The
+  character can go in: [mcdonalds.md](mcdonalds.md).
 - The club is behind a simple blue door in a brick house. The door follows the game clock and the trainings of
   [clock.md](clock.md), also while the player watches it:
 

@@ -1,0 +1,210 @@
+import type * as Phaser from 'phaser';
+
+import { MCDONALDS_COUNTER, MCDONALDS_DOOR, MCDONALDS_FLOOR, MCDONALDS_TABLE, MCDONALDS_WALLPAPER } from '../assets';
+import { closeMenu, type Dish, EATING_MS, eatNext, NO_ORDER, openMenu, type Order, passTime, placeOrder, toggleDish } from '../mcdonalds-order';
+import { fitTextWidth, type McDonaldsTexts } from '../texts';
+import { DISH_PICTURES } from './mcdonalds-dishes';
+import { addMenu, type Menu } from './mcdonalds-menu';
+import { metroSignPlace } from './metro-rooms';
+import {
+  type Box,
+  DOOR_BOX,
+  doorBox,
+  FLOOR_BOX,
+  FURNITURE_FLOOR_LINE,
+  leftDoorBox,
+  ROOM_HEIGHT,
+  roomScale,
+  type Size,
+  WALLPAPER_BOX,
+  wallpaperAndFloor,
+} from './room-geometry';
+
+export { DISH_PICTURES };
+
+export type McDonaldsLayout = {
+  readonly wallpaper: Box;
+  readonly floor: Box;
+  readonly counter: Box;
+  readonly table: Box;
+  readonly leftDoor: Box;
+};
+
+export type McDonaldsPart = keyof McDonaldsLayout;
+
+export type McDonaldsHandPart = Extract<McDonaldsPart, 'counter' | 'table'>;
+
+type Picture = { readonly key: string; readonly url: string };
+
+type Point = { readonly x: number; readonly y: number };
+
+// one visit: from the menu to the last dish
+export type McDonaldsVisit = {
+  readonly isHandShown: (part: McDonaldsHandPart) => boolean;
+  readonly openMenu: () => void;
+  readonly eatNext: () => void;
+  readonly passTime: (ms: number) => void;
+  readonly layOut: () => void;
+  // the dish that the character eats is at its mouth
+  readonly placeEaten: (mouth: Point) => void;
+};
+
+// in the 800x600 room
+export const MCDONALDS_SIZES: Readonly<Record<McDonaldsPart, Size>> = {
+  wallpaper: WALLPAPER_BOX,
+  floor: FLOOR_BOX,
+  counter: { width: 350, height: 310 },
+  table: { width: 205, height: 170 },
+  leftDoor: DOOR_BOX,
+};
+
+// the table and its food are in front of the character, and behind the buttons
+export const TABLE_DEPTH = 0.5;
+// the table stands on the line of the character's feet
+const TABLE_FLOOR_LINE = 580;
+// in the picture of the table: where the dishes stand, and the middles of the first and the last of six
+const TRAY_LINE = 46;
+const TRAY_LEFT = 35;
+const TRAY_RIGHT = 170;
+const TRAY_PITCH = 40;
+const TRAY_DISH_SIZE = 40;
+const EATEN_DISH_SIZE = 60;
+// of a dish just before it is gone
+const LAST_BITE_SHARE = 0.2;
+const SIGN_DEPTH = -2;
+const SIGN_STYLE = { fontFamily: 'sans-serif', fontStyle: 'bold', color: '#ffffff', backgroundColor: '#9e1b22', padding: { x: 10, y: 4 } };
+
+// back to front
+export function mcdonaldsPictures(): readonly { readonly part: McDonaldsPart; readonly asset: Picture }[] {
+  return [
+    { part: 'wallpaper', asset: MCDONALDS_WALLPAPER },
+    { part: 'floor', asset: MCDONALDS_FLOOR },
+    { part: 'leftDoor', asset: MCDONALDS_DOOR },
+    { part: 'counter', asset: MCDONALDS_COUNTER },
+    { part: 'table', asset: MCDONALDS_TABLE },
+  ];
+}
+
+// in window pixels
+export function mcdonaldsLayout(width: number, height: number): McDonaldsLayout {
+  const scale = roomScale(width, height);
+  const stand = (size: Size, x: number, floorLine: number): Box => ({
+    x,
+    y: (height * floorLine) / ROOM_HEIGHT - scale * size.height,
+    width: scale * size.width,
+    height: scale * size.height,
+  });
+  const { counter, table } = MCDONALDS_SIZES;
+  const door = doorBox(width, height);
+  return {
+    ...wallpaperAndFloor(width, height),
+    counter: stand(counter, (width - scale * counter.width) / 2, FURNITURE_FLOOR_LINE),
+    // at the right end, where the other rooms have a door
+    table: stand(table, door.x + door.width - scale * table.width, TABLE_FLOOR_LINE),
+    leftDoor: leftDoorBox(width, height),
+  };
+}
+
+// the middle of a dish on the tray, in window pixels
+function trayPlace(index: number, count: number, width: number, height: number): Point {
+  const { table } = mcdonaldsLayout(width, height);
+  const scale = roomScale(width, height);
+  const pitch = count > 1 ? Math.min(TRAY_PITCH, (TRAY_RIGHT - TRAY_LEFT) / (count - 1)) : 0;
+  const x = (TRAY_LEFT + TRAY_RIGHT) / 2 + pitch * (index - (count - 1) / 2);
+  return { x: table.x + scale * x, y: table.y + scale * (TRAY_LINE - TRAY_DISH_SIZE / 2) };
+}
+
+function signWords(order: Order, { cooking, enjoy }: McDonaldsTexts): string | undefined {
+  switch (order.step) {
+    case 'cooking':
+      return `${cooking} · ${Math.ceil(order.leftMs / 1000)}`;
+    case 'served':
+      return enjoy;
+    case 'none':
+    case 'choosing':
+      return undefined;
+  }
+}
+
+export function startMcDonaldsVisit(scene: Phaser.Scene, texts: McDonaldsTexts): McDonaldsVisit {
+  let order = NO_ORDER;
+  let menu: Menu | undefined;
+  // the dishes on the tray, and the one that the character eats
+  const food = new Map<Dish, Phaser.GameObjects.Image>();
+  let sign: Phaser.GameObjects.Text | undefined;
+  let shownSign = '';
+
+  const showMenu = (width: number, height: number): void => {
+    if (order.step !== 'choosing') {
+      menu?.destroy();
+      menu = undefined;
+      return;
+    }
+    menu ??= addMenu(scene, texts, {
+      toggle: (dish) => change(toggleDish(order, dish)),
+      order: () => change(placeOrder(order)),
+      close: () => change(closeMenu(order)),
+    });
+    menu.show(order.dishes, width, height);
+  };
+  const showFood = (width: number, height: number): void => {
+    const tray = order.step === 'served' ? order.tray : [];
+    const eaten = order.step === 'served' ? order.eating?.dish : undefined;
+    for (const [dish, image] of food) {
+      if (dish !== eaten && !tray.includes(dish)) {
+        image.destroy();
+        food.delete(dish);
+      }
+    }
+    const size = roomScale(width, height) * TRAY_DISH_SIZE;
+    tray.forEach((dish, index) => {
+      const image = food.get(dish) ?? scene.add.image(0, 0, DISH_PICTURES[dish].key).setDepth(TABLE_DEPTH);
+      food.set(dish, image);
+      const { x, y } = trayPlace(index, tray.length, width, height);
+      image.setPosition(x, y).setDisplaySize(size, size);
+    });
+  };
+  const showSign = (width: number, height: number): void => {
+    const words = signWords(order, texts);
+    // each change draws the text again
+    const wanted = words === undefined ? '' : `${words} ${width}x${height}`;
+    if (wanted === shownSign) {
+      return;
+    }
+    shownSign = wanted;
+    sign?.setVisible(words !== undefined);
+    if (words !== undefined) {
+      sign ??= scene.add.text(0, 0, '', SIGN_STYLE).setOrigin(0.5, 0).setDepth(SIGN_DEPTH);
+      const { x, y, fontSize, maxWidth } = metroSignPlace(width, height);
+      sign.setText(words).setPosition(x, y);
+      fitTextWidth(sign, fontSize, maxWidth);
+    }
+  };
+  const layOut = (): void => {
+    const { width, height } = scene.scale;
+    showMenu(width, height);
+    showFood(width, height);
+    showSign(width, height);
+  };
+  const change = (next: Order): void => {
+    if (next !== order) {
+      order = next;
+      layOut();
+    }
+  };
+  return {
+    isHandShown: (part) => order.step === (part === 'counter' ? 'none' : 'served'),
+    openMenu: () => change(openMenu(order)),
+    eatNext: () => change(eatNext(order)),
+    passTime: (ms) => change(passTime(order, ms)),
+    layOut,
+    placeEaten: ({ x, y }) => {
+      if (order.step !== 'served' || order.eating === undefined) {
+        return;
+      }
+      const { dish, ms } = order.eating;
+      const size = roomScale(scene.scale.width, scene.scale.height) * EATEN_DISH_SIZE * (1 - (1 - LAST_BITE_SHARE) * (ms / EATING_MS));
+      food.get(dish)?.setPosition(x, y).setDisplaySize(size, size);
+    },
+  };
+}

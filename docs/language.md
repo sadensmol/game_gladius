@@ -47,6 +47,15 @@ The game speaks Georgian, Russian, Ukrainian or English.
 | Metro: station | სადგურის მოედანი | Вокзальная площадь | Вокзальна площа | Station Square |
 | Metro: station | წერეთელი | Церетели | Церетелі | Tsereteli |
 | Metro: station | ტექნიკური უნივერსიტეტი | Технический университет | Технічний університет | Technical University |
+| McDonald's: burger | ბურგერი | Бургер | Бургер | Burger |
+| McDonald's: French fries | კარტოფილი ფრი | Картошка фри | Картопля фрі | French fries |
+| McDonald's: nuggets | ნაგეთსები | Наггетсы | Нагетси | Nuggets |
+| McDonald's: cola | კოლა | Кола | Кола | Cola |
+| McDonald's: ice cream | ნაყინი | Мороженое | Морозиво | Ice cream |
+| McDonald's: apple pie | ვაშლის ღვეზელი | Яблочный пирожок | Яблучний пиріжок | Apple pie |
+| McDonald's: order button | შეკვეთა | Заказать | Замовити | Order |
+| McDonald's: wait | შეკვეთა მზადდება | Заказ готовится | Замовлення готується | Your order is cooking |
+| McDonald's: meal | გემრიელად მიირთვით! | Приятного аппетита! | Смачного! | Enjoy your meal! |
 | Trainer: hello | გამარჯობა! მოდი ვარჯიშზე! | Привет! Приходи на тренировку! | Привіт! Приходь на тренування! | Hi! Come to training! |
 | Trainer: late, to a boy | დაიგვიანე! ასი აჯიმანია გააკეთე! | Ты опоздал! Отожмись сто раз! | Ти запізнився! Віджмися сто разів! | You are late! Do a hundred push-ups! |
 | Trainer: late, to a girl | დაიგვიანე! ასი აჯიმანია გააკეთე! | Ты опоздала! Отожмись сто раз! | Ти запізнилася! Віджмися сто разів! | You are late! Do a hundred push-ups! |
