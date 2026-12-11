@@ -60,6 +60,8 @@ const STATIONS: Readonly<Record<TrainName, Stations>> = {
 };
 
 const STOP_MS = 3 * MINUTE_MS;
+// of these three minutes the train stands at the station
+const OPEN_MS = 2 * MINUTE_MS;
 
 const TRAIN_PERIOD_MS = 10 * MINUTE_MS;
 // when each state ends, from the moment the train stops at the platform
@@ -76,15 +78,17 @@ export function trainStations(train: TrainName): Stations {
 }
 
 // in milliseconds of the game clock since the departure from the station where the player boards: the first one of the train, if not given
-export function trainRide(ms: number, train: TrainName, _boardedAt?: Station): TrainRide {
+export function trainRide(ms: number, train: TrainName, boardedAt?: Station): TrainRide {
   const stations = trainStations(train);
-  const passed = Math.min(Math.floor(ms / STOP_MS), stations.length - 1);
+  const first = boardedAt === undefined ? 0 : Math.max(stations.indexOf(boardedAt), 0);
+  const passed = Math.min(first + Math.floor(ms / STOP_MS), stations.length - 1);
   const next = stations[passed + 1];
   return { station: stations[passed] ?? stations[0], next, arrived: next === undefined };
 }
 
+// not at the station where the player boards
 export function isTrainOpen(ms: number, train: TrainName, boardedAt?: Station): boolean {
-  return trainRide(ms, train, boardedAt).arrived;
+  return trainRide(ms, train, boardedAt).arrived || (ms >= STOP_MS && ms % STOP_MS < OPEN_MS);
 }
 
 // in milliseconds of the game clock since midnight

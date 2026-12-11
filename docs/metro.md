@@ -17,7 +17,10 @@ character puts it on again before it goes out.
 |---|---|---|---|
 | street | the door of the house, to the ground floor | the metro entrance, to Varketili | – |
 | Varketili | the stairs up, to the street | – | the first train |
-| Station Square, first platform | – | the passage | – |
+| station on the way, for example Samgori | the stairs up, to its first street | – | the train of its line |
+| first street over a station on the way | the metro entrance, to its platform | the corner, to its second street | – |
+| second street over a station on the way | – | the corner, to its first street | – |
+| Station Square, first platform | the stairs up, to its first street | the passage | – |
 | passage | to the first platform | to the second platform | – |
 | Station Square, second platform | to the passage | – | the second train |
 | Technical University | – | the stairs up, to the first street to the club | – |
@@ -26,14 +29,34 @@ character puts it on again before it goes out.
 | club | – | the club door, to the second street | – |
 | McDonald's | to the second street | – | – |
 
+The two streets over Station Square are like those over a station on the way.
+
+## The city
+
+The second street over a station has a sight of that part of the city in the middle. No way on foot leads from one
+station to another one.
+
+| Station | Sight |
+|---|---|
+| Samgori | a market |
+| Isani | a glass shopping centre |
+| 300 Aragveli | the memorial in a park |
+| Avlabari | the cathedral with golden domes |
+| Liberty Square | the column with the golden rider |
+| Rustaveli | the striped opera house |
+| Marjanishvili | a theatre with columns |
+| Station Square | the railway station |
+| Tsereteli | a garden with a wheel and a little train |
+
 ## Trains
 
-- A train stops at Varketili and at the second platform of Station Square at every full ten minutes of the game clock:
-  8:00, 8:10, 8:20. It slides in, stands four game minutes with open doors, and leaves.
+- A train stops at Varketili, at each station on the way and at the second platform of Station Square at every full ten
+  minutes of the game clock: 8:00, 8:10, 8:20. It slides in, stands four game minutes with open doors, and leaves.
 - The hand shows on the doors only while the train stands and the character is at it. A tap boards.
 - The sign of such a platform shows the station and the time of the next train: "Варкетили · Поезд 8:10". While a train
   stands, it is the time when that one came. The other platforms show only the station.
-- Between two stations the ride takes three game minutes.
+- From one station to the next one the ride takes three game minutes, the stop there included. A train goes on from the
+  station where the character boards.
 
 | Train | Stations |
 |---|---|
@@ -42,11 +65,13 @@ character puts it on again before it goes out.
 
 ## In the train
 
-- The sign shows the next station; at the end it shows the last one.
+- The doors open at every station. On the way they stay open for two of the three game minutes, then they close and the
+  train goes on. At the last station the train waits until the player gets off.
+- The sign shows the station while the doors are open, and the next station between two of them.
 - The character walks and jumps. Lights of the tunnel pass behind the windows.
-- The doors stay closed at every station but the last one. There they open, the hand shows on them, and the train waits
-  until the player gets off.
-- The character boards and gets off in front of the doors, in the middle of the window.
+- The hand shows on the doors only while they are open. A tap leads to the platform of that station.
+- The character boards in front of the doors, in the middle of the window. It gets off there too; on a platform where it
+  can board again, it comes out beside the doors.
 
 ## The club
 
