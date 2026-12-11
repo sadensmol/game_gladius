@@ -65,6 +65,8 @@ const JUST_BEFORE_DEPARTURE = 11_700;
 const NO_TRAIN = 20_000;
 const DEPARTURE_MS = 4 * MINUTE_MS;
 const STOP_MS = 9_000;
+// the doors are open in this first part of the time from a station on the way to the next one
+const OPEN_MS = 6_000;
 const FIRST_RIDE_MS = 8 * STOP_MS;
 const SECOND_RIDE_MS = 2 * STOP_MS;
 // from the arrival of a train that the player is in
@@ -615,21 +617,26 @@ function stopsOf(game: Game, rideMs: number, names: readonly string[]): readonly
   return stops;
 }
 
-// the sign changes every nine seconds, and the train is there at this time of the game clock
+// a station every nine seconds, with open doors for the first six, and the train is at the last one at this time of the game clock
 function expectRideTime(game: Game, stops: readonly string[], arrival: string): void {
+  const expectStop = (stop: string | undefined, isOpen: boolean, label: string): void => {
+    expect(game.sign(), `${label}: the sign`).toContain(stop);
+    expect(isHandShown(game, 'trainDoor'), `${label}: the hand`).toBe(isOpen);
+  };
   game.run(STOP_MS - MOMENT_MS);
   stops.forEach((stop, index) => {
     const label = `${game.room()}, stop ${index + 1}`;
-    expect(game.sign(), `${label}: the sign before it`).toContain(stop);
-    expect(isHandShown(game, 'trainDoor'), `${label}: the hand before it`).toBe(false);
-
+    expectStop(stop, false, `${label}, just before it`);
     game.run(2 * MOMENT_MS);
+    expectStop(stop, true, `${label}, just after the doors open`);
 
-    expect(game.sign(), `${label}: the sign after it`).toContain(stops[index + 1] ?? stop);
-    const isLast = index === stops.length - 1;
-    expect(isHandShown(game, 'trainDoor'), `${label}: the hand after it`).toBe(isLast);
-    if (!isLast) {
-      game.run(STOP_MS - 2 * MOMENT_MS);
+    const next = stops[index + 1];
+    if (next !== undefined) {
+      game.run(OPEN_MS - 2 * MOMENT_MS);
+      expectStop(stop, true, `${label}, just before the doors close`);
+      game.run(2 * MOMENT_MS);
+      expectStop(next, false, `${label}, just after the doors close`);
+      game.run(STOP_MS - OPEN_MS - 2 * MOMENT_MS);
     }
   });
   expect(game.time(), `${game.room()}: the time at the end`).toBe(arrival);
@@ -650,17 +657,26 @@ function expectGettingOff(start: RoomData, rideMs: number, to: RoomName): void {
   expect(game.room(), `behind the doors of ${start.room}`).toBe(to);
 }
 
+// open at each station on the way, and between the stations closed, where a tap changes nothing
 function expectClosedOnTheWay(start: RoomData, rideMs: number): void {
   const game = openGame(start);
   for (let passed = 500; passed < rideMs - MOMENT_MS; passed += 500) {
     game.run(500);
+    const sinceStop = passed % STOP_MS;
+    // the doors move at these moments
+    if (passed >= STOP_MS && (sinceStop === 0 || sinceStop === OPEN_MS)) {
+      continue;
+    }
+    const isOpen = passed > STOP_MS && sinceStop < OPEN_MS;
     const label = `${start.room} after ${passed} ms`;
-    expect(game.pictures(TRAIN_DOORS).length, `${label}: closed doors`).toBeGreaterThan(0);
-    expect(game.pictures(TRAIN_DOORS_OPEN), `${label}: open doors`).toEqual([]);
-    expect(isHandShown(game, 'trainDoor'), `${label}: the hand`).toBe(false);
-    tapHand(game, 'trainDoor');
+    expect(game.pictures(TRAIN_DOORS).length > 0, `${label}: closed doors`).toBe(!isOpen);
+    expect(game.pictures(TRAIN_DOORS_OPEN).length > 0, `${label}: open doors`).toBe(isOpen);
+    expect(isHandShown(game, 'trainDoor'), `${label}: the hand`).toBe(isOpen);
+    if (!isOpen) {
+      tapHand(game, 'trainDoor');
+    }
   }
-  expect(game.opened(), `${start.room}: places opened on the way`).toEqual([]);
+  expect(game.opened(), `${start.room}: places opened between the stations`).toEqual([]);
 }
 
 function expectFilled(game: Game, { room, wallpaper, floor }: Place): void {
