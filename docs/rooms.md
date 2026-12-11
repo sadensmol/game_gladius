@@ -85,7 +85,8 @@ up: the arrows and the doors only show a notification ([notices.md](notices.md))
 - The character carries the thing in its hand, on a walk, in a jump and to the other rooms. On the sofa and on
   a seat in a train the thing lies on its lap; in the bed it does not show.
 - It carries one thing. When it takes another one, the first one is back in its place.
-- After the character settings every thing is back in its place.
+- When character settings return home, every carried thing is back in its place.
+  The [lesson settings return](bjj-training.md) preserves the carried thing instead.
 - The bedside table opens and closes, and it is empty.
 
 ## Wardrobe
@@ -94,7 +95,8 @@ up: the arrows and the doors only show a notification ([notices.md](notices.md))
   "no kimono". It is the only kimono of the flat, and the character never carries it in its hand.
 - The character wears the kimono in place of the T-shirt and the trousers, with no belt. Its hand stays on its
   place in the open wardrobe.
-- The kimono stays on in every room. After the character settings it is back in the wardrobe.
+- The kimono stays on in every room. When character settings return home, it is back in the wardrobe.
+  The [lesson settings return](bjj-training.md) preserves the worn kimono instead.
 - The character can carry a thing while it wears the kimono.
 
 ## Hall

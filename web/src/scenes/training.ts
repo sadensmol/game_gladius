@@ -973,6 +973,7 @@ export class TrainingScene extends Phaser.Scene {
     let lesson: BjjLesson | undefined;
     let greetingMs: number | undefined;
     let greetingVoice: Phaser.Sound.BaseSound | undefined;
+    const trainerVoices: Phaser.Sound.BaseSound[] = [];
     let practiceReady = false;
     let warmUp: RoomWarmUp | undefined;
     const isWarmingUp = (): boolean => warmUp !== undefined && !warmUp.isOver;
@@ -1122,11 +1123,14 @@ export class TrainingScene extends Phaser.Scene {
     const say = (words: string, sound: Sound): void => {
       speech?.say(words);
       speech?.layOut(this.scale.width, this.scale.height);
-      this.playSound(sound);
+      const voice = this.playSound(sound);
+      if (voice !== undefined) {
+        trainerVoices.push(voice);
+      }
       if (sound.key === TRAINER_START[language].key) {
         practiceReady = false;
         greetingMs = 0;
-        greetingVoice = this.cache.audio.exists(sound.key) ? this.sound.get(sound.key) : undefined;
+        greetingVoice = voice;
       }
     };
     const greet = (): void => {
@@ -1260,7 +1264,7 @@ export class TrainingScene extends Phaser.Scene {
             this.scene.pause();
             this.scene.setVisible(false);
           } else {
-            this.scene.start(CHARACTER_SETUP_SCENE_KEY);
+            this.scene.start(CHARACTER_SETUP_SCENE_KEY, { resumeTraining: false });
           }
         });
         continue;
@@ -1633,10 +1637,8 @@ export class TrainingScene extends Phaser.Scene {
         gameClock()?.wakeUp();
       }
       gameClock()?.setPace(1);
-      if (speech !== undefined && character !== undefined) {
-        for (const { key } of [TRAINER_HELLO[language], TRAINER_LATE[language][character.gender], TRAINER_START[language]]) {
-          this.sound.stopByKey(key);
-        }
+      for (const voice of trainerVoices) {
+        voice.destroy();
       }
     });
   }
@@ -1898,14 +1900,17 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   // Phaser throws when the sound is missing from the cache, e.g. after a failed download
-  private playSound({ key }: Sound): void {
+  private playSound({ key }: Sound): Phaser.Sound.BaseSound | undefined {
     if (!this.cache.audio.exists(key)) {
       return;
     }
     if ('context' in this.sound) {
       wakeAudio(this.sound.context, document);
     }
-    this.sound.play(key);
+    const voice = this.sound.add(key);
+    voice.once('complete', voice.destroy, voice);
+    voice.play();
+    return voice;
   }
 
   private addHandButton(isCrossedOut = false): { readonly circle: Phaser.GameObjects.Arc; readonly drawing: Phaser.GameObjects.Graphics } {

@@ -185,7 +185,7 @@ export class TitleScene extends Phaser.Scene {
       },
     });
     // timed by the known phrase length, so a muted, locked or failed sound still opens the next screen
-    this.time.delayedCall(welcome.durationMs + SWITCH_PAUSE_MS, () => this.scene.start(CHARACTER_SETUP_SCENE_KEY));
+    this.time.delayedCall(welcome.durationMs + SWITCH_PAUSE_MS, () => this.scene.start(CHARACTER_SETUP_SCENE_KEY, { resumeTraining: false }));
     // Phaser throws when the sound is missing from the cache, e.g. after a failed download or decode
     if (this.cache.audio.exists(welcome.key)) {
       // the phrase starts on the touch, before iOS lets audio start, and plays once the finger lift wakes it
