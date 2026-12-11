@@ -1319,6 +1319,8 @@ export class TrainingScene extends Phaser.Scene {
         jump();
       } else if (key === 'use') {
         useNearest();
+      } else if (key === 'left' || key === 'right') {
+        explainBlockedMove();
       }
     };
     for (const door of hasHands ? DOORS[room] : []) {
