@@ -243,7 +243,7 @@ describe('the player in the warm-up', () => {
       }
     }
     expect(isTrainingStarted(busy), 'the start of the training').toBe(true);
-    expect(start, 'the settings button').toHaveBeenCalledWith(CHARACTER_SETUP_SCENE_KEY);
+    expect(start, 'the settings button').toHaveBeenCalledWith(CHARACTER_SETUP_SCENE_KEY, { resumeTraining: false });
 
     busy.run(1_000);
     const before = middleX(busyPlayer);
