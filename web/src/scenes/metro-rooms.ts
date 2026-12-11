@@ -56,7 +56,7 @@ export const METRO_SIZES: Readonly<Record<MetroPart, Size>> = {
   train: { width: 800, height: 310 },
   trainDoor: { width: 170, height: 280 },
   // with the free place between them, in front of the doors
-  benches: { width: 780, height: 250 },
+  benches: { width: 680, height: 250 },
   restaurant: { width: 400, height: 280 },
   leftDoor: DOOR_BOX,
   door: DOOR_BOX,

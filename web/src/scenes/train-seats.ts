@@ -13,13 +13,13 @@ type Picture = { readonly key: string; readonly url: string };
 export const SEATED_PACE = 4;
 
 // of the picture of a sitting person, in the 800x600 room
-export const PASSENGER_SIZE: Size = { width: 150, height: 394 };
+export const PASSENGER_SIZE: Size = { width: 132, height: 347 };
 
-const SEAT_WIDTH = 150;
-// in the picture of the benches
-const SEAT_LEFTS: Readonly<Record<TrainSeat, number>> = { seat1: 0, seat2: 150, seat3: 480, seat4: 630 };
+const SEAT_WIDTH = 125;
+// in the picture of the benches: it ends far enough from the edges of the window for the arms of a grown-up
+const SEAT_LEFTS: Readonly<Record<TrainSeat, number>> = { seat1: 0, seat2: 125, seat3: 430, seat4: 555 };
 // how far the picture of a person reaches over the top of its seat
-const PASSENGER_OVER_SEAT = 153;
+const PASSENGER_OVER_SEAT = 120;
 
 export function isTrainSeat(part: string | undefined): part is TrainSeat {
   return TRAIN_SEATS.some((seat) => seat === part);
@@ -35,8 +35,13 @@ export function trainSeatBox(seat: TrainSeat, width: number, height: number): Bo
 // of the person that sits on this seat
 export function passengerBox(seat: TrainSeat, width: number, height: number): Box {
   const scale = roomScale(width, height);
-  const { x, y } = trainSeatBox(seat, width, height);
-  return { x, y: y - scale * PASSENGER_OVER_SEAT, width: scale * PASSENGER_SIZE.width, height: scale * PASSENGER_SIZE.height };
+  const box = trainSeatBox(seat, width, height);
+  return {
+    x: box.x + (box.width - scale * PASSENGER_SIZE.width) / 2,
+    y: box.y - scale * PASSENGER_OVER_SEAT,
+    width: scale * PASSENGER_SIZE.width,
+    height: scale * PASSENGER_SIZE.height,
+  };
 }
 
 // who sits on which seat when the character boards; a seat that is not in the map is free
