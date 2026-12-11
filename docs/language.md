@@ -108,6 +108,7 @@ Inventory texts use the same four-language rule. Existing restaurant dish names 
 | Cookies | ორცხობილა | Печенье | Печиво | Cookies |
 | Jam | მურაბა | Варенье | Варення | Jam |
 | Pie | ღვეზელი | Пирог | Пиріг | Pie |
+| Cake | ნამცხვარი | Торт | Торт | Cake |
 | Cooked pasta | მოხარშული მაკარონი | Варёные макароны | Варені макарони | Cooked pasta |
 | Soap | საპონი | Мыло | Мило | Soap |
 | Shampoo | შამპუნი | Шампунь | Шампунь | Shampoo |

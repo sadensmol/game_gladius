@@ -1,7 +1,7 @@
 import { DISHES, EATING_MS } from '../mcdonalds-order';
 import type { InventoryItem } from '../inventory';
 
-const FOODS = ['apple', 'milk', 'cookies', 'jam', 'pie', 'cookedPasta', ...DISHES] as const satisfies readonly InventoryItem[];
+const FOODS = ['apple', 'milk', 'cookies', 'jam', 'pie', 'cake', 'cookedPasta', ...DISHES] as const satisfies readonly InventoryItem[];
 
 export type Food = (typeof FOODS)[number];
 

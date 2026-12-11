@@ -13,6 +13,9 @@ const WHITE = 0xffffff;
 const DARK = 0x5c3a1e;
 
 const ICONS: Readonly<Record<Food, (icon: Phaser.GameObjects.Graphics) => unknown>> = {
+  cake: (icon) => icon.fillStyle(CRUST).fillRect(-23, -10, 46, 35).fillStyle(WHITE).fillRect(-23, 3, 46, 6)
+    .fillStyle(DARK_RED).fillRect(-23, 15, 46, 4).fillStyle(0xf3bace).fillRoundedRect(-25, -18, 50, 14, 6)
+    .lineStyle(3, GREEN).lineBetween(0, -21, 5, -31).fillStyle(RED).fillCircle(0, -21, 6),
   burger: (icon) => icon.fillStyle(CRUST).fillRoundedRect(-24, -20, 48, 18, 10).fillStyle(GREEN).fillRect(-25, -2, 50, 5).fillStyle(BROWN).fillRect(-24, 3, 48, 12).fillStyle(CRUST).fillRect(-24, 15, 48, 8),
   fries: (icon) => icon.fillStyle(YELLOW).fillRect(-20, -27, 8, 40).fillRect(-5, -30, 8, 40).fillRect(10, -24, 8, 40).fillStyle(RED).fillRect(-25, 0, 50, 28),
   nuggets: (icon) => icon.fillStyle(CRUST).fillRoundedRect(-25, -20, 28, 25, 8).fillRoundedRect(2, -8, 27, 25, 8).fillRoundedRect(-22, 8, 28, 22, 8),

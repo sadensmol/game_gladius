@@ -82,7 +82,7 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 
 | Furniture | Thing |
 |---|---|
-| fridge | raw pasta, an apple, milk |
+| fridge | raw pasta, an apple, milk, a ready-to-eat cake |
 | kitchen cabinet on the wall | a plate, cookies |
 | kitchen cabinet under the sink | a mug, jam |
 | cabinet under the washbasin | soap, shampoo |
@@ -109,7 +109,7 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 
 ### Eating
 
-- Food is an apple, milk, cookies, jam, a pie and cooked pasta. Raw pasta is no food.
+- Food is an apple, milk, cookies, jam, a pie, fridge cake and cooked pasta. Raw pasta is no food.
 - While the character has food in its hand, a round button with a drawing of that food shows left of the up button, in
   every room and place. A tap on it: the food goes to the mouth, gets smaller for a second and a half, and is gone. It is
   in its furniture again.

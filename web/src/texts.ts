@@ -64,7 +64,7 @@ export type Texts = {
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
   ka: {
-    inventory: { title: 'ინვენტარი', empty: 'ცარიელი', eat: 'ჭამა', items: { plate: 'თეფში', mug: 'ჭიქა', pasta: 'უმი მაკარონი', apple: 'ვაშლი', milk: 'რძე', cookies: 'ორცხობილა', jam: 'მურაბა', pie: 'ღვეზელი', cookedPasta: 'მოხარშული მაკარონი', soap: 'საპონი', shampoo: 'შამპუნი', towel: 'პირსახოცი' } },
+    inventory: { title: 'ინვენტარი', empty: 'ცარიელი', eat: 'ჭამა', items: { plate: 'თეფში', mug: 'ჭიქა', pasta: 'უმი მაკარონი', apple: 'ვაშლი', milk: 'რძე', cookies: 'ორცხობილა', jam: 'მურაბა', pie: 'ღვეზელი', cake: 'ნამცხვარი', cookedPasta: 'მოხარშული მაკარონი', soap: 'საპონი', shampoo: 'შამპუნი', towel: 'პირსახოცი' } },
     languageName: 'ქართული',
     subtitle: 'BJJ ვარჯიში და სწავლება',
     pageTitle: 'Gladius — BJJ ვარჯიში',
@@ -144,7 +144,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   ru: {
-    inventory: { title: 'Инвентарь', empty: 'Пусто', eat: 'Есть', items: { plate: 'Тарелка', mug: 'Кружка', pasta: 'Сырые макароны', apple: 'Яблоко', milk: 'Молоко', cookies: 'Печенье', jam: 'Варенье', pie: 'Пирог', cookedPasta: 'Варёные макароны', soap: 'Мыло', shampoo: 'Шампунь', towel: 'Полотенце' } },
+    inventory: { title: 'Инвентарь', empty: 'Пусто', eat: 'Есть', items: { plate: 'Тарелка', mug: 'Кружка', pasta: 'Сырые макароны', apple: 'Яблоко', milk: 'Молоко', cookies: 'Печенье', jam: 'Варенье', pie: 'Пирог', cake: 'Торт', cookedPasta: 'Варёные макароны', soap: 'Мыло', shampoo: 'Шампунь', towel: 'Полотенце' } },
     languageName: 'Русский',
     subtitle: 'Тренировки и обучение BJJ',
     pageTitle: 'Gladius — тренировки BJJ',
@@ -224,7 +224,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   uk: {
-    inventory: { title: 'Інвентар', empty: 'Порожньо', eat: 'Їсти', items: { plate: 'Тарілка', mug: 'Кухоль', pasta: 'Сирі макарони', apple: 'Яблуко', milk: 'Молоко', cookies: 'Печиво', jam: 'Варення', pie: 'Пиріг', cookedPasta: 'Варені макарони', soap: 'Мило', shampoo: 'Шампунь', towel: 'Рушник' } },
+    inventory: { title: 'Інвентар', empty: 'Порожньо', eat: 'Їсти', items: { plate: 'Тарілка', mug: 'Кухоль', pasta: 'Сирі макарони', apple: 'Яблуко', milk: 'Молоко', cookies: 'Печиво', jam: 'Варення', pie: 'Пиріг', cake: 'Торт', cookedPasta: 'Варені макарони', soap: 'Мило', shampoo: 'Шампунь', towel: 'Рушник' } },
     languageName: 'Українська',
     subtitle: 'Тренування та навчання BJJ',
     pageTitle: 'Gladius — тренування BJJ',
@@ -304,7 +304,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   en: {
-    inventory: { title: 'Inventory', empty: 'Empty', eat: 'Eat', items: { plate: 'Plate', mug: 'Mug', pasta: 'Raw pasta', apple: 'Apple', milk: 'Milk', cookies: 'Cookies', jam: 'Jam', pie: 'Pie', cookedPasta: 'Cooked pasta', soap: 'Soap', shampoo: 'Shampoo', towel: 'Towel' } },
+    inventory: { title: 'Inventory', empty: 'Empty', eat: 'Eat', items: { plate: 'Plate', mug: 'Mug', pasta: 'Raw pasta', apple: 'Apple', milk: 'Milk', cookies: 'Cookies', jam: 'Jam', pie: 'Pie', cake: 'Cake', cookedPasta: 'Cooked pasta', soap: 'Soap', shampoo: 'Shampoo', towel: 'Towel' } },
     languageName: 'English',
     subtitle: 'BJJ training and teaching',
     pageTitle: 'Gladius — BJJ training',

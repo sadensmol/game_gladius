@@ -1,5 +1,6 @@
 import {
   APPLE,
+  CAKE,
   COOKED_PASTA,
   COOKIES,
   FRIDGE_OPEN,
@@ -37,6 +38,7 @@ export type ItemPart =
   | 'cookies'
   | 'jam'
   | 'pie'
+  | 'cake'
   | 'cookedPasta'
   | 'soap'
   | 'shampoo'
@@ -70,6 +72,7 @@ export const STORED: Readonly<Record<StoredPart, Stored>> = {
   pasta: { picture: PASTA, size: 60, holder: 'fridge', place: { x: 0.518, y: 0.69 } },
   apple: { picture: APPLE, size: 60, holder: 'fridge', place: { x: 0.214, y: 0.469 } },
   milk: { picture: MILK, size: 60, holder: 'fridge', place: { x: 0.768, y: 0.469 } },
+  cake: { picture: CAKE, size: 52, holder: 'fridge', place: { x: 0.5, y: 0.9 } },
   pie: { picture: PIE, size: 60, holder: 'stove', place: { x: 0.5, y: 0.1 } },
   cookedPasta: { picture: COOKED_PASTA, size: 60, holder: 'stove', place: { x: 0.5, y: 0.1 } },
   soap: { picture: SOAP, size: 60, holder: 'washCabinet', place: { x: 0.49, y: 0.58 } },
@@ -78,7 +81,7 @@ export const STORED: Readonly<Record<StoredPart, Stored>> = {
   towel: { picture: TOWEL, size: 60, holder: 'wardrobe', place: { x: 0.3, y: 0.48 } },
 };
 
-export const STORED_PARTS: readonly StoredPart[] = ['plate', 'cookies', 'mug', 'jam', 'pasta', 'apple', 'milk', 'soap', 'shampoo', 'kimono', 'towel'];
+export const STORED_PARTS: readonly StoredPart[] = ['plate', 'cookies', 'mug', 'jam', 'pasta', 'apple', 'milk', 'cake', 'soap', 'shampoo', 'kimono', 'towel'];
 
 export const BUILT_IN: Readonly<Record<BuiltInPart, { readonly size: Size; readonly openPicture: Picture }>> = {
   wallCabinet: { size: { width: 204, height: 92 }, openPicture: KITCHEN_WALL_CABINET_OPEN },

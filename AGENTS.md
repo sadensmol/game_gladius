@@ -57,6 +57,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - Inventory belongs to the individual player. Its items, amounts, unfinished use and selected slot survive rooms, gameplay pauses and both settings screens. Valid saved inventory returns on this device. Rules: [docs/inventory.md](docs/inventory.md).
 - A full inventory refuses another item with a notification in the chosen language. It never silently replaces, duplicates or loses an item. Rules: [docs/inventory.md](docs/inventory.md).
 - Equipped kimono and the selected worn belt remain clothing, not inventory items. Rules: [docs/inventory.md](docs/inventory.md).
+- The fridge holds raw pasta and cake. The player takes both through the existing nearby item hands into the four-slot inventory. Rules: [docs/inventory.md](docs/inventory.md).
+- Raw pasta cooks on the existing stove. The player takes the cooked pasta and eats it; fridge cake is ready to eat. Rules: [docs/inventory.md](docs/inventory.md).
 - Two people who play at the same time meet in the metro, on the streets and in the club. They see each other move and can give a high five. Rules: [docs/together.md](docs/together.md).
 
 ## Style

@@ -1527,6 +1527,7 @@ export class TrainingScene extends Phaser.Scene {
       cookies: () => toggleItem('cookies'),
       jam: () => toggleItem('jam'),
       pie: () => toggleItem('pie'),
+      cake: () => toggleItem('cake'),
       cookedPasta: () => toggleItem('cookedPasta'),
       soap: () => toggleItem('soap'),
       shampoo: () => toggleItem('shampoo'),
