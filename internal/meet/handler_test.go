@@ -36,6 +36,7 @@ type wirePlayer struct {
 	Age      int     `json:"age"`
 	Kimono   string  `json:"kimono"`
 	PushUpMs int     `json:"pushUpMs"`
+	Busy     bool    `json:"busy"`
 }
 
 type wireMessage struct {
@@ -352,6 +353,44 @@ func TestAHighFiveFollowsItsVisibilitySnapshot(t *testing.T) {
 		ids = append(ids, peer.ID)
 	}
 	assert.Contains(t, ids, five.From)
+}
+
+func TestBusyPlayersCannotGiveOrTakeAHighFive(t *testing.T) {
+	t.Parallel()
+	url := newServer(t)
+	idle, busy := connect(t, url), connect(t, url)
+	idle.here("club", 0.25)
+	idle.seesPlayers(0)
+	busy.here("club", 0.5)
+	busyID := idle.seesPlayers(1)[0].ID
+	idleID := busy.seesPlayers(1)[0].ID
+	for _, state := range []struct {
+		pose string
+		busy bool
+	}{{pose: "pushUp"}, {pose: "stand", busy: true}} {
+		busy.send(fmt.Sprintf(`{"type":"here","place":"club","x":0.5,"pose":"%s","busy":%t,"gender":"girl","age":8,"kimono":"black"}`, state.pose, state.busy))
+		idle.next(func(m wireMessage) bool {
+			return len(m.Players) == 1 && m.Players[0].Pose == state.pose && m.Players[0].Busy == state.busy
+		})
+		idle.send(fmt.Sprintf(`{"type":"five","to":%d}`, busyID))
+		busy.send(fmt.Sprintf(`{"type":"five","to":%d}`, idleID))
+		for _, c := range []*client{idle, busy} {
+			quiet := time.NewTimer(QUIET)
+			for waiting := true; waiting; {
+				select {
+				case message, open := <-c.messages:
+					require.True(t, open, "the eligible-state connection stays open")
+					assert.NotEqual(t, "five", message.Type, "both participants must be eligible")
+				case <-quiet.C:
+					waiting = false
+				}
+			}
+		}
+	}
+	busy.here("club", 0.5)
+	idle.next(func(m wireMessage) bool { return len(m.Players) == 1 && m.Players[0].Pose == "stand" })
+	idle.send(fmt.Sprintf(`{"type":"five","to":%d}`, busyID))
+	assert.Equal(t, idleID, busy.next(func(m wireMessage) bool { return m.Type == "five" }).From)
 }
 
 func TestAHighFive(t *testing.T) {

@@ -47,12 +47,24 @@ func (m *pushUpMillis) UnmarshalJSON(text []byte) error {
 	return nil
 }
 
+type busyState bool
+
+func (b *busyState) UnmarshalJSON(text []byte) error {
+	text = bytes.TrimSpace(text)
+	if !bytes.Equal(text, []byte("true")) && !bytes.Equal(text, []byte("false")) {
+		return errWrongMessage
+	}
+	*b = busyState(bytes.Equal(text, []byte("true")))
+	return nil
+}
+
 // character is all that another screen needs to draw a player
 type character struct {
 	// the share of the way between the two walls of the window
 	X        float64      `json:"x"`
 	Pose     string       `json:"pose"`
 	PushUpMs pushUpMillis `json:"pushUpMs,omitempty"`
+	Busy     busyState    `json:"busy,omitempty"`
 	Gender   string       `json:"gender"`
 	Age      int          `json:"age"`
 	Kimono   string       `json:"kimono"`
@@ -65,6 +77,10 @@ func (c character) isRight() bool {
 		slices.Contains(genders, c.Gender) &&
 		c.Age >= minAge && c.Age <= maxAge &&
 		word.MatchString(c.Kimono)
+}
+
+func (c character) canHighFive() bool {
+	return !bool(c.Busy) && c.Pose != "pushUp"
 }
 
 type hereMessage struct {
@@ -92,6 +108,7 @@ type playersMessage struct {
 	Type    string        `json:"type"`
 	Entry   entryNumber   `json:"entry,omitempty"`
 	Players []otherPlayer `json:"players"`
+	canFive bool
 }
 
 type takeFiveMessage struct {

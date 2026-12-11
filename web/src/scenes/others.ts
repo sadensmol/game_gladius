@@ -1,7 +1,7 @@
 import type * as Phaser from 'phaser';
 
 import { characterLook } from '../character-look';
-import type { Meeting } from '../meet/meeting';
+import { canHighFive, type Meeting } from '../meet/meeting';
 import type { OtherPlayer } from '../meet/wire';
 import { AT_REST, moveOn, PERSON_FRAME, type PersonMotion, startJump } from '../person-motion';
 import { pushUpDepth } from '../push-ups';
@@ -19,7 +19,7 @@ export type OthersStage = {
   readonly addHand: () => HandButton;
   readonly addStar: () => Phaser.GameObjects.Image;
   // of this player's character
-  readonly jump: () => void;
+  readonly jump: () => boolean;
 };
 
 export type OthersMoment = {
@@ -173,16 +173,16 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
     others = here;
   };
   // both jump, and the stars rise between them
-  const celebrate = (id: number, me: StandingPerson): void => {
+  const celebrate = (id: number, me: StandingPerson): boolean => {
     const found = [...others].find(([, { player }]) => player.id === id);
-    if (highFive !== undefined || found === undefined) {
-      return;
+    const current = meeting.others().find((player) => player.id === id);
+    if (highFive !== undefined || lastMoment?.isBusy || found === undefined || current === undefined || !canHighFive(current) || !stage.jump()) {
+      return false;
     }
     const [key, other] = found;
     if (other.player.pose !== 'pushUp') {
       others = new Map(others).set(key, { ...other, motion: startJump(other.motion) });
     }
-    stage.jump();
     const { heightShare, motion } = other;
     const box = personBox(me.width, me.height, Math.min(heightShare, me.heightShare));
     highFive = {
@@ -191,6 +191,7 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
       y: box.y + (box.height * STARS_LINE) / PERSON_FRAME,
       stars: STARS.map(() => stage.addStar()),
     };
+    return true;
   };
   const placeStars = (deltaMs: number, { width, height }: Size): void => {
     if (highFive === undefined) {
@@ -217,7 +218,7 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
     const { width, height } = me;
     const reach = roomScale(width, height) * HAND_REACH;
     const [nearest] = [...others.values()]
-      .filter(({ player }) => !isBusy && player.pose !== 'pushUp')
+      .filter(({ player }) => !isBusy && canHighFive(player))
       .map(({ player, heightShare, motion }) => ({ player, heightShare, x: personMiddle({ ...me, heightShare, offset: motion.offset }) }))
       .map((other) => ({ ...other, far: Math.abs(other.x - personMiddle(me)) }))
       .filter(({ far }) => far < reach)
@@ -238,9 +239,8 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
 
   let lastMoment: OthersMoment | undefined;
   hand.circle.on('pointerdown', () => {
-    if (near !== undefined && highFive === undefined && lastMoment !== undefined) {
+    if (near !== undefined && lastMoment !== undefined && celebrate(near.id, lastMoment.me)) {
       meeting.giveFive(near.id);
-      celebrate(near.id, lastMoment.me);
     }
   });
 

@@ -32,7 +32,9 @@ Two or more people who play at the same time, each on an own device, see each ot
 - A tap on the hand gives a high five. On both screens both characters jump, with stars between them. More taps within
   a second change nothing.
 - The recipient receives its current peer snapshot before the high-five event. Both follow the same entry and visibility checks.
-- Push-ups come first: there is no hand then, and the character that does them does not jump.
+- Both participants must be free to jump. Sitting, push-ups, automatic warm-up, active practice, and paused settings block high fives.
+  An idle player sees no hand on a busy peer. Stale requests and events cannot make a busy participant celebrate.
+  Finishing the activity or closing practice restores eligibility. Settings restore it only after explicit resume and character refresh.
 
 ## Without a connection
 
@@ -52,5 +54,9 @@ Players can be children, and anybody can send a message to the server.
 - `pushUpMs` shares movement only: a whole number from zero to 600 milliseconds in the current repetition.
   Zero omits the field and means straight arms. Positive progress requires the `pushUp` pose.
   Peers draw the received progress; they never continue a repetition on their own. No penalty count or text travels.
+- Optional `busy: true` says only that a visible character cannot high-five. False omits the field; absence means available unless the pose is `pushUp`.
+  Both sides accept booleans only. The browser and server check both participants, including when a queued event reaches delivery.
+  No warm-up stage, lesson answer, activity name, or private character field travels. Presence batching and connection limits stay unchanged.
+  A high five waits behind any pending presence update, so the server sees restored eligibility before the action.
 - The server passes a message only to players in the same place. It takes 100 players, 20 messages a second from each
   one, and only pages of the game. It stores nothing, and its log only counts the players.

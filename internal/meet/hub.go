@@ -104,7 +104,8 @@ func (h *hub) giveFive(p *player, to playerID) {
 	defer h.mu.Unlock()
 	other, ok := h.players[to]
 	now := time.Now()
-	if !ok || !areTogether(p, other) || !p.peers[to] || !other.peers[p.id] || now.Sub(p.gaveFive) < fiveInterval {
+	if !ok || !areTogether(p, other) || !p.peers[to] || !other.peers[p.id] ||
+		!p.character.canHighFive() || !other.character.canHighFive() || now.Sub(p.gaveFive) < fiveInterval {
 		return
 	}
 	p.gaveFive = now
@@ -125,7 +126,7 @@ func (h *hub) others(p *player) playersMessage {
 	}
 	// the same ones each time
 	slices.SortFunc(others, func(a, b otherPlayer) int { return cmp.Compare(a.ID, b.ID) })
-	return playersMessage{Type: "players", Entry: p.entry, Players: others}
+	return playersMessage{Type: "players", Entry: p.entry, Players: others, canFive: p.character.canHighFive()}
 }
 
 func (h *hub) matchPeers(place string) {

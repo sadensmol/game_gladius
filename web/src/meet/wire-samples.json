@@ -2,6 +2,14 @@
   "fromServer": {
     "right": [
       {
+        "name": "a visible peer unavailable for high fives",
+        "message": { "type": "players", "players": [{ "id": 7, "x": 0.42, "pose": "stand", "busy": true, "gender": "girl", "age": 8, "kimono": "black" }] }
+      },
+      {
+        "name": "an explicitly available peer",
+        "message": { "type": "players", "players": [{ "id": 7, "x": 0.42, "pose": "stand", "busy": false, "gender": "girl", "age": 8, "kimono": "black" }] }
+      },
+      {
         "name": "bounded push-up progress",
         "message": { "type": "players", "entry": 1, "players": [{ "id": 7, "x": 0.42, "pose": "pushUp", "pushUpMs": 300, "gender": "girl", "age": 8, "kimono": "black" }] }
       },
@@ -113,6 +121,21 @@
       }
     ],
     "repaired": [
+      {
+        "name": "busy eligibility as text",
+        "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"stand\",\"busy\":\"true\",\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
+        "message": { "type": "players", "players": [] }
+      },
+      {
+        "name": "null busy eligibility",
+        "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"stand\",\"busy\":null,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
+        "message": { "type": "players", "players": [] }
+      },
+      {
+        "name": "numeric busy eligibility",
+        "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"stand\",\"busy\":1,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
+        "message": { "type": "players", "players": [] }
+      },
       {
         "name": "negative push-up progress",
         "text": "{\"type\":\"players\",\"players\":[{\"id\":7,\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":-1,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}]}",
@@ -398,6 +421,10 @@
   "fromPlayer": {
     "right": [
       {
+        "name": "here but unavailable for high fives",
+        "message": { "type": "here", "place": "club", "x": 0.42, "pose": "stand", "busy": true, "gender": "girl", "age": 8, "kimono": "black" }
+      },
+      {
         "name": "here during a push-up",
         "message": { "type": "here", "entry": 1, "place": "club", "x": 0.42, "pose": "pushUp", "pushUpMs": 300, "gender": "girl", "age": 8, "kimono": "black" }
       },
@@ -460,6 +487,9 @@
       }
     ],
     "wrong": [
+      { "name": "busy eligibility as text", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"stand\",\"busy\":\"true\",\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "null busy eligibility", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"stand\",\"busy\":null,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
+      { "name": "numeric busy eligibility", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"stand\",\"busy\":1,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
       { "name": "negative push-up progress", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":-1,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
       { "name": "push-up progress beyond a repetition", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":601,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },
       { "name": "fractional push-up progress", "text": "{\"type\":\"here\",\"place\":\"club\",\"x\":0.42,\"pose\":\"pushUp\",\"pushUpMs\":1.5,\"gender\":\"girl\",\"age\":8,\"kimono\":\"black\"}" },

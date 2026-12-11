@@ -81,7 +81,7 @@ export function kitchenPictures(): readonly { readonly part: KitchenPart; readon
 export function kitchenLayout(width: number, height: number): KitchenLayout {
   const scale = roomScale(width, height);
   const furniture: Size = { width: scale * KITCHEN_SIZES.furniture.width, height: scale * KITCHEN_SIZES.furniture.height };
-  const floorLine = (height * FURNITURE_FLOOR_LINE) / ROOM_HEIGHT;
+  const floorLine = (height * FLOOR_BOX.y) / ROOM_HEIGHT + scale * (FURNITURE_FLOOR_LINE - FLOOR_BOX.y);
   const door = doorBox(width, height);
   const atTable = (size: Size): Box => ({
     x: door.x - scale * TABLE_LEFT_OF_DOOR,
@@ -92,7 +92,7 @@ export function kitchenLayout(width: number, height: number): KitchenLayout {
   return {
     room: { x: 0, y: 0, width, height },
     ...wallpaperAndFloor(width, height),
-    furniture: { x: (width - furniture.width) / 2, y: (height * FLOOR_BOX.y) / ROOM_HEIGHT + scale * (FURNITURE_FLOOR_LINE - FLOOR_BOX.y) - furniture.height, ...furniture },
+    furniture: { x: (width - furniture.width) / 2, y: floorLine - furniture.height, ...furniture },
     leftDoor: leftDoorBox(width, height),
     door,
     chairs: atTable(KITCHEN_SIZES.chairs),

@@ -17,6 +17,7 @@ export type SharedCharacter = {
 export type OtherPlayer = SharedCharacter & {
   // of the connection, not of the person
   readonly id: number;
+  readonly busy?: boolean;
 };
 
 export type ServerMessage =
@@ -25,7 +26,7 @@ export type ServerMessage =
   | { readonly type: 'five'; readonly entry?: number; readonly from: number };
 
 export type PlayerMessage =
-  | ({ readonly type: 'here'; readonly place: string; readonly entry?: number } & SharedCharacter)
+  | ({ readonly type: 'here'; readonly place: string; readonly entry?: number; readonly busy?: boolean } & SharedCharacter)
   | { readonly type: 'away' }
   | { readonly type: 'five'; readonly to: number };
 
@@ -49,7 +50,7 @@ function readPlayer(value: unknown): OtherPlayer | undefined {
   if (!isRecord(value)) {
     return undefined;
   }
-  const { id, x, age, pushUpMs } = value;
+  const { id, x, age, pushUpMs, busy } = value;
   const pose = POSES.find((name) => name === value.pose);
   const gender = GENDERS.find((name) => name === value.gender);
   const kimono = KIMONOS.find((name) => name === value.kimono);
@@ -62,7 +63,10 @@ function readPlayer(value: unknown): OtherPlayer | undefined {
   if (pushUpMs !== undefined && (!isNumber(pushUpMs, 0, PUSH_UP_MS) || !Number.isInteger(pushUpMs) || (pushUpMs !== 0 && pose !== 'pushUp'))) {
     return undefined;
   }
-  return { id, x, pose, gender, age, kimono, ...(pushUpMs === undefined ? {} : { pushUpMs }) };
+  if (busy !== undefined && typeof busy !== 'boolean') {
+    return undefined;
+  }
+  return { id, x, pose, gender, age, kimono, ...(pushUpMs === undefined ? {} : { pushUpMs }), ...(busy === undefined ? {} : { busy }) };
 }
 
 function parse(text: string): unknown {
@@ -94,10 +98,11 @@ export function readMessage(text: string): ServerMessage | undefined {
 function allowedFields(message: PlayerMessage): PlayerMessage {
   switch (message.type) {
     case 'here': {
-      const { type, place, entry, x, pose, pushUpMs, gender, age, kimono } = message;
+      const { type, place, entry, x, pose, pushUpMs, gender, age, kimono, busy } = message;
       return {
         type, place, ...(entry === undefined ? {} : { entry }), x, pose, gender, age, kimono,
         ...(pushUpMs === undefined || pushUpMs === 0 ? {} : { pushUpMs }),
+        ...(busy === true ? { busy } : {}),
       };
     }
     case 'away':

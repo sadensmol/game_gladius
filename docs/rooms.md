@@ -104,7 +104,8 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
   counts the minutes down. While it cooks, a tap on the stove changes nothing.
 - The ready pie or pasta stands on the stove with its own hand. Its place is there until the character has eaten it.
   Then the stove cooks again.
-- Food never runs out. After the character settings the stove is empty.
+- Food never runs out. Settings that return home reset the stove.
+  Settings opened during a BJJ lesson preserve the current scene and its cooking state, like its carried item and worn kimono.
 
 ### Eating
 
@@ -114,6 +115,7 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
   in its furniture again.
 - The button does not show in the bed, in the bath and during push-ups. In the McDonald's it does not show while the menu
   is open or food is on the tray: the hand at the table is there.
+- In the club the button also hides during automatic warm-up and active BJJ practice. It returns when the activity ends or practice closes.
 
 ## Wardrobe
 
@@ -140,6 +142,7 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
   the wall above the sink, and one is under it.
 - Table: with a checked cloth and three chairs, at the right end, in front of the foot of the right door. A character on a
   chair sits behind the table.
+- The furniture, table and chairs share one wall-relative baseline, including in portrait windows. Their reference-layout spacing stays unchanged.
 - The right door leads out of the flat.
 
 ## Toilet room

@@ -136,8 +136,8 @@ func (h *hub) tell(ctx context.Context, conn *websocket.Conn, p *player) error {
 			snapshot := h.others(p)
 			changed, pause = nil, time.After(playersInterval)
 			fives = nil
-			if err = send(ctx, conn, snapshot); err == nil && snapshot.Entry == five.Entry &&
-				slices.ContainsFunc(snapshot.Players, func(peer otherPlayer) bool { return peer.ID == five.From }) {
+			if err = send(ctx, conn, snapshot); err == nil && snapshot.canFive && snapshot.Entry == five.Entry &&
+				slices.ContainsFunc(snapshot.Players, func(peer otherPlayer) bool { return peer.ID == five.From && peer.character.canHighFive() }) {
 				err = send(ctx, conn, five)
 			}
 		case <-ping.C:

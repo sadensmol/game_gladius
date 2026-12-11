@@ -1057,6 +1057,7 @@ export class TrainingScene extends Phaser.Scene {
     // only until a late player has done all of them
     let pushUps: PushUps | undefined = room === 'club' && late ? NO_PUSH_UPS : undefined;
     let lesson: BjjLesson | undefined;
+    let meetingSuspended = false;
     let greetingMs: number | undefined;
     let greetingVoice: Phaser.Sound.BaseSound | undefined;
     const trainerVoices: Phaser.Sound.BaseSound[] = [];
@@ -1128,11 +1129,11 @@ export class TrainingScene extends Phaser.Scene {
 
     // from the first push-up to the end of the last one
     const isInPushUp = (): boolean => pushUps !== undefined && pushUps.done > 0;
-    const isBusy = (): boolean => isInPushUp() || isWarmingUp() || lesson?.active === true;
-    const jump = (): void => {
-      if (rest === undefined && !isBusy()) {
-        motion = startJump(motion);
-      }
+    const isBusy = (): boolean => meetingSuspended || isInPushUp() || isWarmingUp() || lesson?.active === true;
+    const jump = (): boolean => {
+      if (rest !== undefined || isBusy()) return false;
+      motion = startJump(motion);
+      return true;
     };
     const meeting: Meeting | undefined = isMeetingPlace(room) ? this.registry.get(MEETING_KEY) : undefined;
     const others =
@@ -1498,6 +1499,7 @@ export class TrainingScene extends Phaser.Scene {
       if (name === 'settings') {
         circle.on('pointerdown', () => {
           if (lesson?.shown) {
+            meetingSuspended = true;
             lesson.pause();
             meeting?.away();
             held.left.clear();
@@ -1634,14 +1636,14 @@ export class TrainingScene extends Phaser.Scene {
     };
     const meetOthers = (deltaMs: number): void => {
       const { width, height } = this.scale;
-      if (meeting === undefined || character === undefined || roomScale(width, height) === 0) {
+      if (meetingSuspended || meeting === undefined || character === undefined || roomScale(width, height) === 0) {
         return;
       }
       const { gender, age, kimono } = character;
       const me = { width, height, heightShare, offset: motion.offset };
       const pose: MeetingPose = isInPushUp() ? 'pushUp' : motion.jumpedMs === undefined ? 'stand' : 'jump';
       const pushUpMs = pose === 'pushUp' && pushUps !== undefined ? Math.round(pushUps.movedMs % PUSH_UP_MS) : 0;
-      meeting.here(room, { x: Number(walkedShare(me).toFixed(3)), pose, gender, age, kimono, ...(pushUpMs === 0 ? {} : { pushUpMs }) });
+      meeting.here(room, { x: Number(walkedShare(me).toFixed(3)), pose, gender, age, kimono, ...(pushUpMs === 0 ? {} : { pushUpMs }) }, rest !== undefined || isBusy());
       others?.move(deltaMs, {
         me,
         isBusy: rest !== undefined || isBusy(),
@@ -1832,7 +1834,7 @@ export class TrainingScene extends Phaser.Scene {
     }
 
     this.onFrame = (deltaMs) => {
-      if (person === undefined) {
+      if (person === undefined || meetingSuspended) {
         return;
       }
       const left = held.left.size > 0;
@@ -1914,6 +1916,7 @@ export class TrainingScene extends Phaser.Scene {
         person = this.addPerson(changed);
       }
       lesson?.resume();
+      meetingSuspended = false;
       layOut(this.scale.width, this.scale.height);
     };
     this.scale.on('resize', onResize);
