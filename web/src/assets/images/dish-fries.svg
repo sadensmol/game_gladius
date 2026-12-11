@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="90" height="90" viewBox="0 0 90 90">
+  <ellipse cx="45" cy="84" rx="26" ry="4" fill="#000000" fill-opacity="0.3"/>
+  <rect x="20" y="20" width="7" height="48" rx="2" fill="#F2B93B" transform="rotate(-8 23 68)"/>
+  <rect x="28" y="10" width="7" height="48" rx="2" fill="#FFD24A" transform="rotate(-4 31 58)"/>
+  <rect x="36" y="14" width="7" height="48" rx="2" fill="#F2B93B" transform="rotate(2 39 62)"/>
+  <rect x="43" y="6" width="7" height="48" rx="2" fill="#FFD24A" transform="rotate(0 46 54)"/>
+  <rect x="51" y="12" width="7" height="48" rx="2" fill="#F2B93B" transform="rotate(-3 54 60)"/>
+  <rect x="59" y="8" width="7" height="48" rx="2" fill="#FFD24A" transform="rotate(4 62 56)"/>
+  <rect x="62" y="20" width="7" height="48" rx="2" fill="#F2B93B" transform="rotate(6 65 68)"/>
+  <path d="M15 42 Q45 58 75 42 L67 82 Q66 85 63 85 H27 Q24 85 23 82 Z" fill="#C8252C"/>
+  <path d="M15 42 Q45 58 75 42 L74 47 Q45 63 16 47 Z" fill="#9E1B22"/>
+  <g transform="translate(45 69) scale(0.24) translate(-200 -55)"><path d="M144 96 C146 44 158 14 172 14 C186 14 194 36 200 66 C206 36 214 14 228 14 C242 14 254 44 256 96 H238 C237 60 233 34 227 34 C219 34 211 62 209 90 H191 C189 62 181 34 173 34 C167 34 163 60 162 96 Z" fill="#FFC72C"/></g>
+</svg>

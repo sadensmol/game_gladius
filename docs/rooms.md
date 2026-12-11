@@ -44,7 +44,7 @@ A round button with a hand and no text. It lies right on the thing that it uses.
 
 | Thing | Tap | Next tap |
 |---|---|---|
-| door, also of the toilet and the lift | opens, and leads to its room; a crossed-out hand does nothing | – |
+| door, also of the toilet, the lift and the McDonald's | opens, and leads to its room; a crossed-out hand does nothing | – |
 | bed | the character lies in it, with its head on the pillow and the blanket over it, and sleeps until 8:00 the next day, or rests one hour in the kimono: [clock.md](clock.md), *Bed* | the character stands where it stood before |
 | bedside table | opens, and stays open until the player leaves the room | closes |
 | kitchen cabinet: on the wall, or under the sink | opens, and stays open until the player leaves the room | closes |

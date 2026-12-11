@@ -33,6 +33,12 @@ import cityWallpaperUrl from './assets/images/city-wallpaper.svg';
 import clubDoorOpenUrl from './assets/images/club-door-open.svg';
 import clubDoorUrl from './assets/images/club-door.svg';
 import corridorWallpaperUrl from './assets/images/corridor-wallpaper.svg';
+import dishApplePieUrl from './assets/images/dish-apple-pie.svg';
+import dishBurgerUrl from './assets/images/dish-burger.svg';
+import dishColaUrl from './assets/images/dish-cola.svg';
+import dishFriesUrl from './assets/images/dish-fries.svg';
+import dishIceCreamUrl from './assets/images/dish-ice-cream.svg';
+import dishNuggetsUrl from './assets/images/dish-nuggets.svg';
 import doorOpenUrl from './assets/images/door-open.svg';
 import doorUrl from './assets/images/door.svg';
 import girlBraidsUrl from './assets/images/girl-braids.svg';
@@ -68,6 +74,13 @@ import liftFloorUrl from './assets/images/lift-floor.svg';
 import liftLandingUrl from './assets/images/lift-landing.svg';
 import liftWallpaperUrl from './assets/images/lift-wallpaper.svg';
 import mcdonaldsUrl from './assets/images/mcdonalds.svg';
+import mcdonaldsCounterUrl from './assets/images/mcdonalds-counter.svg';
+import mcdonaldsDoorUrl from './assets/images/mcdonalds-door.svg';
+import mcdonaldsDoorOpenUrl from './assets/images/mcdonalds-door-open.svg';
+import mcdonaldsFloorUrl from './assets/images/mcdonalds-floor.svg';
+import mcdonaldsOpenUrl from './assets/images/mcdonalds-open.svg';
+import mcdonaldsTableUrl from './assets/images/mcdonalds-table.svg';
+import mcdonaldsWallpaperUrl from './assets/images/mcdonalds-wallpaper.svg';
 import metroEntranceUrl from './assets/images/metro-entrance.svg';
 import metroFloorUrl from './assets/images/metro-floor.svg';
 import metroStairsUrl from './assets/images/metro-stairs.svg';
@@ -341,31 +354,31 @@ export const STREET_CORNER: { readonly key: string; readonly url: string } = { k
 
 export const MCDONALDS: { readonly key: string; readonly url: string } = { key: 'mcdonalds', url: mcdonaldsUrl };
 
-export const MCDONALDS_OPEN: { readonly key: string; readonly url: string } = { key: 'mcdonalds-open', url: '' };
+export const MCDONALDS_OPEN: { readonly key: string; readonly url: string } = { key: 'mcdonalds-open', url: mcdonaldsOpenUrl };
 
-export const MCDONALDS_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'mcdonalds-wallpaper', url: '' };
+export const MCDONALDS_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'mcdonalds-wallpaper', url: mcdonaldsWallpaperUrl };
 
-export const MCDONALDS_FLOOR: { readonly key: string; readonly url: string } = { key: 'mcdonalds-floor', url: '' };
+export const MCDONALDS_FLOOR: { readonly key: string; readonly url: string } = { key: 'mcdonalds-floor', url: mcdonaldsFloorUrl };
 
-export const MCDONALDS_DOOR: { readonly key: string; readonly url: string } = { key: 'mcdonalds-door', url: '' };
+export const MCDONALDS_DOOR: { readonly key: string; readonly url: string } = { key: 'mcdonalds-door', url: mcdonaldsDoorUrl };
 
-export const MCDONALDS_DOOR_OPEN: { readonly key: string; readonly url: string } = { key: 'mcdonalds-door-open', url: '' };
+export const MCDONALDS_DOOR_OPEN: { readonly key: string; readonly url: string } = { key: 'mcdonalds-door-open', url: mcdonaldsDoorOpenUrl };
 
-export const MCDONALDS_COUNTER: { readonly key: string; readonly url: string } = { key: 'mcdonalds-counter', url: '' };
+export const MCDONALDS_COUNTER: { readonly key: string; readonly url: string } = { key: 'mcdonalds-counter', url: mcdonaldsCounterUrl };
 
-export const MCDONALDS_TABLE: { readonly key: string; readonly url: string } = { key: 'mcdonalds-table', url: '' };
+export const MCDONALDS_TABLE: { readonly key: string; readonly url: string } = { key: 'mcdonalds-table', url: mcdonaldsTableUrl };
 
-export const DISH_BURGER: { readonly key: string; readonly url: string } = { key: 'dish-burger', url: '' };
+export const DISH_BURGER: { readonly key: string; readonly url: string } = { key: 'dish-burger', url: dishBurgerUrl };
 
-export const DISH_FRIES: { readonly key: string; readonly url: string } = { key: 'dish-fries', url: '' };
+export const DISH_FRIES: { readonly key: string; readonly url: string } = { key: 'dish-fries', url: dishFriesUrl };
 
-export const DISH_NUGGETS: { readonly key: string; readonly url: string } = { key: 'dish-nuggets', url: '' };
+export const DISH_NUGGETS: { readonly key: string; readonly url: string } = { key: 'dish-nuggets', url: dishNuggetsUrl };
 
-export const DISH_COLA: { readonly key: string; readonly url: string } = { key: 'dish-cola', url: '' };
+export const DISH_COLA: { readonly key: string; readonly url: string } = { key: 'dish-cola', url: dishColaUrl };
 
-export const DISH_ICE_CREAM: { readonly key: string; readonly url: string } = { key: 'dish-ice-cream', url: '' };
+export const DISH_ICE_CREAM: { readonly key: string; readonly url: string } = { key: 'dish-ice-cream', url: dishIceCreamUrl };
 
-export const DISH_APPLE_PIE: { readonly key: string; readonly url: string } = { key: 'dish-apple-pie', url: '' };
+export const DISH_APPLE_PIE: { readonly key: string; readonly url: string } = { key: 'dish-apple-pie', url: dishApplePieUrl };
 
 export const CLUB_DOOR: { readonly key: string; readonly url: string } = { key: 'club-door', url: clubDoorUrl };
 
