@@ -40,6 +40,7 @@ export function timeText({ hour, minute }: ClockTime): string {
 export class GameClock {
   // since the midnight before the first Monday
   private passedMs = MORNING_MS;
+  private pace = 1;
   // undefined while the character is awake
   private sleep: { readonly endMs: number; readonly speed: number } | undefined;
 
@@ -67,13 +68,18 @@ export class GameClock {
 
   run(realMs: number): void {
     if (this.sleep === undefined) {
-      this.passedMs += EVERYDAY_SPEED * realMs;
+      this.passedMs += this.pace * EVERYDAY_SPEED * realMs;
       return;
     }
     this.passedMs += this.sleep.speed * realMs;
     if (this.passedMs >= this.sleep.endMs) {
       this.wakeUp();
     }
+  }
+
+  // how many times the everyday speed the time runs while the character is awake
+  setPace(pace: number): void {
+    this.pace = pace;
   }
 
   // until the morning of the next calendar day, also after midnight

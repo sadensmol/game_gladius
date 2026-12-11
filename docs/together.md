@@ -13,7 +13,7 @@ Two or more people who play at the same time, each on an own device, see each ot
 ## What shows
 
 - Another character has its own sex, age and kimono color, and always wears the kimono. It stands behind the own
-  character.
+  character. A character that sits in a train stands on the other screens.
 - A walk, a jump and push-ups of one player show to the other one within half a second.
 - A character that goes away is gone at once.
 

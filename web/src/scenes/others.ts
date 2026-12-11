@@ -47,8 +47,8 @@ type Other = {
 
 type HighFive = { readonly ms: number; readonly x: number; readonly y: number; readonly stars: readonly Phaser.GameObjects.Image[] };
 
-// between the furniture and this player's character
-const OTHERS_DEPTH = -1;
+// between the furniture and this player's character, also one that sits
+const OTHERS_DEPTH = -1.5;
 // the next place of a player that walks on comes within this time, so its legs do not stop in between
 const WALK_ON_MS = 250;
 // a farther way than this share of the room is no walk

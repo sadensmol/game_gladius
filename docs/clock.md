@@ -9,6 +9,7 @@ window keeps the strip under the clock free; a room keeps its wallpaper there.
 - The game starts on Monday at 8:00, when the character wakes up. A new launch starts there again.
 - In the rooms one minute of the game takes three real seconds. On the intro screen and the character setup
   screen the time stands still.
+- While the character sits on a seat of a train, the time runs four times as fast: [metro.md](metro.md), *Seats*.
 - The time has 24 hours, without a zero before the hour: "8:05", "17:00".
 
 ## Trainings

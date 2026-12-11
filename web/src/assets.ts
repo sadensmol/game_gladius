@@ -100,6 +100,11 @@ import milkUrl from './assets/images/milk.svg';
 import mugUrl from './assets/images/mug.svg';
 import passageArchUrl from './assets/images/passage-arch.svg';
 import pastaUrl from './assets/images/pasta.svg';
+import passengerGirlUrl from './assets/images/passenger-girl.svg';
+import passengerGrandmotherUrl from './assets/images/passenger-grandmother.svg';
+import passengerManUrl from './assets/images/passenger-man.svg';
+import passengerSchoolboyUrl from './assets/images/passenger-schoolboy.svg';
+import passengerWomanUrl from './assets/images/passenger-woman.svg';
 import petCatSittingUrl from './assets/images/pet-cat-sitting.svg';
 import petCatUrl from './assets/images/pet-cat.svg';
 import petDogSittingUrl from './assets/images/pet-dog-sitting.svg';
@@ -134,6 +139,7 @@ import toiletFurnitureUrl from './assets/images/toilet-furniture.svg';
 import toiletOpenUrl from './assets/images/toilet-open.svg';
 import toiletWallpaperUrl from './assets/images/toilet-wallpaper.svg';
 import towelUrl from './assets/images/towel.svg';
+import trainBenchesUrl from './assets/images/train-benches.svg';
 import trainDoorsOpenUrl from './assets/images/train-doors-open.svg';
 import trainDoorsUrl from './assets/images/train-doors.svg';
 import trainFloorUrl from './assets/images/train-floor.svg';
@@ -390,6 +396,17 @@ export const TRAIN_DOORS_OPEN: { readonly key: string; readonly url: string } = 
 export const TRAIN_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'train-wallpaper', url: trainWallpaperUrl };
 
 export const TRAIN_FLOOR: { readonly key: string; readonly url: string } = { key: 'train-floor', url: trainFloorUrl };
+
+export const TRAIN_BENCHES: { readonly key: string; readonly url: string } = { key: 'train-benches', url: trainBenchesUrl };
+
+// the people that sit in a train
+export const PASSENGERS: readonly { readonly key: string; readonly url: string }[] = [
+  { key: 'passenger-grandmother', url: passengerGrandmotherUrl },
+  { key: 'passenger-man', url: passengerManUrl },
+  { key: 'passenger-woman', url: passengerWomanUrl },
+  { key: 'passenger-schoolboy', url: passengerSchoolboyUrl },
+  { key: 'passenger-girl', url: passengerGirlUrl },
+];
 
 export const CITY_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'city-wallpaper', url: cityWallpaperUrl };
 

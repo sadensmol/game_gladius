@@ -13,6 +13,7 @@ import {
   STREET_FLOOR,
   STREET_WALLPAPER,
   TRAIN,
+  TRAIN_BENCHES,
   TRAIN_DOORS,
   TRAIN_DOORS_OPEN,
   TRAIN_FLOOR,
@@ -37,7 +38,7 @@ import {
 } from '../metro';
 import type { Texts } from '../texts';
 import { clockPlace, clockStripHeight } from './clock-place';
-import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, leftDoorBox, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallpaperAndFloor } from './room-geometry';
+import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, FURNITURE_FLOOR_LINE, leftDoorBox, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallpaperAndFloor } from './room-geometry';
 
 // the platform of a station on the way, the two streets over a station, and the trains back
 export type StopRoomName = WayStation | `${CityStation}Street` | `${CityStation}Sight` | 'firstTrainBack' | 'secondTrainBack';
@@ -71,7 +72,7 @@ export type MetroRoomName = (typeof TRIP_ROOMS)[number] | StopRoomName;
 // the streets, the platforms, the passage between the two lines and the trains
 export const METRO_ROOMS: readonly MetroRoomName[] = [...TRIP_ROOMS, ...STOP_ROOMS];
 
-export type MetroPart = 'wallpaper' | 'floor' | 'train' | 'trainDoor' | 'restaurant' | 'sight' | 'leftDoor' | 'door';
+export type MetroPart = 'wallpaper' | 'floor' | 'train' | 'trainDoor' | 'benches' | 'restaurant' | 'sight' | 'leftDoor' | 'door';
 
 type Picture = { readonly key: string; readonly url: string };
 
@@ -91,6 +92,8 @@ export const METRO_SIZES: Readonly<Record<MetroPart, Size>> = {
   floor: FLOOR_BOX,
   train: { width: 800, height: 310 },
   trainDoor: { width: 170, height: 280 },
+  // with the free place between them, in front of the doors
+  benches: { width: 680, height: 250 },
   restaurant: { width: 400, height: 280 },
   sight: { width: 400, height: 280 },
   leftDoor: DOOR_BOX,
@@ -213,6 +216,7 @@ export function metroPictures(room: MetroRoomName, homeStop: Station): readonly 
       { part: 'wallpaper', asset: TRAIN_WALLPAPER },
       { part: 'floor', asset: TRAIN_FLOOR },
       { part: 'trainDoor', asset: TRAIN_DOORS },
+      { part: 'benches', asset: TRAIN_BENCHES },
     ];
   }
   switch (room) {
@@ -273,10 +277,12 @@ export function restaurantDoorBox(width: number, height: number): Box {
 }
 
 export function metroLayout(width: number, height: number): Readonly<Record<MetroPart, Box>> {
+  const benches = inMiddle(METRO_SIZES.benches, width, height);
   return {
     ...wallpaperAndFloor(width, height),
     train: inMiddle(METRO_SIZES.train, width, height),
     trainDoor: trainDoorBox(width, height),
+    benches: { ...benches, y: (height * FURNITURE_FLOOR_LINE) / ROOM_HEIGHT - benches.height },
     restaurant: inMiddle(METRO_SIZES.restaurant, width, height),
     sight: inMiddle(METRO_SIZES.sight, width, height),
     leftDoor: leftDoorBox(width, height),

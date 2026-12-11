@@ -66,8 +66,8 @@ station to another one.
 - The sign of such a platform shows the station and the time of the next train: "Варкетили · Поезд 8:10". While a train
   stands, it is the time when that one came. Where trains go both ways, the sign names the last station of the next one in
   place of the word: "Исани · Варкетили 8:05".
-- From one station to the next one the ride takes three game minutes, the stop there included. A train goes on from the
-  station where the character boards.
+- From one station to the next one the ride takes three game minutes, the stop there included, also on a seat: *Seats*. A
+  train goes on from the station where the character boards.
 
 | Train | Stations |
 |---|---|
@@ -85,6 +85,19 @@ station to another one.
 - The hand shows on the doors only while they are open. A tap leads to the platform of that station.
 - The character boards in front of the doors, in the middle of the window. It gets off there too; on a platform where it
   can board again, it comes out beside the doors.
+
+## Seats
+
+- Each train has four seats, two on each side of the doors. They stand on the floor and fit the window with the
+  character.
+- Each time the character boards, two or three different people sit on seats chosen at random, so at least one seat is
+  always free. They stay there until the end of the ride.
+- The hand shows on a free seat when the character is at it. A tap seats the character, in its kimono; the next tap
+  makes it stand up where it stood: [rooms.md](rooms.md), *The hand*. A taken seat has no hand.
+- While the character sits, the game clock and the ride run four times as fast. When it stands up or the player opens
+  the settings, they run as usual again.
+- The train stops at every station for a sitting character too: *In the train*. The character gets off there only after
+  it stands up.
 
 ## The club
 
