@@ -21,19 +21,19 @@ type LimbClothes = HomeColors & {
   readonly isKimono: boolean;
 };
 
-const MIDDLE_X = PERSON_FRAME / 2;
-const SOLE_Y = 387;
-const SHOULDER_Y = 154;
+export const MIDDLE_X = PERSON_FRAME / 2;
+export const SOLE_Y = 387;
+export const SHOULDER_Y = 154;
 // from the middle of a person who faces the player; turned aside, all joints are in the middle
 const SHOULDER_X = 46;
 const HIP_X = 23;
 const HIP_Y = 250;
-const UPPER_ARM = 64;
-const FOREARM = 52;
+export const UPPER_ARM = 64;
+export const FOREARM = 52;
 const SOLE_UNDER_ANKLE = SOLE_Y - HIP_Y - THIGH - SHIN;
 
 const ARM_WIDTH = 22;
-const HAND_RADIUS = 13;
+export const HAND_RADIUS = 13;
 // of the upper arm
 const SLEEVE_SHARE = 0.55;
 // of the forearm
@@ -47,6 +47,8 @@ const OUTLINE = 4;
 const FOOT_WIDTH = 50;
 const FOOT_HEIGHT = 18;
 const TOES = 12;
+// of a straight leg of a person turned to the right
+export const TOE_TIP: Point = { x: MIDDLE_X + TOES + FOOT_WIDTH / 2, y: SOLE_Y - FOOT_HEIGHT / 2 };
 // the hand on the right of the window of a standing person, as its picture shows it
 const STANDING_HANDS: Readonly<Record<Gender, Point>> = { girl: { x: 288, y: 272 }, boy: { x: 266, y: 258 } };
 const LAP: Point = { x: MIDDLE_X, y: 250 };
@@ -87,6 +89,8 @@ export type LimbParams = {
   readonly stepLift: number;
   // 0 on the floor, 1 at the top of a jump
   readonly jumpPoseShare: number;
+  // a lying one has no shadow
+  readonly isLying: boolean;
 };
 
 function limbClothes(home: HomeColors, kimonoColor: number | undefined): LimbClothes {
@@ -156,13 +160,15 @@ function drawLeg(graphics: Phaser.GameObjects.Graphics, [hip, knee, ankle]: Join
 }
 
 // in the frame of the person, like its pictures: the caller puts both drawings where the pictures are
-export function drawLimbs({ behind, inFront }: LimbDrawing, { gender, pose, kimonoColor, height, stepLift, jumpPoseShare }: LimbParams): void {
+export function drawLimbs({ behind, inFront }: LimbDrawing, { gender, pose, kimonoColor, height, stepLift, jumpPoseShare, isLying }: LimbParams): void {
   behind.clear();
   inFront.clear();
   if (!pose.moving) {
     return;
   }
-  behind.fillStyle(SHADOW_COLOR, SHADOW_ALPHA).fillEllipse(MIDDLE_X, SHADOW_Y + height, SHADOW_WIDTH, SHADOW_HEIGHT);
+  if (!isLying) {
+    behind.fillStyle(SHADOW_COLOR, SHADOW_ALPHA).fillEllipse(MIDDLE_X, SHADOW_Y + height, SHADOW_WIDTH, SHADOW_HEIGHT);
+  }
 
   const { arms, legs, turn } = pose;
   const leg = (x: number, limb: LimbPose, side: Side): Joints => joints({ x, y: HIP_Y }, limb, side, [THIGH, SHIN]);

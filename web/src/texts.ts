@@ -63,8 +63,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       tsereteli: 'წერეთელი',
       technicalUniversity: 'ტექნიკური უნივერსიტეტი',
     },
-    trainerHello: '',
-    trainerLate: { girl: '', boy: '' },
+    trainerHello: 'გამარჯობა! მოდი ვარჯიშზე!',
+    trainerLate: { girl: 'დაიგვიანე! ასი აჯიმანია გააკეთე!', boy: 'დაიგვიანე! ასი აჯიმანია გააკეთე!' },
   },
   ru: {
     languageName: 'Русский',
@@ -102,8 +102,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       tsereteli: 'Церетели',
       technicalUniversity: 'Технический университет',
     },
-    trainerHello: '',
-    trainerLate: { girl: '', boy: '' },
+    trainerHello: 'Привет! Приходи на тренировку!',
+    trainerLate: { girl: 'Ты опоздала! Отожмись сто раз!', boy: 'Ты опоздал! Отожмись сто раз!' },
   },
   uk: {
     languageName: 'Українська',
@@ -141,8 +141,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       tsereteli: 'Церетелі',
       technicalUniversity: 'Технічний університет',
     },
-    trainerHello: '',
-    trainerLate: { girl: '', boy: '' },
+    trainerHello: 'Привіт! Приходь на тренування!',
+    trainerLate: { girl: 'Ти запізнилася! Віджмися сто разів!', boy: 'Ти запізнився! Віджмися сто разів!' },
   },
   en: {
     languageName: 'English',
@@ -180,8 +180,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       tsereteli: 'Tsereteli',
       technicalUniversity: 'Technical University',
     },
-    trainerHello: '',
-    trainerLate: { girl: '', boy: '' },
+    trainerHello: 'Hi! Come to training!',
+    trainerLate: { girl: 'You are late! Do a hundred push-ups!', boy: 'You are late! Do a hundred push-ups!' },
   },
 };
 

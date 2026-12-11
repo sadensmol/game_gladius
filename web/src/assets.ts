@@ -32,6 +32,8 @@ import boyUrl from './assets/images/boy.svg';
 import cityWallpaperUrl from './assets/images/city-wallpaper.svg';
 import clubDoorOpenUrl from './assets/images/club-door-open.svg';
 import clubDoorUrl from './assets/images/club-door.svg';
+import clubFloorUrl from './assets/images/club-floor.svg';
+import clubWallpaperUrl from './assets/images/club-wallpaper.svg';
 import corridorWallpaperUrl from './assets/images/corridor-wallpaper.svg';
 import doorOpenUrl from './assets/images/door-open.svg';
 import doorUrl from './assets/images/door.svg';
@@ -101,6 +103,17 @@ import wardrobeUrl from './assets/images/wardrobe.svg';
 import wardrobeOpenUrl from './assets/images/wardrobe-open.svg';
 import wornBeltGreyWhiteUrl from './assets/images/worn-belt-grey-white.svg';
 import wornBeltWhiteUrl from './assets/images/worn-belt-white.svg';
+import knockUrl from './assets/sounds/knock.wav';
+import trainerHelloEnUrl from './assets/sounds/trainer-hello-en.wav';
+import trainerHelloKaUrl from './assets/sounds/trainer-hello-ka.wav';
+import trainerHelloRuUrl from './assets/sounds/trainer-hello-ru.wav';
+import trainerHelloUkUrl from './assets/sounds/trainer-hello-uk.wav';
+import trainerLateEnUrl from './assets/sounds/trainer-late-en.wav';
+import trainerLateKaUrl from './assets/sounds/trainer-late-ka.wav';
+import trainerLateRuBoyUrl from './assets/sounds/trainer-late-ru-boy.wav';
+import trainerLateRuGirlUrl from './assets/sounds/trainer-late-ru-girl.wav';
+import trainerLateUkBoyUrl from './assets/sounds/trainer-late-uk-boy.wav';
+import trainerLateUkGirlUrl from './assets/sounds/trainer-late-uk-girl.wav';
 import trainerWelcomeEnUrl from './assets/sounds/trainer-welcome-en.wav';
 import trainerWelcomeKaUrl from './assets/sounds/trainer-welcome-ka.wav';
 import trainerWelcomeRuUrl from './assets/sounds/trainer-welcome-ru.wav';
@@ -357,28 +370,28 @@ export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; 
   en: { key: 'trainer-welcome-en', url: trainerWelcomeEnUrl, durationMs: 2996 },
 };
 
-export const CLUB_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'club-wallpaper', url: '' };
+export const CLUB_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'club-wallpaper', url: clubWallpaperUrl };
 
-export const CLUB_FLOOR: { readonly key: string; readonly url: string } = { key: 'club-floor', url: '' };
+export const CLUB_FLOOR: { readonly key: string; readonly url: string } = { key: 'club-floor', url: clubFloorUrl };
 
-type Sound = { readonly key: string; readonly url: string };
+export type Sound = { readonly key: string; readonly url: string };
 
-export const KNOCK: Sound = { key: 'knock', url: '' };
+export const KNOCK: Sound = { key: 'knock', url: knockUrl };
 
 export const TRAINER_HELLO: Readonly<Record<Language, Sound>> = {
-  ka: { key: 'trainer-hello-ka', url: '' },
-  ru: { key: 'trainer-hello-ru', url: '' },
-  uk: { key: 'trainer-hello-uk', url: '' },
-  en: { key: 'trainer-hello-en', url: '' },
+  ka: { key: 'trainer-hello-ka', url: trainerHelloKaUrl },
+  ru: { key: 'trainer-hello-ru', url: trainerHelloRuUrl },
+  uk: { key: 'trainer-hello-uk', url: trainerHelloUkUrl },
+  en: { key: 'trainer-hello-en', url: trainerHelloEnUrl },
 };
 
-const TRAINER_LATE_KA: Sound = { key: 'trainer-late-ka', url: '' };
-const TRAINER_LATE_EN: Sound = { key: 'trainer-late-en', url: '' };
+const TRAINER_LATE_KA: Sound = { key: 'trainer-late-ka', url: trainerLateKaUrl };
+const TRAINER_LATE_EN: Sound = { key: 'trainer-late-en', url: trainerLateEnUrl };
 
 // Georgian and English say the same to a girl and to a boy
 export const TRAINER_LATE: Readonly<Record<Language, Readonly<Record<Gender, Sound>>>> = {
   ka: { girl: TRAINER_LATE_KA, boy: TRAINER_LATE_KA },
-  ru: { girl: { key: 'trainer-late-ru-girl', url: '' }, boy: { key: 'trainer-late-ru-boy', url: '' } },
-  uk: { girl: { key: 'trainer-late-uk-girl', url: '' }, boy: { key: 'trainer-late-uk-boy', url: '' } },
+  ru: { girl: { key: 'trainer-late-ru-girl', url: trainerLateRuGirlUrl }, boy: { key: 'trainer-late-ru-boy', url: trainerLateRuBoyUrl } },
+  uk: { girl: { key: 'trainer-late-uk-girl', url: trainerLateUkGirlUrl }, boy: { key: 'trainer-late-uk-boy', url: trainerLateUkBoyUrl } },
   en: { girl: TRAINER_LATE_EN, boy: TRAINER_LATE_EN },
 };
