@@ -29,6 +29,7 @@ import {
   TOILET_DOOR_OPEN,
 } from '../assets';
 import type { Character } from '../character';
+import { isSchoolGoal, type RecordedText, recordSceneText } from '../qa/school98/legacy-goal';
 import { type ButtonName, buttonLayout, type HandPart, handPlace, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -103,7 +104,7 @@ type Shown = {
 type Game = {
   // what the player sees, back to front
   readonly shown: () => readonly Shown[];
-  readonly texts: () => number;
+  readonly texts: () => readonly RecordedText[];
   readonly restarts: readonly (RoomData | undefined)[];
   readonly textureOf: (shown: Shown) => Texture | undefined;
   readonly pictures: (picture: Picture | undefined) => readonly Shown[];
@@ -248,7 +249,7 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
   let objects: Shown[] = [];
   let resizeListeners: Listener[] = [];
   let sceneListeners: Listener[] = [];
-  let texts = 0;
+  let texts: RecordedText[] = [];
   let now = 1_000;
 
   const draw = (kind: Shown['kind'], x: number, y: number, diameter: number, key = ''): object => {
@@ -286,7 +287,7 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
 
   const open = (): void => {
     objects = [];
-    texts = 0;
+    texts = [];
     Object.assign(scene, {
       scale,
       events: withFallback({ on: listen, once: listen }),
@@ -295,10 +296,7 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
         circle: (x = 0, y = 0, radius = 128) => draw('circle', x, y, 2 * radius),
         triangle: (x = 0, y = 0) => draw('triangle', x, y, 1),
         graphics: () => draw('graphics', 0, 0, 1),
-        text: () => {
-          texts += 1;
-          return withFallback({});
-        },
+        text: (_x: number, _y: number, text: string | number) => recordSceneText({ calls: [], texts, text }),
       }),
       load: withFallback({
         svg: (key: string, url: string, raster?: { readonly width?: number; readonly height?: number }) =>
@@ -637,7 +635,8 @@ describe('the hand button', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
     expect(order.indexOf(`graphics ${drawing?.x} ${drawing?.y}`), 'the hand in front of its button').toBeGreaterThan(
       order.indexOf(`circle ${button?.x} ${button?.y}`),
     );
-    expect(game.texts(), 'texts in the room').toBe(0);
+    expect(game.texts().filter(({ text }) => !isSchoolGoal(text)), 'no words on the hand or door; only the school goal labels the room').toEqual([]);
+    expect(game.texts().filter(({ interactive }) => interactive), 'the goal takes no taps').toEqual([]);
 
     walk(game, 'left');
     expectHandButton(game, 'right', false, 'after a walk to the left');
