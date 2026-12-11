@@ -1334,6 +1334,7 @@ export class TrainingScene extends Phaser.Scene {
             lesson.pause();
             held.left.clear();
             held.right.clear();
+            this.heldKeys.clear();
             this.scene.launch(CHARACTER_SETUP_SCENE_KEY, { resumeTraining: true });
             this.scene.pause();
             this.scene.setVisible(false);
