@@ -86,6 +86,13 @@ export function completeCharacter(draft: CharacterDraft): Character | undefined 
   return petName === undefined ? undefined : { ...answers, pet, petName };
 }
 
+export type MissingAnswer = 'gender' | 'name' | 'pet' | 'petName';
+
+// the first one in the order of the setup screen; the other answers always have a default
+export function missingAnswer(_draft: CharacterDraft): MissingAnswer | undefined {
+  return undefined;
+}
+
 export function withDefaultAnswers(draft: CharacterDraft): CharacterDraft {
   return {
     ...draft,
