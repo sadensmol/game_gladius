@@ -47,6 +47,10 @@ import {
   LIFT_DOORS,
   LIFT_DOORS_OPEN,
   LIFT_LANDING,
+  MCDONALDS,
+  MCDONALDS_DOOR,
+  MCDONALDS_DOOR_OPEN,
+  MCDONALDS_OPEN,
   ROOM_FLOOR,
   ROOM_WALLPAPER,
   ROOM_WALLPAPER_BLUE,
@@ -100,6 +104,7 @@ import { CORRIDOR_SIZES, corridorLayout, type CorridorPart, corridorPictures, ty
 import { HALL_SIZES, hallLayout, type HallPart, hallPictures } from './hall';
 import { KITCHEN_SIZES, kitchenLayout, type KitchenPart, kitchenPictures, type KitchenThing } from './kitchen';
 import { GROUND_FLOOR, LANDING_SIZE, landings, type LiftRide, liftRide, type LiftTrip } from './lift';
+import { DISH_PICTURES, MCDONALDS_SIZES, type McDonaldsHandPart, mcdonaldsLayout, type McDonaldsPart, mcdonaldsPictures, startMcDonaldsVisit, TABLE_DEPTH } from './mcdonalds';
 import {
   isMetroRoom,
   isStopRoom,
@@ -113,6 +118,7 @@ import {
   type MetroRoomName,
   metroSign,
   metroSignPlace,
+  restaurantDoorBox,
   type StopRoomName,
   trainDoorBox,
   trainShift,
@@ -146,7 +152,7 @@ export { TRAINING_SCENE_KEY };
 
 export type { Box, ButtonPlace };
 
-export type RoomName = 'bedroom' | 'hall' | 'kitchen' | 'toilet' | 'club' | LiftRoomName | MetroRoomName;
+export type RoomName = 'bedroom' | 'hall' | 'kitchen' | 'toilet' | 'mcdonalds' | 'club' | LiftRoomName | MetroRoomName;
 
 export type RoomLayout = {
   readonly room: Box;
@@ -163,17 +169,17 @@ export type ButtonName = 'left' | 'right' | 'up';
 
 export type HandPart = RoomDoorPart | 'bedsideTable' | 'bed' | 'sofa' | 'pet';
 
-type HandName = HandPart | DoorPart | HolderPart | StoredPart | KitchenThing | ToiletThing;
+type HandName = HandPart | DoorPart | HolderPart | StoredPart | McDonaldsHandPart | KitchenThing | ToiletThing;
 
 type RoomButtonName = ButtonName | 'settings';
 
 type RoomPart = Exclude<keyof RoomLayout, 'room'>;
 
-type PicturePart = RoomPart | HallPart | KitchenPart | CorridorPart | ToiletPart | MetroPart | ClubPart;
+type PicturePart = RoomPart | HallPart | KitchenPart | CorridorPart | ToiletPart | MetroPart | ClubPart | McDonaldsPart;
 
 type RoomDoorPart = 'door' | 'leftDoor' | 'toiletDoor';
 
-type DoorPart = RoomDoorPart | 'trainDoor';
+type DoorPart = RoomDoorPart | 'trainDoor' | 'restaurant';
 
 // a door that needs the kimono opens only while the character wears it
 type RoomDoor = { readonly part: DoorPart; readonly leadsTo: RoomName; readonly needsKimono?: boolean };
@@ -239,6 +245,8 @@ const DEPTHS: Readonly<Record<PicturePart, number>> = {
   furniture: -2,
   trainer: -2,
   wardrobe: -2,
+  counter: -2,
+  table: TABLE_DEPTH,
   pet: 0,
 };
 const SIGN_DEPTH = -2;
@@ -254,6 +262,7 @@ const ROOMS: readonly RoomName[] = [
   'hall',
   'kitchen',
   'toilet',
+  'mcdonalds',
   'corridor',
   'lift',
   'ground',
@@ -275,6 +284,7 @@ const DOORS: Readonly<Record<Exclude<RoomName, StopRoomName>, readonly RoomDoor[
     { part: 'door', leadsTo: 'corridor', needsKimono: true },
   ],
   toilet: [{ part: 'leftDoor', leadsTo: 'bedroom' }],
+  mcdonalds: [{ part: 'leftDoor', leadsTo: 'clubStreet' }],
   corridor: [
     { part: 'leftDoor', leadsTo: 'kitchen' },
     { part: 'door', leadsTo: 'lift' },
@@ -315,6 +325,7 @@ const DOORS: Readonly<Record<Exclude<RoomName, StopRoomName>, readonly RoomDoor[
   clubStreet: [
     { part: 'leftDoor', leadsTo: 'club' },
     { part: 'door', leadsTo: 'universityStreet' },
+    { part: 'restaurant', leadsTo: 'mcdonalds' },
   ],
   club: [{ part: 'door', leadsTo: 'clubStreet' }],
 };
@@ -328,6 +339,7 @@ const DOOR_PLACES: Readonly<Record<DoorPart, (width: number, height: number) => 
   leftDoor: leftDoorBox,
   toiletDoor: toiletDoorBox,
   trainDoor: trainDoorBox,
+  restaurant: restaurantDoorBox,
 };
 
 // by the key of the closed door
@@ -338,6 +350,8 @@ const OPEN_DOORS: ReadonlyMap<string, Picture> = new Map([
   [HOUSE_DOOR.key, HOUSE_DOOR_OPEN],
   [TRAIN_DOORS.key, TRAIN_DOORS_OPEN],
   [CLUB_DOOR.key, CLUB_DOOR_OPEN],
+  [MCDONALDS.key, MCDONALDS_OPEN],
+  [MCDONALDS_DOOR.key, MCDONALDS_DOOR_OPEN],
 ]);
 
 const OPENING_FURNITURE: ReadonlyMap<HolderPart, { readonly closed: Picture; readonly open: Picture }> = new Map([
@@ -393,6 +407,7 @@ const HAND_SHARES: Readonly<Record<Exclude<HandName, StoredPart>, { readonly x: 
   leftDoor: { x: 0.5, y: 0.5 },
   toiletDoor: { x: 0.5, y: 0.5 },
   trainDoor: { x: 0.5, y: 0.5 },
+  restaurant: { x: 0.5, y: 0.5 },
   bedsideTable: { x: 0.5, y: 0.15 },
   bed: { x: 0.6, y: 0.62 },
   sofa: { x: 0.8, y: 0.65 },
@@ -400,6 +415,9 @@ const HAND_SHARES: Readonly<Record<Exclude<HandName, StoredPart>, { readonly x: 
   wallCabinet: { x: 0.25, y: 0.5 },
   baseCabinet: { x: 0.25, y: 0.5 },
   wardrobe: { x: 0.5, y: 0.63 },
+  counter: { x: 0.5, y: 0.5 },
+  // under the food, and clear of the button in the corner
+  table: { x: 0.3, y: 0.5 },
   fridge: { x: 0.5, y: 0.5 },
   stove: { x: 0.5, y: 0.5 },
   sink: { x: 0.5, y: 0.5 },
@@ -417,6 +435,8 @@ const METRO_SIGN_STYLE = { fontFamily: 'sans-serif', fontStyle: 'bold', color: '
 const TUNNEL_COLOR = 0x1d2530;
 const TUNNEL_LIGHT_COLOR = 0xf2c063;
 const HEART_SIZE = 40;
+// the largest one, in the menu of the McDonald's
+const DISH_SIZE = 100;
 // where each heart starts: right of the middle of the pet, and above its ears
 const HEART_STARTS: readonly (readonly [number, number])[] = [
   [-38, 0],
@@ -515,6 +535,8 @@ const PERSONS: Readonly<Record<Gender, PersonPictures>> = {
 
 // the eyes and the mouth of a person turned aside are this far from the middle, in units of the person's frame
 const FACE_SHIFT = 12;
+// the middle of the mouth, as a share of the height of the frame
+const MOUTH_SHARE = 118 / 400;
 const FACE_DETAILS: readonly AgeDetail[] = ['cheeks', 'smile', 'laugh-lines', 'stubble', 'beard'];
 
 // a moving person has a clothes layer only in the kimono, and the layers of its head turn with it
@@ -572,6 +594,8 @@ function roomPictures(room: RoomName, character: Character | undefined): readonl
       return placedPictures(kitchenPictures(), KITCHEN_SIZES, kitchenLayout);
     case 'toilet':
       return placedPictures(toiletPictures(), TOILET_SIZES, toiletLayout);
+    case 'mcdonalds':
+      return placedPictures(mcdonaldsPictures(), MCDONALDS_SIZES, mcdonaldsLayout);
     case 'corridor':
     case 'lift':
     case 'ground':
@@ -774,6 +798,7 @@ function handPartBox(part: HandName, width: number, height: number): Box {
     case 'leftDoor':
     case 'toiletDoor':
     case 'trainDoor':
+    case 'restaurant':
       return DOOR_PLACES[part](width, height);
     case 'bedsideTable':
     case 'bed':
@@ -786,6 +811,9 @@ function handPartBox(part: HandName, width: number, height: number): Box {
       return cabinetBox(part, width, height);
     case 'wardrobe':
       return toiletLayout(width, height).wardrobe;
+    case 'counter':
+    case 'table':
+      return mcdonaldsLayout(width, height)[part];
     case 'fridge':
     case 'stove':
     case 'sink':
@@ -857,6 +885,11 @@ export class TrainingScene extends Phaser.Scene {
     loadAt(LIFT_DOORS_OPEN, DOOR_BOX);
     loadAt(HOUSE_DOOR_OPEN, DOOR_BOX);
     loadAt(CLUB_DOOR_OPEN, DOOR_BOX);
+    loadAt(MCDONALDS_OPEN, METRO_SIZES.restaurant);
+    loadAt(MCDONALDS_DOOR_OPEN, DOOR_BOX);
+    for (const picture of Object.values(DISH_PICTURES)) {
+      loadAt(picture, { width: DISH_SIZE, height: DISH_SIZE });
+    }
     loadAt(WARDROBE_OPEN, TOILET_SIZES.wardrobe);
     loadAt(LIFT_LANDING, LANDING_SIZE);
     loadAt(BEDSIDE_TABLE_OPEN, ROOM_BOXES.bedsideTable);
@@ -919,6 +952,7 @@ export class TrainingScene extends Phaser.Scene {
     let hearts: readonly Phaser.GameObjects.Image[] = [];
     const trip = character === undefined ? undefined : liftTrip(room, from, character.floor);
     const lift = trip === undefined ? undefined : this.addLift(trip);
+    const visit = room === 'mcdonalds' && character !== undefined ? startMcDonaldsVisit(this, TEXTS[language].mcdonalds) : undefined;
     const tunnel = isTrain(room) ? this.addTunnel() : undefined;
     let metroMoment: MetroMoment = { rideMs: 0, dayMs: undefined };
     let hasOpenTrain = false;
@@ -939,6 +973,9 @@ export class TrainingScene extends Phaser.Scene {
         return part === rest;
       }
       if (part === 'trainDoor' && !hasOpenTrain) {
+        return false;
+      }
+      if ((part === 'counter' || part === 'table') && visit?.isHandShown(part) !== true) {
         return false;
       }
       const { width, height } = this.scale;
@@ -1076,6 +1113,14 @@ export class TrainingScene extends Phaser.Scene {
       leftDoor: () => openDoor(doorOf('leftDoor')),
       toiletDoor: () => openDoor(doorOf('toiletDoor')),
       trainDoor: () => openDoor(doorOf('trainDoor')),
+      restaurant: () => openDoor(doorOf('restaurant')),
+      counter: () => {
+        visit?.openMenu();
+        // a finger that lifts over the menu no longer reaches its button
+        held.left.clear();
+        held.right.clear();
+      },
+      table: () => visit?.eatNext(),
       bed: () => toggleRest('bed'),
       sofa: () => toggleRest('sofa'),
       bedsideTable: () => toggleHolder('bedsideTable'),
@@ -1161,6 +1206,10 @@ export class TrainingScene extends Phaser.Scene {
       const place = rest === undefined ? (lying ?? standing) : restPlace(rest, handPartBox(rest, width, height), box.width);
       const pose = depth === undefined ? undefined : pushUpPose(depth);
       person.show({ ...place, size: box.width, rest, pushUpPose: pose, carried, kimonoOn }, motion, scale);
+      visit?.placeEaten({
+        x: place.x + box.width * (0.5 + (FACE_SHIFT * motion.direction) / PERSON_FRAME),
+        y: place.y + box.height * MOUTH_SHARE - scale * heightAboveFloor(motion, person.gait),
+      });
       const bed = handPartBox('bed', width, height);
       blanket?.setPosition(bed.x, bed.y).setDisplaySize(bed.width, bed.height);
       for (const { part, circle, drawing } of allHands()) {
@@ -1267,6 +1316,7 @@ export class TrainingScene extends Phaser.Scene {
           .setDisplaySize(side, side)
           .setVisible(item === 'kimono' ? !kimonoOn : item !== carried);
       }
+      visit?.layOut();
       placePerson(width, height);
       const places = buttonLayout(width, height);
       for (const { name, circle, icon } of buttons) {
@@ -1310,6 +1360,7 @@ export class TrainingScene extends Phaser.Scene {
       if (isTrain(room) && !hasOpenTrain) {
         rideMs += deltaMs;
       }
+      visit?.passTime(deltaMs);
       placeMetro(this.scale.width, this.scale.height);
       placePerson(this.scale.width, this.scale.height);
       if (strokedMs !== undefined) {
