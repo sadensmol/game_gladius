@@ -28,7 +28,7 @@ character puts it on again before it goes out.
 
 - A train stops at Varketili and at the second platform of Station Square at every full ten minutes of the game clock:
   8:00, 8:10, 8:20. It slides in, stands four game minutes with open doors, and leaves.
-- The hand shows on the doors only while the train stands and the character is in front of them. A tap boards.
+- The hand shows on the doors only while the train stands and the character is at it. A tap boards.
 - The sign of such a platform shows the station and the time of the next train: "Варкетили · Поезд 8:10". While a train
   stands, it is the time when that one came. The other platforms show only the station.
 - Between two stations the ride takes three game minutes.
@@ -49,8 +49,8 @@ character puts it on again before it goes out.
 ## The club
 
 - A McDonald's with its yellow arches stands in the middle of the second street, between the corner and the club.
-- The club is for now a simple blue door in a brick house. The hand shows on it like on every door. A tap opens it, and
-  it stays open until the character leaves the street. There is no room behind it yet.
+- The club is for now a simple blue door in a brick house. There is no room behind it yet, so the hand on it is crossed
+  out and the door stays closed: [rooms.md](rooms.md), *Doors*.
 - The streets have no words.
 
 ## Place of the clock

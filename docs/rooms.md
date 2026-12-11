@@ -22,8 +22,11 @@ opens the player's room. Its walls, furniture and character are in [character.md
   It leads to the toilet room. The emblem never hangs behind it.
 
 - The door from the kitchen to the corridor leads out of the flat. It opens only while the character wears the
-  kimono from the wardrobe. Without it a tap changes nothing.
-- While the hand shows on a door, a tap on the hand or anywhere on the door opens it. Half a second
+  kimono from the wardrobe.
+- A door that the character cannot enter has a crossed-out hand, and a tap on the hand or on the door changes nothing.
+  Now these are the door out of the flat, while the character wears no kimono, and the door of the club:
+  [metro.md](metro.md), *The club*.
+- While the plain hand shows on a door, a tap on the hand or anywhere on the door opens it. Half a second
   later its room opens. More taps change nothing.
 - The character comes out beside the door it came through, not in front of it, with the look, the movement
   and the buttons of the player's room. So no hand shows on that door, and a fast tapper does not fall
@@ -31,12 +34,17 @@ opens the player's room. Its walls, furniture and character are in [character.md
 
 ## The hand
 
-A round button with a hand and no text. It lies right on the thing that it uses, and shows only while
-the character is in front of that thing. In front of two things, both hands show.
+A round button with a hand and no text. It lies right on the thing that it uses.
+
+- Size: 60 pixels wide. In a window smaller than 800x600 it shrinks with the room. It never grows with a big window.
+- The button, its border and the hand are half transparent, so the thing behind them shows.
+- It shows only when the character is at it: the middle of the character is less than half a door from the middle of
+  the hand. At two hands, both show.
+- On a door that the character cannot enter, a red line crosses the hand out: *Doors*.
 
 | Thing | Tap | Next tap |
 |---|---|---|
-| door, also of the toilet and the lift | opens, and leads to its room | – |
+| door, also of the toilet and the lift | opens, and leads to its room; a crossed-out hand does nothing | – |
 | bed | the character lies in it, with its head on the pillow and the blanket over it, and sleeps until 8:00 the next day, or rests one hour in the kimono: [clock.md](clock.md), *Bed* | the character stands where it stood before |
 | bedside table | opens, and stays open until the player leaves the room | closes |
 | kitchen cabinet: on the wall, or under the sink | opens, and stays open until the player leaves the room | closes |
@@ -53,21 +61,21 @@ up: the arrows and the doors do nothing. The settings button works.
 
 | Furniture | Thing |
 |---|---|
-| bedside table | a jiu-jitsu uniform in the kimono color of the player, white for "no kimono" |
 | kitchen cabinet on the wall | a plate |
 | kitchen cabinet under the sink | a mug |
 
 - The thing shows only in open furniture, with its own hand on it. The hand stays on its place while the
   character carries the thing.
 - The character carries the thing in its hand, on a walk, in a jump and to the other rooms. On the sofa the
-  thing lies on its lap; in the bed it does not show. The character carries the uniform and does not wear it.
+  thing lies on its lap; in the bed it does not show.
 - It carries one thing. When it takes another one, the first one is back in its place.
 - After the character settings every thing is back in its place.
+- The bedside table opens and closes, and it is empty.
 
 ## Wardrobe
 
 - It stands in the toilet room, at the right end. The kimono that the player chose hangs in it, white for
-  "no kimono".
+  "no kimono". It is the only kimono of the flat, and the character never carries it in its hand.
 - The character wears the kimono in place of the T-shirt and the trousers, with no belt. Its hand stays on its
   place in the open wardrobe.
 - The kimono stays on in every room. After the character settings it is back in the wardrobe.
