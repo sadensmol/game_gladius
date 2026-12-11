@@ -37,6 +37,7 @@ const WINDOWS: readonly WindowSize[] = [
 // the words that the owner reads in the plan
 const WORDS: Readonly<Record<Language, Readonly<Record<Notice, string>>>> = {
   ka: {
+    finishWarmUp: 'ჯერ გახურება დაასრულე!',
     putOnKimono: 'ჯერ კიმონო ჩაიცვი! ის საპირფარეშოს კარადაშია.',
     noTraining: 'დღეს ვარჯიში არ არის. მოდი სამშაბათს ან ხუთშაბათს 10:00-ზე ან შაბათს 17:00-ზე.',
     doPushUps: 'ჯერ ასი აჯიმანია გააკეთე!',
@@ -51,6 +52,7 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Notice, string>>>> = {
     noKimono: 'კიმონო არჩეული არ არის. კარადაში თეთრი იქნება.',
   },
   ru: {
+    finishWarmUp: 'Сначала закончи разминку!',
     putOnKimono: 'Сначала надень кимоно! Оно в шкафу в туалете.',
     noTraining: 'Сегодня нет тренировки. Приходи во вторник или в четверг в 10:00 или в субботу в 17:00.',
     doPushUps: 'Сначала отожмись сто раз!',
@@ -65,6 +67,7 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Notice, string>>>> = {
     noKimono: 'Кимоно не выбрано. В шкафу будет белое.',
   },
   uk: {
+    finishWarmUp: 'Спочатку закінчи розминку!',
     putOnKimono: 'Спочатку одягни кімоно! Воно в шафі в туалеті.',
     noTraining: 'Сьогодні немає тренування. Приходь у вівторок або четвер о 10:00 чи в суботу о 17:00.',
     doPushUps: 'Спочатку віджмися сто разів!',
@@ -79,6 +82,7 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Notice, string>>>> = {
     noKimono: 'Кімоно не вибрано. У шафі буде біле.',
   },
   en: {
+    finishWarmUp: 'Finish the warm-up first!',
     putOnKimono: 'Put on the kimono first! It is in the wardrobe in the toilet room.',
     noTraining: 'No training today. Come on Tuesday or Thursday at 10:00 or on Saturday at 17:00.',
     doPushUps: 'Do the hundred push-ups first!',
