@@ -996,8 +996,8 @@ export class TrainingScene extends Phaser.Scene {
       const { handShift, petHeightShare, heartRise, heartAlpha } = petStroke(strokedMs ?? 0);
       const petHeight = petHeightShare * box.height;
       imageOf('pet')?.setPosition(box.x, box.y + box.height - petHeight).setDisplaySize(box.width, petHeight);
-      const { x, y } = handPlace('pet', width, height);
-      hands.find(({ part }) => part === 'pet')?.drawing.setPosition(x + scale * handShift, y);
+      const { x, y, radius } = handPlace('pet', width, height);
+      hands.find(({ part }) => part === 'pet')?.drawing.setPosition(x + (radius / BUTTON_RADIUS) * handShift, y);
       HEART_STARTS.forEach(([right, up], index) => {
         hearts[index]
           ?.setPosition(box.x + box.width / 2 + scale * right, box.y - scale * (up + heartRise))
@@ -1343,7 +1343,7 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   private addHandButton(isCrossedOut = false): { readonly circle: Phaser.GameObjects.Arc; readonly drawing: Phaser.GameObjects.Graphics } {
-    const circle = this.addRoundButton().setAlpha(HAND_ALPHA);
+    const circle = this.addRoundButton(1).setAlpha(HAND_ALPHA);
     const drawing = this.add.graphics().setDepth(BUTTON_DEPTH).setAlpha(HAND_ALPHA);
     // the palm, the fingers and the thumb lie side by side: where two of them overlap, the hand would be darker
     drawing.fillStyle(BLACK_COLOR).fillRoundedRect(-17, HAND_PALM_TOP, 36, 32, { tl: 0, tr: 0, bl: 12, br: 12 });
@@ -1362,9 +1362,9 @@ export class TrainingScene extends Phaser.Scene {
     return { circle, drawing };
   }
 
-  private addRoundButton(): Phaser.GameObjects.Arc {
+  private addRoundButton(fillAlpha = BUTTON_ALPHA): Phaser.GameObjects.Arc {
     return this.add
-      .circle(0, 0, BUTTON_RADIUS, WHITE_COLOR, BUTTON_ALPHA)
+      .circle(0, 0, BUTTON_RADIUS, WHITE_COLOR, fillAlpha)
       .setStrokeStyle(BUTTON_BORDER_WIDTH, BLACK_COLOR)
       .setDepth(BUTTON_DEPTH)
       .setInteractive();
