@@ -121,8 +121,11 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 
 - It stands in the toilet room, at the right end. The kimono that the player chose hangs in it, white for
   "no kimono". It is the only kimono of the flat, and the character never carries it in its hand.
-- The character wears the kimono in place of the T-shirt and the trousers, with no belt. Its hand stays on its
-  place in the open wardrobe.
+- The character wears the kimono in place of the T-shirt and the trousers, with the selected white or grey-white belt.
+  "No belt" stays beltless. The kimono's hand stays in its place in the open wardrobe.
+- The belt keeps its own color, stripe and black rank details, without the kimono's tint.
+  It follows the character's position, size, facing and rotation in every gameplay scene and animation.
+  A blanket or bath foam covers the belt with the body. Getting up restores it; returning the kimono removes it.
 - The kimono stays on in every room. When character settings return home, it is back in the wardrobe.
   The [lesson settings return](bjj-training.md) preserves the worn kimono instead.
 - The character can carry a thing while it wears the kimono.

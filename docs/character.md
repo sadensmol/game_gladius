@@ -81,14 +81,16 @@ The room of the training screen follows the gender and the age.
   out beside the door: [rooms.md](rooms.md), *Doors*.
 - Clothes: a white T-shirt and blue trousers for a boy and a girl, at any age and with any kimono
   and belt answer. It wears no kimono and no belt.
-  It can put on the kimono from the wardrobe, also with no belt: [rooms.md](rooms.md), *Wardrobe*.
+  It can put on the kimono from the wardrobe with the selected white or grey-white belt.
+  The explicit "no belt" choice stays beltless: [rooms.md](rooms.md), *Wardrobe*.
 - Height, the details of the age group and the grey hair and beard follow the age, as in *Picture*.
 - Buttons: left and right in the bottom-left corner, up in the bottom-right corner, with arrows
   and no text.
 - Character settings: the button in the top-left corner, with a person and a gear and no text. A tap
-  opens the setup screen with the saved answers; "Готово" opens the room again with the changed character.
+  opens the setup screen with the saved answers. Character edits must refresh appearance without resetting gameplay progress.
   During [BJJ practice](bjj-training.md), the same setup screen pauses rather than destroys the lesson.
-  Done returns to its unchanged progress with the changed character instead of going home.
+  Done returns to its unchanged progress with the changed character and selected belt instead of going home.
+  The ordinary route still returns home; progress preservation outside practice awaits the shared settings integration in TECH-138.
 - Left and right: the character walks while the button is held and never leaves the window. It turns
   to the side it walks to, and its arms and legs swing. When it stops, it faces the player.
 - Up: one press is one jump, also during a walk. The arms go up and the legs bend.
