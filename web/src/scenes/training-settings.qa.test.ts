@@ -20,6 +20,7 @@ import {
   KITCHEN_WALL_CABINET_OPEN,
   PET_CAT,
   PET_DOG,
+  PET_DOG_SITTING,
   PLATE,
   ROOM_FLOOR,
   ROOM_WALLPAPER,
@@ -806,7 +807,7 @@ describe('the settings button of the training room', () => {
     expect(game.room(), 'edits do not send the player home').toBe('hall');
     expect(person(game).left).toBeCloseTo(before.left, 6);
     expect(game.character()).toMatchObject({ gender: 'girl', pet: 'dog', petName: 'Rex' });
-    expect(game.shown().some(({ texture }) => texture === PET_DOG.key)).toBe(true);
+    expect(game.shown().some(({ texture }) => texture === PET_DOG_SITTING.key)).toBe(true);
   });
 
   it('TECH-138 keeps a partial club count through repeated edits including the youngest age', () => {
