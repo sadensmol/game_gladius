@@ -21,7 +21,7 @@ import { type ButtonName, buttonLayout, handPlace, TrainingScene } from './train
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
-  Scenes: { Events: { SHUTDOWN: 'shutdown' } },
+  Scenes: { Events: { SHUTDOWN: 'shutdown', SLEEP: 'sleep', WAKE: 'wake' } },
   Scene: class {},
 }));
 
@@ -114,6 +114,7 @@ type Game = {
   readonly resize: (size: WindowSize) => void;
   // the training screen again, with the same clock
   readonly reopen: (data: RoomData) => void;
+  readonly wake: () => void;
 };
 
 type TrainRoom = 'firstTrain' | 'secondTrain';
@@ -198,6 +199,8 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE): Game {
   let objects: Shown[] = [];
   let resizeListeners: Handler[] = [];
   let shutdownListeners: Handler[] = [];
+  let wakeListeners: Handler[] = [];
+  let sleeping = false;
 
   const draw = (kind: Shown['kind'], own: Partial<Shown>): object => {
     const shown: Shown = {
@@ -240,6 +243,7 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE): Game {
     if (event === 'shutdown') {
       shutdownListeners.push(handler);
     }
+    if (event === 'wake') wakeListeners.push(handler);
   };
 
   const open = (): void => {
@@ -269,6 +273,8 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE): Game {
           starts.push(key);
           next = 'other screen';
         },
+        sleep: () => { sleeping = true; },
+        launch: (key: string) => { starts.push(key); },
         restart: (nextData?: RoomData) => {
           opened.push(nextData?.room);
           data = nextData ?? data;
@@ -286,9 +292,9 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE): Game {
   const run = (ms: number, longestFrameMs = FRAME_MS): void => {
     for (let passed = 0; passed < ms; passed += longestFrameMs) {
       const frameMs = Math.min(longestFrameMs, ms - passed);
-      clock.run(frameMs);
+      if (!sleeping) clock.run(frameMs);
       passedMs += frameMs;
-      if (isOpen) {
+      if (isOpen && !sleeping) {
         scene.update(passedMs, frameMs);
       }
       if (next !== undefined) {
@@ -351,9 +357,17 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE): Game {
       }
     },
     reopen: (nextData) => {
+      if (isOpen) for (const handler of shutdownListeners) handler();
+      shutdownListeners = [];
+      wakeListeners = [];
+      sleeping = false;
       data = nextData;
       isOpen = true;
       open();
+    },
+    wake: () => {
+      sleeping = false;
+      for (const handler of wakeListeners) handler();
     },
   };
 }
@@ -889,10 +903,15 @@ describe('the game clock', () => {
       expect(clockSpeed(game) / usual, `${train}: on the seat`).toBeCloseTo(SEATED_PACE, 1);
 
       const { width, height } = game.window();
+      const people = passengersOf(game).map(({ key, x, y }) => ({ key, x, y }));
       game.tap(buttonLayout(width, height).settings);
       game.run(FRAME_MS);
       expect(game.starts, `${train}: screens opened`).toEqual([CHARACTER_SETUP_KEY]);
-      expect(clockSpeed(game) / usual, `${train}: after the settings button`).toBeCloseTo(1, 1);
+      expect(clockSpeed(game) / usual, `${train}: paused in settings`).toBeCloseTo(0, 1);
+      game.wake();
+      expect(clockSpeed(game) / usual, `${train}: same seat speed on return`).toBeCloseTo(SEATED_PACE, 1);
+      expectSeated(game, seat);
+      expect(passengersOf(game).map(({ key, x, y }) => ({ key, x, y })), 'same passengers in the same seats').toEqual(people);
 
       game.reopen({ room: 'hall', from: 'kitchen' });
       game.run(FRAME_MS);
