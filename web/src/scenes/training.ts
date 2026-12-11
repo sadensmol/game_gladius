@@ -64,14 +64,14 @@ import {
   WARDROBE_OPEN,
 } from '../assets';
 import { wakeAudio } from '../audio';
-import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender, KIMONO_COLORS } from '../character';
+import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender, homeStopOf, KIMONO_COLORS } from '../character';
 import { type AgeDetail, characterLook } from '../character-look';
 import { DETAIL_PICTURES } from '../character-pictures';
 import { clubDoorState, PUSH_UPS } from '../club';
 import { GAME_CLOCK_KEY, type GameClock, MINUTE_MS } from '../game-clock';
 import { loadLanguage } from '../language';
 import { EATING_MS } from '../mcdonalds-order';
-import { isTrainOpen, trainAt, trainRide, trainStations } from '../metro';
+import { isTrainOpen, type Station, trainRide, trainStations } from '../metro';
 import {
   AT_REST,
   heightAboveFloor,
@@ -107,6 +107,7 @@ import {
   isMetroRoom,
   isStopRoom,
   isTrain,
+  isTrainBack,
   isWayStation,
   METRO_ROOMS,
   METRO_SIZES,
@@ -117,11 +118,13 @@ import {
   type MetroRoomName,
   metroSign,
   metroSignPlace,
+  platformTrains,
   restaurantDoorBox,
   sightStation,
   type StopRoomName,
   streetStation,
   trainDoorBox,
+  trainInSight,
   trainShift,
   TUNNEL_LIGHT,
 } from './metro-rooms';
@@ -285,7 +288,8 @@ const ROOMS: readonly RoomName[] = [
   'club',
 ];
 
-const DOORS: Readonly<Record<Exclude<RoomName, StopRoomName>, readonly RoomDoor[]>> = {
+// the rooms whose doors are the same for every home stop
+const DOORS: Readonly<Record<Exclude<RoomName, StopRoomName | 'street' | 'varketili' | 'stationSquare' | 'technicalUniversity'>, readonly RoomDoor[]>> = {
   bedroom: [
     { part: 'door', leadsTo: 'hall' },
     { part: 'toiletDoor', leadsTo: 'toilet' },
@@ -313,19 +317,7 @@ const DOORS: Readonly<Record<Exclude<RoomName, StopRoomName>, readonly RoomDoor[
     { part: 'leftDoor', leadsTo: 'street' },
     { part: 'door', leadsTo: 'lift' },
   ],
-  street: [
-    { part: 'leftDoor', leadsTo: 'ground' },
-    { part: 'door', leadsTo: 'varketili' },
-  ],
-  varketili: [
-    { part: 'leftDoor', leadsTo: 'street' },
-    { part: 'trainDoor', leadsTo: 'firstTrain' },
-  ],
   firstTrain: [{ part: 'trainDoor', leadsTo: 'stationSquare' }],
-  stationSquare: [
-    { part: 'leftDoor', leadsTo: 'stationSquareStreet' },
-    { part: 'door', leadsTo: 'passage' },
-  ],
   passage: [
     { part: 'leftDoor', leadsTo: 'stationSquare' },
     { part: 'door', leadsTo: 'stationSquare2' },
@@ -335,7 +327,6 @@ const DOORS: Readonly<Record<Exclude<RoomName, StopRoomName>, readonly RoomDoor[
     { part: 'trainDoor', leadsTo: 'secondTrain' },
   ],
   secondTrain: [{ part: 'trainDoor', leadsTo: 'technicalUniversity' }],
-  technicalUniversity: [{ part: 'door', leadsTo: 'universityStreet' }],
   universityStreet: [
     { part: 'leftDoor', leadsTo: 'technicalUniversity' },
     { part: 'door', leadsTo: 'clubStreet' },
@@ -348,12 +339,20 @@ const DOORS: Readonly<Record<Exclude<RoomName, StopRoomName>, readonly RoomDoor[
   club: [{ part: 'door', leadsTo: 'clubStreet' }],
 };
 
-function stopDoors(room: StopRoomName): readonly RoomDoor[] {
+// another train can stand there too: platformTrains
+function boardingDoors(room: MetroRoomName): readonly RoomDoor[] {
+  return platformTrains(room)
+    .slice(0, 1)
+    .map(({ train }) => ({ part: 'trainDoor', leadsTo: train }));
+}
+
+function stopDoors(room: StopRoomName, homeStop: Station): readonly RoomDoor[] {
   if (isWayStation(room)) {
-    return [
-      { part: 'leftDoor', leadsTo: `${room}Street` },
-      { part: 'trainDoor', leadsTo: trainStations('secondTrain').includes(room) ? 'secondTrain' : 'firstTrain' },
-    ];
+    return [{ part: 'leftDoor', leadsTo: homeStop === room ? 'street' : `${room}Street` }, ...boardingDoors(room)];
+  }
+  // the train decides the station
+  if (isTrain(room)) {
+    return [{ part: 'trainDoor', leadsTo: 'stationSquare' }];
   }
   const street = streetStation(room);
   if (street !== undefined) {
@@ -366,8 +365,30 @@ function stopDoors(room: StopRoomName): readonly RoomDoor[] {
   return sight === undefined ? [] : [{ part: 'door', leadsTo: `${sight}Street` }];
 }
 
-function doorsOf(room: RoomName): readonly RoomDoor[] {
-  return isStopRoom(room) ? stopDoors(room) : DOORS[room];
+// the home street is over the platform of the home stop
+function doorsOf(room: RoomName, homeStop: Station): readonly RoomDoor[] {
+  if (isStopRoom(room)) {
+    return stopDoors(room, homeStop);
+  }
+  switch (room) {
+    case 'street':
+      return [
+        { part: 'leftDoor', leadsTo: 'ground' },
+        { part: 'door', leadsTo: homeStop },
+      ];
+    case 'varketili':
+      return [{ part: 'leftDoor', leadsTo: homeStop === room ? 'street' : 'varketiliStreet' }, ...boardingDoors(room)];
+    case 'stationSquare':
+      return [{ part: 'leftDoor', leadsTo: homeStop === room ? 'street' : 'stationSquareStreet' }, { part: 'door', leadsTo: 'passage' }, ...boardingDoors(room)];
+    case 'technicalUniversity':
+      return [
+        ...(homeStop === room ? [{ part: 'leftDoor', leadsTo: 'street' } as const] : []),
+        { part: 'door', leadsTo: 'universityStreet' },
+        ...boardingDoors(room),
+      ];
+    default:
+      return DOORS[room];
+  }
 }
 
 const DOOR_PLACES: Readonly<Record<DoorPart, (width: number, height: number) => Box>> = {
@@ -627,7 +648,7 @@ function placedPictures<Part extends PicturePart>(
 
 function roomPictures(room: RoomName, character: Character | undefined): readonly RoomPicture[] {
   if (isMetroRoom(room)) {
-    return placedPictures(metroPictures(room), METRO_SIZES, metroLayout);
+    return placedPictures(metroPictures(room, homeStopOf(character ?? {})), METRO_SIZES, metroLayout);
   }
   switch (room) {
     case 'bedroom':
@@ -769,19 +790,19 @@ function offsetAtTrain(width: number, height: number, heightShare: number): numb
 }
 
 // from where a person comes into a room
-function startOffset(width: number, height: number, { heightShare, room, from }: RoomData & { readonly heightShare: number; readonly room: RoomName }): number {
+function startOffset(width: number, height: number, { heightShare, room, from, homeStop }: RoomData & { readonly heightShare: number; readonly room: RoomName; readonly homeStop: Station }): number {
   if (roomScale(width, height) === 0) {
     return 0;
   }
   // beside the doors of a train that the character can board again, so a fast tapper does not fall straight back
-  if (isTrain(from) && doorsOf(room).some(({ part }) => part === 'trainDoor')) {
+  if (isTrain(from) && doorsOf(room, homeStop).some(({ part }) => part === 'trainDoor')) {
     return offsetBesideDoor(width, height, heightShare, 'trainDoor');
   }
   if (isTrain(room) || isTrain(from)) {
     return offsetAtTrain(width, height, heightShare);
   }
   // "Готово" names no room the character comes from, and then the player's room has no door to come out of
-  const entry = doorsOf(room).find(({ part, leadsTo }) => (from === undefined ? part === 'leftDoor' : leadsTo === from));
+  const entry = doorsOf(room, homeStop).find(({ part, leadsTo }) => (from === undefined ? part === 'leftDoor' : leadsTo === from));
   return entry === undefined ? 0 : offsetBesideDoor(width, height, heightShare, entry.part);
 }
 
@@ -964,6 +985,7 @@ export class TrainingScene extends Phaser.Scene {
     }));
     const heightShare = character === undefined ? 1 : characterLook(character.gender, character).heightShare;
     const person = character === undefined ? undefined : this.addPerson(character);
+    const homeStop = homeStopOf(character ?? {});
     const buttons = character === undefined ? [] : BUTTON_NAMES.map((name) => ({ name, ...this.addButton(name) }));
     // nothing in the cabin takes a tap: its doors open at the end of the ride
     const hasHands = character !== undefined && room !== 'lift';
@@ -976,12 +998,13 @@ export class TrainingScene extends Phaser.Scene {
     const gameClock = (): GameClock | undefined => this.registry.get(GAME_CLOCK_KEY);
     const isBarred = ({ leadsTo, needsKimono = false }: RoomDoor): boolean =>
       (needsKimono && !kimonoOn) || (leadsTo === 'club' && clubDoorState(gameClock()) === 'barred') || pushUps !== undefined;
-    const isPartBarred = (part: HandName): boolean => doorsOf(room).some((door) => door.part === part && isBarred(door));
+    const doors = doorsOf(room, homeStop);
+    const isPartBarred = (part: HandName): boolean => doors.some((door) => door.part === part && isBarred(door));
     const crossedParts = new Set(handParts.filter(isPartBarred));
     const hands: readonly Hand[] = handParts.map((part) => ({ part, ...this.addHandButton(crossedParts.has(part)) }));
     const language = loadLanguage();
     const held = { left: new Set<Phaser.Input.Pointer>(), right: new Set<Phaser.Input.Pointer>() };
-    let motion: PersonMotion = { ...AT_REST, offset: startOffset(this.scale.width, this.scale.height, { heightShare, room, from }) };
+    let motion: PersonMotion = { ...AT_REST, offset: startOffset(this.scale.width, this.scale.height, { heightShare, room, from, homeStop }) };
     // undefined while the person stands
     let rest: RestPart | undefined;
     // the blanket or the foam, only while the person lies under it
@@ -1099,10 +1122,18 @@ export class TrainingScene extends Phaser.Scene {
       motion = { ...AT_REST, offset: motion.offset };
       placePushUps(this.scale.width, this.scale.height);
     };
-    const doorOf = (part: DoorPart): RoomDoor | undefined => doorsOf(room).find((door) => door.part === part);
-    // the doors of a train lead to the station where it stands
-    const trainDoor = (): RoomDoor | undefined =>
-      isTrain(room) ? { part: 'trainDoor', leadsTo: trainRide(metroMoment.rideMs, room, boardedAt).station } : doorOf('trainDoor');
+    const doorOf = (part: DoorPart): RoomDoor | undefined => doors.find((door) => door.part === part);
+    // the doors of a train lead to the station where it stands, and the doors at a platform into the train that stands there
+    const trainDoor = (): RoomDoor | undefined => {
+      if (isTrain(room)) {
+        const { station } = trainRide(metroMoment.rideMs, room, boardedAt);
+        const isSecondPlatform = station === 'stationSquare' && room === 'secondTrainBack';
+        return { part: 'trainDoor', leadsTo: isSecondPlatform ? 'stationSquare2' : station };
+      }
+      const { dayMs } = metroMoment;
+      const train = isMetroRoom(room) && dayMs !== undefined ? trainInSight(room, dayMs)?.train : undefined;
+      return train === undefined ? undefined : { part: 'trainDoor', leadsTo: train };
+    };
     // the player sees the pet while the person sits beside it or strokes it
     const orderPerson = (): void => {
       const depth = rest === undefined && strokedMs === undefined ? 0 : BEHIND_PET_DEPTH;
@@ -1306,7 +1337,7 @@ export class TrainingScene extends Phaser.Scene {
     for (const { part, circle } of hands) {
       circle.on('pointerdown', uses[part]);
     }
-    for (const door of hasHands ? doorsOf(room) : []) {
+    for (const door of hasHands ? doors : []) {
       imageOf(door.part)
         ?.setInteractive()
         .on('pointerdown', () => {
@@ -1450,20 +1481,20 @@ export class TrainingScene extends Phaser.Scene {
         metroMoment = { rideMs: clockMs() - cameInMs, boardedAt, dayMs: gameClock()?.dayMs() };
       }
       const { dayMs } = metroMoment;
-      const doors = imageOf('trainDoor');
+      const trainDoors = imageOf('trainDoor');
       if (isTrain(room)) {
         hasOpenTrain = isTrainOpen(metroMoment.rideMs, room, boardedAt);
-        doors?.setTexture((hasOpenTrain ? TRAIN_DOORS_OPEN : TRAIN_DOORS).key);
-      } else if (doors !== undefined) {
-        const train = dayMs === undefined ? undefined : trainAt(dayMs);
+        trainDoors?.setTexture((hasOpenTrain ? TRAIN_DOORS_OPEN : TRAIN_DOORS).key);
+      } else if (trainDoors !== undefined) {
+        const train = dayMs === undefined ? undefined : trainInSight(room, dayMs);
         hasOpenTrain = train?.state === 'standing';
-        doors.setVisible(hasOpenTrain);
+        trainDoors.setVisible(hasOpenTrain);
         const box = metroLayout(width, height).train;
         imageOf('train')
-          ?.setVisible(train !== undefined && train.state !== 'away')
+          ?.setVisible(train !== undefined)
           .setPosition(train === undefined ? box.x : box.x + trainShift(train, width, height), box.y);
       }
-      tunnel?.show(rideMs, width, height);
+      tunnel?.show(isTrain(room) && isTrainBack(room) ? -rideMs : rideMs, width, height);
       const words = metroSign(room, metroMoment, TEXTS[language]);
       if (words !== undefined) {
         sign ??= this.addMetroSign();
@@ -1665,8 +1696,9 @@ export class TrainingScene extends Phaser.Scene {
           lights.fillRect(x, scale * TUNNEL_LIGHT.y, scale * TUNNEL_LIGHT.width, scale * TUNNEL_LIGHT.height);
         }
       }
-      // the train goes to the right
-      lights.setX(-((rideMs * scale * TUNNEL_LIGHT.speed) % pitch));
+      // the train goes to the right, and back to the left
+      const passed = (rideMs * scale * TUNNEL_LIGHT.speed) % pitch;
+      lights.setX(passed < 0 ? -pitch - passed : -passed);
     };
     return { show };
   }

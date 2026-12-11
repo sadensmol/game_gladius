@@ -1,4 +1,4 @@
-import type { Station } from './metro';
+import { type Station, trainStations } from './metro';
 
 export type Gender = 'girl' | 'boy';
 
@@ -31,7 +31,7 @@ export const FLOORS: readonly Floor[] = [1, 2, 3, 4, 5];
 export const PETS: readonly Pet[] = ['cat', 'dog', 'rabbit', 'none'];
 
 // the stops of the metro where the player can live
-export const HOME_STOPS: readonly Station[] = ['varketili'];
+export const HOME_STOPS: readonly Station[] = [...new Set([...trainStations('firstTrain'), ...trainStations('secondTrain')])];
 
 export const KIMONO_COLORS: readonly { readonly key: KimonoColor; readonly hex: number }[] = [
   { key: 'white', hex: 0xffffff },
@@ -75,7 +75,7 @@ function typedName(name: string | undefined): string | undefined {
 }
 
 export function completeCharacter(draft: CharacterDraft): Character | undefined {
-  const { gender, age, belt, floor, pet, kimono } = draft;
+  const { gender, age, belt, floor, pet, kimono, homeStop } = draft;
   const name = typedName(draft.name);
   if (gender === undefined || name === undefined || belt === undefined || pet === undefined || kimono === undefined) {
     return undefined;
@@ -86,7 +86,7 @@ export function completeCharacter(draft: CharacterDraft): Character | undefined 
   if (floor === undefined || !FLOORS.includes(floor)) {
     return undefined;
   }
-  const answers = { gender, name, age, belt, floor, kimono };
+  const answers = { gender, name, age, belt, floor, kimono, ...(homeStop === undefined ? {} : { homeStop }) };
   if (pet === 'none') {
     return { ...answers, pet };
   }
@@ -94,8 +94,8 @@ export function completeCharacter(draft: CharacterDraft): Character | undefined 
   return petName === undefined ? undefined : { ...answers, pet, petName };
 }
 
-export function homeStopOf(_player: { readonly homeStop?: Station }): Station {
-  return 'varketili';
+export function homeStopOf({ homeStop }: { readonly homeStop?: Station }): Station {
+  return homeStop ?? 'varketili';
 }
 
 export function withDefaultAnswers(draft: CharacterDraft): CharacterDraft {

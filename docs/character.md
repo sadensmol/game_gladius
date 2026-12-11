@@ -14,18 +14,28 @@ The screen speaks the chosen language. The labels below are the Russian texts; a
 | 2 | age | "Сколько лет?" | whole years from 3 to 50 |
 | 3 | belt | "Какой пояс?" | white, grey-white, no belt |
 | 3 | floor | "Какой этаж?" | 1 to 5, drawn as a stack with 1 at the bottom |
+| 3 | home stop | "На какой остановке живёшь?" | the 11 stations of the metro: *Home stop* |
 | 4 | pet | "Какое животное?" | cat, dog, rabbit, no pet |
 | 4 | kimono | "Какое кимоно?" | white, blue, light blue, black, grey, yellow, orange, red, green, pink, no kimono |
 | 5 | pet name | "Как зовут питомца?" | typed by hand, 1–20 characters after trimming; only with a pet |
 
 Rules:
 
-- Every row needs an answer. Belt, kimono, floor and age start with a default: a white belt, a
-  black kimono, floor 1 and age 8. Gender, name and pet start empty. "No belt", "no pet" and "no kimono" are answers, drawn as a box with "Ø".
+- Every row needs an answer. Belt, kimono, floor, age and home stop start with a default: a white belt, a
+  black kimono, floor 1, age 8 and Varketili. Gender, name and pet start empty. "No belt", "no pet" and "no kimono" are answers, drawn as a box with "Ø".
 - The pet name field shows only while a pet is selected. Choosing "no pet" hides it and clears it.
 - "Готово" works only when every row is answered. It keeps the character in the game's memory for later screens.
 - Every answer is saved on this device as soon as it is given. When the screen opens again, also after a reload, it shows the saved answers. A saved answer always wins over a default. A saved answer that does not fit these rules is dropped: its row gets its default, or stays empty when it has none.
 - The on-screen keyboard opens only for the two name fields. A tap on anything else closes it, and the typed text stays.
+
+## Home stop
+
+- A button under the belts shows the stop where the player lives. A tap on it opens a list of the 11 stops over the whole
+  column: first the line from Varketili, then the rest of the second line. The stop of the button has the thick frame.
+- A tap on a stop chooses it and closes the list. A tap beside the stops only closes it. While the list is open, the name
+  fields do not show.
+- Until the player chooses one, and after an unknown saved one, the stop is Varketili. The way from the house to it:
+  [metro.md](metro.md), *Home stop*.
 
 ## Picture
 

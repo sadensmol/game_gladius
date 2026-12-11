@@ -5,9 +5,9 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 ## Product
 
 - Gladius is a browser game for learning Brazilian jiu-jitsu, training and teaching: one page with sprites, text, sound and music.
-- The player makes a character first: girl or boy, name, age 3–50, belt, floor 1–5, pet and its name, kimono color. Rules: [docs/character.md](docs/character.md).
+- The player makes a character first: girl or boy, name, age 3–50, belt, floor 1–5, the metro stop where it lives, pet and its name, kimono color. Rules: [docs/character.md](docs/character.md).
 - The game remembers every answer of the character setup screen on this device, in the browser. On a later launch the setup screen opens with the saved answers filled in.
-- On a first launch the setup screen has a white belt, a black kimono, floor 1 and age 8 already chosen. A saved answer always wins. Rules: [docs/character.md](docs/character.md).
+- On a first launch the setup screen has a white belt, a black kimono, floor 1, age 8 and the stop Varketili already chosen. A saved answer always wins. Rules: [docs/character.md](docs/character.md).
 - The pictures of the girl and the boy on the setup screen follow the answers: both wear the selected kimono color and belt and show the age — a smaller body, a child's details and a smile with all teeth for a child, stubble and then a beard for a man, no braids for a grown woman. Hair turns grey only after 40, a beard only after 45. Rules: [docs/character.md](docs/character.md).
 - Every option selected on the setup screen, from a saved previous run or from a default, shows on the pictures from the first moment the screen opens, on the girl and the boy alike. They change together and without a jump. Rules: [docs/character.md](docs/character.md).
 - The current time and the day of the week show at the top of every screen, also of a new one. Rules: [docs/clock.md](docs/clock.md).
@@ -33,8 +33,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The next room is the hall: blue wallpaper, a wooden floor and a big blue sofa with the player's pet sitting on it. It has two doors: the left one leads back to the player's room, the right one to the kitchen. Rules: [docs/rooms.md](docs/rooms.md).
 - Behind the hall is the kitchen. It has a table with three chairs and a stove that cooks pasta and bakes a pie. Its left door leads back to the hall, its right door leads out of the flat, to the corridor. Rules: [docs/rooms.md](docs/rooms.md).
 - The corridor has a lift. It goes down from the floor of the character setup screen to the ground floor, 0, and back up. Rules: [docs/rooms.md](docs/rooms.md).
-- The ground floor of the house has a door to the street, at its left end. On the street the character walks to the metro and goes down to the Varketili platform. Rules: [docs/metro.md](docs/metro.md).
-- A train comes every 10 minutes of the game clock. The first one goes 8 stops to Station Square; there a passage leads to the second one, which goes 2 stops to Technical University. Rules: [docs/metro.md](docs/metro.md).
+- The ground floor of the house has a door to the street, at its left end. On the street the character walks to the metro and goes down to the platform of the metro stop where it lives. Rules: [docs/metro.md](docs/metro.md).
+- A train comes every 10 minutes of the game clock. The first one goes 8 stops to Station Square; there a passage leads to the second one, which goes 2 stops to Technical University. Trains go both ways. Rules: [docs/metro.md](docs/metro.md).
 - At every stop the train opens its doors: the player can get off, walk around the city there, come back and ride on with the next train. Rules: [docs/metro.md](docs/metro.md).
 - From the Technical University platform stairs lead up to a street. The way to the jiu-jitsu club goes straight along it, then to the left along another street past a McDonald's. Rules: [docs/metro.md](docs/metro.md).
 - On the second street to the club the character can go into the McDonald's. At the counter the player chooses dishes from a menu and orders them, waits, and the character eats them at the table. Rules: [docs/mcdonalds.md](docs/mcdonalds.md).
