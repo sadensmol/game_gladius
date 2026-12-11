@@ -408,6 +408,10 @@ function only(game: Game, label: string, ...pictures: readonly Picture[]): Shown
   return shown;
 }
 
+function expectPresent(game: Game, label: string, picture: Picture): void {
+  expect(game.pictures(picture).length, `${label}: pictures ${picture.key}`).toBeGreaterThan(0);
+}
+
 function bodyOf(game: Game): Shown {
   return only(game, 'the body of the character', ...BODIES);
 }
@@ -453,7 +457,7 @@ function goThrough(game: Game, way: Way, part: HandPart, landmark: Picture): voi
   walkTo(game, way, part);
   tapHand(game, part);
   game.run(DOOR_TIME_MS);
-  only(game, `the room behind the ${part}`, landmark);
+  expectPresent(game, `the room behind the ${part}`, landmark);
 }
 
 function expectClosed(game: Game, label: string): Box {
@@ -486,7 +490,9 @@ function expectInPlace(game: Game, label: string): void {
   expect(box.x, `${where}: left edge, clear of the furniture`).toBeGreaterThanOrEqual(furniture.x + furniture.width - TOLERANCE);
   expect(box.x, `${where}: left edge, clear of the door`).toBeGreaterThanOrEqual(door.x + door.width - TOLERANCE);
   const order = game.shown();
-  expect(order.indexOf(only(game, where, WARDROBE)), `${where}: in front of the wall`).toBeGreaterThan(order.indexOf(only(game, where, TOILET_WALLPAPER)));
+  expectPresent(game, where, TOILET_WALLPAPER);
+  const walls = game.pictures(TOILET_WALLPAPER).map((wall) => order.indexOf(wall));
+  expect(order.indexOf(only(game, where, WARDROBE)), `${where}: in front of the wall`).toBeGreaterThan(Math.max(...walls));
   expect(order.indexOf(only(game, where, WARDROBE)), `${where}: behind the character`).toBeLessThan(order.indexOf(bodyOf(game)));
 }
 
@@ -853,13 +859,13 @@ describe('the door from the kitchen to the corridor', () => {
     goThrough(game, 'right', 'door', LIFT_WALLPAPER);
     expectKimono('in the lift');
     game.run(rideMs);
-    only(game, 'the ground floor', CORRIDOR_WALLPAPER);
+    expectPresent(game, 'the ground floor', CORRIDOR_WALLPAPER);
     expect(game.pictures(DOOR), 'doors beside the lift on the ground floor').toEqual([]);
     expectKimono('on the ground floor');
 
     goThrough(game, 'right', 'door', LIFT_WALLPAPER);
     game.run(rideMs);
-    only(game, 'the corridor after the ride up', CORRIDOR_WALLPAPER);
+    expectPresent(game, 'the corridor after the ride up', CORRIDOR_WALLPAPER);
     goThrough(game, 'left', 'leftDoor', KITCHEN_WALLPAPER);
     expectKimono('back in the kitchen');
   });

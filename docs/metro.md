@@ -42,6 +42,9 @@ character puts it on again before it goes out.
 
 ## In the train
 
+- The wall, doors and four seats have one scale in every window. The doors stand between the windows;
+  they cover no window or yellow pole. A wide window shows more wall, mirrored at the sides.
+- In a tall window the ceiling fills the space above the wall. The tunnel lights stay behind the windows.
 - The sign shows the next station; at the end it shows the last one.
 - The character walks and jumps. Lights of the tunnel pass behind the windows.
 - The doors stay closed at every station but the last one. There they open, the hand shows on them, and the train waits
@@ -110,3 +113,4 @@ character puts it on again before it goes out.
 ## Place of the clock
 
 The top 15 % of the window has only the wall, the ceiling or the sky, the settings button, and the sign under the clock.
+The sign's words never exceed the clock's font size. The red M on each metro entrance stays clear of the settings button.

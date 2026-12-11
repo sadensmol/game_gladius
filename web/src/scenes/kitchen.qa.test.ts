@@ -286,7 +286,7 @@ function expectKitchenInPlace(game: Game): void {
   expectNear(furniture.width, FURNITURE_WIDTH * scale, `${where}: width of the furniture`);
   expectNear(furniture.height, FURNITURE_HEIGHT * scale, `${where}: height of the furniture`);
   expectNear(furniture.left + furniture.width / 2, width / 2, `${where}: the furniture in the middle`);
-  expectNear(furniture.top + furniture.height, (height * FURNITURE_FLOOR_LINE) / ROOM_HEIGHT, `${where}: the furniture on the floor`);
+  expectNear(furniture.top + furniture.height, floorTop + (FURNITURE_FLOOR_LINE - FLOOR_TOP) * scale, `${where}: from the wall to the bottom of the furniture`);
   expect(furniture.top, `${where}: top of the furniture`).toBeGreaterThanOrEqual(0);
 
   const order = game.shown();

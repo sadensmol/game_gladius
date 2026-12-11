@@ -33,6 +33,8 @@ const FLOOR_TOP = 420;
 // in the 400x400 frame of a person the drawing is 240 wide
 const DRAWN_WIDTH_SHARE = 240 / 400;
 const TOLERANCE = 0.5;
+// two pieces of a wall or a floor may lie over each other by this many pixels, so that no line shows between them
+const SEAM = 2;
 const FRAME_MS = 10;
 const FINGER = { id: 1, pointerId: 11 };
 
@@ -505,23 +507,29 @@ function expectMcDonaldsApart(game: Game): void {
   expectDoor(game, STREET_CORNER, 'right');
 }
 
+// pieces in the shape of the picture, side by side over the whole width of the window, each from its top down to its end
+function expectCovered(pieces: readonly Box[], size: { readonly width: number; readonly top: number; readonly bottom: number; readonly shape: number }, label: string): void {
+  expect(pieces.length, `${label}: pieces`).toBeGreaterThan(0);
+  let right = 0;
+  for (const piece of [...pieces].sort((a, b) => a.left - b.left)) {
+    expect(piece.left, `${label}: no gap`).toBeLessThanOrEqual(right + TOLERANCE);
+    right = Math.max(right, piece.left + piece.width);
+    expect(Math.abs(piece.top - size.top), `${label}: top ${piece.top} against ${size.top}`).toBeLessThanOrEqual(SEAM);
+    expect(piece.top + piece.height, `${label}: down to its end`).toBeGreaterThanOrEqual(size.bottom - TOLERANCE);
+    expect(Math.abs(piece.height - piece.width / size.shape), `${label}: shape`).toBeLessThanOrEqual(SEAM);
+  }
+  expect(right, `${label}: up to the right edge`).toBeGreaterThanOrEqual(size.width - TOLERANCE);
+}
+
 function expectFilled(game: Game): void {
   const { width, height } = game.window();
   const floorTop = (height * FLOOR_TOP) / ROOM_HEIGHT;
   const covered = [
-    { picture: CITY_WALLPAPER, top: 0, bottom: floorTop },
-    { picture: STREET_FLOOR, top: floorTop, bottom: height },
+    { picture: CITY_WALLPAPER, top: 0, bottom: floorTop, shape: 800 / 420 },
+    { picture: STREET_FLOOR, top: floorTop, bottom: height, shape: 800 / 180 },
   ];
-  for (const { picture, top, bottom } of covered) {
-    const label = `${game.room()} in ${width}x${height}: ${picture.key}`;
-    const found = game.pictures(picture);
-    expect(found, label).toHaveLength(1);
-    for (const box of found.map(boxOf)) {
-      expectNear(box.left, 0, `${label}: left edge`);
-      expectNear(box.top, top, `${label}: top`);
-      expect(box.width, `${label}: up to the right edge`).toBeGreaterThanOrEqual(width - TOLERANCE);
-      expect(box.top + box.height, `${label}: down to its end`).toBeGreaterThanOrEqual(bottom - TOLERANCE);
-    }
+  for (const { picture, ...place } of covered) {
+    expectCovered(game.pictures(picture).map(boxOf), { width, ...place }, `${game.room()} in ${width}x${height}: ${picture.key}`);
   }
 }
 
@@ -531,11 +539,11 @@ function expectClockStripFree(game: Game): void {
   const label = `${game.room()} in ${width}x${height}`;
   const strip = clockStripHeight(width, height);
   const { settings } = buttonLayout(width, height);
-  const [wall] = game.pictures(CITY_WALLPAPER);
-  expect(wall, `${label}: ${CITY_WALLPAPER.key}`).toBeDefined();
+  const walls = game.pictures(CITY_WALLPAPER);
+  expect(walls.length, `${label}: ${CITY_WALLPAPER.key}`).toBeGreaterThan(0);
   const over = game
     .shown()
-    .filter((shown) => shown.kind !== 'graphics' && (shown.kind !== 'text' || shown.text !== '') && shown !== wall)
+    .filter((shown) => shown.kind !== 'graphics' && (shown.kind !== 'text' || shown.text !== '') && !walls.includes(shown))
     .filter((shown) => Math.hypot(shown.x - settings.x, shown.y - settings.y) > TOLERANCE)
     .filter((shown) => boxOf(shown).top < strip - TOLERANCE && boxOf(shown).left < width && boxOf(shown).left + boxOf(shown).width > 0);
   expect(
@@ -586,7 +594,8 @@ describe("McDonald's", () => {
       .shown()
       .filter((shown) => [CITY_WALLPAPER, MCDONALDS, GIRL].some((picture) => game.pictures(picture).includes(shown)))
       .map(({ key }) => key.replace('room-', ''));
-    expect(layers, 'back to front').toEqual([CITY_WALLPAPER.key, MCDONALDS.key, GIRL.key]);
+    // the pieces of the houses lie next to each other
+    expect(layers.filter((key, index) => key !== layers[index - 1]), 'back to front').toEqual([CITY_WALLPAPER.key, MCDONALDS.key, GIRL.key]);
   });
 
   it('meets neither the club door nor the corner in any window shape (TECH-127 AC4)', () => {
