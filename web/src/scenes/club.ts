@@ -22,7 +22,11 @@ export type ClubPart = 'wallpaper' | 'floor' | 'emblem' | 'trainer' | 'door';
 type Picture = { readonly key: string; readonly url: string };
 
 // what the trainer says, in a bubble over his head
-export type Speech = { readonly say: (words: string) => void; readonly layOut: (width: number, height: number) => void };
+export type Speech = {
+  readonly say: (words: string) => void;
+  readonly layOut: (width: number, height: number) => void;
+  readonly setVisible: (visible: boolean) => void;
+};
 
 // in the 800x600 room
 export const CLUB_SIZES: Readonly<Record<ClubPart, Size>> = {
@@ -115,5 +119,6 @@ export function addSpeech(scene: Phaser.Scene, depth: number): Speech {
     // each sentence on its own line
     say: (words) => text.setText(words.replace('! ', '!\n')),
     layOut,
+    setVisible: (visible) => { bubble.setVisible(visible); text.setVisible(visible); },
   };
 }

@@ -21,6 +21,7 @@ Each one answers a tap that the game refuses. The words are in [language.md](lan
 | the door out of the club, during the push-ups | do the push-ups |
 | an arrow or the jump button, from the first push-up to the last | do the push-ups |
 | the club exit, an arrow or the jump button, during the automatic warm-up | finish the warm-up |
+| the club exit during active BJJ practice | close practice first |
 | an arrow, the jump button or a door, while the character lies or sits | get up |
 | a closed door of a train | the train is moving |
 | any other door, from afar | come closer |

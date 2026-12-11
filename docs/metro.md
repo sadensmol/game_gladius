@@ -7,10 +7,10 @@ character, the buttons, the hand and the carried thing of [rooms.md](rooms.md).
 
 A left door leads one place back, a right door one place on. On the second street to the club it is the other way
 round: the character comes out at the right end and walks to the left. A train goes one way only, and no
-train goes back: the settings button and "Готово" lead home, to the player's room.
+train goes back: outside an ongoing BJJ lesson, the settings button and "Готово" lead home, to the player's room.
 
 The character wears the kimono in all these places, because the door out of the flat opens only in it:
-[rooms.md](rooms.md), *Wardrobe*. After the settings button and "Готово" the kimono is back in the wardrobe, so the
+[rooms.md](rooms.md), *Wardrobe*. After the settings route leads home the kimono is back in the wardrobe, so the
 character puts it on again before it goes out.
 
 | Place | Left | Right | Train |
@@ -83,6 +83,8 @@ character puts it on again before it goes out.
   The trainer, the fighter of the intro screen, stands on the left.
 - The trainer speaks in a bubble and with a recording: [language.md](language.md). In time he says hello, come to
   training.
+- After the full warm-up and final start phrase, Practice offers an ordered BJJ lesson: [bjj-training.md](bjj-training.md).
+  Late players finish the push-ups first. The lesson never replaces club entry preparation or repeats the warm-up.
 
 ## Push-ups
 
@@ -107,6 +109,7 @@ character puts it on again before it goes out.
   The settings button still works.
 - After the back rolls the trainer says "Let's start the training!" in a bubble and aloud:
   [language.md](language.md). The classmates stay, and the player can walk, jump and leave again.
+  Practice becomes available after that phrase finishes. It starts only when the player asks.
 - A late player does all hundred push-ups alone with the trainer before the hello starts the warm-up.
   Every new visit starts the warm-up again.
 

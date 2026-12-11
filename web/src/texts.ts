@@ -1,5 +1,6 @@
 import type * as Phaser from 'phaser';
 
+import type { BjjMove } from './bjj-training';
 import type { Gender } from './character';
 import type { Weekday } from './game-clock';
 import type { Language } from './language';
@@ -12,6 +13,17 @@ export type McDonaldsTexts = {
   readonly order: string;
   readonly cooking: string;
   readonly enjoy: string;
+};
+
+export type BjjTexts = {
+  readonly practice: string;
+  readonly replay: string;
+  readonly close: string;
+  readonly moves: Readonly<Record<BjjMove, string>>;
+  readonly watch: string;
+  readonly turn: string;
+  readonly retry: string;
+  readonly success: string;
 };
 
 export type Texts = {
@@ -31,6 +43,7 @@ export type Texts = {
   readonly train: string;
   readonly stations: Readonly<Record<Station, string>>;
   readonly mcdonalds: McDonaldsTexts;
+  readonly bjj: BjjTexts;
   readonly trainerHello: string;
   // to a girl and to a boy
   readonly trainerLate: Readonly<Record<Gender, string>>;
@@ -88,10 +101,17 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       cooking: 'შეკვეთა მზადდება',
       enjoy: 'გემრიელად მიირთვით!',
     },
+    bjj: {
+      practice: 'ვარჯიში', replay: 'კიდევ მაჩვენე', close: 'დახურვა',
+      moves: { frame: 'წინამხრებით დაცვა', 'hip-escape': 'თეძოს გაწევა', 'technical-stand-up': 'ტექნიკურად წამოდგომა', bridge: 'ხიდი', 'hip-switch': 'თეძოს შემობრუნება' },
+      watch: 'უყურე სამ მოძრაობას.', turn: 'შენი ჯერია! გაიმეორე მოძრაობები თანმიმდევრობით.',
+      retry: 'სცადე თავიდან, პირველი მოძრაობიდან.', success: 'ყოჩაღ! სამივე სწორად გაიმეორე!',
+    },
     trainerHello: 'გამარჯობა! მოდი ვარჯიშზე!',
     trainerLate: { girl: 'დაიგვიანე! ასი აჯიმანია გააკეთე!', boy: 'დაიგვიანე! ასი აჯიმანია გააკეთე!' },
     trainerStart: 'ვიწყებთ ვარჯიშს!',
     notices: {
+      closePractice: 'ჯერ დახურე მოძრაობების ვარჯიში.',
       finishWarmUp: 'ჯერ გახურება დაასრულე!',
       putOnKimono: 'ჯერ კიმონო ჩაიცვი! ის საპირფარეშოს კარადაშია.',
       noTraining: 'დღეს ვარჯიში არ არის. მოდი სამშაბათს ან ხუთშაბათს 10:00-ზე ან შაბათს 17:00-ზე.',
@@ -156,10 +176,17 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       cooking: 'Заказ готовится',
       enjoy: 'Приятного аппетита!',
     },
+    bjj: {
+      practice: 'Тренироваться', replay: 'Показать ещё раз', close: 'Закрыть',
+      moves: { frame: 'Защита предплечьями', 'hip-escape': 'Уход бёдрами', 'technical-stand-up': 'Технический подъём', bridge: 'Мост', 'hip-switch': 'Смена положения бёдер' },
+      watch: 'Смотри три движения.', turn: 'Твоя очередь! Повтори движения по порядку.',
+      retry: 'Попробуй снова с первого движения.', success: 'Молодец! Все три движения правильно!',
+    },
     trainerHello: 'Привет! Приходи на тренировку!',
     trainerLate: { girl: 'Ты опоздала! Отожмись сто раз!', boy: 'Ты опоздал! Отожмись сто раз!' },
     trainerStart: 'Начинаем тренировку!',
     notices: {
+      closePractice: 'Сначала закрой упражнение.',
       finishWarmUp: 'Сначала закончи разминку!',
       putOnKimono: 'Сначала надень кимоно! Оно в шкафу в туалете.',
       noTraining: 'Сегодня нет тренировки. Приходи во вторник или в четверг в 10:00 или в субботу в 17:00.',
@@ -224,10 +251,17 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       cooking: 'Замовлення готується',
       enjoy: 'Смачного!',
     },
+    bjj: {
+      practice: 'Тренуватися', replay: 'Показати ще раз', close: 'Закрити',
+      moves: { frame: 'Захист передпліччями', 'hip-escape': 'Відхід стегнами', 'technical-stand-up': 'Технічний підйом', bridge: 'Міст', 'hip-switch': 'Зміна положення стегон' },
+      watch: 'Дивись три рухи.', turn: 'Твоя черга! Повтори рухи за порядком.',
+      retry: 'Спробуй знову з першого руху.', success: 'Молодець! Усі три рухи правильно!',
+    },
     trainerHello: 'Привіт! Приходь на тренування!',
     trainerLate: { girl: 'Ти запізнилася! Віджмися сто разів!', boy: 'Ти запізнився! Віджмися сто разів!' },
     trainerStart: 'Починаємо тренування!',
     notices: {
+      closePractice: 'Спочатку закрий вправу.',
       finishWarmUp: 'Спочатку закінчи розминку!',
       putOnKimono: 'Спочатку одягни кімоно! Воно в шафі в туалеті.',
       noTraining: 'Сьогодні немає тренування. Приходь у вівторок або четвер о 10:00 чи в суботу о 17:00.',
@@ -292,10 +326,17 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       cooking: 'Your order is cooking',
       enjoy: 'Enjoy your meal!',
     },
+    bjj: {
+      practice: 'Practice', replay: 'Watch again', close: 'Close',
+      moves: { frame: 'Frame', 'hip-escape': 'Hip escape', 'technical-stand-up': 'Technical stand-up', bridge: 'Bridge', 'hip-switch': 'Hip switch' },
+      watch: 'Watch three moves.', turn: 'Your turn! Repeat the moves in order.',
+      retry: 'Try again from the first move.', success: 'Well done! All three moves are correct!',
+    },
     trainerHello: 'Hi! Come to training!',
     trainerLate: { girl: 'You are late! Do a hundred push-ups!', boy: 'You are late! Do a hundred push-ups!' },
     trainerStart: "Let's start the training!",
     notices: {
+      closePractice: 'Close practice first.',
       finishWarmUp: 'Finish the warm-up first!',
       putOnKimono: 'Put on the kimono first! It is in the wardrobe in the toilet room.',
       noTraining: 'No training today. Come on Tuesday or Thursday at 10:00 or on Saturday at 17:00.',

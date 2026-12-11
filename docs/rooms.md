@@ -1,8 +1,9 @@
 # Rooms
 
 The training screen shows one room at a time: the player's room, the toilet room, the hall, the kitchen, the
-corridor, the lift cabin or the ground floor. Outside the house it shows the places of [metro.md](metro.md). "Готово" always
-opens the player's room. Its walls, furniture and character are in [character.md](character.md), *Room*.
+corridor, the lift cabin or the ground floor. Outside the house it shows the places of [metro.md](metro.md).
+"Готово" opens the player's room, except when settings return to an ongoing [BJJ lesson](bjj-training.md).
+Its walls, furniture and character are in [character.md](character.md), *Room*.
 
 ## Scale
 
@@ -37,6 +38,8 @@ opens the player's room. Its walls, furniture and character are in [character.md
   notification says why ([notices.md](notices.md)).
   Now these are the door out of the flat, while the character wears no kimono, and the door of the club on a day without
   training and, from inside, during the push-ups and warm-up: [metro.md](metro.md), *The club*, *Push-ups*, *Warm-up*.
+  During active [BJJ practice](bjj-training.md), an exit tap asks the player to close practice first.
+  Close returns to the ordinary controls before the player can use the exit.
 - While the plain hand shows on a door, a tap on the hand or anywhere on the door opens it. Half a second
   later its room opens. More taps change nothing. On the closed door of the club the player knocks first:
   [metro.md](metro.md), *The club*.
@@ -82,7 +85,8 @@ up: the arrows and the doors only show a notification ([notices.md](notices.md))
 - The character carries the thing in its hand, on a walk, in a jump and to the other rooms. On the sofa and on
   a seat in a train the thing lies on its lap; in the bed it does not show.
 - It carries one thing. When it takes another one, the first one is back in its place.
-- After the character settings every thing is back in its place.
+- When character settings return home, every carried thing is back in its place.
+  The [lesson settings return](bjj-training.md) preserves the carried thing instead.
 - The bedside table opens and closes, and it is empty.
 
 ## Wardrobe
@@ -91,7 +95,8 @@ up: the arrows and the doors only show a notification ([notices.md](notices.md))
   "no kimono". It is the only kimono of the flat, and the character never carries it in its hand.
 - The character wears the kimono in place of the T-shirt and the trousers, with no belt. Its hand stays on its
   place in the open wardrobe.
-- The kimono stays on in every room. After the character settings it is back in the wardrobe.
+- The kimono stays on in every room. When character settings return home, it is back in the wardrobe.
+  The [lesson settings return](bjj-training.md) preserves the worn kimono instead.
 - The character can carry a thing while it wears the kimono.
 
 ## Hall
