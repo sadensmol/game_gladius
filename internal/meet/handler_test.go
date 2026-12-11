@@ -318,6 +318,19 @@ func TestWrongConnectionsAreRefused(t *testing.T) {
 		require.NoError(t, c.conn.Write(t.Context(), websocket.MessageBinary, []byte(`{"type":"away"}`)))
 		c.isCutOff()
 	})
+	t.Run("a message that is too big", func(t *testing.T) {
+		t.Parallel()
+		c := connect(t, newServer(t))
+		// a right message, as long as the server allows
+		c.send(fmt.Sprintf("%-512s", `{"type":"away"}`))
+		c.here("samgori", 0.5)
+		c.seesPlayers(0)
+
+		c.send(fmt.Sprintf("%-513s", `{"type":"away"}`))
+
+		c.isCutOff()
+		assert.Equal(t, websocket.StatusMessageTooBig, websocket.CloseStatus(c.end))
+	})
 	t.Run("too many messages", func(t *testing.T) {
 		t.Parallel()
 		c := connect(t, newServer(t))
