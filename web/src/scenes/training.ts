@@ -1273,6 +1273,7 @@ export class TrainingScene extends Phaser.Scene {
     const doorOf = (part: DoorPart): RoomDoor | undefined => doors.find((door) => door.part === part);
     // the doors of a train lead to the station where it stands, and the doors at a platform into the train that stands there
     const trainDoor = (): RoomDoor | undefined => {
+      rebaseProgress();
       if (isTrain(room)) {
         const { station } = trainRide(metroMoment.rideMs, room, boardedAt);
         const isSecondPlatform = station === 'stationSquare' && room === 'secondTrainBack';
@@ -1382,6 +1383,7 @@ export class TrainingScene extends Phaser.Scene {
       layOut(this.scale.width, this.scale.height);
     };
     const watchStove = (): void => {
+      rebaseProgress();
       if (room !== 'kitchen' || cooking === undefined || dish !== undefined) {
         return;
       }
@@ -1732,6 +1734,7 @@ export class TrainingScene extends Phaser.Scene {
       return ride;
     };
     const placeMetro = (width: number, height: number): void => {
+      rebaseProgress();
       if (!isMetroRoom(room)) {
         return;
       }
