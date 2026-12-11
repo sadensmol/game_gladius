@@ -2,7 +2,15 @@ import type * as Phaser from 'phaser';
 
 import type { Weekday } from './game-clock';
 import type { Language } from './language';
+import type { Dish } from './mcdonalds-order';
 import type { Station } from './metro';
+
+export type McDonaldsTexts = {
+  readonly dishes: Readonly<Record<Dish, string>>;
+  readonly order: string;
+  readonly cooking: string;
+  readonly enjoy: string;
+};
 
 export type Texts = {
   readonly languageName: string;
@@ -20,6 +28,7 @@ export type Texts = {
   readonly training: string;
   readonly train: string;
   readonly stations: Readonly<Record<Station, string>>;
+  readonly mcdonalds: McDonaldsTexts;
 };
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
@@ -59,6 +68,12 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       tsereteli: 'წერეთელი',
       technicalUniversity: 'ტექნიკური უნივერსიტეტი',
     },
+    mcdonalds: {
+      dishes: { burger: '', fries: '', nuggets: '', cola: '', iceCream: '', applePie: '' },
+      order: '',
+      cooking: '',
+      enjoy: '',
+    },
   },
   ru: {
     languageName: 'Русский',
@@ -95,6 +110,12 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       stationSquare: 'Вокзальная площадь',
       tsereteli: 'Церетели',
       technicalUniversity: 'Технический университет',
+    },
+    mcdonalds: {
+      dishes: { burger: '', fries: '', nuggets: '', cola: '', iceCream: '', applePie: '' },
+      order: '',
+      cooking: '',
+      enjoy: '',
     },
   },
   uk: {
@@ -133,6 +154,12 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       tsereteli: 'Церетелі',
       technicalUniversity: 'Технічний університет',
     },
+    mcdonalds: {
+      dishes: { burger: '', fries: '', nuggets: '', cola: '', iceCream: '', applePie: '' },
+      order: '',
+      cooking: '',
+      enjoy: '',
+    },
   },
   en: {
     languageName: 'English',
@@ -169,6 +196,12 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       stationSquare: 'Station Square',
       tsereteli: 'Tsereteli',
       technicalUniversity: 'Technical University',
+    },
+    mcdonalds: {
+      dishes: { burger: '', fries: '', nuggets: '', cola: '', iceCream: '', applePie: '' },
+      order: '',
+      cooking: '',
+      enjoy: '',
     },
   },
 };

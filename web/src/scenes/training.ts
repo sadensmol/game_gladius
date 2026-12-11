@@ -124,7 +124,7 @@ export { TRAINING_SCENE_KEY };
 
 export type { Box };
 
-export type RoomName = 'bedroom' | 'hall' | 'kitchen' | 'toilet' | LiftRoomName | MetroRoomName;
+export type RoomName = 'bedroom' | 'hall' | 'kitchen' | 'toilet' | 'mcdonalds' | LiftRoomName | MetroRoomName;
 
 export type RoomLayout = {
   readonly room: Box;
@@ -139,9 +139,12 @@ export type RoomLayout = {
 
 export type ButtonName = 'left' | 'right' | 'up';
 
+// on the house on the street, and in the room behind its doors
+export type McDonaldsHandPart = 'restaurant' | 'counter' | 'table';
+
 export type HandPart = RoomDoorPart | 'bedsideTable' | 'bed' | 'sofa' | 'pet';
 
-type HandName = HandPart | DoorPart | HolderPart | StoredPart;
+type HandName = HandPart | DoorPart | HolderPart | StoredPart | McDonaldsHandPart;
 
 type RoomButtonName = ButtonName | 'settings';
 
@@ -166,7 +169,7 @@ type Button = { readonly circle: Phaser.GameObjects.Arc; readonly icon: Phaser.G
 
 type Picture = { readonly key: string; readonly url: string };
 
-type Hand = { readonly part: HandName; readonly circle: Phaser.GameObjects.Arc; readonly drawing: Phaser.GameObjects.Graphics };
+type Hand = { readonly part: Exclude<HandName, McDonaldsHandPart>; readonly circle: Phaser.GameObjects.Arc; readonly drawing: Phaser.GameObjects.Graphics };
 
 type StoredItem = { readonly item: StoredPart; readonly image: Phaser.GameObjects.Image; readonly hand: Hand };
 
@@ -246,6 +249,7 @@ const DOORS: Readonly<Record<RoomName, readonly RoomDoor[]>> = {
     { part: 'door', leadsTo: 'corridor', needsKimono: true },
   ],
   toilet: [{ part: 'leftDoor', leadsTo: 'bedroom' }],
+  mcdonalds: [],
   corridor: [
     { part: 'leftDoor', leadsTo: 'kitchen' },
     { part: 'door', leadsTo: 'lift' },
@@ -351,7 +355,7 @@ export const CROSSED_HAND_COLOR = 0xd0021b;
 // the arrow is drawn pointing up
 const ARROW_ANGLES: Readonly<Record<ButtonName, number>> = { left: -90, right: 90, up: 0 };
 // the middle of each hand, as a share of the width and the height of its thing; a thing that the character can take has it on itself
-const HAND_SHARES: Readonly<Record<Exclude<HandName, StoredPart>, { readonly x: number; readonly y: number }>> = {
+const HAND_SHARES: Readonly<Record<Exclude<HandName, StoredPart | McDonaldsHandPart>, { readonly x: number; readonly y: number }>> = {
   door: { x: 0.5, y: 0.5 },
   leftDoor: { x: 0.5, y: 0.5 },
   toiletDoor: { x: 0.5, y: 0.5 },
@@ -510,6 +514,8 @@ function roomPictures(room: RoomName, character: Character | undefined): readonl
       return placedPictures(kitchenPictures(), KITCHEN_SIZES, kitchenLayout);
     case 'toilet':
       return placedPictures(toiletPictures(), TOILET_SIZES, toiletLayout);
+    case 'mcdonalds':
+      return [];
     case 'corridor':
     case 'lift':
     case 'ground':
@@ -703,8 +709,12 @@ export function buttonLayout(width: number, height: number): Readonly<Record<Roo
   };
 }
 
-function isHandPart(part: PicturePart): part is Extract<PicturePart, HandName> {
+function isHandPart(part: PicturePart): part is Exclude<Extract<PicturePart, HandName>, McDonaldsHandPart> {
   return part in HAND_SHARES;
+}
+
+function isMcDonaldsHand(part: HandName): part is McDonaldsHandPart {
+  return part === 'restaurant' || part === 'counter' || part === 'table';
 }
 
 function isStored(part: HandName): part is StoredPart {
@@ -712,7 +722,7 @@ function isStored(part: HandName): part is StoredPart {
 }
 
 // of a thing that the character can take: the furniture that holds it
-function handPartBox(part: HandName, width: number, height: number): Box {
+function handPartBox(part: Exclude<HandName, McDonaldsHandPart>, width: number, height: number): Box {
   if (isStored(part)) {
     return handPartBox(STORED[part].holder, width, height);
   }
@@ -737,6 +747,9 @@ function handPartBox(part: HandName, width: number, height: number): Box {
 }
 
 export function handPlace(part: HandName, width: number, height: number): ButtonPlace {
+  if (isMcDonaldsHand(part)) {
+    return { x: 0, y: 0, radius: 0 };
+  }
   const box = handPartBox(part, width, height);
   const share = isStored(part) ? STORED[part].place : HAND_SHARES[part];
   return { x: box.x + share.x * box.width, y: box.y + share.y * box.height, radius: HAND_RADIUS * Math.min(roomScale(width, height), 1) };
@@ -798,7 +811,7 @@ export class TrainingScene extends Phaser.Scene {
     const buttons = character === undefined ? [] : BUTTON_NAMES.map((name) => ({ name, ...this.addButton(name) }));
     // nothing in the cabin takes a tap: its doors open at the end of the ride
     const hasHands = character !== undefined && room !== 'lift';
-    const handParts: readonly HandName[] = hasHands
+    const handParts: readonly Hand['part'][] = hasHands
       ? [...pictures.map(({ part }) => part).filter(isHandPart), ...(room === 'kitchen' ? CABINET_PARTS : [])]
       : [];
     let kimonoOn = wornKimono;
@@ -918,7 +931,7 @@ export class TrainingScene extends Phaser.Scene {
       hearts = HEART_STARTS.map(() => this.add.image(0, 0, HEART.key));
       placePet(this.scale.width, this.scale.height);
     };
-    const uses: Readonly<Record<HandName, () => void>> = {
+    const uses: Readonly<Record<Exclude<HandName, McDonaldsHandPart>, () => void>> = {
       door: () => openDoor(doorOf('door')),
       leftDoor: () => openDoor(doorOf('leftDoor')),
       toiletDoor: () => openDoor(doorOf('toiletDoor')),
