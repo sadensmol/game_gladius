@@ -5,7 +5,8 @@ When something is wrong or not allowed, a notification explains it, on every scr
 ## Plate
 
 - It is a yellow plate with black words, under the clock and under the sign of a station, beside the settings button. A
-  long text stands on several lines. It takes no tap: a tap goes to the screen under it.
+  long text stands on several lines, and only a word that is wider than the plate makes the font smaller. It takes no tap:
+  a tap goes to the screen under it.
 - It stays for five real seconds. A newer one replaces it, and the same one again starts the five seconds anew.
 - It goes away at once when the screen or the room changes.
 

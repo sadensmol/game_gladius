@@ -10,6 +10,8 @@ The game speaks Georgian, Russian, Ukrainian or English.
 - After a tap on the fighter, the language buttons do nothing until the next screen opens. The greeting speaks the language that was chosen at the tap.
 - Every screen opens in the saved language. A saved value that is not one of the four languages gives Georgian.
 - A text that is too wide for its place gets a smaller font. The layout does not move.
+  Only a notification keeps its font and takes more lines; its font gets smaller only when one word is too wide:
+  [notices.md](notices.md), *Plate*.
 - The name "GLADIUS", the "Ø" mark, the numbers and the version text are the same in every language.
 
 ## Texts
