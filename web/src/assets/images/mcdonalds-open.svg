@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="280" viewBox="0 0 400 280">
+  <rect x="188" y="96" width="24" height="40" fill="#5A4A42"/>
+  <rect x="124" y="0" width="152" height="112" rx="12" fill="#C8252C"/>
+  <rect x="130" y="6" width="140" height="100" rx="9" fill="#9E1B22"/>
+  <rect x="133" y="9" width="134" height="94" rx="7" fill="#C8252C"/>
+  <path d="M144 96 C146 44 158 14 172 14 C186 14 194 36 200 66 C206 36 214 14 228 14 C242 14 254 44 256 96 H238 C237 60 233 34 227 34 C219 34 211 62 209 90 H191 C189 62 181 34 173 34 C167 34 163 60 162 96 Z" fill="#FFC72C"/>
+  <rect x="8" y="168" width="384" height="112" fill="#F3EBDD"/>
+  <polygon points="0,168 400,168 376,122 24,122" fill="#C8252C"/>
+  <rect x="24" y="116" width="352" height="8" rx="2" fill="#9E1B22"/>
+  <rect x="0" y="166" width="400" height="7" fill="#9E1B22"/>
+  <polygon points="52,122 60,122 51.1,166 43.1,166" fill="#FFC72C"/>
+  <polygon points="100,122 108,122 102,166 94,166" fill="#FFC72C"/>
+  <polygon points="148,122 156,122 152.9,166 144.9,166" fill="#FFC72C"/>
+  <polygon points="196,122 204,122 203.8,166 195.8,166" fill="#FFC72C"/>
+  <polygon points="244,122 252,122 254.6,166 246.6,166" fill="#FFC72C"/>
+  <polygon points="292,122 300,122 305.5,166 297.5,166" fill="#FFC72C"/>
+  <polygon points="340,122 348,122 356.4,166 348.4,166" fill="#FFC72C"/>
+  <rect x="22" y="184" width="120" height="72" rx="2" fill="#6B4A3A"/>
+  <rect x="26" y="188" width="112" height="64" rx="1" fill="#8FB8CF"/>
+  <rect x="26" y="188" width="112" height="8" fill="#B9D6E5"/>
+  <polygon points="34,246 76,194 90,194 48,246" fill="#B9D6E5"/>
+  <rect x="80.5" y="188" width="3" height="64" fill="#6B4A3A"/>
+  <rect x="258" y="184" width="120" height="72" rx="2" fill="#6B4A3A"/>
+  <rect x="262" y="188" width="112" height="64" rx="1" fill="#8FB8CF"/>
+  <rect x="262" y="188" width="112" height="8" fill="#B9D6E5"/>
+  <polygon points="270,246 312,194 326,194 284,246" fill="#B9D6E5"/>
+  <rect x="316.5" y="188" width="3" height="64" fill="#6B4A3A"/>
+  <rect x="156" y="178" width="88" height="102" rx="2" fill="#6B4A3A"/>
+  <rect x="161" y="184" width="78" height="96" fill="#F3E3BE"/>
+  <polygon points="161,280 239,280 226,256 174,256" fill="#D8B48A"/>
+  <rect x="174" y="232" width="52" height="24" fill="#C8252C"/>
+  <rect x="174" y="228" width="52" height="5" fill="#9E1B22"/>
+  <rect x="182" y="200" width="36" height="14" rx="2" fill="#5A4A42"/>
+  <rect x="185" y="203" width="8" height="8" rx="1" fill="#FFC72C"/>
+  <rect x="196" y="203" width="8" height="8" rx="1" fill="#E9A13B"/>
+  <rect x="207" y="203" width="8" height="8" rx="1" fill="#FFC72C"/>
+  <polygon points="161,184 174,190 174,272 161,280" fill="#8FB8CF"/>
+  <polygon points="239,184 226,190 226,272 239,280" fill="#8FB8CF"/>
+  <polygon points="161,184 174,190 174,196 161,192" fill="#B9D6E5"/>
+  <polygon points="239,184 226,190 226,196 239,192" fill="#B9D6E5"/>
+  <rect x="169" y="226" width="3" height="24" rx="1.5" fill="#FFC72C"/>
+  <rect x="228" y="226" width="3" height="24" rx="1.5" fill="#FFC72C"/>
+  <rect x="8" y="266" width="148" height="14" fill="#C8252C"/>
+  <rect x="244" y="266" width="148" height="14" fill="#C8252C"/>
+  <ellipse cx="30" cy="264" rx="16" ry="9" fill="#5FA05C"/>
+  <ellipse cx="22" cy="267" rx="9" ry="6" fill="#4E924C"/>
+  <ellipse cx="130" cy="264" rx="16" ry="9" fill="#5FA05C"/>
+  <ellipse cx="122" cy="267" rx="9" ry="6" fill="#4E924C"/>
+  <ellipse cx="270" cy="264" rx="16" ry="9" fill="#5FA05C"/>
+  <ellipse cx="262" cy="267" rx="9" ry="6" fill="#4E924C"/>
+  <ellipse cx="370" cy="264" rx="16" ry="9" fill="#5FA05C"/>
+  <ellipse cx="362" cy="267" rx="9" ry="6" fill="#4E924C"/>
+</svg>

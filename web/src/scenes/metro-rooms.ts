@@ -62,6 +62,8 @@ export const METRO_SIZES: Readonly<Record<MetroPart, Size>> = {
 // in the picture of the wall of a train, behind its windows; the speed is per millisecond
 export const TUNNEL_LIGHT = { pitch: 320, y: 168, width: 90, height: 12, speed: 0.8 };
 
+const RESTAURANT_DOORS: Box = { x: 156, y: 178, width: 88, height: 102 };
+
 const SIGN_FONT_SIZE = 22;
 // between the clock and the sign
 const SIGN_GAP = 4;
@@ -142,6 +144,18 @@ function inMiddle(size: Size, width: number, height: number): Box {
 // the doors of a train at a platform and in the train
 export function trainDoorBox(width: number, height: number): Box {
   return inMiddle(METRO_SIZES.trainDoor, width, height);
+}
+
+// the doors of the McDonald's, in the picture of the house
+export function restaurantDoorBox(width: number, height: number): Box {
+  const scale = roomScale(width, height);
+  const house = inMiddle(METRO_SIZES.restaurant, width, height);
+  return {
+    x: house.x + scale * RESTAURANT_DOORS.x,
+    y: house.y + scale * RESTAURANT_DOORS.y,
+    width: scale * RESTAURANT_DOORS.width,
+    height: scale * RESTAURANT_DOORS.height,
+  };
 }
 
 export function metroLayout(width: number, height: number): Readonly<Record<MetroPart, Box>> {

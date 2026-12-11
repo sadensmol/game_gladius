@@ -3,7 +3,15 @@ import type * as Phaser from 'phaser';
 import type { Gender } from './character';
 import type { Weekday } from './game-clock';
 import type { Language } from './language';
+import type { Dish } from './mcdonalds-order';
 import type { Station } from './metro';
+
+export type McDonaldsTexts = {
+  readonly dishes: Readonly<Record<Dish, string>>;
+  readonly order: string;
+  readonly cooking: string;
+  readonly enjoy: string;
+};
 
 export type Texts = {
   readonly languageName: string;
@@ -21,6 +29,7 @@ export type Texts = {
   readonly training: string;
   readonly train: string;
   readonly stations: Readonly<Record<Station, string>>;
+  readonly mcdonalds: McDonaldsTexts;
   readonly trainerHello: string;
   // to a girl and to a boy
   readonly trainerLate: Readonly<Record<Gender, string>>;
@@ -63,6 +72,19 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       tsereteli: 'წერეთელი',
       technicalUniversity: 'ტექნიკური უნივერსიტეტი',
     },
+    mcdonalds: {
+      dishes: {
+        burger: 'ბურგერი',
+        fries: 'კარტოფილი ფრი',
+        nuggets: 'ნაგეთსები',
+        cola: 'კოლა',
+        iceCream: 'ნაყინი',
+        applePie: 'ვაშლის ღვეზელი',
+      },
+      order: 'შეკვეთა',
+      cooking: 'შეკვეთა მზადდება',
+      enjoy: 'გემრიელად მიირთვით!',
+    },
     trainerHello: 'გამარჯობა! მოდი ვარჯიშზე!',
     trainerLate: { girl: 'დაიგვიანე! ასი აჯიმანია გააკეთე!', boy: 'დაიგვიანე! ასი აჯიმანია გააკეთე!' },
   },
@@ -101,6 +123,19 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       stationSquare: 'Вокзальная площадь',
       tsereteli: 'Церетели',
       technicalUniversity: 'Технический университет',
+    },
+    mcdonalds: {
+      dishes: {
+        burger: 'Бургер',
+        fries: 'Картошка фри',
+        nuggets: 'Наггетсы',
+        cola: 'Кола',
+        iceCream: 'Мороженое',
+        applePie: 'Яблочный пирожок',
+      },
+      order: 'Заказать',
+      cooking: 'Заказ готовится',
+      enjoy: 'Приятного аппетита!',
     },
     trainerHello: 'Привет! Приходи на тренировку!',
     trainerLate: { girl: 'Ты опоздала! Отожмись сто раз!', boy: 'Ты опоздал! Отожмись сто раз!' },
@@ -141,6 +176,19 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       tsereteli: 'Церетелі',
       technicalUniversity: 'Технічний університет',
     },
+    mcdonalds: {
+      dishes: {
+        burger: 'Бургер',
+        fries: 'Картопля фрі',
+        nuggets: 'Нагетси',
+        cola: 'Кола',
+        iceCream: 'Морозиво',
+        applePie: 'Яблучний пиріжок',
+      },
+      order: 'Замовити',
+      cooking: 'Замовлення готується',
+      enjoy: 'Смачного!',
+    },
     trainerHello: 'Привіт! Приходь на тренування!',
     trainerLate: { girl: 'Ти запізнилася! Віджмися сто разів!', boy: 'Ти запізнився! Віджмися сто разів!' },
   },
@@ -179,6 +227,19 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       stationSquare: 'Station Square',
       tsereteli: 'Tsereteli',
       technicalUniversity: 'Technical University',
+    },
+    mcdonalds: {
+      dishes: {
+        burger: 'Burger',
+        fries: 'French fries',
+        nuggets: 'Nuggets',
+        cola: 'Cola',
+        iceCream: 'Ice cream',
+        applePie: 'Apple pie',
+      },
+      order: 'Order',
+      cooking: 'Your order is cooking',
+      enjoy: 'Enjoy your meal!',
     },
     trainerHello: 'Hi! Come to training!',
     trainerLate: { girl: 'You are late! Do a hundred push-ups!', boy: 'You are late! Do a hundred push-ups!' },
