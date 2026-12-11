@@ -91,7 +91,7 @@ import {
 } from '../person-motion';
 import { addPushUp, arePushUpsOver, movePushUps, NO_PUSH_UPS, pushUpDepth, type PushUps } from '../push-ups';
 import { fitTextWidth, TEXTS } from '../texts';
-import { CLASSMATES, type Classmate, type WarmUp, warmUpAt, type WarmUpPerson } from '../warm-up';
+import { CLASSMATES, type Classmate, type WarmUp, warmUpAt, type WarmUpPerson, type WarmUpStart } from '../warm-up';
 import { BUTTON_INSET, BUTTON_PITCH, BUTTON_RADIUS, type ButtonPlace } from './button-place';
 import { clockStripHeight } from './clock-place';
 import { addSpeech, CLUB_SIZES, clubLayout, type ClubPart, clubPictures, pushUpButtonPlace } from './club';
@@ -537,8 +537,12 @@ type PersonPlace = RestPlace & {
   readonly kimonoOn: boolean;
 };
 
-// what the trainer's hello starts: the time since then, and where the player's character stood
-type RoomWarmUp = { readonly ms: number; readonly fromOffset: number; readonly isOver: boolean };
+type RoomWarmUp = {
+  readonly ms: number;
+  readonly fromOffset: number;
+  readonly start: WarmUpStart | undefined;
+  readonly isOver: boolean;
+};
 
 type RoomPerson = {
   readonly gait: PersonGait;
@@ -1057,7 +1061,7 @@ export class TrainingScene extends Phaser.Scene {
     };
     const greet = (): void => {
       say(TEXTS[language].trainerHello, TRAINER_HELLO[language]);
-      warmUp = { ms: 0, fromOffset: motion.offset, isOver: false };
+      warmUp = { ms: 0, fromOffset: motion.offset, start: undefined, isOver: false };
       watchDoors();
       placePerson(this.scale.width, this.scale.height);
     };
@@ -1205,14 +1209,19 @@ export class TrainingScene extends Phaser.Scene {
       if (warmUp === undefined || character === undefined || scale === 0) {
         return undefined;
       }
-      const left = roomLeft(width, height);
-      const box = personBox(width, height, heightShare);
-      const door = doorBox(width, height);
-      return warmUpAt(warmUp.ms, {
-        player: character,
-        playerX: (box.x + box.width / 2 + scale * warmUp.fromOffset - left) / scale,
-        doorX: (door.x + door.width / 2 - left) / scale,
-      });
+      let start = warmUp.start;
+      if (start === undefined) {
+        const left = roomLeft(width, height);
+        const box = personBox(width, height, heightShare);
+        const door = doorBox(width, height);
+        start = {
+          player: { gender: character.gender, age: character.age },
+          playerX: (box.x + box.width / 2 + scale * warmUp.fromOffset - left) / scale,
+          doorX: (door.x + door.width / 2 - left) / scale,
+        };
+        warmUp = { ...warmUp, start };
+      }
+      return warmUpAt(warmUp.ms, start);
     };
     const placeWarmUp = (width: number, height: number): void => {
       const now = warmUpNow(width, height);
