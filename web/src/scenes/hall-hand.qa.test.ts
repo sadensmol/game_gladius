@@ -57,7 +57,10 @@ const LONG_FRAME_MS = 50;
 // longer than the door takes to open
 const DOOR_TIME_MS = 1_000;
 
-const HAND_RADIUS = 50;
+// in pixels, and smaller with the room in a window smaller than 800x600
+const HAND_RADIUS = 30;
+// from the middle of the character to the middle of the hand, in the 800x600 room
+const HAND_REACH = 75;
 
 const SHAPES = ['fillCircle', 'fillEllipse', 'fillRoundedRect', 'fillPath', 'lineBetween'];
 
@@ -524,17 +527,19 @@ function handsOf(game: Game): readonly string[] {
   return [...names, ...drawings.map(({ x, y }) => `drawing at ${x}, ${y}`)].sort();
 }
 
-// the things that the standing character is in front of; undefined while it only touches the edge of one
+// the things whose hand the character is at; undefined while it is at the limit of one
 function partsInReach(game: Game): readonly HandPart[] | undefined {
+  const { width, height } = game.window();
   const { left, right } = personOf(game);
-  const boxes = partsOf(game).flatMap((part) =>
-    thingPictures(game, part).map((shown) => ({ part, start: boxOf(shown).left, end: boxOf(shown).left + shown.displayWidth })),
-  );
-  if (boxes.some(({ start, end }) => Math.abs(right - start) <= TOLERANCE || Math.abs(left - end) <= TOLERANCE)) {
+  const reach = HAND_REACH * scaleOf({ width, height });
+  const hands = partsOf(game)
+    .filter((part) => thingPictures(game, part).length > 0)
+    .map((part) => ({ part, away: Math.abs((left + right) / 2 - handPlace(part, width, height).x) }));
+  if (hands.some(({ away }) => Math.abs(away - reach) <= TOLERANCE)) {
     return undefined;
   }
-  return boxes
-    .filter(({ start, end }) => right > start && left < end)
+  return hands
+    .filter(({ away }) => away < reach)
     .map(({ part }) => part)
     .sort();
 }
@@ -567,7 +572,7 @@ function expectHandPlaces(parts: readonly HandPart[], size: WindowSize, boxes: R
   const buttons = Object.entries(buttonLayout(width, height)).map(([name, place]) => ({ name, ...place }));
   for (const { name, x, y, radius } of places) {
     const label = `${width}x${height}, hand of the ${name}`;
-    expectNear(radius, HAND_RADIUS * scaleOf(size), `${label}: radius`);
+    expectNear(radius, HAND_RADIUS * Math.min(scaleOf(size), 1), `${label}: radius`);
     expect(x - radius, `${label}: left edge`).toBeGreaterThanOrEqual(0);
     expect(y - radius, `${label}: top edge`).toBeGreaterThanOrEqual(0);
     expect(x + radius, `${label}: right edge`).toBeLessThanOrEqual(width);
@@ -626,15 +631,16 @@ function openHall(sitter: Sitter = WOMAN, size: WindowSize = IPAD_LANDSCAPE): Ga
   return openGame(player(sitter), size, { room: 'hall' });
 }
 
-// the character comes in at the left edge and walks to the middle of the sofa and the pet
+// the character comes in at the left edge and walks between the hands of the pet and the sofa, where both show
 function openAtSofa(sitter: Sitter = WOMAN, size: WindowSize = IPAD_LANDSCAPE): Game {
   const game = openHall(sitter, size);
-  for (let step = 0; step < 400; step += 1) {
+  const middle = (handPlace('pet', size.width, size.height).x + handPlace('sofa', size.width, size.height).x) / 2;
+  for (let step = 0; step < 2_000; step += 1) {
     const { left, right } = personOf(game);
-    if ((left + right) / 2 >= size.width / 2) {
+    if ((left + right) / 2 >= middle) {
       break;
     }
-    hold(game, 'right', LONG_FRAME_MS, LONG_FRAME_MS);
+    hold(game, 'right', FRAME_MS);
   }
   return game;
 }
@@ -689,7 +695,7 @@ function handDrawingOf(game: Game, part: HandPart): Shown | undefined {
 }
 
 describe('the hands of the hall', () => {
-  it('show on the sofa, the pet and the door in each step of a walk, only while the character is in front of them, for a child and a grown-up (AC3)', () => {
+  it('show on the sofa, the pet and the door in each step of a walk, only while the character is at them, for a child and a grown-up (AC3)', () => {
     for (const age of [CHILD_AGE, ADULT_AGE]) {
       const game = openHall({ ...WOMAN, age }, WIDE);
 
@@ -705,7 +711,7 @@ describe('the hands of the hall', () => {
   it('show on the sofa and not on a pet for a player with no pet (AC3)', () => {
     const game = openAtSofa({ ...WOMAN, pet: 'none' });
 
-    expectHands(game, ['sofa'], 'in front of the sofa');
+    expectHands(game, ['sofa'], 'at the sofa');
   });
 
   it('are whole, on their things and clear of each other and of the buttons in every window shape (AC4)', () => {
@@ -768,10 +774,8 @@ describe('the hand of the sofa', () => {
 
 describe('a character that sits on the sofa', () => {
   it('does not move on the arrows, opens no door and shows only the hand of the sofa, until it gets up (AC8)', () => {
-    // in this window the character is in front of the sofa and the door at one time
-    const game = openHall(WOMAN, IPAD_PORTRAIT);
-    walk(game, 'right');
-    expectHands(game, ['sofa', 'door'], 'before the first tap');
+    const game = openAtSofa(WOMAN, IPAD_PORTRAIT);
+    expectHands(game, ['sofa', 'pet'], 'before the first tap');
     expect(limbsOf(game).length, 'arms and legs in the last step of the walk').toBeGreaterThan(0);
     tapHand(game, 'sofa');
     expectOnSofa(game, WOMAN, 'right after the first tap');
@@ -795,7 +799,7 @@ describe('a character that sits on the sofa', () => {
 
     tapHand(game, 'sofa');
     game.run(FRAME_MS);
-    expectHands(game, ['sofa', 'door'], 'after it gets up');
+    expectHands(game, ['sofa', 'pet'], 'after it gets up');
     const standing = personOf(game);
     hold(game, 'left', SHORT_MS);
     expect(personOf(game).left, 'a walk after it gets up').toBeLessThan(standing.left - 1);

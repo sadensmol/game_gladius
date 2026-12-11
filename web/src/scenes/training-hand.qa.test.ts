@@ -53,7 +53,10 @@ const LONG_FRAME_MS = 50;
 // longer than the door takes to open
 const DOOR_TIME_MS = 1_000;
 
-const HAND_RADIUS = 50;
+// in pixels, and smaller with the room in a window smaller than 800x600
+const HAND_RADIUS = 30;
+// from the middle of the character to the middle of the hand, in the 800x600 room
+const HAND_REACH = 75;
 
 const SHAPES = ['fillCircle', 'fillEllipse', 'fillRoundedRect', 'fillPath', 'lineBetween'];
 
@@ -523,17 +526,19 @@ function handsOf(game: Game): readonly string[] {
   return [...names, ...drawings.map(({ x, y }) => `drawing at ${x}, ${y}`)].sort();
 }
 
-// the things that the standing character is in front of; undefined while it only touches the edge of one
+// the things whose hand the character is at; undefined while it is at the limit of one
 function partsInReach(game: Game): readonly Part[] | undefined {
+  const { width, height } = game.window();
   const { left, right } = personOf(game);
-  const boxes = partsOf(game).flatMap((part) =>
-    thingPictures(game, part).map((shown) => ({ part, start: boxOf(shown).left, end: boxOf(shown).left + shown.displayWidth })),
-  );
-  if (boxes.some(({ start, end }) => Math.abs(right - start) <= TOLERANCE || Math.abs(left - end) <= TOLERANCE)) {
+  const reach = HAND_REACH * scaleOf({ width, height });
+  const hands = partsOf(game)
+    .filter((part) => thingPictures(game, part).length > 0)
+    .map((part) => ({ part, away: Math.abs((left + right) / 2 - handPlace(part, width, height).x) }));
+  if (hands.some(({ away }) => Math.abs(away - reach) <= TOLERANCE)) {
     return undefined;
   }
-  return boxes
-    .filter(({ start, end }) => right > start && left < end)
+  return hands
+    .filter(({ away }) => away < reach)
     .map(({ part }) => part)
     .sort();
 }
@@ -566,7 +571,7 @@ function expectHandPlaces(parts: readonly Part[], size: WindowSize, boxes: Reado
   const buttons = Object.entries(buttonLayout(width, height)).map(([name, place]) => ({ name, ...place }));
   for (const { name, x, y, radius } of places) {
     const label = `${width}x${height}, hand of the ${name}`;
-    expectNear(radius, HAND_RADIUS * scaleOf(size), `${label}: radius`);
+    expectNear(radius, HAND_RADIUS * Math.min(scaleOf(size), 1), `${label}: radius`);
     expect(x - radius, `${label}: left edge`).toBeGreaterThanOrEqual(0);
     expect(y - radius, `${label}: top edge`).toBeGreaterThanOrEqual(0);
     expect(x + radius, `${label}: right edge`).toBeLessThanOrEqual(width);
@@ -605,9 +610,24 @@ const SLEEPERS: readonly Sleeper[] = [
   WOMAN,
 ];
 
-// in this window the character starts in front of the bed and the two doors
+// walks until the hand of the thing shows, and stands there
+function walkTo(game: Game, way: 'left' | 'right', part: Part): void {
+  for (let step = 0; step < 400 && !handsOf(game).includes(part); step += 1) {
+    hold(game, way, LONG_FRAME_MS, LONG_FRAME_MS);
+  }
+  game.run(FRAME_MS);
+  expect(handsOf(game), `the hand of the ${part}`).toContain(part);
+}
+
 function openBedroom({ gender, age }: { readonly gender: Gender; readonly age: number } = WOMAN, size: WindowSize = IPAD_LANDSCAPE): Game {
   return openGame(player({ gender, age }), size);
+}
+
+// the character comes from the right side of the bed, and stands at its hand
+function openAtBed(sleeper: { readonly gender: Gender; readonly age: number } = WOMAN): Game {
+  const game = openBedroom(sleeper);
+  walkTo(game, 'left', 'bed');
+  return game;
 }
 
 function expectInBed(game: Game, { bed, blanket }: Sleeper, label: string): void {
@@ -647,7 +667,7 @@ function expectTable(game: Game, isOpen: boolean, label: string): void {
 }
 
 describe("the hands of the player's room", () => {
-  it('show on the bedside table, the bed and the door in each step of a walk, only while the character is in front of them, for a child and a grown-up (AC3)', () => {
+  it('show on the bedside table, the bed and the door in each step of a walk, only while the character is at them, for a child and a grown-up (AC3)', () => {
     for (const age of [CHILD_AGE, ADULT_AGE]) {
       const game = openBedroom({ gender: 'girl', age }, WIDE);
 
@@ -683,7 +703,7 @@ describe("the hands of the player's room", () => {
 
 describe('the hand of the bed', () => {
   it('puts the character in the bed, under the blanket, and then makes it stand again where it stood (AC5)', () => {
-    const game = openBedroom();
+    const game = openAtBed();
     const standing = poseOf(game);
     const pictures = pictureOrder(game);
 
@@ -700,7 +720,7 @@ describe('the hand of the bed', () => {
   it('gives a girl, a boy and a grown-up the blanket of their own bed, at the size they have (AC5)', () => {
     for (const sleeper of SLEEPERS) {
       const label = `a ${sleeper.gender} of ${sleeper.age}`;
-      const game = openBedroom(sleeper);
+      const game = openAtBed(sleeper);
       const standing = game.person().map(({ displayWidth, displayHeight }) => [displayWidth, displayHeight]);
 
       tapHand(game, 'bed');
@@ -715,7 +735,7 @@ describe('the hand of the bed', () => {
   });
 
   it('puts a jumping character in the bed, and it gets up on the floor (AC5)', () => {
-    const game = openBedroom();
+    const game = openAtBed();
     const standing = poseOf(game);
 
     hold(game, 'up', IN_AIR_MS);
@@ -766,8 +786,9 @@ describe('the hand of the bedside table', () => {
 
 describe('a character that lies in the bed', () => {
   it('does not move on the arrows, opens no door and shows only the hand of the bed, until it gets up (AC8)', () => {
-    const game = openBedroom();
-    expectHands(game, ['bed', 'door', 'toiletDoor'], 'before the first tap');
+    const game = openAtBed();
+    const hands = handsOf(game);
+    expect(hands, 'hands before the first tap').toContain('toiletDoor');
     tapHand(game, 'bed');
     game.run(FRAME_MS);
     expectInBed(game, WOMAN, 'after the first tap');
@@ -785,14 +806,14 @@ describe('a character that lies in the bed', () => {
 
     tapHand(game, 'bed');
     game.run(FRAME_MS);
-    expectHands(game, ['bed', 'door', 'toiletDoor'], 'after it gets up');
+    expect(handsOf(game), 'hands after it gets up').toEqual(hands);
     const standing = personOf(game);
     hold(game, 'left', SHORT_MS);
     expect(personOf(game).left, 'a walk after it gets up').toBeLessThan(standing.left - 1);
   });
 
   it('stays there under a finger that held an arrow before the tap (AC8)', () => {
-    const game = openBedroom();
+    const game = openAtBed();
     game.press('left');
     game.run(SHORT_MS);
     const { left } = personOf(game);
@@ -802,7 +823,7 @@ describe('a character that lies in the bed', () => {
     expectInBed(game, WOMAN, 'right after the tap, with a finger on the arrow');
     game.run(SHORT_MS);
     expectInBed(game, WOMAN, 'with a finger on the arrow');
-    const stoodBefore = openBedroom();
+    const stoodBefore = openAtBed();
     tapHand(stoodBefore, 'bed');
     expect(poseOf(game), 'the character after a walk, against one that stood').toEqual(poseOf(stoodBefore));
     game.lift('left');
@@ -813,10 +834,12 @@ describe('a character that lies in the bed', () => {
   });
 
   it('stays in the bed in each of several resizes, and gets up whole on the floor (AC8)', () => {
-    const game = openBedroom();
+    const game = openAtBed();
+    const stood = openAtBed();
     tapHand(game, 'bed');
 
     for (const size of [IPAD_PORTRAIT, VERY_WIDE, VERY_TALL, FOUR_TO_THREE]) {
+      stood.resize(size);
       game.resize(size);
       expectInBed(game, WOMAN, 'after a resize');
       game.run(FRAME_MS);
@@ -826,13 +849,14 @@ describe('a character that lies in the bed', () => {
     tapHand(game, 'bed');
     game.run(FRAME_MS);
 
-    expect(poseOf(game), 'the character after it gets up').toEqual(poseOf(openBedroom(WOMAN, FOUR_TO_THREE)));
+    expect(poseOf(game), 'the character after it gets up').toEqual(poseOf(stood));
   });
 
   it('opens the setup screen on the settings button, and stands again when the room comes back (AC8)', () => {
     const game = openBedroom();
     const standing = poseOf(game);
     const { width, height } = IPAD_LANDSCAPE;
+    walkTo(game, 'left', 'bed');
     tapHand(game, 'bed');
     game.run(FRAME_MS);
     expectInBed(game, WOMAN, 'before the settings button');

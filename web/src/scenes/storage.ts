@@ -8,7 +8,7 @@ export type CabinetPart = 'wallCabinet' | 'baseCabinet';
 export type HolderPart = 'bedsideTable' | 'wardrobe' | CabinetPart;
 
 // a thing that the character carries
-export type ItemPart = 'gi' | 'plate' | 'mug';
+export type ItemPart = 'plate' | 'mug';
 
 // a thing that the character puts on
 export type ClothesPart = 'kimono';
@@ -31,10 +31,9 @@ export type Stored = {
 
 export const CABINET_PARTS: readonly CabinetPart[] = ['wallCabinet', 'baseCabinet'];
 
-export const STORED_PARTS: readonly StoredPart[] = ['gi', 'plate', 'mug', 'kimono'];
+export const STORED_PARTS: readonly StoredPart[] = ['plate', 'mug', 'kimono'];
 
 export const STORED: Readonly<Record<StoredPart, Stored>> = {
-  gi: { picture: KIMONO, size: 72, holder: 'bedsideTable', place: { x: 0.68, y: 0.17 } },
   plate: { picture: PLATE, size: 60, holder: 'wallCabinet', place: { x: 0.6, y: 0.52 } },
   mug: { picture: MUG, size: 60, holder: 'baseCabinet', place: { x: 0.66, y: 0.65 } },
   kimono: { picture: KIMONO, size: 120, holder: 'wardrobe', place: { x: 0.5, y: 0.33 } },

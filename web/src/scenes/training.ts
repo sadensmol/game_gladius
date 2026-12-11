@@ -156,7 +156,7 @@ type RoomDoorPart = 'door' | 'leftDoor' | 'toiletDoor';
 
 type DoorPart = RoomDoorPart | 'trainDoor';
 
-// a door that needs the kimono opens only while the character wears it; a door with no room behind it stays open
+// a door that needs the kimono opens only while the character wears it; a door with no room behind it never opens
 type RoomDoor = { readonly part: DoorPart; readonly leadsTo?: RoomName; readonly needsKimono?: boolean };
 
 // the room to show, the room the character comes from, the thing in its hand, and whether it wears the kimono
@@ -336,31 +336,33 @@ const BUTTON_INSET = 70;
 const BUTTON_PITCH = 120;
 const BUTTON_ALPHA = 0.6;
 const BUTTON_BORDER_WIDTH = 4;
+// in pixels; in a window smaller than the 800x600 room it shrinks with the room
+const HAND_RADIUS = 30;
+const HAND_ALPHA = 0.5;
+// from the middle of a person to the middle of a hand, in the 800x600 room
+const HAND_REACH = DOOR_BOX.width / 2;
 const ARROW_WIDTH = 48;
 const ARROW_HEIGHT = 40;
 // from the tap on the hand to the next room
 const DOOR_OPENS_MS = 500;
 const WHITE_COLOR = 0xffffff;
 const BLACK_COLOR = 0x000000;
+export const CROSSED_HAND_COLOR = 0xd0021b;
 // the arrow is drawn pointing up
 const ARROW_ANGLES: Readonly<Record<ButtonName, number>> = { left: -90, right: 90, up: 0 };
-// the middle of each hand, as a share of the width and the height of its thing
-const HAND_SHARES: Readonly<Record<HandName, { readonly x: number; readonly y: number }>> = {
+// the middle of each hand, as a share of the width and the height of its thing; a thing that the character can take has it on itself
+const HAND_SHARES: Readonly<Record<Exclude<HandName, StoredPart>, { readonly x: number; readonly y: number }>> = {
   door: { x: 0.5, y: 0.5 },
   leftDoor: { x: 0.5, y: 0.5 },
   toiletDoor: { x: 0.5, y: 0.5 },
   trainDoor: { x: 0.5, y: 0.5 },
-  bedsideTable: { x: 0.2, y: 0.15 },
-  gi: { x: 0.82, y: 0.15 },
+  bedsideTable: { x: 0.5, y: 0.15 },
   bed: { x: 0.6, y: 0.62 },
   sofa: { x: 0.8, y: 0.65 },
   pet: { x: 0.5, y: 0.5 },
   wallCabinet: { x: 0.25, y: 0.5 },
-  plate: { x: 0.75, y: 0.5 },
   baseCabinet: { x: 0.25, y: 0.5 },
-  mug: { x: 0.75, y: 0.5 },
   wardrobe: { x: 0.5, y: 0.63 },
-  kimono: { x: 0.5, y: 0.33 },
 };
 const SIGN_FONT_SIZE = 36;
 const SIGN_COLOR = '#f2c063';
@@ -381,6 +383,7 @@ const HAND_FINGERS: readonly (readonly [number, number])[] = [
   [1.6, -28],
   [11, -20],
 ];
+const HAND_PALM_TOP = -2;
 const BUTTON_NAMES: readonly RoomButtonName[] = ['left', 'right', 'up', 'settings'];
 
 // the person of the settings icon, from the middle of its button
@@ -550,7 +553,7 @@ function kimonoHex(kimono: Character['kimono']): number {
 }
 
 function itemTint(item: StoredPart, kimono: Character['kimono']): number {
-  return item === 'gi' || item === 'kimono' ? kimonoHex(kimono) : WHITE_COLOR;
+  return item === 'kimono' ? kimonoHex(kimono) : WHITE_COLOR;
 }
 
 function clothesPicture(pictures: PersonPictures, { moving, turn }: PersonPose, { rest, kimonoOn }: PersonPlace): Picture {
@@ -618,15 +621,14 @@ function walkLimits(width: number, height: number, heightShare: number): WalkLim
   return { min: -drawn.x / scale, max: (width - drawn.x - drawn.width) / scale };
 }
 
-// any part of the drawn person is in front of the thing
-function isInFrontOf(
+function isAtHand(
   part: HandName,
   { width, height, heightShare, offset }: Size & { readonly heightShare: number; readonly offset: number },
 ): boolean {
+  const scale = roomScale(width, height);
   const drawn = drawnPerson(width, height, heightShare);
-  const left = drawn.x + roomScale(width, height) * offset;
-  const thing = handPartBox(part, width, height);
-  return left + drawn.width > thing.x && left < thing.x + thing.width;
+  const middle = drawn.x + drawn.width / 2 + scale * offset;
+  return Math.abs(middle - handPlace(part, width, height).x) < scale * HAND_REACH;
 }
 
 // beside the door, on the side of the middle of the room
@@ -736,8 +738,8 @@ function handPartBox(part: HandName, width: number, height: number): Box {
 
 export function handPlace(part: HandName, width: number, height: number): ButtonPlace {
   const box = handPartBox(part, width, height);
-  const share = HAND_SHARES[part];
-  return { x: box.x + share.x * box.width, y: box.y + share.y * box.height, radius: BUTTON_RADIUS * roomScale(width, height) };
+  const share = isStored(part) ? STORED[part].place : HAND_SHARES[part];
+  return { x: box.x + share.x * box.width, y: box.y + share.y * box.height, radius: HAND_RADIUS * Math.min(roomScale(width, height), 1) };
 }
 
 export class TrainingScene extends Phaser.Scene {
@@ -778,12 +780,7 @@ export class TrainingScene extends Phaser.Scene {
     for (const { openPicture, box } of Object.values(CABINETS)) {
       loadAt(openPicture, box);
     }
-    // the uniform and the kimono are one picture: it loads once, sharp enough for both
-    const storedSizes = new Map<Picture, number>();
     for (const { picture, size } of Object.values(STORED)) {
-      storedSizes.set(picture, Math.max(size, storedSizes.get(picture) ?? 0));
-    }
-    for (const [picture, size] of storedSizes) {
       loadAt({ key: roomKey(picture), url: picture.url }, { width: size, height: size });
     }
   }
@@ -804,7 +801,13 @@ export class TrainingScene extends Phaser.Scene {
     const handParts: readonly HandName[] = hasHands
       ? [...pictures.map(({ part }) => part).filter(isHandPart), ...(room === 'kitchen' ? CABINET_PARTS : [])]
       : [];
-    const hands: readonly Hand[] = handParts.map((part) => ({ part, ...this.addHandButton() }));
+    let kimonoOn = wornKimono;
+    const isBarred = ({ leadsTo, needsKimono = false }: RoomDoor): boolean => leadsTo === undefined || (needsKimono && !kimonoOn);
+    // the kimono goes on and off only in a room with no barred door, so a hand stays as it is added
+    const hands: readonly Hand[] = handParts.map((part) => ({
+      part,
+      ...this.addHandButton(DOORS[room].some((door) => door.part === part && isBarred(door))),
+    }));
     const language = loadLanguage();
     const held = { left: new Set<Phaser.Input.Pointer>(), right: new Set<Phaser.Input.Pointer>() };
     let motion: PersonMotion = { ...AT_REST, offset: startOffset(this.scale.width, this.scale.height, { heightShare, room, from }) };
@@ -814,7 +817,6 @@ export class TrainingScene extends Phaser.Scene {
     let blanket: Phaser.GameObjects.Image | undefined;
     const openHolders = new Map<HolderPart, OpenHolder>();
     let carried = broughtItem;
-    let kimonoOn = wornKimono;
     // only while the pet is stroked
     let strokedMs: number | undefined;
     let hearts: readonly Phaser.GameObjects.Image[] = [];
@@ -837,16 +839,14 @@ export class TrainingScene extends Phaser.Scene {
         return false;
       }
       const { width, height } = this.scale;
-      return isInFrontOf(part, { width, height, heightShare, offset: motion.offset });
+      return isAtHand(part, { width, height, heightShare, offset: motion.offset });
     };
     // the only way through any door
     const openDoor = (door: RoomDoor | undefined): void => {
-      if (opened !== undefined || door === undefined || (door.needsKimono && !kimonoOn)) {
+      if (opened !== undefined || door === undefined || isBarred(door)) {
         return;
       }
-      if (door.leadsTo !== undefined) {
-        opened = { door, ms: 0 };
-      }
+      opened = { door, ms: 0 };
       const closed = pictures.find(({ part }) => part === door.part);
       const open = closed && OPEN_DOORS.get(closed.asset.key);
       if (open !== undefined) {
@@ -928,7 +928,6 @@ export class TrainingScene extends Phaser.Scene {
       bedsideTable: () => toggleHolder('bedsideTable'),
       wallCabinet: () => toggleHolder('wallCabinet'),
       baseCabinet: () => toggleHolder('baseCabinet'),
-      gi: () => toggleItem('gi'),
       plate: () => toggleItem('plate'),
       mug: () => toggleItem('mug'),
       pet: strokePet,
@@ -997,8 +996,8 @@ export class TrainingScene extends Phaser.Scene {
       const { handShift, petHeightShare, heartRise, heartAlpha } = petStroke(strokedMs ?? 0);
       const petHeight = petHeightShare * box.height;
       imageOf('pet')?.setPosition(box.x, box.y + box.height - petHeight).setDisplaySize(box.width, petHeight);
-      const { x, y } = handPlace('pet', width, height);
-      hands.find(({ part }) => part === 'pet')?.drawing.setPosition(x + scale * handShift, y);
+      const { x, y, radius } = handPlace('pet', width, height);
+      hands.find(({ part }) => part === 'pet')?.drawing.setPosition(x + (radius / BUTTON_RADIUS) * handShift, y);
       HEART_STARTS.forEach(([right, up], index) => {
         hearts[index]
           ?.setPosition(box.x + box.width / 2 + scale * right, box.y - scale * (up + heartRise))
@@ -1285,7 +1284,6 @@ export class TrainingScene extends Phaser.Scene {
       carriedImage ??= this.add.image(0, 0, roomKey(STORED[carried].picture)).setDepth(personDepth);
       carriedImage
         .setTexture(roomKey(STORED[carried].picture))
-        .setTint(itemTint(carried, character.kimono))
         .setPosition(x + frameScale * point.x, y + frameScale * point.y)
         .setDisplaySize(side, side)
         .setVisible(rest !== 'bed');
@@ -1344,20 +1342,29 @@ export class TrainingScene extends Phaser.Scene {
     return icon.closePath().fillPath().fillStyle(WHITE_COLOR).fillCircle(GEAR_X, GEAR_Y, GEAR_HOLE_RADIUS);
   }
 
-  private addHandButton(): { readonly circle: Phaser.GameObjects.Arc; readonly drawing: Phaser.GameObjects.Graphics } {
-    const circle = this.addRoundButton();
-    const drawing = this.add.graphics().setDepth(BUTTON_DEPTH);
-    drawing.fillStyle(BLACK_COLOR).fillRoundedRect(-17, -2, 36, 32, 12);
+  private addHandButton(isCrossedOut = false): { readonly circle: Phaser.GameObjects.Arc; readonly drawing: Phaser.GameObjects.Graphics } {
+    const circle = this.addRoundButton(1).setAlpha(HAND_ALPHA);
+    const drawing = this.add.graphics().setDepth(BUTTON_DEPTH).setAlpha(HAND_ALPHA);
+    // the palm, the fingers and the thumb lie side by side: where two of them overlap, the hand would be darker
+    drawing.fillStyle(BLACK_COLOR).fillRoundedRect(-17, HAND_PALM_TOP, 36, 32, { tl: 0, tr: 0, bl: 12, br: 12 });
     for (const [x, y] of HAND_FINGERS) {
-      drawing.fillRoundedRect(x, y, 8, 8 - y, 4);
+      drawing.fillRoundedRect(x, y, 8, HAND_PALM_TOP - y, { tl: 4, tr: 4, bl: 0, br: 0 });
     }
-    drawing.lineStyle(9, BLACK_COLOR).lineBetween(-12, 18, -26, 2).fillCircle(-26, 2, 4.5);
+    drawing.beginPath().moveTo(-17, 5.5).arc(-26, 2, 4.5, -0.72, -0.72 - Math.PI, true).lineTo(-17, 18).closePath().fillPath();
+    if (isCrossedOut) {
+      for (const [lineWidth, color] of [
+        [14, WHITE_COLOR],
+        [8, CROSSED_HAND_COLOR],
+      ] as const) {
+        drawing.lineStyle(lineWidth, color).lineBetween(-30, -30, 30, 30);
+      }
+    }
     return { circle, drawing };
   }
 
-  private addRoundButton(): Phaser.GameObjects.Arc {
+  private addRoundButton(fillAlpha = BUTTON_ALPHA): Phaser.GameObjects.Arc {
     return this.add
-      .circle(0, 0, BUTTON_RADIUS, WHITE_COLOR, BUTTON_ALPHA)
+      .circle(0, 0, BUTTON_RADIUS, WHITE_COLOR, fillAlpha)
       .setStrokeStyle(BUTTON_BORDER_WIDTH, BLACK_COLOR)
       .setDepth(BUTTON_DEPTH)
       .setInteractive();

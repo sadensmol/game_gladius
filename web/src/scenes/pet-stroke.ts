@@ -1,6 +1,6 @@
 // lengths are in units of the 800x600 room
 export type PetStroke = {
-  // how far right of its place the hand is
+  // how far right of its place the hand is, in units of its drawing
   readonly handShift: number;
   readonly petHeightShare: number;
   readonly heartRise: number;

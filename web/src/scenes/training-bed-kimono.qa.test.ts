@@ -253,7 +253,7 @@ describe('TrainingScene, the bed in the kimono', () => {
     expect(room.moment(), 'after the hour in the kimono').toBe('monday 14:20');
 
     room.useWardrobeKimono();
-    room.use('bed', 'left');
+    room.use('bed', 'right');
     room.clock.run(1_000);
     expect(room.moment(), 'a second later, without the kimono').toBe('monday 20:20');
 
@@ -261,18 +261,16 @@ describe('TrainingScene, the bed in the kimono', () => {
     expect(room.moment(), 'after the night').toBe('tuesday 8:00');
   });
 
-  it('passes the night while the character only carries the uniform, and one hour once it also wears the kimono', () => {
-    const room = new Room({});
+  it('passes the night while the character only carries a plate, and one hour once it also wears the kimono', () => {
+    const room = new Room({ carried: 'plate' });
     room.clock.run(TO_13_20_MS);
-    room.use('bedsideTable', 'left');
-    room.tapHand('gi');
-    room.use('bed', 'right');
+    room.use('bed', 'left');
     room.clock.run(NIGHT_MS);
     room.tapHand('bed');
-    expect(room.moment(), 'with the uniform in the hand').toBe('tuesday 8:00');
+    expect(room.moment(), 'with the plate in the hand').toBe('tuesday 8:00');
 
     room.useWardrobeKimono();
-    room.use('bed', 'left');
+    room.use('bed', 'right');
     room.clock.run(1_000);
     expect(room.moment(), 'a second later, in the kimono').toBe('tuesday 9:00');
   });
