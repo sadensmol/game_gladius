@@ -88,7 +88,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
     trainerHello: 'გამარჯობა! მოდი ვარჯიშზე!',
     trainerLate: { girl: 'დაიგვიანე! ასი აჯიმანია გააკეთე!', boy: 'დაიგვიანე! ასი აჯიმანია გააკეთე!' },
-    trainerStart: '',
+    trainerStart: 'ვიწყებთ ვარჯიშს!',
   },
   ru: {
     languageName: 'Русский',
@@ -141,7 +141,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
     trainerHello: 'Привет! Приходи на тренировку!',
     trainerLate: { girl: 'Ты опоздала! Отожмись сто раз!', boy: 'Ты опоздал! Отожмись сто раз!' },
-    trainerStart: '',
+    trainerStart: 'Начинаем тренировку!',
   },
   uk: {
     languageName: 'Українська',
@@ -194,7 +194,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
     trainerHello: 'Привіт! Приходь на тренування!',
     trainerLate: { girl: 'Ти запізнилася! Віджмися сто разів!', boy: 'Ти запізнився! Віджмися сто разів!' },
-    trainerStart: '',
+    trainerStart: 'Починаємо тренування!',
   },
   en: {
     languageName: 'English',
@@ -247,7 +247,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
     trainerHello: 'Hi! Come to training!',
     trainerLate: { girl: 'You are late! Do a hundred push-ups!', boy: 'You are late! Do a hundred push-ups!' },
-    trainerStart: '',
+    trainerStart: "Let's start the training!",
   },
 };
 

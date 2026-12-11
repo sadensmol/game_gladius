@@ -127,6 +127,10 @@ import trainerHelloEnUrl from './assets/sounds/trainer-hello-en.wav';
 import trainerHelloKaUrl from './assets/sounds/trainer-hello-ka.wav';
 import trainerHelloRuUrl from './assets/sounds/trainer-hello-ru.wav';
 import trainerHelloUkUrl from './assets/sounds/trainer-hello-uk.wav';
+import trainerStartEnUrl from './assets/sounds/trainer-start-en.wav';
+import trainerStartKaUrl from './assets/sounds/trainer-start-ka.wav';
+import trainerStartRuUrl from './assets/sounds/trainer-start-ru.wav';
+import trainerStartUkUrl from './assets/sounds/trainer-start-uk.wav';
 import trainerLateEnUrl from './assets/sounds/trainer-late-en.wav';
 import trainerLateKaUrl from './assets/sounds/trainer-late-ka.wav';
 import trainerLateRuBoyUrl from './assets/sounds/trainer-late-ru-boy.wav';
@@ -453,8 +457,8 @@ export const TRAINER_LATE: Readonly<Record<Language, Readonly<Record<Gender, Sou
 };
 
 export const TRAINER_START: Readonly<Record<Language, Sound>> = {
-  ka: { key: '', url: '' },
-  ru: { key: '', url: '' },
-  uk: { key: '', url: '' },
-  en: { key: '', url: '' },
+  ka: { key: 'trainer-start-ka', url: trainerStartKaUrl },
+  ru: { key: 'trainer-start-ru', url: trainerStartRuUrl },
+  uk: { key: 'trainer-start-uk', url: trainerStartUkUrl },
+  en: { key: 'trainer-start-en', url: trainerStartEnUrl },
 };
