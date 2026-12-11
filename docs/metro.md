@@ -7,11 +7,10 @@ character, the buttons, the hand and the carried thing of [rooms.md](rooms.md).
 
 A left door leads one place back, a right door one place on. On the second street to the club it is the other way
 round: the character comes out at the right end and walks to the left. A train goes one way only, and no
-train goes back: the settings button and "Готово" lead home, to the player's room.
+train goes back. Settings preserve the current location; they do not provide a shortcut home.
 
 The character wears the kimono in all these places, because the door out of the flat opens only in it:
-[rooms.md](rooms.md), *Wardrobe*. After the settings button and "Готово" the kimono is back in the wardrobe, so the
-character puts it on again before it goes out.
+[rooms.md](rooms.md), *Wardrobe*. Character settings keep the kimono on and apply its edited color.
 
 | Place | Left | Right | Train |
 |---|---|---|---|
@@ -59,8 +58,8 @@ character puts it on again before it goes out.
   always free. They stay there until the end of the ride.
 - The hand shows on a free seat when the character is at it. A tap seats the character, in its kimono; the next tap
   makes it stand up where it stood: [rooms.md](rooms.md), *The hand*. A taken seat has no hand.
-- While the character sits, the game clock and the ride run four times as fast. When it stands up or the player opens
-  the settings, they run as usual again.
+- While the character sits, the game clock and the ride run four times as fast. Standing restores normal speed.
+  Settings pause the same ride and passengers. Returning restores the seat and its faster speed.
 - The character gets off only after it stands up.
 
 ## The club
@@ -95,5 +94,5 @@ character puts it on again before it goes out.
 
 ## Place of the clock
 
-The top 15 % of the window has only the wall, the ceiling or the sky, the settings button, and the sign under the clock.
+The top 15 % of the window has only the wall, ceiling or sky, the two corner settings buttons, and the sign under the clock.
 The sign's words never exceed the clock's font size. The red M on each metro entrance stays clear of the settings button.

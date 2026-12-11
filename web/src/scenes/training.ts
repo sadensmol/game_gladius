@@ -61,12 +61,12 @@ import {
   WARDROBE,
   WARDROBE_OPEN,
 } from '../assets';
-import { wakeAudio } from '../audio';
-import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender, KIMONO_COLORS } from '../character';
+import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender, GENDERS, KIMONO_COLORS, PETS } from '../character';
 import { type AgeDetail, characterLook } from '../character-look';
 import { DETAIL_PICTURES } from '../character-pictures';
 import { clubDoorState, PUSH_UPS } from '../club';
 import { GAME_CLOCK_KEY, type GameClock } from '../game-clock';
+import { BACKGROUND_MUSIC, GAME_AUDIO_KEY, type GameAudio, LOCATION_SOUNDS } from '../game-audio';
 import { loadLanguage } from '../language';
 import { trainAt, trainRide } from '../metro';
 import {
@@ -135,7 +135,7 @@ import {
   WALLPAPER_BOX,
   wallpaperAndFloor,
 } from './room-geometry';
-import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
+import { CHARACTER_SETUP_SCENE_KEY, GAME_SETTINGS_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
 import { CABINET_PARTS, cabinetBox, CABINETS, type HolderPart, type ItemPart, STORED, STORED_PARTS, type StoredPart } from './storage';
 import { TOILET_SIZES, toiletLayout, type ToiletPart, toiletPictures } from './toilet';
 import { boardPassengers, isTrainSeat, PASSENGER_SIZE, passengerBox, SEATED_PACE, TRAIN_SEATS, type TrainSeat, trainSeatBox } from './train-seats';
@@ -163,7 +163,7 @@ export type HandPart = RoomDoorPart | 'bedsideTable' | 'bed' | 'sofa' | 'pet';
 
 type HandName = HandPart | DoorPart | HolderPart | StoredPart | TrainSeat | McDonaldsHandPart;
 
-type RoomButtonName = ButtonName | 'settings';
+type RoomButtonName = ButtonName | 'settings' | 'gameSettings';
 
 type RoomPart = Exclude<keyof RoomLayout, 'room'>;
 
@@ -438,7 +438,7 @@ const COUNTER_FONT_SIZE = 28;
 const COUNTER_WIDTH = 160;
 // between the push-up button and the counter over it
 const COUNTER_GAP = 6;
-const BUTTON_NAMES: readonly RoomButtonName[] = ['left', 'right', 'up', 'settings'];
+const BUTTON_NAMES: readonly RoomButtonName[] = ['left', 'right', 'up', 'settings', 'gameSettings'];
 
 // the person of the settings icon, from the middle of its button
 const ICON_PERSON_X = -6;
@@ -540,6 +540,7 @@ type RoomPerson = {
   readonly gait: PersonGait;
   readonly show: (place: PersonPlace, motion: PersonMotion, scale: number) => void;
   readonly setDepth: (depth: number) => void;
+  readonly destroy: () => void;
 };
 
 // back to front: the furniture stands in front of the wall and the floor
@@ -767,6 +768,7 @@ export function buttonLayout(width: number, height: number): Readonly<Record<Roo
     right: place((BUTTON_INSET + BUTTON_PITCH) * scale),
     up: place(width - inset),
     settings: place(inset, inset),
+    gameSettings: place(width - inset, inset),
   };
 }
 
@@ -844,25 +846,37 @@ export class TrainingScene extends Phaser.Scene {
 
   preload(): void {
     const character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
+    const variants = character === undefined ? [] : GENDERS.flatMap((gender) => [3, 8, 15, 20, 35, 50].map((age) => ({ ...character, gender, age })));
     // the pictures of all rooms, each once: the floor of the player's room is also in the hall
-    const pictures = new Map(ROOMS.flatMap((room) => roomPictures(room, character)).map((picture) => [picture.asset.key, picture]));
-    const loadAt = ({ key, url }: Picture, { width, height }: Size): unknown =>
-      this.load.svg(key, url, { width: RASTER_SCALE * width, height: RASTER_SCALE * height });
+    const pictures = new Map(ROOMS.flatMap((room) => (variants.length === 0 ? [character] : variants).flatMap((variant) => roomPictures(room, variant))).map((picture) => [picture.asset.key, picture]));
+    const loaded = new Set<string>();
+    const loadAt = ({ key, url }: Picture, { width, height }: Size): void => {
+      if (!loaded.has(key)) {
+        loaded.add(key);
+        this.load.svg(key, url, { width: RASTER_SCALE * width, height: RASTER_SCALE * height });
+      }
+    };
     for (const { asset, size } of pictures.values()) {
       loadAt(asset, size);
     }
-    if (character !== undefined) {
+    for (const pet of PETS) {
+      for (const { part, asset } of hallPictures(pet)) {
+        loadAt(asset, HALL_SIZES[part]);
+      }
+    }
+    for (const variant of variants) {
       const { body, bodySitting, clothesSitting, movingFront, movingSide, kimono, kimonoSitting, kimonoMovingFront, kimonoMovingSide } =
-        PERSONS[character.gender];
+        PERSONS[variant.gender];
       const worn = [kimono, kimonoSitting, kimonoMovingFront, kimonoMovingSide];
-      const layers = personLayers(character).map(({ picture }) => picture);
+      const layers = personLayers(variant).map(({ picture }) => picture);
       for (const picture of [body, bodySitting, clothesSitting, movingFront, movingSide, ...worn, ...layers]) {
         loadAt({ key: roomKey(picture), url: picture.url }, { width: PERSON_SIZE, height: PERSON_SIZE });
       }
-      const language = loadLanguage();
-      for (const { key, url } of [KNOCK, TRAINER_HELLO[language], TRAINER_LATE[language][character.gender]]) {
-        this.load.audio(key, url);
-      }
+      loadAt(bedPictures(variant).blanket, ROOM_BOXES.bed);
+    }
+    const language = loadLanguage();
+    for (const { key, url } of [KNOCK, TRAINER_HELLO[language], ...GENDERS.map((gender) => TRAINER_LATE[language][gender]), BACKGROUND_MUSIC, ...Object.values(LOCATION_SOUNDS)]) {
+      this.load.audio(key, url);
     }
     for (const picture of PASSENGERS) {
       loadAt(picture, PASSENGER_SIZE);
@@ -891,7 +905,10 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   create({ room = 'bedroom', from, carried: broughtItem, kimonoOn: wornKimono = false, late = false }: RoomData = {}): void {
-    const character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
+    let character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
+    const audio: GameAudio | undefined = this.registry.get(GAME_AUDIO_KEY);
+    audio?.enterRoom(room);
+    let inSettings = false;
     const pictures = roomPictures(room, character).map(({ part, asset, place }) => {
       const tiles: Phaser.GameObjects.Image[] = [];
       return {
@@ -902,8 +919,8 @@ export class TrainingScene extends Phaser.Scene {
         tiles,
       };
     });
-    const heightShare = character === undefined ? 1 : characterLook(character.gender, character).heightShare;
-    const person = character === undefined ? undefined : this.addPerson(character);
+    let heightShare = character === undefined ? 1 : characterLook(character.gender, character).heightShare;
+    let person = character === undefined ? undefined : this.addPerson(character);
     const buttons = character === undefined ? [] : BUTTON_NAMES.map((name) => ({ name, ...this.addButton(name) }));
     const taken = isTrain(room) ? boardPassengers(Math.random) : undefined;
     const passengers = [...(taken ?? [])].map(([seat, { key }]) => ({
@@ -924,7 +941,7 @@ export class TrainingScene extends Phaser.Scene {
       (needsKimono && !kimonoOn) || (leadsTo === 'club' && clubDoorState(gameClock()) === 'barred') || pushUps !== undefined;
     const isPartBarred = (part: HandName): boolean => DOORS[room].some((door) => door.part === part && isBarred(door));
     const crossedParts = new Set(handParts.filter(isPartBarred));
-    const hands: readonly Hand[] = handParts.map((part) => ({ part, ...this.addHandButton(crossedParts.has(part)) }));
+    const hands: Hand[] = handParts.map((part) => ({ part, ...this.addHandButton(crossedParts.has(part)) }));
     const language = loadLanguage();
     const held = { left: new Set<Phaser.Input.Pointer>(), right: new Set<Phaser.Input.Pointer>() };
     let motion: PersonMotion = { ...AT_REST, offset: startOffset(this.scale.width, this.scale.height, { heightShare, room, from }) };
@@ -937,7 +954,7 @@ export class TrainingScene extends Phaser.Scene {
     // only while the pet is stroked
     let strokedMs: number | undefined;
     let hearts: readonly Phaser.GameObjects.Image[] = [];
-    const trip = character === undefined ? undefined : liftTrip(room, from, character.floor);
+    let trip = character === undefined ? undefined : liftTrip(room, from, character.floor);
     const lift = trip === undefined ? undefined : this.addLift(trip);
     const visit = room === 'mcdonalds' && character !== undefined ? startMcDonaldsVisit(this, TEXTS[language].mcdonalds) : undefined;
     const tunnel = isTrain(room) ? this.addTunnel() : undefined;
@@ -976,7 +993,7 @@ export class TrainingScene extends Phaser.Scene {
       const mustKnock = door.leadsTo === 'club' && clubDoorState(gameClock()) === 'closed';
       opened = mustKnock ? { door, ms: -KNOCK_MS, late: true } : { door, ms: 0 };
       if (mustKnock) {
-        this.playSound(KNOCK);
+        audio?.playEffect(KNOCK);
       } else {
         showOpenDoor(door);
       }
@@ -1019,7 +1036,7 @@ export class TrainingScene extends Phaser.Scene {
     const say = (words: string, sound: Sound): void => {
       speech?.say(words);
       speech?.layOut(this.scale.width, this.scale.height);
-      this.playSound(sound);
+      audio?.playEffect(sound);
     };
     const doPushUp = (): void => {
       if (pushUps === undefined) {
@@ -1140,8 +1157,20 @@ export class TrainingScene extends Phaser.Scene {
     }
     pushUpButton?.circle.on('pointerdown', doPushUp);
     for (const { name, circle } of buttons) {
-      if (name === 'settings') {
-        circle.on('pointerdown', () => this.scene.start(CHARACTER_SETUP_SCENE_KEY));
+      if (name === 'settings' || name === 'gameSettings') {
+        circle.on('pointerdown', () => {
+          if (inSettings) {
+            return;
+          }
+          inSettings = true;
+          held.left.clear();
+          held.right.clear();
+          motion = { ...motion, direction: 0, walkedMs: 0 };
+          gameClock()?.setPaused(true);
+          audio?.leaveRoom();
+          this.scene.sleep();
+          this.scene.launch(name === 'settings' ? CHARACTER_SETUP_SCENE_KEY : GAME_SETTINGS_SCENE_KEY, { resumeTraining: true });
+        });
         continue;
       }
       if (name === 'up') {
@@ -1337,7 +1366,7 @@ export class TrainingScene extends Phaser.Scene {
     }
 
     this.onFrame = (deltaMs) => {
-      if (person === undefined) {
+      if (person === undefined || inSettings) {
         return;
       }
       const left = held.left.size > 0;
@@ -1388,10 +1417,86 @@ export class TrainingScene extends Phaser.Scene {
       }
     };
 
+    const onWake = (): void => {
+      const updated: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
+      if (updated !== undefined && character !== undefined) {
+        const { width, height } = this.scale;
+        const oldBox = personBox(width, height, heightShare);
+        const changed = updated.gender !== character.gender || updated.age !== character.age || updated.kimono !== character.kimono || updated.belt !== character.belt || updated.pet !== character.pet;
+        if (updated.pet !== character.pet) {
+          strokedMs = undefined;
+          for (const heart of hearts) {
+            heart.destroy();
+          }
+          hearts = [];
+        }
+        character = updated;
+        if (room === 'corridor') {
+          trip = liftTrip(room, from, updated.floor);
+        }
+        if (changed) {
+          person?.destroy();
+          person = this.addPerson(updated);
+          heightShare = characterLook(updated.gender, updated).heightShare;
+          const newBox = personBox(width, height, heightShare);
+          const scale = roomScale(width, height);
+          if (scale > 0) {
+            motion = { ...motion, offset: motion.offset + (oldBox.x + oldBox.width / 2 - newBox.x - newBox.width / 2) / scale };
+          }
+          const fresh = roomPictures(room, updated);
+          for (let index = pictures.length - 1; index >= 0; index -= 1) {
+            const picture = pictures[index];
+            if (picture !== undefined && !fresh.some(({ part }) => part === picture.part)) {
+              picture.image.destroy();
+              for (const tile of picture.tiles) {
+                tile.destroy();
+              }
+              pictures.splice(index, 1);
+            }
+          }
+          for (const { part, asset, place } of fresh) {
+            const old = pictures.find((picture) => picture.part === part);
+            if (old === undefined) {
+              pictures.push({ part, asset, place, image: this.add.image(0, 0, asset.key).setOrigin(0).setDepth(DEPTHS[part]), tiles: [] });
+            } else if (old.asset.key !== asset.key) {
+              old.asset = asset;
+              old.image.setTexture(asset.key);
+              old.place = place;
+            }
+          }
+          if (room === 'hall') {
+            const petHand = hands.find((hand) => hand.part === 'pet');
+            if (updated.pet === 'none' && petHand !== undefined) {
+              petHand.circle.destroy();
+              petHand.drawing.destroy();
+              hands.splice(hands.indexOf(petHand), 1);
+            } else if (updated.pet !== 'none' && petHand === undefined) {
+              const hand = { part: 'pet', ...this.addHandButton() } as const;
+              hand.circle.on('pointerdown', uses.pet);
+              hands.push(hand);
+            }
+          }
+          for (const { item, image } of storedItems()) {
+            image.setTint(itemTint(item, updated.kimono));
+          }
+          blanket?.setTexture(bedPictures(updated).blanket.key);
+          orderPerson();
+        }
+      }
+      inSettings = false;
+      gameClock()?.setPaused(false);
+      audio?.enterRoom(room);
+      layOut(this.scale.width, this.scale.height);
+      watchDoors();
+    };
+    this.events.on('wake', onWake);
     const onResize = (gameSize: Phaser.Structs.Size): void => layOut(gameSize.width, gameSize.height);
     this.scale.on('resize', onResize);
     this.events.once('shutdown', () => {
+      this.events.off('wake', onWake);
       this.scale.off('resize', onResize);
+      audio?.leaveRoom();
+      gameClock()?.setPaused(false);
       if (rest === 'bed') {
         gameClock()?.wakeUp();
       }
@@ -1578,7 +1683,13 @@ export class TrainingScene extends Phaser.Scene {
       personDepth = depth;
       carriedImage?.setDepth(depth);
     };
-    return { gait, show, setDepth };
+    const destroy = (): void => {
+      for (const object of [behind, body, ...layers.map(({ image }) => image), inFront]) {
+        object.destroy();
+      }
+      carriedImage?.destroy();
+    };
+    return { gait, show, setDepth, destroy };
   }
 
   private addOpenHolder(part: HolderPart, character: Character | undefined): OpenHolder {
@@ -1596,8 +1707,8 @@ export class TrainingScene extends Phaser.Scene {
   private addButton(name: RoomButtonName): Button {
     const circle = this.addRoundButton();
     const icon =
-      name === 'settings'
-        ? this.addSettingsIcon()
+      name === 'settings' || name === 'gameSettings'
+        ? this.addSettingsIcon(name === 'settings')
         : this.add
             .triangle(0, 0, 0, ARROW_HEIGHT, ARROW_WIDTH / 2, 0, ARROW_WIDTH, ARROW_HEIGHT, BLACK_COLOR)
             .setAngle(ARROW_ANGLES[name]);
@@ -1605,24 +1716,25 @@ export class TrainingScene extends Phaser.Scene {
     return { circle, icon };
   }
 
-  private addSettingsIcon(): Phaser.GameObjects.Graphics {
-    const icon = this.add
-      .graphics()
-      .fillStyle(BLACK_COLOR)
-      .fillCircle(ICON_PERSON_X, ICON_HEAD_Y, ICON_HEAD_RADIUS)
-      .slice(ICON_PERSON_X, ICON_SHOULDERS_Y, ICON_SHOULDERS_RADIUS, Math.PI, 2 * Math.PI)
-      .fillPath()
-      .fillStyle(WHITE_COLOR)
-      .fillCircle(GEAR_X, GEAR_Y, GEAR_DISC_RADIUS)
-      .fillStyle(BLACK_COLOR)
-      .beginPath();
+  private addSettingsIcon(withPerson: boolean): Phaser.GameObjects.Graphics {
+    const icon = this.add.graphics();
+    if (withPerson) {
+      icon.fillStyle(BLACK_COLOR)
+        .fillCircle(ICON_PERSON_X, ICON_HEAD_Y, ICON_HEAD_RADIUS)
+        .slice(ICON_PERSON_X, ICON_SHOULDERS_Y, ICON_SHOULDERS_RADIUS, Math.PI, 2 * Math.PI)
+        .fillPath().fillStyle(WHITE_COLOR).fillCircle(GEAR_X, GEAR_Y, GEAR_DISC_RADIUS);
+    }
+    const x = withPerson ? GEAR_X : 0;
+    const y = withPerson ? GEAR_Y : 0;
+    const size = withPerson ? 1 : 2;
+    icon.fillStyle(BLACK_COLOR).beginPath();
     // every tooth has four corners: up, across the tip, down and across the gap to the next tooth
     for (let corner = 0; corner < 4 * GEAR_TEETH; corner += 1) {
-      const radius = corner % 4 < 2 ? GEAR_TOOTH_RADIUS : GEAR_RADIUS;
+      const radius = size * (corner % 4 < 2 ? GEAR_TOOTH_RADIUS : GEAR_RADIUS);
       const angle = (2 * Math.PI * corner) / (4 * GEAR_TEETH);
-      icon.lineTo(GEAR_X + radius * Math.cos(angle), GEAR_Y + radius * Math.sin(angle));
+      icon.lineTo(x + radius * Math.cos(angle), y + radius * Math.sin(angle));
     }
-    return icon.closePath().fillPath().fillStyle(WHITE_COLOR).fillCircle(GEAR_X, GEAR_Y, GEAR_HOLE_RADIUS);
+    return icon.closePath().fillPath().fillStyle(WHITE_COLOR).fillCircle(x, y, size * GEAR_HOLE_RADIUS);
   }
 
   private addPushUpButton(): Button & { readonly icon: Phaser.GameObjects.Graphics; readonly counter: Phaser.GameObjects.Text } {
@@ -1643,17 +1755,6 @@ export class TrainingScene extends Phaser.Scene {
       .lineBetween(-36, 20, 36, 20);
     const counter = this.add.text(0, 0, '', COUNTER_STYLE).setOrigin(0.5, 1).setDepth(BUTTON_DEPTH);
     return { circle, icon, counter };
-  }
-
-  // Phaser throws when the sound is missing from the cache, e.g. after a failed download
-  private playSound({ key }: Sound): void {
-    if (!this.cache.audio.exists(key)) {
-      return;
-    }
-    if ('context' in this.sound) {
-      wakeAudio(this.sound.context, document);
-    }
-    this.sound.play(key);
   }
 
   private addHandButton(isCrossedOut = false): { readonly circle: Phaser.GameObjects.Arc; readonly drawing: Phaser.GameObjects.Graphics } {

@@ -16,6 +16,11 @@ project `game_gladius`.
 
 ## Run and test
 
+Character settings preserve the running room, clock and activity. Game settings save independent music and sound-effects choices.
+See [settings](docs/settings.md) and [audio sources and reproduction](docs/audio.md).
+Regenerate the original location audio with `node web/scripts/generate-location-audio.mjs`.
+Verify every delivered audio file without rewriting it with `node web/scripts/generate-location-audio.mjs --check`.
+
 Needs Go and Node.js.
 
 - `make test` runs the frontend type check and tests, then the Go tests. `make lint` runs

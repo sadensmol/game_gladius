@@ -1,8 +1,9 @@
 # Rooms
 
 The training screen shows one room at a time: the player's room, the toilet room, the hall, the kitchen, the
-corridor, the lift cabin or the ground floor. Outside the house it shows the places of [metro.md](metro.md). "Готово" always
-opens the player's room. Its walls, furniture and character are in [character.md](character.md), *Room*.
+corridor, the lift cabin or the ground floor. Outside the house it shows the places of [metro.md](metro.md).
+The first setup opens the player's room. Later settings return to the same room and activity: [settings.md](settings.md).
+Its walls, furniture and character are in [character.md](character.md), *Room*.
 
 ## Scale
 
@@ -81,7 +82,7 @@ up: the arrows and the doors do nothing. The settings button works.
 - The character carries the thing in its hand, on a walk, in a jump and to the other rooms. On the sofa and on
   a seat in a train the thing lies on its lap; in the bed it does not show.
 - It carries one thing. When it takes another one, the first one is back in its place.
-- After the character settings every thing is back in its place.
+- Character settings preserve the carried thing and open furniture.
 - The bedside table opens and closes, and it is empty.
 
 ## Wardrobe
@@ -90,7 +91,7 @@ up: the arrows and the doors do nothing. The settings button works.
   "no kimono". It is the only kimono of the flat, and the character never carries it in its hand.
 - The character wears the kimono in place of the T-shirt and the trousers, with no belt. Its hand stays on its
   place in the open wardrobe.
-- The kimono stays on in every room. After the character settings it is back in the wardrobe.
+- The kimono stays on in every room and through character settings. Its color follows a valid character edit.
 - The character can carry a thing while it wears the kimono.
 
 ## Hall
@@ -130,4 +131,4 @@ up: the arrows and the doors do nothing. The settings button works.
 ## Place of the clock
 
 In the toilet room, the corridor, the cabin and the ground floor the top 15 % of the window has only the wall and
-the settings button. It is the place of the game clock.
+the two settings buttons at opposite corners. The middle stays clear for the game clock.
