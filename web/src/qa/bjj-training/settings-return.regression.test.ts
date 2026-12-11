@@ -5,6 +5,7 @@ import { CHARACTER_SETUP_SCENE_KEY } from '../../scenes/scene-keys';
 import { buttonLayout, TrainingScene } from '../../scenes/training';
 import { clockAt } from '../club-entrance/clock-at';
 import { boxOf, FakeGame, type Shown } from '../club-entrance/fake-game';
+import { FakeMeeting, meetIn } from '../together/fake-meeting';
 
 const runtime = vi.hoisted(() => ({ scene: undefined as unknown, resume: undefined as (() => void) | undefined }));
 
@@ -57,6 +58,43 @@ function until(game: FakeGame, reached: () => boolean): void {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('existing character-settings return', () => {
+  it('announces multiplayer departure on lesson pause and shares only the changed appearance on resume (TECH-129 merge privacy)', () => {
+    const meeting = new FakeMeeting();
+    meetIn(meeting);
+    vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'gladius.language' ? 'en' : null, setItem: () => undefined });
+    const game = new FakeGame({ room: 'club', from: 'clubStreet', kimonoOn: true }, { clock: clockAt('tuesday', 9), hasSounds: false, player: { age: 30 } });
+    const scene = runtime.scene;
+    assert(scene instanceof TrainingScene);
+    const launch = vi.fn();
+    scene.scene.launch = launch;
+    scene.scene.pause = vi.fn();
+    until(game, () => control(game, 'Practice') !== undefined);
+    tap(game, 'Practice');
+    game.run(1_800);
+    expect(meeting.sent.at(-1)).toEqual({
+      place: 'club',
+      character: { x: expect.any(Number), pose: 'stand', gender: 'girl', age: 30, kimono: 'white' },
+    });
+
+    game.tap(buttonLayout(game.window.width, game.window.height).settings);
+    expect(launch).toHaveBeenLastCalledWith(CHARACTER_SETUP_SCENE_KEY, { resumeTraining: true });
+    expect(meeting.aways, 'pause must announce departure without relying on scene shutdown').toBe(1);
+
+    const changed: Character = {
+      gender: 'boy', name: 'Private Player', petName: 'Private Pet', age: 50, belt: 'grey-white', floor: 4,
+      kimono: 'black', pet: 'cat', homeStop: 'isani',
+    };
+    const get = scene.registry.get.bind(scene.registry);
+    vi.spyOn(scene.registry, 'get').mockImplementation((key) => key === CHARACTER_REGISTRY_KEY ? changed : get(key));
+    assert(runtime.resume !== undefined);
+    runtime.resume();
+    expect(meeting.sent.at(-1), 'resume must publish the new appearance without names, home, pet, floor, or belt').toEqual({
+      place: 'club',
+      character: { x: expect.any(Number), pose: 'stand', gender: 'boy', age: 50, kimono: 'black' },
+    });
+    expect(meeting.aways).toBe(1);
+  });
+
   it('preserves demonstration time and answers when the club resumes with a changed character', () => {
     vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'gladius.language' ? 'en' : null, setItem: () => undefined });
     const game = new FakeGame({ room: 'club', from: 'clubStreet', kimonoOn: true }, { clock: clockAt('tuesday', 9), hasSounds: false, player: { age: 30 } });
