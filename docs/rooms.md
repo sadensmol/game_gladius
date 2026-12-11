@@ -58,6 +58,8 @@ A round button with a hand and no text. It lies right on the thing that it uses.
 - The button, its border and the hand are half transparent, so the thing behind them shows.
 - It shows only when the character is at it: the middle of the character is less than half a door from the middle of
   the hand. At two hands, both show.
+- On a desktop one press of space uses it. Of two hands, space uses the one nearest to the character; at the same place,
+  the thing in the open furniture.
 - On a door that the character cannot enter, a red line crosses the hand out: *Doors*.
 
 | Thing | Tap | Next tap |

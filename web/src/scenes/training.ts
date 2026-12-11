@@ -113,6 +113,7 @@ import { type Cooking, COOKING_MS } from './cooking';
 import { CORRIDOR_SIZES, corridorLayout, type CorridorPart, corridorPictures, type LiftRoomName, signPlace } from './corridor';
 import { type Food, isFood, leftShare } from './eating';
 import { drawFoodIcon } from './food-icons';
+import { gameKey, type GameKey, isGameKeyPress } from './game-keys';
 import { HALL_SIZES, hallLayout, type HallPart, hallPictures } from './hall';
 import { KITCHEN_SIZES, kitchenLayout, type KitchenPart, kitchenPictures, type KitchenThing, kitchenThingBox } from './kitchen';
 import { GROUND_FLOOR, LANDING_SIZE, landings, type LiftRide, liftRide, type LiftTrip } from './lift';
@@ -171,6 +172,7 @@ import { CHARACTER_SETUP_SCENE_KEY, SCHOOL_GOAL_SCENE_KEY, TRAINING_SCENE_KEY } 
 import { schoolDoorBox, schoolLayout, schoolPictures, SCHOOL_SIZE, SCHOOL_SIZES, startSchoolVisit } from './school';
 import { type SchoolGoalData, SchoolGoalScene } from './school-goal';
 import { BUILT_IN, type HolderPart, isBuiltIn, type ItemPart, STORED, STORED_PARTS, type StoredPart } from './storage';
+import { addStreetDogs, STREET_DOGS, STREET_DOG_SIZE } from './street-dogs';
 import { TOILET_SIZES, toiletLayout, type ToiletPart, toiletPictures, type ToiletThing, toiletThingBox } from './toilet';
 import { boardPassengers, isTrainSeat, PASSENGER_SIZE, passengerBox, SEATED_PACE, TRAIN_SEATS, type TrainSeat, trainSeatBox } from './train-seats';
 import { drawWash, TAPS, WASHING_MS, type WashPart } from './washing';
@@ -484,7 +486,7 @@ export const CROSSED_HAND_COLOR = 0xd0021b;
 const ARROW_ANGLES: Readonly<Record<ButtonName, number>> = { left: -90, right: 90, up: 0 };
 // the middle of each hand, as a share of the width and the height of its thing; a thing that the character can take has it on itself
 const HAND_SHARES: Readonly<Record<Exclude<HandName, StoredPart>, { readonly x: number; readonly y: number }>> = {
-  door: { x: 0.5, y: 0.5 },
+  door: { x: 0.15, y: 0.5 },
   leftDoor: { x: 0.5, y: 0.5 },
   toiletDoor: { x: 0.5, y: 0.5 },
   trainDoor: { x: 0.5, y: 0.5 },
@@ -496,7 +498,7 @@ const HAND_SHARES: Readonly<Record<Exclude<HandName, StoredPart>, { readonly x: 
   pet: { x: 0.5, y: 0.5 },
   wallCabinet: { x: 0.25, y: 0.5 },
   baseCabinet: { x: 0.25, y: 0.5 },
-  wardrobe: { x: 0.5, y: 0.63 },
+  wardrobe: { x: 0.15, y: 0.63 },
   seat1: { x: 0.5, y: 0.5 },
   seat2: { x: 0.5, y: 0.5 },
   seat3: { x: 0.5, y: 0.5 },
@@ -804,9 +806,13 @@ function warmUpDepth(floorLine: number): number {
     : (DEPTHS.trainer * (PERSON_FLOOR_LINE - floorLine)) / (PERSON_FLOOR_LINE - FURNITURE_FLOOR_LINE);
 }
 
+function handDistance(part: HandName, person: StandingPerson): number {
+  return Math.abs(personMiddle(person) - handPlace(part, person.width, person.height).x);
+}
+
 function isAtHand(part: HandName, person: StandingPerson): boolean {
   const { width, height } = person;
-  return Math.abs(personMiddle(person) - handPlace(part, width, height).x) < roomScale(width, height) * HAND_REACH;
+  return handDistance(part, person) < roomScale(width, height) * HAND_REACH;
 }
 
 // beside the door, on the side of the middle of the room
@@ -942,7 +948,7 @@ function handPartBox(part: HandName, width: number, height: number): Box {
 export function handPlace(part: HandName, width: number, height: number): ButtonPlace {
   const box = handPartBox(part, width, height);
   const share = isStored(part) ? STORED[part].place : HAND_SHARES[part];
-  return { x: box.x + share.x * box.width, y: box.y + share.y * box.height, radius: handRadius(width, height) };
+  return { x: box.x + (part === 'kimono' ? HAND_SHARES.wardrobe.x : share.x) * box.width, y: box.y + share.y * box.height, radius: handRadius(width, height) };
 }
 
 function drawHand(drawing: Phaser.GameObjects.Graphics, isCrossedOut: boolean): void {
@@ -982,9 +988,50 @@ function showWarmUpPerson(
 
 export class TrainingScene extends Phaser.Scene {
   private onFrame: (delta: number) => void = () => undefined;
+  private readonly heldKeys = new Set<GameKey>();
+  private readonly heardKeyEvents = new WeakSet<KeyboardEvent>();
+  private onKeyPress: (key: GameKey) => void = () => undefined;
 
   constructor() {
     super(TRAINING_SCENE_KEY);
+  }
+
+  // Phaser's key captures stay out: they also hold in the setup screen, and would keep a space out of its name fields
+  init({ from }: RoomData = {}): void {
+    // a key held through a door stays held; one let go on another screen was never heard
+    if (from === undefined) {
+      this.heldKeys.clear();
+    }
+    // the things of the room before are gone, and those of this one load first
+    this.onKeyPress = () => undefined;
+    const letGo = (): void => this.heldKeys.clear();
+    const onKey = (event: KeyboardEvent): void => {
+      // with several events in one frame, Phaser gives the earlier ones again
+      if (this.heardKeyEvents.has(event)) {
+        return;
+      }
+      this.heardKeyEvents.add(event);
+      // macOS tells nothing of a key let go while Cmd is down
+      if (event.key === 'Meta') {
+        letGo();
+        return;
+      }
+      const key = gameKey(event);
+      if (key === undefined) {
+        return;
+      }
+      if (event.type === 'keyup') {
+        this.heldKeys.delete(key);
+      } else if (isGameKeyPress(event)) {
+        this.heldKeys.add(key);
+        if (!event.repeat) {
+          this.onKeyPress(key);
+        }
+      }
+    };
+    this.input.keyboard?.on('keydown', onKey).on('keyup', onKey);
+    this.game.events.on('blur', letGo);
+    this.events.once('shutdown', () => this.game.events.off('blur', letGo));
   }
 
   preload(): void {
@@ -1017,6 +1064,9 @@ export class TrainingScene extends Phaser.Scene {
     }
     for (const picture of PASSENGERS) {
       loadAt(picture, PASSENGER_SIZE);
+    }
+    for (const { picture } of STREET_DOGS) {
+      loadAt(picture, STREET_DOG_SIZE);
     }
     loadAt(DOOR_OPEN, DOOR_BOX);
     loadAt(TOILET_DOOR_OPEN, TOILET_DOOR_BOX);
@@ -1061,6 +1111,8 @@ export class TrainingScene extends Phaser.Scene {
     let heightShare = character === undefined ? 1 : characterLook(character.gender, character).heightShare;
     let person = character === undefined ? undefined : this.addPerson(character);
     const homeStop = homeStopOf(character ?? {});
+    const streetDogs = addStreetDogs(this, room === 'street' ? homeStop : streetStation(room) ?? sightStation(room));
+    let streetElapsedMs = 0;
     const buttons = character === undefined ? [] : BUTTON_NAMES.map((name) => ({ name, ...this.addButton(name) }));
     const taken = isTrain(room) ? boardPassengers(Math.random) : undefined;
     const passengers = [...(taken ?? [])].map(([seat, { key }]) => ({
@@ -1179,9 +1231,9 @@ export class TrainingScene extends Phaser.Scene {
       if ((part === 'counter' || part === 'table') && visit?.isHandShown(part) !== true) {
         return false;
       }
-      const { width, height } = this.scale;
-      return isAtHand(part, { width, height, heightShare, offset: motion.offset });
+      return isAtHand(part, personSpot());
     };
+    const personSpot = (): StandingPerson => ({ width: this.scale.width, height: this.scale.height, heightShare, offset: motion.offset });
     // the only way through any door
     const openDoor = (door: RoomDoor | undefined): void => {
       if (opened !== undefined || door === undefined) {
@@ -1510,6 +1562,38 @@ export class TrainingScene extends Phaser.Scene {
     for (const { part, circle } of hands) {
       circle.on('pointerdown', uses[part]);
     }
+    const useNearest = (): void => {
+      const peer = others?.hand();
+      const shown = [
+        ...(peer === undefined ? [] : [peer]),
+        ...allHands().filter(({ part }) => isHandShown(part)).map(({ part }) => ({
+          ...handPlace(part, this.scale.width, this.scale.height), use: uses[part],
+        })),
+      ];
+      // at the same place, a thing in open furniture comes after the furniture
+      const nearest = shown.reduce<(typeof shown)[number] | undefined>(
+        (best, hand) => (best !== undefined && Math.abs(personMiddle(personSpot()) - best.x) < Math.abs(personMiddle(personSpot()) - hand.x) ? best : hand),
+        undefined,
+      );
+      if (nearest !== undefined) {
+        nearest.use();
+      }
+    };
+    // the menu covers the buttons
+    const areKeysOff = (): boolean => visit?.isMenuOpen() === true;
+    this.onKeyPress = (key) => {
+      if (areKeysOff()) {
+        return;
+      }
+      if (key === 'up') {
+        explainBlockedMove();
+        jump();
+      } else if (key === 'use') {
+        useNearest();
+      } else if (key === 'left' || key === 'right') {
+        explainBlockedMove();
+      }
+    };
     for (const door of hasHands ? doors : []) {
       imageOf(door.part)
         ?.setInteractive()
@@ -1525,6 +1609,7 @@ export class TrainingScene extends Phaser.Scene {
             meeting?.away();
             held.left.clear();
             held.right.clear();
+            this.heldKeys.clear();
             this.scene.launch(CHARACTER_SETUP_SCENE_KEY, { resumeTraining: true });
             this.scene.pause();
             this.scene.setVisible(false);
@@ -1791,6 +1876,7 @@ export class TrainingScene extends Phaser.Scene {
         image.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
       }
       placeMetro(width, height);
+      streetDogs.show(streetElapsedMs);
       for (const [part, { picture }] of openHolders) {
         const box = handPartBox(part, width, height);
         picture?.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
@@ -1870,11 +1956,14 @@ export class TrainingScene extends Phaser.Scene {
     }
 
     this.onFrame = (deltaMs) => {
+      streetElapsedMs += deltaMs;
+      streetDogs.show(streetElapsedMs);
       if (person === undefined || meetingSuspended) {
         return;
       }
-      const left = held.left.size > 0;
-      const right = held.right.size > 0;
+      const isHeld = (name: 'left' | 'right'): boolean => held[name].size > 0 || (this.heldKeys.has(name) && !areKeysOff());
+      const left = isHeld('left');
+      const right = isHeld('right');
       const direction = left === right ? 0 : right ? 1 : -1;
       runPushUps(deltaMs);
       if (greetingMs !== undefined) {
