@@ -165,6 +165,7 @@ import {
   wallpaperAndFloor,
 } from './room-geometry';
 import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
+import { schoolDoorBox } from './school';
 import { BUILT_IN, type HolderPart, isBuiltIn, type ItemPart, STORED, STORED_PARTS, type StoredPart } from './storage';
 import { TOILET_SIZES, toiletLayout, type ToiletPart, toiletPictures, type ToiletThing, toiletThingBox } from './toilet';
 import { boardPassengers, isTrainSeat, PASSENGER_SIZE, passengerBox, SEATED_PACE, TRAIN_SEATS, type TrainSeat, trainSeatBox } from './train-seats';
@@ -174,7 +175,7 @@ export { TRAINING_SCENE_KEY };
 
 export type { Box, ButtonPlace };
 
-export type RoomName = 'bedroom' | 'hall' | 'kitchen' | 'toilet' | 'mcdonalds' | 'club' | LiftRoomName | MetroRoomName;
+export type RoomName = 'bedroom' | 'hall' | 'kitchen' | 'toilet' | 'mcdonalds' | 'club' | 'school98' | LiftRoomName | MetroRoomName;
 
 export type RoomLayout = {
   readonly room: Box;
@@ -201,7 +202,7 @@ type PicturePart = RoomPart | HallPart | KitchenPart | CorridorPart | ToiletPart
 
 type RoomDoorPart = 'door' | 'leftDoor' | 'toiletDoor';
 
-type DoorPart = RoomDoorPart | 'trainDoor' | 'restaurant';
+type DoorPart = RoomDoorPart | 'trainDoor' | 'restaurant' | 'school';
 
 // a door that needs the kimono opens only while the character wears it
 type RoomDoor = { readonly part: DoorPart; readonly leadsTo: RoomName; readonly needsKimono?: boolean };
@@ -322,6 +323,7 @@ const DOORS: Readonly<Record<Exclude<RoomName, StopRoomName | 'street' | 'varket
   ],
   toilet: [{ part: 'leftDoor', leadsTo: 'bedroom' }],
   mcdonalds: [{ part: 'leftDoor', leadsTo: 'clubStreet' }],
+  school98: [],
   corridor: [
     { part: 'leftDoor', leadsTo: 'kitchen' },
     { part: 'door', leadsTo: 'lift' },
@@ -415,6 +417,7 @@ const DOOR_PLACES: Readonly<Record<DoorPart, (width: number, height: number) => 
   toiletDoor: toiletDoorBox,
   trainDoor: trainDoorBox,
   restaurant: restaurantDoorBox,
+  school: schoolDoorBox,
 };
 
 // by the key of the closed door
@@ -475,6 +478,7 @@ const HAND_SHARES: Readonly<Record<Exclude<HandName, StoredPart>, { readonly x: 
   toiletDoor: { x: 0.5, y: 0.5 },
   trainDoor: { x: 0.5, y: 0.5 },
   restaurant: { x: 0.5, y: 0.5 },
+  school: { x: 0, y: 0 },
   bedsideTable: { x: 0.5, y: 0.15 },
   bed: { x: 0.6, y: 0.62 },
   sofa: { x: 0.8, y: 0.65 },
@@ -687,6 +691,8 @@ function roomPictures(room: RoomName, character: Character | undefined): readonl
       return placedPictures(toiletPictures(), TOILET_SIZES, toiletLayout);
     case 'mcdonalds':
       return placedPictures(mcdonaldsPictures(), MCDONALDS_SIZES, mcdonaldsLayout);
+    case 'school98':
+      return [];
     case 'corridor':
     case 'lift':
     case 'ground':
@@ -887,6 +893,7 @@ function handPartBox(part: HandName, width: number, height: number): Box {
     case 'toiletDoor':
     case 'trainDoor':
     case 'restaurant':
+    case 'school':
       return DOOR_PLACES[part](width, height);
     case 'bedsideTable':
     case 'bed':
@@ -1125,7 +1132,7 @@ export class TrainingScene extends Phaser.Scene {
     let shownFood: Food | undefined;
     let foodButton: (Button & { readonly icon: Phaser.GameObjects.Graphics }) | undefined;
     const pushUpButton = pushUps === undefined || character === undefined ? undefined : this.addPushUpButton();
-    const imageOf = (part: PicturePart | HolderPart): Phaser.GameObjects.Image | undefined => pictures.find((picture) => picture.part === part)?.image;
+    const imageOf = (part: PicturePart | HolderPart | DoorPart): Phaser.GameObjects.Image | undefined => pictures.find((picture) => picture.part === part)?.image;
 
     // from the first push-up to the end of the last one
     const isInPushUp = (): boolean => pushUps !== undefined && pushUps.done > 0;
@@ -1444,6 +1451,7 @@ export class TrainingScene extends Phaser.Scene {
       toiletDoor: () => openDoor(doorOf('toiletDoor')),
       trainDoor: () => openDoor(trainDoor()),
       restaurant: () => openDoor(doorOf('restaurant')),
+      school: () => undefined,
       counter: () => {
         visit?.openMenu();
         // a finger that lifts over the menu no longer reaches its button

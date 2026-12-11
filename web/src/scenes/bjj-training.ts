@@ -2,7 +2,7 @@ import type * as Phaser from 'phaser';
 
 import { BJJ_SPEECH } from '../assets';
 import { wakeAudio } from '../audio';
-import { advanceBjjPractice, BJJ_CHOICES, BJJ_SEQUENCE, type BjjPractice, chooseBjjMove, startBjjPractice } from '../bjj-training';
+import { advanceBjjPractice, BJJ_CHOICES, BJJ_SEQUENCE, type BjjPractice, type BjjSequence, chooseBjjMove, startBjjPractice } from '../bjj-training';
 import type { Character } from '../character';
 import { characterAbilities } from '../character-abilities';
 import { characterLook } from '../character-look';
@@ -30,6 +30,8 @@ export type BjjLessonParams = {
   readonly player: () => Character;
   readonly ready: () => boolean;
   readonly onStart: () => void;
+  readonly sequence?: BjjSequence;
+  readonly onComplete?: () => void;
 };
 
 export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, onStart }: BjjLessonParams): BjjLesson {

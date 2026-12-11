@@ -26,6 +26,18 @@ export type BjjTexts = {
   readonly success: string;
 };
 
+export type SchoolTexts = {
+  readonly name: string;
+  readonly arriveBy: string;
+  readonly onTime: string;
+  readonly late: string;
+  readonly lessons: string;
+  readonly lesson: string;
+  readonly next: string;
+  readonly complete: string;
+  readonly wait: string;
+};
+
 export type Texts = {
   readonly languageName: string;
   readonly subtitle: string;
@@ -45,12 +57,15 @@ export type Texts = {
   readonly stations: Readonly<Record<Station, string>>;
   readonly mcdonalds: McDonaldsTexts;
   readonly bjj: BjjTexts;
+  readonly school: SchoolTexts;
   readonly trainerHello: string;
   // to a girl and to a boy
   readonly trainerLate: Readonly<Record<Gender, string>>;
   readonly trainerStart: string;
   readonly notices: Readonly<Record<Notice, string>>;
 };
+
+const EMPTY_SCHOOL_TEXTS: SchoolTexts = { name: '', arriveBy: '', onTime: '', late: '', lessons: '', lesson: '', next: '', complete: '', wait: '' };
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
   ka: {
@@ -110,6 +125,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       retry: 'სცადე თავიდან, პირველი მოძრაობიდან.', success: 'ყოჩაღ! სამივე სწორად გაიმეორე!',
     },
     trainerHello: 'გამარჯობა! მოდი ვარჯიშზე!',
+    school: EMPTY_SCHOOL_TEXTS,
     trainerLate: { girl: 'დაიგვიანე! ასი აჯიმანია გააკეთე!', boy: 'დაიგვიანე! ასი აჯიმანია გააკეთე!' },
     trainerStart: 'ვიწყებთ ვარჯიშს!',
     notices: {
@@ -186,6 +202,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       retry: 'Попробуй снова с первого движения.', success: 'Молодец! Все три движения правильно!',
     },
     trainerHello: 'Привет! Приходи на тренировку!',
+    school: EMPTY_SCHOOL_TEXTS,
     trainerLate: { girl: 'Ты опоздала! Отожмись сто раз!', boy: 'Ты опоздал! Отожмись сто раз!' },
     trainerStart: 'Начинаем тренировку!',
     notices: {
@@ -262,6 +279,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       retry: 'Спробуй знову з першого руху.', success: 'Молодець! Усі три рухи правильно!',
     },
     trainerHello: 'Привіт! Приходь на тренування!',
+    school: EMPTY_SCHOOL_TEXTS,
     trainerLate: { girl: 'Ти запізнилася! Віджмися сто разів!', boy: 'Ти запізнився! Віджмися сто разів!' },
     trainerStart: 'Починаємо тренування!',
     notices: {
@@ -338,6 +356,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       retry: 'Try again from the first move.', success: 'Well done! All three moves are correct!',
     },
     trainerHello: 'Hi! Come to training!',
+    school: EMPTY_SCHOOL_TEXTS,
     trainerLate: { girl: 'You are late! Do a hundred push-ups!', boy: 'You are late! Do a hundred push-ups!' },
     trainerStart: "Let's start the training!",
     notices: {

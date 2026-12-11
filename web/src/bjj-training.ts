@@ -1,5 +1,7 @@
 export type BjjMove = 'frame' | 'hip-escape' | 'technical-stand-up' | 'bridge' | 'hip-switch';
 
+export type BjjSequence = readonly [BjjMove, BjjMove, BjjMove];
+
 export type BjjPractice =
   | { readonly phase: 'idle' }
   | { readonly phase: 'demonstrating'; readonly elapsedMs: number }
@@ -37,7 +39,7 @@ export function advanceBjjPractice(practice: BjjPractice, deltaMs: number): BjjP
   }
 }
 
-export function chooseBjjMove(practice: BjjPractice, move: BjjMove): BjjPractice {
+export function chooseBjjMove(practice: BjjPractice, move: BjjMove, _sequence?: BjjSequence): BjjPractice {
   if (practice.phase !== 'choosing') {
     return practice;
   }
