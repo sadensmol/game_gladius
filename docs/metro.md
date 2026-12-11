@@ -55,6 +55,24 @@ station to another one.
 | Station Square | the railway station |
 | Tsereteli | a garden with a wheel and a little train |
 
+## Roaming dogs
+
+Four named street dogs run in the city:
+
+| Station | Dog | Coat |
+|---|---|---|
+| Samgori | Буханка (Bukhanka) | ginger |
+| Samgori | Чернопс (Chernops) | black |
+| 300 Aragveli | Беллопс (Bellops) | white |
+| Liberty Square | Татушка (Tatushka) | brown |
+
+The same dogs appear on both streets over their station. If the player lives there, they run on the home street instead.
+They run and turn on the pavement without player input, within the visible street, also after a window resize or rotation.
+Their names identify them in the world rules, not on-screen labels: the streets remain text-free.
+They take no touches and do not block hands, doors or controls. They never enter platforms or indoor rooms.
+They are local street characters, not the chosen household pet or real online players. They never join the player roster.
+Each street visit starts their local movement again; they do not follow the player into the next place.
+
 ## Trains
 
 - A train that goes on stops at every full ten minutes of the game clock: 8:00, 8:10, 8:20. A train back stops five minutes
