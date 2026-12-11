@@ -1,5 +1,14 @@
-import { BOY, BOY_MOVING_FRONT, BOY_MOVING_SIDE, GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE } from '../../assets';
-import type { Character } from '../../character';
+import { expect, vi } from 'vitest';
+
+import { BOY, BOY_MOVING_FRONT, BOY_MOVING_SIDE, GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE, type Sound } from '../../assets';
+import { CHARACTER_REGISTRY_KEY, type Character } from '../../character';
+import { GAME_AUDIO_KEY } from '../../game-audio';
+import { GAME_CLOCK_KEY, type GameClock } from '../../game-clock';
+import { TEXTS } from '../../texts';
+import { CharacterSetupScene } from '../../scenes/character-setup';
+import { ClockScene } from '../../scenes/clock';
+import { GameSettingsScene } from '../../scenes/game-settings';
+import { type ButtonName, buttonLayout, TrainingScene } from '../../scenes/training';
 import { clockAt } from '../club-entrance/clock-at';
 import { FakeGame, type Point, type Shown, type WindowSize } from '../club-entrance/fake-game';
 
@@ -34,11 +43,11 @@ export function comeIn({ late = false, player, size, hasSounds }: Options = {}):
 }
 
 // of the player's character and of the other people; not of the trainer
-export function people(game: FakeGame): readonly Shown[] {
+export function people(game: Pick<FakeGame, 'pictures'>): readonly Shown[] {
   return BODIES.flatMap((picture) => game.pictures(picture));
 }
 
-export function isTrainingStarted(game: FakeGame): boolean {
+export function isTrainingStarted(game: Pick<FakeGame, 'texts'>): boolean {
   return Object.values(START_TRAINING).some((words) => game.texts().includes(words));
 }
 
@@ -79,4 +88,149 @@ export function roundsOf(path: readonly Point[]): number {
   const top = Math.min(...ys);
   const angles = path.map(({ x, y }) => Math.atan2((y - top) / radiusY - 1, (x - left) / radiusX - 1));
   return angles.reduce((sum, angle, index) => sum + turnBetween(angles[index - 1] ?? angle, angle, 2 * Math.PI), 0) / (2 * Math.PI);
+}
+
+type Handler = (...args: unknown[]) => void;
+type Field = { value: string; fire: () => void };
+type SceneState = { shown: Shown[]; fields: Field[]; handlers: Map<string, Handler[]>; active: boolean };
+const SETTINGS_PLAYER: Character = { gender: 'girl', name: 'Nika', age: 30, belt: 'white', floor: 3, kimono: 'white', pet: 'none' };
+const SETTINGS_SIZE = { width: 1180, height: 820 };
+const FINGER = { id: 1, isDown: true };
+
+function fluent<T extends object>(target: T): T {
+  const self: T = new Proxy(target, { get: (own, key) => key in own || key === 'then' ? Reflect.get(own, key) : () => self });
+  return self;
+}
+
+export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka') {
+  const storage = new Map([['gladius.character', JSON.stringify(SETTINGS_PLAYER)], ['gladius.language', language]]);
+  vi.stubGlobal('localStorage', { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) });
+  vi.stubGlobal('document', { createElement: () => {
+    let input: Handler = () => undefined;
+    return { value: '', style: {}, blur: () => undefined,
+      addEventListener: (event: string, handler: Handler) => { if (event === 'input') input = handler; }, fire: () => input() };
+  } });
+  const training = new TrainingScene();
+  const scenes = new Map<string, TrainingScene | CharacterSetupScene | GameSettingsScene>([
+    ['training', training], ['character-setup', new CharacterSetupScene()], ['game-settings', new GameSettingsScene()],
+  ]);
+  const states = new Map<string, SceneState>();
+  const urls = new Map<string, string>();
+  const loaded = new Set<string>();
+  const effects: string[] = [];
+  const transitions: string[] = [];
+  const registry = new Map<string, unknown>([
+    [CHARACTER_REGISTRY_KEY, SETTINGS_PLAYER],
+    [GAME_AUDIO_KEY, { enterRoom: () => undefined, leaveRoom: () => undefined, applySettings: () => undefined,
+      playEffect: ({ key }: Sound) => { if (loaded.has(key)) effects.push(key); } }],
+  ]);
+  const registryApi = { get: (key: string) => registry.get(key), set: (key: string, value: unknown) => registry.set(key, value), has: (key: string) => registry.has(key) };
+  let current = 'training';
+  let time = 0;
+  let next: (() => void) | undefined;
+  const state = (key: string): SceneState => states.get(key) ?? expect.fail(`missing scene ${key}`);
+  const shown = (key = current): Shown[] => state(key).shown.filter(({ visible }) => visible).sort((a, b) => a.depth - b.depth);
+  const objects = (key: string) => {
+    const draw = (kind: Shown['kind'], x = 0, y = 0, width = 1, height = 1, content = ''): object => {
+      const node: Shown = { kind, key: kind === 'image' ? content : '', text: kind === 'text' ? content : '', x, y,
+        displayWidth: width, displayHeight: height, originX: 0.5, originY: 0.5, fontSize: 24,
+        angle: 0, alpha: 1, depth: 0, visible: true, interactive: false, colors: [], listeners: [] };
+      state(key).shown.push(node);
+      const set = (changes: Partial<Shown>): object => Object.assign(node, changes) && object;
+      Object.defineProperty(node, 'width', { get: () => node.displayWidth });
+      Object.defineProperty(node, 'height', { get: () => node.displayHeight });
+      const object: object = fluent(Object.assign(node, {
+        setOrigin: (originX = 0.5, originY = originX) => set({ originX, originY }),
+        setPosition: (x: number, y: number) => set({ x, y }), setX: (x: number) => set({ x }), setY: (y: number) => set({ y }),
+        setDisplaySize: (displayWidth: number, displayHeight: number) => set({ displayWidth, displayHeight }),
+        setAngle: (angle: number) => set({ angle }), setDepth: (depth: number) => set({ depth }),
+        setTexture: (key: string) => set({ key }), setText: (text: string) => set({ text }),
+        setVisible: (visible: boolean) => set({ visible }), setAlpha: (alpha: number) => set({ alpha }),
+        setInteractive: () => set({ interactive: true }), destroy: () => set({ visible: false, interactive: false }),
+        on: (event: string, handler: Handler, context?: unknown) => node.listeners.push({ event, handler, context }) && object,
+      }));
+      return object;
+    };
+    return {
+      image: (x: number, y: number, key: string) => draw('image', x, y, 1, 1, key),
+      text: (x: number, y: number, words: string) => draw('text', x, y, 100, 24, words),
+      circle: (x: number, y: number, radius: number) => draw('circle', x, y, 2 * radius, 2 * radius),
+      rectangle: (x: number, y: number, width: number, height: number) => draw('rectangle', x, y, width, height),
+      graphics: () => draw('graphics'), triangle: () => draw('triangle'), container: () => fluent({}),
+      dom: (_x: number, _y: number, field: Field) => { state(key).fields.push(field); return fluent({}); },
+    };
+  };
+  const emit = (key: string, event: string): void => { for (const handler of [...(state(key).handlers.get(event) ?? [])]) handler(); };
+  const open = (key: string, data?: { readonly resumeTraining?: boolean }): void => {
+    const scene = scenes.get(key) ?? expect.fail(`unknown scene ${key}`);
+    states.set(key, { shown: [], fields: [], handlers: new Map(), active: true });
+    current = key;
+    const handlers = state(key).handlers;
+    Object.assign(scene, {
+      add: objects(key), registry: registryApi, scale: fluent({ ...SETTINGS_SIZE }), input: fluent({}), tweens: fluent({}),
+      cache: { audio: { exists: (key: string) => loaded.has(key) } }, sound: fluent({}),
+      load: fluent({ svg: (key: string, url: string) => urls.set(key, url), audio: (key: string) => loaded.add(key) }),
+      events: {
+        on: (event: string, handler: Handler) => handlers.set(event, [...(handlers.get(event) ?? []), handler]),
+        off: (event: string, handler: Handler) => handlers.set(event, (handlers.get(event) ?? []).filter((other) => other !== handler)),
+        once: (event: string, handler: Handler) => {
+          const once = () => { handlers.set(event, (handlers.get(event) ?? []).filter((other) => other !== once)); handler(); };
+          handlers.set(event, [...(handlers.get(event) ?? []), once]);
+        },
+      },
+      scene: {
+        sleep: () => { transitions.push(`sleep:${key}`); state(key).active = false; },
+        launch: (other: string, data?: { resumeTraining?: boolean }) => { transitions.push(`launch:${other}`); next = () => open(other, data); },
+        wake: (other: string) => { transitions.push(`wake:${other}`); next = () => { current = other; state(other).active = true; emit(other, 'wake'); }; },
+        stop: () => { transitions.push(`stop:${key}`); emit(key, 'shutdown'); states.delete(key); },
+        start: () => expect.fail('settings must not start a replacement training scene'),
+        restart: () => expect.fail('settings must not restart training'),
+      },
+    });
+    if ('preload' in scene) scene.preload();
+    if (scene instanceof TrainingScene) scene.create({ room: 'club', from: 'clubStreet', kimonoOn: true });
+    else if (scene instanceof CharacterSetupScene) scene.create(data);
+    else scene.create();
+  };
+  states.set('clock', { shown: [], fields: [], handlers: new Map(), active: true });
+  const overlay = new ClockScene();
+  Object.assign(overlay, { add: objects('clock'), registry: registryApi, scale: fluent({ ...SETTINGS_SIZE }),
+    scene: { isActive: (key: string) => states.get(key)?.active === true } });
+  overlay.create();
+  const clock = registry.get(GAME_CLOCK_KEY) as GameClock;
+  clock.run(25 * 60 * 3_000);
+  open('training');
+  const fire = (node: Shown, event = 'pointerdown'): void => {
+    for (const listener of node.listeners.filter((listener) => listener.event === event)) listener.handler.call(listener.context, FINGER, 0, 0, { stopPropagation: () => undefined });
+    const action = next; next = undefined; action?.();
+  };
+  const tap = ({ x, y }: Point): void => {
+    const control = shown().filter((node) => node.interactive && Math.abs(x - node.x) <= node.displayWidth / 2 && Math.abs(y - node.y) <= node.displayHeight / 2).at(-1);
+    fire(control ?? expect.fail(`no control at ${x},${y}`));
+  };
+  const run = (ms: number): void => {
+    for (let elapsed = 0; elapsed < ms;) {
+      const delta = Math.min(FRAME_MS, ms - elapsed); elapsed += delta; time += delta;
+      overlay.update(time, delta);
+      if (state('training').active) training.update(time, delta);
+    }
+  };
+  const button = (name: keyof ReturnType<typeof buttonLayout>): Shown => {
+    const { x, y } = buttonLayout(SETTINGS_SIZE.width, SETTINGS_SIZE.height)[name];
+    return shown().find((node) => node.kind === 'circle' && node.interactive && node.x === x && node.y === y) ?? expect.fail(`no ${name}`);
+  };
+  return {
+    run, tap, effects, transitions, clock, window: SETTINGS_SIZE,
+    current: () => current,
+    character: () => registry.get(CHARACTER_REGISTRY_KEY),
+    texts: () => shown('training').filter(({ kind }) => kind === 'text').map(({ text }) => text),
+    pictures: ({ url }: { readonly url: string }): Shown[] => shown('training').filter((node) => node.kind === 'image' && urls.get(node.key) === url),
+    bodies: () => shown('training').filter(({ kind, key }) => kind === 'image' && /^room-(boy|girl)(-moving-(front|side))?$/.test(key)),
+    noticeWords: () => shown('clock').filter((node) => node.kind === 'text' && Object.values(TEXTS[language].notices).includes(node.text)).map(({ text }) => text),
+    button: (name: keyof ReturnType<typeof buttonLayout>) => fire(button(name)),
+    holdButton: (name: ButtonName, ms: number) => { const node = button(name); fire(node); run(ms); fire(node, 'pointerup'); },
+    words: (text: string) => { const label = shown().find((node) => node.kind === 'text' && node.text === text) ?? expect.fail(`no text ${text}`); tap(label); },
+    picture: (key: string) => { const picture = shown().find((node) => node.kind === 'image' && node.key === key) ?? expect.fail(`no picture ${key}`); tap(picture); },
+    field: (index: number, value: string) => { const field = state(current).fields[index] ?? expect.fail(`no field ${index}`); field.value = value; field.fire(); },
+  };
 }
