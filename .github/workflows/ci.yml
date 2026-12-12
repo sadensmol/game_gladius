@@ -31,7 +31,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: gitleaks over the full history
-        run: docker run --rm -v "$PWD":/repo ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact --gitleaks-ignore-path=/repo/.gitleaksignore -v /repo
+        run: docker run --rm -v "$PWD":/repo ghcr.io/gitleaks/gitleaks:v8.30.1 git -v /repo
 
   image:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
