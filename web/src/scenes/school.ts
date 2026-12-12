@@ -8,7 +8,7 @@ import { showNotice } from '../notices';
 import { arriveAtSchool, completeSchoolLesson, readSchoolTime, SCHOOL_OPEN_MS, SCHOOL_PLACE, schoolDayAt, type SchoolClock, type SchoolDay } from '../school-day';
 import { fitTextWidth, TEXTS } from '../texts';
 import { type BjjLesson, type BjjLessonParams, startBjjLesson } from './bjj-training';
-import { clockPlace } from './clock-place';
+import { clockPlace, clockStripHeight } from './clock-place';
 import { type Box, DOOR_BOX, FLOOR_BOX, leftDoorBox, ROOM_HEIGHT, roomScale, WALLPAPER_BOX, wallAndFloorTiles } from './room-geometry';
 
 const SCHOOL_DAY_KEY = 'school-day';
@@ -48,13 +48,22 @@ export function schoolLayout(width: number, height: number): Readonly<Record<key
 
 export function addSchoolGoal(scene: Phaser.Scene, language: Language): { readonly show: (visible: boolean) => void; readonly destroy: () => void } {
   const texts = TEXTS[language].school;
-  const label = scene.add.text(0, 0, '', TEXT_STYLE).setOrigin(0.5).setDepth(1);
+  const label = scene.add.text(0, 0, `${texts.name} · ${texts.arriveBy}`, TEXT_STYLE).setOrigin(0.5).setDepth(1);
+  let laidOut = '';
   return {
     show: (visible) => {
       const { width, height } = scene.scale;
-      const scale = roomScale(width, height);
-      label.setText(`${texts.name} · ${texts.arriveBy}`).setVisible(visible && scale > 0).setPosition(width / 2, height - 140 * scale)
-        .setFontSize(`${Math.min(18 * scale, clockPlace(width, height).fontSize)}px`).setWordWrapWidth(Math.max(1, width - 32 * scale));
+      label.setVisible(visible && width > 0 && height > 0);
+      if (width <= 0 || height <= 0) {
+        laidOut = '';
+        return;
+      }
+      const size = `${width}x${height}`;
+      if (size === laidOut) return;
+      laidOut = size;
+      const fontSize = Math.min(Math.max(18 * roomScale(width, height), 12), 18);
+      label.setPosition(width / 2, clockStripHeight(width, height) - 4 - 1.25 * fontSize / 2);
+      fitTextWidth(label, fontSize, clockPlace(width, height).maxWidth);
     },
     destroy: () => label.destroy(),
   };

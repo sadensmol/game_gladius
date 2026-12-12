@@ -17,6 +17,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The game starts on Monday, when the character wakes up at 8:00. While the character sleeps in the bed without the kimono, the clock is seen running fast until 8:00 the next day. In the kimono from the wardrobe it runs only one hour on. Rules: [docs/clock.md](docs/clock.md).
 - Time flows slowly, so the player has time to do things: in the rooms one minute of the game takes three real seconds. Rules: [docs/clock.md](docs/clock.md).
 - Trainings are on Tuesday and Thursday at 10:00 and on Saturday at 17:00. Rules: [docs/clock.md](docs/clock.md).
+- On training days the top clock HUD reminds the player of that day's BJJ training time, using the existing schedule. Rules: [docs/clock.md](docs/clock.md).
 - Every character with an age and a gender moves by them, on every screen: an adult walks faster and jumps higher than a child, a grandmother barely walks, a boy jumps higher than a girl, and a girl walks faster than a boy. Rules: [docs/character.md](docs/character.md).
 - Players can be children. The game sends to other players only what their screen must draw: never a name, never a text. There is no chat.
 
@@ -59,7 +60,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - At Avlabari the character can enter fictional School No. 98, with an after-lunch arrival goal of 14:20 game time and five playable BJJ lessons. Rules: [docs/school.md](docs/school.md).
 - School timing reads the common game clock, including authoritative online time. A school lesson never jumps, speeds up or pauses other players' clocks. Rules: [docs/school.md](docs/school.md).
 - The school is a public school-place type for shared presence. Private apartments stay private. Rules: [docs/school.md](docs/school.md).
-- The ordinary school goal uses its own visible HUD layer, separate from room and metro signs, consistently across rooms. Rules: [docs/school.md](docs/school.md).
+- The ordinary school arrival reminder appears at the top with the clock, in its own HUD layer, separate from room and metro signs, consistently across rooms. Rules: [docs/school.md](docs/school.md).
 
 ## Style
 

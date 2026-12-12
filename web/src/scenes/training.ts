@@ -864,9 +864,11 @@ export function roomLayout(width: number, height: number): RoomLayout {
   const toiletDoor = toiletDoorBox(width, height);
   const doorGap = scale * EMBLEM_DOOR_GAP;
   const besideDoor = 2 * (toiletDoor.x - doorGap - width / 2);
-  const aboveDoor = toiletDoor.y - 2 * doorGap - clockStripHeight(width, height);
-  const emblemSize = Math.min(EMBLEM_WALL_SHARE * freeWallHeight, EMBLEM_MAX_WIDTH_SHARE * width, Math.max(besideDoor, aboveDoor));
-  const inMiddle = (freeWallHeight - emblemSize) / 2;
+  const beddingTop = bed.y + (46 / 180) * bed.height;
+  const clockBottom = Math.min(clockStripHeight(width, height), beddingTop / 2);
+  const aboveDoor = toiletDoor.y - 2 * doorGap - clockBottom;
+  const emblemSize = Math.max(0, Math.min(EMBLEM_WALL_SHARE * freeWallHeight, EMBLEM_MAX_WIDTH_SHARE * width, Math.max(besideDoor, aboveDoor), beddingTop - clockBottom));
+  const inMiddle = Math.max(Math.min(clockBottom, freeWallHeight), (freeWallHeight - emblemSize) / 2);
   const emblemY = emblemSize > besideDoor ? Math.min(inMiddle, toiletDoor.y - doorGap - emblemSize) : inMiddle;
   return {
     room: { x: 0, y: 0, width, height },

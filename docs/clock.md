@@ -2,7 +2,10 @@
 
 The day of the week and the time show at the top of every screen, in the middle. One clock lies over
 all screens, so a new screen or room shows it without work. A screen that fits its content to the
-window keeps the strip under the clock free; a room keeps its wallpaper there.
+window keeps the top strip free; a room keeps its wallpaper there.
+The strip reserves a second row for the ordinary school arrival reminder, directly below the clock.
+This reservation stays the same when practice or settings hide the school reminder.
+The reminders fit their text width beside the settings control. Place signs and notices sit below the strip.
 
 ## Time
 
@@ -24,8 +27,9 @@ Calendar corrections preserve earned lessons; natural midnight starts a fresh sc
 | Thursday | 10:00 |
 | Saturday | 17:00 |
 
-On these days the clock also names the training: "Tuesday, 8:05 · Training 10:00". The start
-closes the door of the club: [metro.md](metro.md), *The club*.
+On these days the clock also names the BJJ training: "Tuesday, 8:05 · Training 10:00".
+This single reminder stays for the whole training day, including after the start, and follows the common game date.
+The start closes the door of the club: [metro.md](metro.md), *The club*.
 
 ## Bed
 

@@ -25,7 +25,7 @@ export function clockPlace(width: number, height: number): ClockPlace {
   return { x: width / 2, y: CLOCK_MARGIN, fontSize: clockFontSize(width, height), maxWidth: Math.max(0, width - 2 * side) };
 }
 
-// the top of the window that a screen keeps free for the clock
 export function clockStripHeight(width: number, height: number): number {
-  return LINE_HEIGHT * clockFontSize(width, height) + 2 * (CLOCK_PADDING.y + CLOCK_MARGIN);
+  return LINE_HEIGHT * clockFontSize(width, height) + 2 * (CLOCK_PADDING.y + CLOCK_MARGIN)
+    + LINE_HEIGHT * Math.min(Math.max(18 * roomScale(width, height), 12), 18) + 8 + 2;
 }
