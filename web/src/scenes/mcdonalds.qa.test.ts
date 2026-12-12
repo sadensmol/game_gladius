@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nativeHud } from '../qa/school98/native-hud';
 
 import {
   DISH_APPLE_PIE,
@@ -210,6 +211,7 @@ function gameObject(shown: Shown, textures: ReadonlyMap<string, Texture>): objec
 // the training screen as Phaser runs it: a restart takes effect after the frame
 function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE): Game {
   const scene = new TrainingScene();
+  let updateHud = (): void => undefined;
   const textures = new Map<string, Texture>();
   const opened: (RoomName | undefined)[] = [];
   const starts: string[] = [];
@@ -300,6 +302,9 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE): Game {
       }),
       registry: { get: (key: string) => registry.get(key), has: (key: string) => registry.has(key) },
     });
+    const hud = nativeHud(scene);
+    Object.assign(scene, { scene: hud.plugin });
+    updateHud = hud.update;
     scene.preload();
     scene.create(data);
   };
@@ -311,6 +316,7 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE): Game {
       clock.run(frameMs);
       passedMs += frameMs;
       scene.update(passedMs, frameMs);
+      updateHud();
       if (restarting) {
         restarting = false;
         const leaving = shutdownListeners;

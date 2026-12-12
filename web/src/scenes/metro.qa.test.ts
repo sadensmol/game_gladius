@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nativeHud } from '../qa/school98/native-hud';
 
 import {
   GIRL,
@@ -22,6 +23,7 @@ import {
 } from '../assets';
 import type { Character } from '../character';
 import { GAME_CLOCK_KEY, GameClock } from '../game-clock';
+import { isSchoolGoal } from '../qa/school98/legacy-goal';
 import { clockStripHeight } from './clock-place';
 import { type ButtonName, buttonLayout, handPlace, TrainingScene } from './training';
 
@@ -126,7 +128,6 @@ type Game = {
   readonly starts: readonly string[];
   // what the player sees, back to front
   readonly shown: () => readonly Shown[];
-  // all words on the screen
   readonly sign: () => string;
   // of the game clock
   readonly time: () => string;
@@ -273,6 +274,7 @@ function gameObject(shown: Shown, textures: ReadonlyMap<string, Texture>): objec
 // the training screen as Phaser runs it, at this moment of the game clock: a restart takes effect after the frame
 function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, dayMs = MORNING_MS): Game {
   const scene = new TrainingScene();
+  let updateHud = (): void => undefined;
   const textures = new Map<string, Texture>();
   const opened: (RoomName | undefined)[] = [];
   const starts: string[] = [];
@@ -361,6 +363,9 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, dayMs = MO
       }),
       registry: { get: (key: string) => registry.get(key), has: (key: string) => registry.has(key) },
     });
+    const hud = nativeHud(scene);
+    Object.assign(scene, { scene: hud.plugin });
+    updateHud = hud.update;
     scene.preload();
     scene.create(data);
   };
@@ -372,6 +377,7 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, dayMs = MO
       clock.run(frameMs);
       passedMs += frameMs;
       scene.update(passedMs, frameMs);
+      updateHud();
       if (restarting) {
         restarting = false;
         const leaving = shutdownListeners;
@@ -401,7 +407,7 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, dayMs = MO
     shown: visible,
     sign: () =>
       visible()
-        .filter(({ kind }) => kind === 'text')
+        .filter(({ kind, text }) => kind === 'text' && !isSchoolGoal(text))
         .map(({ text }) => text)
         .join('\n'),
     time: () => {

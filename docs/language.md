@@ -96,6 +96,24 @@ The game speaks Georgian, Russian, Ukrainian or English.
 | Notification: missing name of the pet | დაწერე შენი ცხოველის სახელი. | Напиши, как зовут питомца. | Напиши, як звати улюбленця. | Type your pet's name. |
 | Notification: no kimono | კიმონო არჩეული არ არის. კარადაში თეთრი იქნება. | Кимоно не выбрано. В шкафу будет белое. | Кімоно не вибрано. У шафі буде біле. | No kimono is chosen. A white one will be in the wardrobe. |
 
+## School texts
+
+The goal, arrival result, lesson counter and completion use the chosen language. Movement names and speech reuse the BJJ texts.
+
+| Text | Georgian | Russian | Ukrainian | English |
+|---|---|---|---|---|
+| School name | სკოლა №98 | Школа №98 | Школа №98 | School No. 98 |
+| Arrival goal | მიდი 14:20-მდე | Приходи к 14:20 | Приходь до 14:20 | Arrive by 14:20 |
+| On time | დროულად მოხვედი | Вовремя | Вчасно | On time |
+| Late | დაიგვიანე | С опозданием | Із запізненням | Late arrival |
+| Lessons | გაკვეთილები | Уроки | Уроки | Lessons |
+| Lesson | გაკვეთილი | Урок | Урок | Lesson |
+| Next | შემდეგი გაკვეთილი | Следующий урок | Наступний урок | Next lesson |
+| Complete | ხუთივე გაკვეთილი დასრულებულია | Все пять уроков завершены | Усі п’ять уроків завершено | All five lessons complete |
+| Wait notice | გაკვეთილები იწყება 14:20-ზე. ჯერ მოიცადე. | Уроки начинаются в 14:20. Подожди немного. | Уроки починаються о 14:20. Зачекай трохи. | Lessons start at 14:20. Please wait. |
+
+The Wait notice appears on the global notification plate, below the clock. Missing audio leaves school fully playable.
+
 ## Trainer's greeting
 
 A tap on the fighter plays a recording of the greeting in the chosen language.

@@ -10,6 +10,7 @@ import {
   METRO_WALLPAPER,
   PASSAGE_ARCH,
   SIGHTS,
+  SCHOOL_BUILDING,
   STREET_CORNER,
   STREET_FLOOR,
   STREET_WALLPAPER,
@@ -34,12 +35,14 @@ import {
   type TrainName,
   trainRide,
   trainStations,
+  TRAIN_STOP_MS,
   WAY_STATIONS,
   type WayStation,
 } from '../metro';
 import type { Texts } from '../texts';
 import { clockPlace, clockStripHeight } from './clock-place';
-import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, FURNITURE_FLOOR_LINE, leftDoorBox, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallAndFloorTiles } from './room-geometry';
+import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, leftDoorBox, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallAndFloorTiles } from './room-geometry';
+import { schoolBuildingBox, SCHOOL_SIZE } from './school';
 
 // the platform of a station on the way, the two streets over a station, and the trains back
 export type StopRoomName = WayStation | `${CityStation}Street` | `${CityStation}Sight` | 'firstTrainBack' | 'secondTrainBack';
@@ -73,7 +76,7 @@ export type MetroRoomName = (typeof TRIP_ROOMS)[number] | StopRoomName;
 // the streets, the platforms, the passage between the two lines and the trains
 export const METRO_ROOMS: readonly MetroRoomName[] = [...TRIP_ROOMS, ...STOP_ROOMS];
 
-export type MetroPart = 'wallpaper' | 'floor' | 'train' | 'trainDoor' | 'benches' | 'restaurant' | 'sight' | 'leftDoor' | 'door' | 'emblem';
+export type MetroPart = 'wallpaper' | 'floor' | 'train' | 'trainDoor' | 'benches' | 'restaurant' | 'school' | 'sight' | 'leftDoor' | 'door' | 'emblem';
 
 type Picture = { readonly key: string; readonly url: string };
 
@@ -96,6 +99,7 @@ export const METRO_SIZES: Readonly<Record<MetroPart, Size>> = {
   // with the free place between them, in front of the doors
   benches: { width: 680, height: 250 },
   restaurant: { width: 400, height: 280 },
+  school: SCHOOL_SIZE,
   sight: { width: 400, height: 280 },
   leftDoor: DOOR_BOX,
   door: DOOR_BOX,
@@ -113,6 +117,7 @@ const EMBLEM_SIZE = 90;
 const EMBLEM_UNDER_DOOR_TOP = 30;
 
 const SIGN_FONT_SIZE = 22;
+const TRAIN_BENCH_FLOOR_LINE = 520;
 // between the clock and the sign
 const SIGN_GAP = 4;
 
@@ -190,7 +195,12 @@ export function platformTrains(room: MetroRoomName): readonly PlatformTrain[] {
 }
 
 // in milliseconds of the game clock since midnight
-export function trainInSight(room: MetroRoomName, dayMs: number): TrainInSight | undefined {
+export function trainInSight(room: MetroRoomName, dayMs: number, arrival?: MetroArrival): TrainInSight | undefined {
+  if (arrival !== undefined && platformTrains(room).some(({ train }) => train === arrival.train)
+    && trainRide(arrival.rideMs, arrival.train, arrival.boardedAt).station === PLATFORM_STATIONS[room]
+    && isTrainOpen(arrival.rideMs, arrival.train, arrival.boardedAt)) {
+    return { train: arrival.train, state: 'standing', share: 0 };
+  }
   return platformTrains(room)
     .map(({ train, timetable }) => ({ train, ...trainMoment(timetable, dayMs) }))
     .find(({ state }) => state !== 'away');
@@ -233,6 +243,7 @@ export function metroPictures(room: MetroRoomName, homeStop: Station): readonly 
         { part: 'floor', asset: STREET_FLOOR },
         { part: 'leftDoor', asset: HOUSE_DOOR },
         { part: 'door', asset: METRO_ENTRANCE },
+        ...(homeStop === 'avlabari' ? [{ part: 'school', asset: SCHOOL_BUILDING } as const] : []),
       ];
     case 'stationSquare':
       return [...platform, ...train, { part: 'leftDoor', asset: METRO_STAIRS }, { part: 'door', asset: PASSAGE_ARCH }];
@@ -251,7 +262,7 @@ export function metroPictures(room: MetroRoomName, homeStop: Station): readonly 
       return [...city, { part: 'restaurant', asset: MCDONALDS }, { part: 'leftDoor', asset: CLUB_DOOR }, { part: 'emblem', asset: EMBLEM }];
     // the first streets over the stations
     default:
-      return [...city, { part: 'leftDoor', asset: METRO_ENTRANCE }];
+      return [...city, { part: 'leftDoor', asset: METRO_ENTRANCE }, ...(room === 'avlabariStreet' ? [{ part: 'school', asset: SCHOOL_BUILDING } as const] : [])];
   }
 }
 
@@ -297,8 +308,9 @@ export function metroLayout(width: number, height: number, train = false): Reado
     ...wallAndFloorTiles(width, height, train ? roomScale(width, height) : height / ROOM_HEIGHT),
     train: inMiddle(METRO_SIZES.train, width, height),
     trainDoor: trainDoorBox(width, height),
-    benches: { ...benches, y: (height * FURNITURE_FLOOR_LINE) / ROOM_HEIGHT - benches.height },
+    benches: { ...benches, y: (height * TRAIN_BENCH_FLOOR_LINE) / ROOM_HEIGHT - benches.height },
     restaurant: inMiddle(METRO_SIZES.restaurant, width, height),
+    school: schoolBuildingBox(width, height),
     sight: inMiddle(METRO_SIZES.sight, width, height),
     leftDoor: leftDoorBox(width, height),
     door: doorBox(width, height),
@@ -320,6 +332,12 @@ export function trainShift({ train, state, share }: TrainInSight, width: number,
   }
 }
 
+export type MetroArrival = {
+  readonly train: TrainName;
+  readonly rideMs: number;
+  readonly boardedAt: Station | undefined;
+};
+
 export type MetroMoment = {
   // of the game clock since the departure of a train
   readonly rideMs: number;
@@ -327,10 +345,11 @@ export type MetroMoment = {
   readonly boardedAt?: Station | undefined;
   // of the game clock since midnight; undefined without a clock
   readonly dayMs: number | undefined;
+  readonly arrival?: MetroArrival;
 };
 
 // undefined where no sign hangs
-export function metroSign(room: MetroRoomName, { rideMs, boardedAt, dayMs }: MetroMoment, { stations, train: trainWord }: Texts): string | undefined {
+export function metroSign(room: MetroRoomName, { rideMs, boardedAt, dayMs, arrival }: MetroMoment, { stations, train: trainWord }: Texts): string | undefined {
   if (isTrain(room)) {
     const { station, next } = trainRide(rideMs, room, boardedAt);
     return stations[isTrainOpen(rideMs, room, boardedAt) ? station : (next ?? station)];
@@ -341,9 +360,13 @@ export function metroSign(room: MetroRoomName, { rideMs, boardedAt, dayMs }: Met
   }
   const trains = platformTrains(room);
   const [next] =
-    dayMs === undefined
-      ? []
-      : trains.map(({ train, timetable }) => ({ train, stopMs: nextTrainMs(timetable, dayMs) })).sort((a, b) => a.stopMs - b.stopMs);
+    arrival !== undefined && dayMs !== undefined && trains.some(({ train }) => train === arrival.train)
+      && trainRide(arrival.rideMs, arrival.train, arrival.boardedAt).station === station
+      && isTrainOpen(arrival.rideMs, arrival.train, arrival.boardedAt)
+      ? [{ train: arrival.train, stopMs: (dayMs - arrival.rideMs % TRAIN_STOP_MS + 24 * 60 * MINUTE_MS) % (24 * 60 * MINUTE_MS) }]
+      : dayMs === undefined
+        ? []
+        : trains.map(({ train, timetable }) => ({ train, stopMs: nextTrainMs(timetable, dayMs) })).sort((a, b) => a.stopMs - b.stopMs);
   if (next === undefined) {
     return stations[station];
   }

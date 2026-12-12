@@ -914,7 +914,7 @@ describe('the game clock', () => {
       const people = passengersOf(game).map(({ key, x, y }) => ({ key, x, y }));
       game.tap(buttonLayout(width, height).settings);
       game.run(FRAME_MS);
-      expect(game.starts, `${train}: screens opened`).toEqual([CHARACTER_SETUP_KEY]);
+      expect(game.starts, `${train}: HUD and settings opened`).toEqual(['school-goal', CHARACTER_SETUP_KEY]);
       expect(clockSpeed(game) / usual, `${train}: paused in settings`).toBeCloseTo(0, 1);
       game.wake();
       expect(clockSpeed(game) / usual, `${train}: same seat speed on return`).toBeCloseTo(SEATED_PACE, 1);

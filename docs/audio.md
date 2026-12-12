@@ -24,7 +24,7 @@ Real iPad Safari audibility, speech balance and subjective sound quality need de
 
 ## Source, attribution and reuse terms
 
-All fifty assets below are original mathematical synthesis for Gladius TECH-138 (2026).
+All fifty-one assets below are original mathematical synthesis for Gladius TECH-138 (2026).
 Source: `web/scripts/generate-location-audio.mjs` in this repository.
 Attribution: Gladius project, original deterministic synthesis; reuse follows this repository's [MIT license](../LICENSE).
 No external samples, music library, model, recording or recognizable borrowed melody supplied these assets.
@@ -32,7 +32,7 @@ These terms cover only the new assets listed below, not the existing trainer rec
 
 The generator uses Node built-ins only. It writes mono, 16-bit PCM WAV at 22,050 Hz.
 Each ambience lasts eight seconds; the music lasts sixteen seconds.
-The ambience seed is `138 + index`, where the catalog order below gives indices 0–48.
+The ambience seed is `138 + index`, where the catalog order below gives indices 0–49.
 The recipe combines a low sine tone, seeded filtered noise and room-specific pulses.
 The pulse pitch, period and duration distinguish each place. A 15 ms taper avoids boundary clicks.
 The original music uses a soft pentatonic-style melody and bass envelopes, with zero-amplitude phrase boundaries.
@@ -89,6 +89,7 @@ These are stylized synthetic soundscapes, not field recordings.
 | `location-stationSquareSight.wav` | 46 | Railway station surroundings: distant chimes |
 | `location-firstTrainBack.wav` | 47 | First return train: lower rail rhythm |
 | `location-secondTrainBack.wav` | 48 | Second return train: distinct motor and wheel rhythm |
+| `location-school98.wav` | 49 | School No. 98: quiet indoor tone and soft classroom-like taps |
 | `background-music.wav` | — | Original calm instrumental loop |
 
 ## Reproduce and verify
@@ -106,5 +107,5 @@ node web/scripts/generate-location-audio.mjs --check
 ```
 
 Each command prints duration, peak level, RMS level and SHA-256 for every asset.
-Check nonzero RMS, peaks below clipping, fifty distinct hashes and exact byte matches in check mode.
-Vite imports all fifty files through `web/src/game-audio.ts`; the existing Go build embeds the built assets.
+Check nonzero RMS, peaks below clipping, fifty-one distinct hashes and exact byte matches in check mode.
+Vite imports all fifty-one files through `web/src/game-audio.ts`; the existing Go build embeds the built assets.

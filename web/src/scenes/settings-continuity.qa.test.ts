@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CHARACTER_REGISTRY_KEY, type Character } from '../character';
 import { GAME_CLOCK_KEY, type GameClock } from '../game-clock';
+import { nativeHud } from '../qa/school98/native-hud';
 import { TEXTS } from '../texts';
 import { CharacterSetupScene } from './character-setup';
 import { ClockScene } from './clock';
@@ -46,6 +47,7 @@ function runningGame(data: RoomData) {
   let current = 'training';
   let now = 0;
   let next: (() => void) | undefined;
+  let updateHud = (): void => undefined;
   const transitions: string[] = [];
   const state = (key: string) => states.get(key) ?? expect.fail(`missing scene ${key}`);
   const shown = (key = current): Node[] => state(key).nodes.filter(({ visible }) => visible).sort((a, b) => a.depth - b.depth);
@@ -111,6 +113,11 @@ function runningGame(data: RoomData) {
         restart: (nextData?: RoomData) => { transitions.push('restart:training'); next = () => { stop(key); open(key, nextData); }; },
       },
     });
+    if (scene === training) {
+      const hud = nativeHud(training);
+      Object.assign(training, { scene: hud.plugin });
+      updateHud = hud.update;
+    }
     if ('preload' in scene) scene.preload();
     if (scene instanceof TrainingScene) scene.create(roomData);
     else if (scene instanceof CharacterSetupScene) scene.create(roomData);
@@ -136,6 +143,7 @@ function runningGame(data: RoomData) {
       now += delta; elapsed += delta;
       clockScene.update(now, delta);
       if (state('training').active) training.update(now, delta);
+      updateHud();
       flush();
     }
   };

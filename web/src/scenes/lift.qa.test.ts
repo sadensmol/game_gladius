@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { nativeHud } from '../qa/school98/native-hud';
 
 import {
   BED,
@@ -19,6 +20,7 @@ import {
   TOILET_DOOR,
 } from '../assets';
 import { type Character, type Floor, FLOORS } from '../character';
+import { isSchoolGoal } from '../qa/school98/legacy-goal';
 import { type ButtonName, buttonLayout, handPlace, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -205,6 +207,7 @@ function textSize(text: string, fontSize: string | number): Pick<Shown, 'display
 // the training screen as Phaser runs it: a restart takes effect after the frame and gives its data to the screen
 function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, player: Character = PLAYER): Game {
   const scene = new TrainingScene();
+  let updateHud = (): void => undefined;
   const textures = new Map<string, Texture>();
   const restarts: (RoomData | undefined)[] = [];
   const starts: string[] = [];
@@ -290,6 +293,9 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, player: Ch
       }),
       registry: { get: (key: string) => (key === CHARACTER_KEY ? character : undefined), has: (key: string) => key === CHARACTER_KEY },
     });
+    const hud = nativeHud(scene);
+    Object.assign(scene, { scene: hud.plugin });
+    updateHud = hud.update;
     scene.preload();
     scene.create(data);
   };
@@ -307,6 +313,7 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, player: Ch
     for (let passed = 0; passed < ms && !isLeft; passed += frameMs) {
       now += frameMs;
       scene.update(now, frameMs);
+      updateHud();
       if (restarting) {
         restarting = false;
         close();
@@ -560,12 +567,13 @@ function roomOf(game: Game): string | undefined {
 function expectSign(game: Game, floor: number, label: string): void {
   const { width, height } = game.window();
   const where = `${label} in ${width}x${height}`;
+  const signs = game.texts().filter(({ text }) => !isSchoolGoal(text));
   expect(
-    game.texts().map(({ text }) => text),
+    signs.map(({ text }) => text),
     `${where}: texts`,
   ).toEqual([String(floor)]);
   const [lift] = [...game.pictures(LIFT_DOORS), ...game.pictures(LIFT_DOORS_OPEN)];
-  const [sign] = game.texts();
+  const [sign] = signs;
   expect(lift, `${where}: the lift`).toBeDefined();
   if (lift === undefined || sign === undefined) {
     return;

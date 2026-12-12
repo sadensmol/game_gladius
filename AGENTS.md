@@ -27,6 +27,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - Game settings control background music and sound effects independently. Each location has its own fitting sounds. Rules: [docs/audio.md](docs/audio.md).
 - New music and sounds are generated originally or come from compatible free libraries, with source attribution and reuse terms. Rules: [docs/audio.md](docs/audio.md).
 - On a phone or tablet the on-screen keyboard opens only for a text field. A tap on anything else closes it.
+- On a desktop the keyboard works too: the left and right arrows walk, the up arrow jumps and space uses the thing with the hand, on every screen with these buttons, also a new one. Keys typed into a text field move nothing. Rules: [docs/character.md](docs/character.md).
 
 ## Flow
 
@@ -42,9 +43,11 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - Behind the hall is the kitchen. It has a table with three chairs and a stove that cooks pasta and bakes a pie. Its left door leads back to the hall, its right door leads out of the flat, to the corridor. Rules: [docs/rooms.md](docs/rooms.md).
 - The corridor has a lift. It goes down from the floor of the character setup screen to the ground floor, 0, and back up. Rules: [docs/rooms.md](docs/rooms.md).
 - The ground floor of the house has a door to the street, at its left end. On the street the character walks to the metro and goes down to the platform of the metro stop where it lives. Rules: [docs/metro.md](docs/metro.md).
+- On the streets over Samgori, ginger Bukhanka and black Chernops run; over 300 Aragveli, white Bellops runs; over Liberty Square, brown Tatushka runs. Rules: [docs/metro.md](docs/metro.md).
 - A train comes every 10 minutes of the game clock. The first one goes 8 stops to Station Square; there a passage leads to the second one, which goes 2 stops to Technical University. Trains go both ways. Rules: [docs/metro.md](docs/metro.md).
 - At every stop the train opens its doors: the player can get off, walk around the city there, come back and ride on with the next train. Rules: [docs/metro.md](docs/metro.md).
-- People sit in the metro train. The player can take a free seat with the hand; while the character sits there, time runs faster. Rules: [docs/metro.md](docs/metro.md).
+- People sit in the metro train. The player can take a free seat with the hand; while the character sits there, time runs faster only in solo play. Seating never accelerates shared time. Rules: [docs/metro.md](docs/metro.md).
+- At metro stops, new passengers enter through the open train doors and walk to free seats. The carriage gives the player enough room and time to reach a free seat. Rules: [docs/metro.md](docs/metro.md).
 - From the Technical University platform stairs lead up to a street. The way to the jiu-jitsu club goes straight along it, then to the left along another street past a McDonald's. Rules: [docs/metro.md](docs/metro.md).
 - On the second street to the club the character can go into the McDonald's. At the counter the player chooses dishes from a menu and orders them, waits, and the character eats them at the table. Rules: [docs/mcdonalds.md](docs/mcdonalds.md).
 - On a training day the club door is open before the training. The trainer, the fighter in the orange kimono, meets the player inside and says hello, come to training. Rules: [docs/metro.md](docs/metro.md).
@@ -58,6 +61,10 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - A wardrobe in one of the rooms of the flat holds the kimono that the player chose. The kimono is only there, never in the bedside table, and the character wears it and never carries it. The door out of the flat opens only while the character wears it; then the character can take the lift. Rules: [docs/rooms.md](docs/rooms.md).
 - The player can take a thing out of open furniture: food out of the fridge, food or dishes out of the kitchen cabinets, soap or shampoo out of the cabinet under the washbasin, a towel out of the wardrobe. The character carries it. The character can eat the food everywhere. Rules: [docs/rooms.md](docs/rooms.md).
 - Two people who play at the same time meet in the metro, on the streets and in the club. They see each other move and can give a high five. Rules: [docs/together.md](docs/together.md).
+- At Avlabari the character can enter fictional School No. 98, with an after-lunch arrival goal of 14:20 game time and five playable BJJ lessons. Rules: [docs/school.md](docs/school.md).
+- School timing reads the common game clock, including authoritative online time. A school lesson never jumps, speeds up or pauses other players' clocks. Rules: [docs/school.md](docs/school.md).
+- The school is a public school-place type for shared presence. Private apartments stay private. Rules: [docs/school.md](docs/school.md).
+- The ordinary school goal uses its own visible HUD layer, separate from room and metro signs, consistently across rooms. Rules: [docs/school.md](docs/school.md).
 
 ## Style
 

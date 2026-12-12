@@ -51,6 +51,7 @@ import stationSquareStreetUrl from './assets/sounds/location-stationSquareStreet
 import stationSquareSightUrl from './assets/sounds/location-stationSquareSight.wav';
 import firstTrainBackUrl from './assets/sounds/location-firstTrainBack.wav';
 import secondTrainBackUrl from './assets/sounds/location-secondTrainBack.wav';
+import school98Url from './assets/sounds/location-school98.wav';
 import { type AudioRecovery, wakeAudio } from './audio';
 import { type GameSettings, loadGameSettings } from './game-settings';
 import type { RoomName } from './scenes/training';
@@ -109,6 +110,7 @@ export const LOCATION_SOUNDS: Readonly<Record<RoomName, Sound>> = {
   stationSquareSight: { key: 'location-stationSquareSight', url: stationSquareSightUrl },
   firstTrainBack: { key: 'location-firstTrainBack', url: firstTrainBackUrl },
   secondTrainBack: { key: 'location-secondTrainBack', url: secondTrainBackUrl },
+  school98: { key: 'location-school98', url: school98Url },
 };
 
 export class GameAudio {

@@ -55,6 +55,7 @@ const motifs = [
   ['stationSquareSight', 92, 0.03, 2, 620, 0.4],
   ['firstTrainBack', 75, 0.052, 0.5, 175, 0.08],
   ['secondTrainBack', 95, 0.048, 0.4, 215, 0.09],
+  ['school98', 105, 0.014, 2, 260, 0.12],
 ];
 
 function wav(samples) {

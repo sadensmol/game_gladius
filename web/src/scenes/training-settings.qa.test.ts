@@ -29,6 +29,7 @@ import {
 } from '../assets';
 import { CHARACTER_REGISTRY_KEY, type CharacterDraft, KIMONO_COLORS, type KimonoColor } from '../character';
 import { GAME_CLOCK_KEY, GameClock } from '../game-clock';
+import { nativeHud } from '../qa/school98/native-hud';
 import { TEXTS } from '../texts';
 import { CharacterSetupScene } from './character-setup';
 import { ClockScene } from './clock';
@@ -213,6 +214,7 @@ function gameAt(firstScreen: string, size: WindowSize, firstRoom: Parameters<Tra
   let room: RoomName = firstRoom?.room ?? 'bedroom';
   let next: (() => void) | undefined;
   let now = 1_000;
+  let updateHud = (): void => undefined;
 
   const scale = withFallback({
     width: size.width,
@@ -331,6 +333,11 @@ function gameAt(firstScreen: string, size: WindowSize, firstRoom: Parameters<Tra
         isSleeping: (other = key) => state.get(other)?.active === false,
       },
     });
+    if (scene === scenes[TRAINING]) {
+      const hud = nativeHud(scene);
+      Object.assign(scene, { scene: hud.plugin });
+      updateHud = hud.update;
+    }
     if ('preload' in scene) scene.preload();
     if (scene instanceof TrainingScene) scene.create(data);
     else if (scene instanceof CharacterSetupScene) scene.create(data);
@@ -383,6 +390,7 @@ function gameAt(firstScreen: string, size: WindowSize, firstRoom: Parameters<Tra
           next = undefined;
           action();
         }
+        updateHud();
       }
     },
     resize: ({ width, height }) => {

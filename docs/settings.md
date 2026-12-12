@@ -32,6 +32,7 @@ A floor edit does not change the endpoints or elapsed time of an active lift tri
 The corridor and later trips use the new home floor.
 No settings visit clears training counters or sends the player home.
 Changing the home stop updates the current platform's home exit and future travel without moving the character to another place.
+On the retained home street, its school entrance and local dogs also follow the changed home stop.
 The stove, unfinished food, washing, toilet and bath state also stay in the retained scene.
 
 Before either settings screen opens, multiplayer presence leaves and high fives stop.

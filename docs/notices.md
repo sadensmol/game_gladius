@@ -27,6 +27,7 @@ Each one answers a tap that the game refuses. The words are in [language.md](lan
 | a closed door of a train | the train is moving |
 | any other door, from afar | come closer |
 | the order button of the McDonald's, without a dish | choose a dish |
+| Practice or Next lesson at school before 14:20 | lessons start at 14:20; wait |
 | "Готово" on the character setup screen, with a missing answer | the first one missing: gender, name, pet or name of the pet. The next answer hides it |
 | "no kimono" on the character setup screen | no kimono is chosen. It stays an answer |
 

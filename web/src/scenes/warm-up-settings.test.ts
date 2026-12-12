@@ -5,6 +5,7 @@ import { CHARACTER_REGISTRY_KEY, type Character } from '../character';
 import { GAME_AUDIO_KEY } from '../game-audio';
 import { GAME_CLOCK_KEY, type GameClock } from '../game-clock';
 import { type Notice, onNotice } from '../notices';
+import { nativeHud } from '../qa/school98/native-hud';
 import { CharacterSetupScene } from './character-setup';
 import { ClockScene } from './clock';
 import { GameSettingsScene } from './game-settings';
@@ -46,6 +47,7 @@ function runningClub() {
   const transitions: string[] = [];
   let current = 'training';
   let next: (() => void) | undefined;
+  let updateHud = (): void => undefined;
   let time = 0;
   let notice: Notice | undefined;
   onNotice((value) => { notice = value; });
@@ -103,6 +105,11 @@ function runningClub() {
         restart: () => expect.fail('settings must not restart the running club'),
       },
     });
+    if (scene === training) {
+      const hud = nativeHud(training);
+      Object.assign(training, { scene: hud.plugin });
+      updateHud = hud.update;
+    }
     if ('preload' in scene) scene.preload();
     if (scene instanceof TrainingScene) scene.create({ room: 'club', kimonoOn: true });
     else if (scene instanceof CharacterSetupScene) scene.create(data);
@@ -123,6 +130,7 @@ function runningClub() {
       const delta = Math.min(16, ms - elapsed); elapsed += delta; time += delta;
       clock.update(time, delta);
       if (state('training').active) training.update(time, delta);
+      updateHud();
     }
   };
   return {

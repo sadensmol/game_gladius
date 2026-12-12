@@ -13,6 +13,7 @@ import { GameSettingsScene } from '../../scenes/game-settings';
 import { type ButtonName, buttonLayout, handPlace, type RoomName, TrainingScene } from '../../scenes/training';
 import { clockAt } from '../club-entrance/clock-at';
 import { FakeGame, type Point, type Shown, type WindowSize } from '../club-entrance/fake-game';
+import { nativeHud } from '../school98/native-hud';
 
 export const HELLO_KA = 'გამარჯობა! მოდი ვარჯიშზე!';
 export const START_TRAINING = {
@@ -184,6 +185,7 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka',
   let room: RoomName = options.roomData?.room ?? 'club';
   let time = 0;
   let next: (() => void) | undefined;
+  let updateHud = (): void => undefined;
   const resizeListeners = new Set<(size: { width: number; height: number }) => void>();
   const scale = {
     ...SETTINGS_SIZE,
@@ -251,7 +253,7 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka',
         },
       },
       scene: {
-        sleep: () => { transitions.push(`sleep:${key}`); state(key).active = false; },
+        sleep: () => { transitions.push(`sleep:${key}`); state(key).active = false; emit(key, 'sleep'); },
         launch: (other: string, data?: { resumeTraining?: boolean }) => { launches.push({ key: other, data }); transitions.push(`launch:${other}`); next = () => open(other, data); },
         wake: (other: string) => { transitions.push(`wake:${other}`); next = () => { current = other; state(other).active = true; emit(other, 'wake'); }; },
         stop: () => { transitions.push(`stop:${key}`); emit(key, 'shutdown'); states.delete(key); },
@@ -263,6 +265,11 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka',
         },
       },
     });
+    if (scene === training) {
+      const hud = nativeHud(training);
+      Object.assign(training, { scene: hud.plugin });
+      updateHud = hud.update;
+    }
     if ('preload' in scene) scene.preload();
     if (scene instanceof TrainingScene) { room = data?.room ?? 'club'; scene.create(data); }
     else if (scene instanceof CharacterSetupScene) scene.create(data);
@@ -290,6 +297,7 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka',
       for (const voice of [...voices]) voice.advance(delta);
       overlay.update(time, delta);
       if (state('training').active) training.update(time, delta);
+      updateHud();
       const action = next; next = undefined; action?.();
     }
   };

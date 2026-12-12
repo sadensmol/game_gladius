@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BOY, GIRL } from '../assets';
 import type { Character, Gender } from '../character';
+import { nativeHud } from '../qa/school98/native-hud';
 import { TEXTS } from '../texts';
 import { CharacterSetupScene } from './character-setup';
 import { buttonLayout, type RoomName, TrainingScene } from './training';
@@ -62,6 +63,7 @@ function openRoom(gender: Gender, age: number, roomName: RoomName = 'bedroom') {
   let trainingShown: Shown[] = [];
   let sleeping = false;
   let wakeHandlers: Handler[] = [];
+  let updateHud = (): void => undefined;
   let now = 1_000;
 
   const draw = (kind: Shown['kind'], x = 0, y = 0, width = 0, height = 0, label = ''): object => {
@@ -114,6 +116,11 @@ function openRoom(gender: Gender, age: number, roomName: RoomName = 'bedroom') {
         stop: () => undefined,
       },
     });
+    if (scene === training) {
+      const hud = nativeHud(training);
+      Object.assign(training, { scene: hud.plugin });
+      updateHud = hud.update;
+    }
     scene.preload();
     if (scene instanceof TrainingScene) scene.create({ room: roomName });
     else scene.create(data);
@@ -164,6 +171,7 @@ function openRoom(gender: Gender, age: number, roomName: RoomName = 'bedroom') {
     frame: (): void => {
       now += FRAME_MS;
       if (!sleeping) training.update(now, FRAME_MS);
+      updateHud();
     },
     // the player changes the answers on the setup screen and comes back to the room
     changeTo: (newGender: Gender, newAge: number): void => {

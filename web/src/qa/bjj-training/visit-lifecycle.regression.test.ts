@@ -9,6 +9,7 @@ import { buttonLayout, TrainingScene } from '../../scenes/training';
 import { clockAt } from '../club-entrance/clock-at';
 import { boxOf, FakeGame } from '../club-entrance/fake-game';
 import { stubDevice } from '../notices/fake-setup-screen';
+import { nativeHud } from '../school98/native-hud';
 
 const runtime = vi.hoisted(() => ({ configure: undefined as ((owner: object, property: string, value: object) => object) | undefined }));
 
@@ -79,6 +80,7 @@ class ClubApplication {
   private setup: CharacterSetupScene | undefined;
   private setupData: NonNullable<Parameters<CharacterSetupScene['create']>[0]> = {};
   private drawn: Drawn[] = [];
+  private hud: ReturnType<typeof nativeHud> | undefined;
 
   constructor() {
     runtime.configure = (owner, property, value) => this.configure(owner, property, value);
@@ -94,6 +96,7 @@ class ClubApplication {
   }
 
   private configure(owner: object, property: string, value: object): object {
+    if (!(owner instanceof TrainingScene) && !(owner instanceof CharacterSetupScene)) return value;
     if (owner instanceof TrainingScene) this.training = owner;
     if (property === 'events') {
       const add = (event: string, call: () => void, once: boolean) => {
@@ -107,7 +110,7 @@ class ClubApplication {
       });
     }
     if (property === 'scene') {
-      return Object.assign(value, {
+      const plugin = Object.assign(value, {
         launch: (key: string, data?: object) => { this.queued.push(() => this.openSetup(key, data)); return value; },
         sleep: () => { this.queued.push(() => { this.paused = true; }); return value; },
         start: (key: string, data?: object) => {
@@ -132,6 +135,11 @@ class ClubApplication {
         stop: () => { this.queued.push(() => this.emit(owner, 'shutdown')); return value; },
         setVisible: () => value,
       });
+      if (owner instanceof TrainingScene) {
+        this.hud = nativeHud(owner, plugin);
+        return this.hud.plugin;
+      }
+      return plugin;
     }
     if (property === 'sound') {
       const addAsset = (value as { add: (key: string) => { play: () => boolean } }).add.bind(value);
@@ -211,7 +219,7 @@ class ClubApplication {
     this.flush();
   }
 
-  private flush(): void { while (this.queued.length > 0) this.queued.shift()?.(); }
+  private flush(): void { while (this.queued.length > 0) this.queued.shift()?.(); this.hud?.update(); }
 
   settings(): void { this.game.tap(buttonLayout(this.game.window.width, this.game.window.height).settings); this.flush(); }
 

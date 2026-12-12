@@ -9,10 +9,17 @@ window keeps the strip under the clock free; a room keeps its wallpaper there.
 - The game starts on Monday at 8:00, when the character wakes up. A new launch starts there again.
 - In the rooms one minute of the game takes three real seconds. On the intro screen and the character setup
   screen and game settings screen the time stands still. In-game settings also pause ongoing room activities.
-- While the character sits on a seat of a train, the time runs four times as fast: [metro.md](metro.md), *Seats*.
+- In solo play, while the character sits on a seat of a train, the time runs four times as fast:
+  [metro.md](metro.md), *Seats*. Seating never accelerates shared time.
+- A new train passenger waits for the player's first ten real scene seconds before sitting. This opportunity follows
+  real movement time, not game-clock pace, and resizing never restarts it.
 - The time has 24 hours, without a zero before the hour: "8:05", "17:00".
 
 ## Trainings
+
+School No. 98 reads this same clock for its 14:20 arrival target and lesson opening: [school.md](school.md).
+School never ticks, jumps, pauses or changes its pace. Its common-time reader also accepts authoritative online snapshots.
+Calendar corrections preserve earned lessons; natural midnight starts a fresh school programme.
 
 | Day | Time |
 |---|---|

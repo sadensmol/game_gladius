@@ -1,6 +1,6 @@
 import { afterEach, assert, describe, expect, it, vi } from 'vitest';
 
-import { BOY, COOKED_PASTA, FRIDGE_OPEN, GIRL_GI, METRO_STAIRS, MUG, PASSENGERS, STAR, TRAIN_DOORS_OPEN } from '../../assets';
+import { BOY, COOKED_PASTA, FRIDGE_OPEN, GIRL_GI, METRO_STAIRS, MUG, PASSENGERS, PASSENGER_WALKS, SCHOOL_BUILDING, STAR, TRAIN_DOORS_OPEN } from '../../assets';
 import { type Character, CHARACTER_REGISTRY_KEY } from '../../character';
 import { BACKGROUND_MUSIC } from '../../game-audio';
 import { BJJ_SPEECH } from '../../assets';
@@ -278,6 +278,31 @@ describe('existing character-settings return', () => {
     game.tap(left);
     game.run(1_000);
     expect(game.room(), 'the refreshed exit callback leads to the home street').toBe('street');
+    const streetCenter = center();
+    const streetTime = game.clock.totalMs();
+    for (const [before, after, dogs, school] of [
+      ['technicalUniversity', 'samgori', ['bukhanka', 'chernops'], false],
+      ['samgori', 'avlabari', [], true],
+      ['avlabari', 'libertySquare', ['tatushka'], false],
+    ] as const) {
+      game.button('settings');
+      game.words(TEXTS.en.stations[before], 'pointerup');
+      game.words(TEXTS.en.stations[after], 'pointerup');
+      game.run(3_000);
+      game.words('Done');
+      expect(game.room()).toBe('street');
+      expect(center()).toBeCloseTo(streetCenter, 6);
+      expect(game.clock.totalMs()).toBe(streetTime);
+      const population = game.shown().filter((node) => node.kind === 'image' && node.key.includes('street-dog'));
+      expect(population).toHaveLength(dogs.length);
+      for (const name of dogs) expect(population.filter((node) => node.key.includes(name))).toHaveLength(1);
+      expect(game.pictures(SCHOOL_BUILDING)).toHaveLength(school ? 1 : 0);
+      const pose = population.map(({ key, x, y }) => ({ key, x, y }));
+      game.button('gameSettings');
+      game.run(3_000);
+      game.words('Back');
+      expect(game.shown().filter((node) => node.kind === 'image' && node.key.includes('street-dog')).map(({ key, x, y }) => ({ key, x, y }))).toEqual(pose);
+    }
   });
 
   it('keeps real public presence absent through both settings and publishes only validated appearance on return', () => {
@@ -356,6 +381,7 @@ describe('existing character-settings return', () => {
   });
 
   it('retains a return-train ride passengers and carried item through both real settings screens', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.99);
     const data = { room: 'firstTrainBack', from: 'stationSquare', carried: 'mug' } as const;
     const reference = comeInWithSettings('en', { roomData: data });
     const game = comeInWithSettings('en', { roomData: data });
@@ -366,13 +392,17 @@ describe('existing character-settings return', () => {
     expect(passengers.length).toBeGreaterThanOrEqual(2);
     expect(passengers.length).toBeLessThanOrEqual(3);
     expect(game.pictures(MUG)).toHaveLength(1);
+    const walking = () => Object.values(PASSENGER_WALKS).flatMap((picture) => game.pictures(picture));
+    const referenceWalking = () => Object.values(PASSENGER_WALKS).flatMap((picture) => reference.pictures(picture));
     for (const entry of ['settings', 'gameSettings'] as const) {
       const time = game.clock.totalMs();
       const sign = [...game.texts()];
+      const entrant = walking().map(({ key, x, y }) => ({ key, x, y }));
       game.button(entry);
       game.run(12_000);
       expect(game.clock.totalMs()).toBe(time);
       expect(game.texts()).toEqual(sign);
+      expect(walking().map(({ key, x, y }) => ({ key, x, y }))).toEqual(entrant);
       game.words(entry === 'settings' ? 'Done' : 'Back');
       const current = PASSENGERS.flatMap((picture) => game.pictures(picture));
       expect(current).toHaveLength(passengers.length);
@@ -381,12 +411,32 @@ describe('existing character-settings return', () => {
       expect(game.room()).toBe('firstTrainBack');
       game.run(200); reference.run(200);
       expect(game.texts()).toEqual(reference.texts());
+      expect(walking().map(({ key, x, y }) => ({ key, x, y }))).toEqual(referenceWalking().map(({ key, x, y }) => ({ key, x, y })));
     }
     for (let ms = 0; ms < 60_000 && game.pictures(TRAIN_DOORS_OPEN).length === 0; ms += 40) {
       game.run(40); reference.run(40);
       expect(game.pictures(TRAIN_DOORS_OPEN).length, 'same remaining leg time').toBe(reference.pictures(TRAIN_DOORS_OPEN).length);
     }
     expect(game.pictures(TRAIN_DOORS_OPEN)).toHaveLength(1);
+    for (let ms = 0; ms < 200 && walking().length === 0; ms += 40) { game.run(40); reference.run(40); }
+    expect(walking(), 'a dynamic newcomer enters at the observed stop').toHaveLength(1);
+    for (const entry of ['settings', 'gameSettings'] as const) {
+      const entrant = walking().map(({ key, x, y }) => ({ key, x, y }));
+      const time = game.clock.totalMs();
+      game.button(entry);
+      game.run(12_000);
+      expect(game.clock.totalMs()).toBe(time);
+      expect(walking().map(({ key, x, y }) => ({ key, x, y }))).toEqual(entrant);
+      game.words(entry === 'settings' ? 'Done' : 'Back');
+      game.run(200); reference.run(200);
+      expect(walking().map(({ key, x, y }) => ({ key, x, y }))).toEqual(referenceWalking().map(({ key, x, y }) => ({ key, x, y })));
+    }
+    for (let ms = 0; ms < 15_000 && walking().length > 0; ms += 40) {
+      game.run(40); reference.run(40);
+      expect(walking().length, 'the same remaining boarding time as uninterrupted play').toBe(referenceWalking().length);
+    }
+    expect(walking()).toHaveLength(0);
+    expect(PASSENGERS.flatMap((picture) => game.pictures(picture))).toHaveLength(4);
     expect(game.transitions.filter((event) => event.startsWith('restart:'))).toEqual([]);
   });
 });

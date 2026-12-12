@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { nativeHud } from '../qa/school98/native-hud';
 
 import {
   BED,
@@ -198,6 +199,8 @@ function openGame(character: Character, size: WindowSize, room: RoomName = 'kitc
     scene: withFallback({ start: (key: string) => starts.push(key), launch: (key: string) => starts.push(key) }),
     registry: { get: (key: string) => (key === CHARACTER_KEY ? character : undefined), has: (key: string) => key === CHARACTER_KEY },
   });
+  const hud = nativeHud(scene);
+  Object.assign(scene, { scene: hud.plugin });
   scene.preload();
   scene.create({ room });
 
@@ -206,6 +209,7 @@ function openGame(character: Character, size: WindowSize, room: RoomName = 'kitc
     for (let passed = 0; passed < ms; passed += frameMs) {
       now += frameMs;
       scene.update(now, frameMs);
+      hud.update();
     }
   };
   const fire = (target: Shown | undefined, event: 'pointerdown' | 'pointerup' | 'pointerout'): void => {

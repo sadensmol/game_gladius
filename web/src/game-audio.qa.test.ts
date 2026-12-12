@@ -17,7 +17,7 @@ const ALL_ROOMS: readonly RoomName[] = [
   'aragveli300Street', 'aragveli300Sight', 'avlabariStreet', 'avlabariSight',
   'libertySquareStreet', 'libertySquareSight', 'rustaveliStreet', 'rustaveliSight',
   'marjanishviliStreet', 'marjanishviliSight', 'tsereteliStreet', 'tsereteliSight',
-  'stationSquareStreet', 'stationSquareSight', 'firstTrainBack', 'secondTrainBack',
+  'stationSquareStreet', 'stationSquareSight', 'firstTrainBack', 'secondTrainBack', 'school98',
 ];
 const BOTH = { musicEnabled: true, sfxEnabled: true };
 
@@ -86,8 +86,8 @@ describe('TECH-138 game audio', () => {
       expect(sound.key, 'nonempty cache key').toMatch(/\S/);
       expect(sound.url, sound.key).toMatch(/\S/);
     }
-    expect(new Set(catalog.map(({ key }) => key)).size).toBe(50);
-    expect(new Set(catalog.map(({ url }) => url)).size).toBe(50);
+    expect(new Set(catalog.map(({ key }) => key)).size).toBe(51);
+    expect(new Set(catalog.map(({ url }) => url)).size).toBe(51);
   });
 
   it('plays music alone then ambience and effects alone with immediate independent switches', () => {
