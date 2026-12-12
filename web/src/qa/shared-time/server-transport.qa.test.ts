@@ -150,7 +150,19 @@ describe('real Go binary sessions', () => {
       peer.send({ here: { place: 'club', character: { ...CHARACTER, x: index / 10 } } });
       peers.push(peer);
     }
-    await expect.poll(() => peers.map((peer) => peer.latestPlayers()?.players?.length), { timeout: 2_000 }).toEqual([6, 7, 7, 7, 7, 7, 7, 7, 7]);
+    await expect.poll(() => {
+      const snapshots = peers.map((peer) => peer.latestPlayers()?.players ?? []);
+      const ids = peers.map((_, index) => snapshots.flat().find(({ character }) => character.x === index / 10)?.id);
+      return {
+        counts: snapshots.map((players) => players.length),
+        currentIdentities: ids.every((id) => id !== undefined && Number.isSafeInteger(id) && id > 0) && new Set(ids).size === peers.length,
+        reciprocal: snapshots.every((players, index) => new Set(players.map(({ id }) => id)).size === players.length && players.every((other) => {
+          const otherIndex = ids.indexOf(other.id);
+          return otherIndex >= 0 && otherIndex !== index && other.character.x === otherIndex / 10 &&
+            snapshots[otherIndex]?.some((remote) => remote.id === ids[index] && remote.character.x === index / 10);
+        })),
+      };
+    }, { timeout: 2_000 }).toEqual({ counts: [6, 7, 7, 7, 7, 7, 7, 7, 7], currentIdentities: true, reciprocal: true });
     for (const [index, peer] of peers.entries()) {
       for (const other of peer.latestPlayers()?.players ?? []) {
         const otherIndex = Math.round(other.character.x * 10);
