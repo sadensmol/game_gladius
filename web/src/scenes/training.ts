@@ -224,7 +224,7 @@ type RoomData = {
   readonly kimonoOn?: boolean;
   readonly late?: boolean;
   readonly cooking?: Cooking;
-  readonly arrival?: { readonly train: TrainName; readonly boardedAt: Station | undefined; readonly startedMs: number };
+  readonly arrival?: { readonly train: TrainName; readonly boardedAt: Station | undefined; readonly startedMs: number; readonly rebaseMs?: number };
   readonly schoolFrom?: 'street' | 'avlabariStreet';
 };
 
@@ -1371,7 +1371,8 @@ export class TrainingScene extends Phaser.Scene {
     const rebaseProgress = (): void => {
       const correction = gameClock()?.rebaseMs() ?? 0;
       cameInMs += correction - lastRebaseMs;
-      if (arrival !== undefined) arrival = { ...arrival, startedMs: arrival.startedMs + correction - lastRebaseMs };
+      if (arrival !== undefined) arrival = { ...arrival,
+        startedMs: arrival.startedMs + correction - (arrival.rebaseMs ?? lastRebaseMs), rebaseMs: correction };
       if (cooking !== undefined) cooking = { ...cooking,
         startedMs: cooking.startedMs + correction - (cooking.rebaseMs ?? lastRebaseMs), rebaseMs: correction };
       lastRebaseMs = correction;
@@ -2061,7 +2062,7 @@ export class TrainingScene extends Phaser.Scene {
         this.scene.restart({
           room: door.leadsTo, from: room, carried, kimonoOn, late: isLate, cooking,
           schoolFrom: door.leadsTo === 'school98' ? (room === 'street' ? 'street' : 'avlabariStreet') : schoolFrom,
-          ...(isTrain(room) ? { arrival: { train: room, boardedAt, startedMs: cameInMs } } : {}),
+          ...(isTrain(room) ? { arrival: { train: room, boardedAt, startedMs: cameInMs, rebaseMs: lastRebaseMs } } : {}),
         } satisfies RoomData);
       }
     };

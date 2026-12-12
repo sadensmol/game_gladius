@@ -49,7 +49,8 @@ Retries follow 1, 2, 4, 8, 16, 30, 30 seconds; a valid invisible session resets 
 Shared sleep, rest, waking, settings and train seating cannot change shared time or speed the ride/tunnel.
 Solo start, pauses and accelerations remain intact. Promotion cancels an unfinished accelerated night without finishing it.
 A join/reconnect can correct the displayed calendar in either direction. `rebaseMs()` reports signed source corrections.
-Scene ride starts and cooking deadlines shift by that correction; carried cooking state records its correction marker across room changes.
+Scene ride starts, retained platform arrivals and cooking deadlines shift by that correction.
+Carried arrival and cooking state record their correction origin when produced, so a source change during queued room creation preserves remaining duration.
 Real-time lesson, warm-up, penalty and audio progress remain local and never reset because the calendar changes.
 `worldTime()` exposes the same world source with correction-free duration: [world-time.md](world-time.md).
 
