@@ -27,5 +27,5 @@ buttons, the hand and the carried thing of [rooms.md](rooms.md). The street is i
 
 - The dishes are a burger, French fries, nuggets, a cola, an ice cream and an apple pie.
 - The hand on the counter shows only without an order, so the next order starts after the last dish is eaten.
-- The food costs nothing. An order is gone when the character leaves the room or the player opens the settings.
+- The food costs nothing. Leaving the room clears an order. Settings pause cooking and eating without clearing their progress.
 - Every word of the menu and the sign is in [language.md](language.md).

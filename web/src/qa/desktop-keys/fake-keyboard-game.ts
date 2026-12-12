@@ -4,6 +4,7 @@ import { CLUB_DOOR, CLUB_DOOR_OPEN, GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE, G
 import { type Character, CHARACTER_REGISTRY_KEY } from '../../character';
 import { CHARACTER_SETUP_SCENE_KEY } from '../../scenes/scene-keys';
 import { buttonLayout, handPlace, type RoomName, TrainingScene } from '../../scenes/training';
+import { nativeHud } from '../school98/native-hud';
 
 export const FRAME_MS = 20;
 
@@ -133,6 +134,9 @@ export class FakeKeyboardGame {
   private readonly urls = new Map<string, string>();
   private objects: Shown[] = [];
   private shutdownListeners: Handler[] = [];
+  private lifecycleListeners = new Map<string, Handler[]>();
+  private active = true;
+  private updateHud = (): void => undefined;
   private passedMs = 0;
   private isRestarting = false;
   private startedScreen: string | undefined;
@@ -148,10 +152,13 @@ export class FakeKeyboardGame {
 
   private open(): void {
     this.objects = [];
+    this.active = true;
+    this.lifecycleListeners = new Map();
     const listen = (event: string, handler: Handler): void => {
       if (event === 'shutdown') {
         this.shutdownListeners.push(handler);
       }
+      this.lifecycleListeners.set(event, [...(this.lifecycleListeners.get(event) ?? []), handler]);
     };
     Object.assign(this.scene, {
       scale: withFallback({ ...WINDOW }),
@@ -173,6 +180,11 @@ export class FakeKeyboardGame {
         start: (key: string) => {
           this.startedScreen = key;
         },
+        sleep: () => {
+          this.active = false;
+          for (const handler of this.lifecycleListeners.get('sleep') ?? []) handler();
+        },
+        launch: (key: string) => { this.startedScreen = key; },
         restart: (next?: RoomData) => {
           this.opened.push(next?.room);
           this.data = next ?? this.data;
@@ -181,6 +193,9 @@ export class FakeKeyboardGame {
       }),
       registry: { get: (key: string) => (key === CHARACTER_REGISTRY_KEY ? this.player : undefined) },
     });
+    const hud = nativeHud(this.scene);
+    Object.assign(this.scene, { scene: hud.plugin });
+    this.updateHud = hud.update;
     this.scene.init(this.data);
     this.scene.preload();
     this.scene.create(this.data);
@@ -216,7 +231,8 @@ export class FakeKeyboardGame {
   run(ms: number): void {
     for (let passed = 0; passed < ms; passed += FRAME_MS) {
       this.passedMs += FRAME_MS;
-      this.scene.update(this.passedMs, FRAME_MS);
+      if (this.active) this.scene.update(this.passedMs, FRAME_MS);
+      this.updateHud();
       this.keyQueue = [];
       if (this.isRestarting) {
         this.isRestarting = false;
@@ -240,11 +256,11 @@ export class FakeKeyboardGame {
     this.tap(buttonLayout(WINDOW.width, WINDOW.height).settings);
     expect(this.startedScreen, 'the screen after a tap on the settings').toBe(CHARACTER_SETUP_SCENE_KEY);
     this.keyQueue = [];
-    this.shutDown();
     inSetup();
     this.keyQueue = [];
-    this.data = { room: 'bedroom' };
-    this.open();
+    this.active = true;
+    for (const handler of this.lifecycleListeners.get('wake') ?? []) handler();
+    this.updateHud();
   }
 
   // how often the character jumps in this time

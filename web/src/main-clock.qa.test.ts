@@ -33,7 +33,13 @@ describe('game entry with the clock', () => {
     const postBoot = started.configs[0]?.callbacks?.postBoot;
     expect(postBoot, 'what the game calls after its start').toBeTypeOf('function');
     const added: unknown[][] = [];
-    const game = { scene: { add: (...args: unknown[]) => added.push(args) } };
+    const game = {
+      scene: { add: (...args: unknown[]) => added.push(args) },
+      sound: { on: vi.fn(), off: vi.fn() },
+      cache: { audio: { exists: () => false } },
+      registry: { set: vi.fn() },
+      events: { once: vi.fn() },
+    };
 
     if (typeof postBoot === 'function') {
       postBoot(game);

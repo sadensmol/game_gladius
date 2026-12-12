@@ -6,7 +6,7 @@ Its dedicated HUD scene owns that label, independently of room drawings, floor n
 The same HUD runs in every ordinary room. Active practice and character settings hide it until ordinary play resumes.
 Room shutdown stops its display; the next room relaunches the registered HUD. Rotation resizes its own label.
 Practice and Next lesson sit above this ordinary goal, with separate touch targets at least 44 pixels high.
-During a lesson, its number appears in the practice header instead of covering the picture-and-name choices.
+During a lesson, its number and completed-lesson count appear in the practice header instead of covering the picture-and-name choices.
 Between lessons, the school's arrival and completed-lesson summary stays above its action button.
 The intro remains the first screen. School adds no character field or saved attendance history.
 
@@ -54,7 +54,8 @@ After the fifth success, the school announces completion and offers no sixth les
 
 - Close restores walking and the exit. It does not credit an unfinished attempt.
 - Leaving discards the unfinished attempt. Returning keeps completed lessons and first arrival for that day.
-- Character settings pause an active lesson, its speech and its input. Done resumes the same attempt with the changed appearance.
+- Both settings screens pause an active lesson, its speech and its input. Done or Back resumes the same attempt.
+  Character settings apply the changed appearance without resetting the lesson or its original exit street.
 - Rotation preserves answers and demonstration position. A zero-sized window suspends practice animations.
 - Natural midnight clears the daily programme and cancels stale answer callbacks. An inside character starts a new arrival record.
 - The new day's lessons wait for 14:20 again. A fresh launch starts with no school credits.

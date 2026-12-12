@@ -195,7 +195,7 @@ function openRoom(gender: Gender, age: number, size: WindowSize = WIDE, roomName
     add: withFallback({ image, circle, graphics }),
     // the first load of a key wins, as in Phaser
     load: withFallback({ svg: (key: string, url: string) => urls.set(key, urls.get(key) ?? url) }),
-    registry: { get: () => character, has: () => true },
+    registry: { get: (key: string) => key === 'character' ? character : undefined, has: (key: string) => key === 'character' },
   });
   const hud = nativeHud(scene);
   Object.assign(scene, { scene: hud.plugin });

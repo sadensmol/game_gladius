@@ -6,6 +6,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 
 - Gladius is a browser game for learning Brazilian jiu-jitsu, training and teaching: one page with sprites, text, sound and music.
 - Gladius is exclusively Brazilian jiu-jitsu (BJJ). Interpret every project request in the BJJ context. Use only BJJ techniques and combat rules in every setting, including the street and the gym. Do not use strikes.
+- Warm-ups and exercises support BJJ training.
 - The player makes a character first: girl or boy, name, age 3–50, belt, floor 1–5, the metro stop where it lives, pet and its name, kimono color. Rules: [docs/character.md](docs/character.md).
 - On the character setup screen a hint at the top says what is missing, for example that no kimono is chosen. Rules: [docs/notices.md](docs/notices.md).
 - The game remembers every answer of the character setup screen on this device, in the browser. On a later launch the setup screen opens with the saved answers filled in.
@@ -23,6 +24,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 ## Platform
 
 - The game works in Safari on iPad, and its sounds play there on the first tap.
+- Game settings control background music and sound effects independently. Each location has its own fitting sounds. Rules: [docs/audio.md](docs/audio.md).
+- New music and sounds are generated originally or come from compatible free libraries, with source attribution and reuse terms. Rules: [docs/audio.md](docs/audio.md).
 - On a phone or tablet the on-screen keyboard opens only for a text field. A tap on anything else closes it.
 - On a desktop the keyboard works too: the left and right arrows walk, the up arrow jumps and space uses the thing with the hand, on every screen with these buttons, also a new one. Keys typed into a text field move nothing. Rules: [docs/character.md](docs/character.md).
 
@@ -32,7 +35,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The intro screen is always the first screen of the game. A new screen never goes in front of it and never replaces it.
 - The training screen shows the player's room over the whole window, with no white stripes at the edges: wallpaper, a wooden floor, a bedside table in the bottom-left corner and a bed next to it. The wallpaper is light blue for a boy and pink for a girl; the bed suits a boy, a girl or an adult. A Gladius emblem hangs on the wall, in the middle of the screen. Rules: [docs/character.md](docs/character.md).
 - The player's character stands in the room of the training screen. It wears a white T-shirt and blue trousers there, not the kimono and the belt, until it puts on the kimono from the wardrobe. Rules: [docs/character.md](docs/character.md).
-- The training screen has four buttons: up makes the character jump, left and right make it walk, and the one in the top-left corner opens the character setup screen, so the player can change the character during the game. The character moves naturally: it swings its arms and legs and turns to the side it walks to. Rules: [docs/character.md](docs/character.md).
+- The training screen has left and right movement buttons, a jump button, the existing top-left character settings button, and a separate top-right game settings button. Character movement stays natural. Rules: [docs/character.md](docs/character.md) and [docs/settings.md](docs/settings.md).
+- Character settings and game settings are separate. Character edits continue the same running game, location, clock and progress instead of starting again. Rules: [docs/settings.md](docs/settings.md).
 - The player's room has two doors on the right: the right one to the hall and, next to it, a smaller one with a toilet sign to the toilet room. When the character comes to a door, a hand appears right on the door; a tap on the hand or on the door opens it and leads to the next room. Rules: [docs/rooms.md](docs/rooms.md).
 - The toilet room looks beautiful: patterned tiles, flowers and a gold mirror. The character can use the toilet, wash its hands and take a bath there. Its door, on the left, leads back to the player's room. Rules: [docs/rooms.md](docs/rooms.md).
 - The next room is the hall: blue wallpaper, a wooden floor and a big blue sofa with the player's pet sitting on it. It has two doors: the left one leads back to the player's room, the right one to the kitchen. Rules: [docs/rooms.md](docs/rooms.md).
@@ -42,7 +46,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - On the streets over Samgori, ginger Bukhanka and black Chernops run; over 300 Aragveli, white Bellops runs; over Liberty Square, brown Tatushka runs. Rules: [docs/metro.md](docs/metro.md).
 - A train comes every 10 minutes of the game clock. The first one goes 8 stops to Station Square; there a passage leads to the second one, which goes 2 stops to Technical University. Trains go both ways. Rules: [docs/metro.md](docs/metro.md).
 - At every stop the train opens its doors: the player can get off, walk around the city there, come back and ride on with the next train. Rules: [docs/metro.md](docs/metro.md).
-- People sit in the metro train. The player can take a free seat with the hand; while the character sits there, time runs faster. Rules: [docs/metro.md](docs/metro.md).
+- People sit in the metro train. The player can take a free seat with the hand; while the character sits there, time runs faster only in solo play. Seating never accelerates shared time. Rules: [docs/metro.md](docs/metro.md).
+- At metro stops, new passengers enter through the open train doors and walk to free seats. The carriage gives the player enough room and time to reach a free seat. Rules: [docs/metro.md](docs/metro.md).
 - From the Technical University platform stairs lead up to a street. The way to the jiu-jitsu club goes straight along it, then to the left along another street past a McDonald's. Rules: [docs/metro.md](docs/metro.md).
 - On the second street to the club the character can go into the McDonald's. At the counter the player chooses dishes from a menu and orders them, waits, and the character eats them at the table. Rules: [docs/mcdonalds.md](docs/mcdonalds.md).
 - On a training day the club door is open before the training. The trainer, the fighter in the orange kimono, meets the player inside and says hello, come to training. Rules: [docs/metro.md](docs/metro.md).

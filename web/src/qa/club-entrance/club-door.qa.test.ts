@@ -94,16 +94,19 @@ function expectClubFills(game: FakeGame): void {
 function expectClockStripFree(game: FakeGame): void {
   const { width, height } = game.window;
   const strip = clockStripHeight(width, height);
-  const { settings } = buttonLayout(width, height);
+  const { settings, gameSettings } = buttonLayout(width, height);
   const scale = Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);
   const wall = game.pictures(CLUB_WALLPAPER)[0];
   const worldAnchored = wall !== undefined && Math.abs(wall.x - (width - ROOM_WIDTH * scale) / 2) > TOLERANCE;
   const settingsX = worldAnchored ? Math.max(settings.x, Math.max(22, settings.radius) + 8) : settings.x;
   const settingsY = worldAnchored ? Math.max(settings.y, Math.max(22, settings.radius) + 8) : settings.y;
+  const gameSettingsX = worldAnchored ? Math.min(gameSettings.x, width - Math.max(22, gameSettings.radius) - 8) : gameSettings.x;
+  const gameSettingsY = worldAnchored ? Math.max(gameSettings.y, Math.max(22, gameSettings.radius) + 8) : gameSettings.y;
   const over = game
     .shown()
     .filter((shown) => shown.kind !== 'graphics' && (shown.kind !== 'text' || shown.text !== '') && !game.pictures(CLUB_WALLPAPER).includes(shown))
     .filter(({ x, y }) => Math.hypot(x - settingsX, y - settingsY) > TOLERANCE)
+    .filter((shown) => shown.kind !== 'circle' || Math.hypot(shown.x - gameSettingsX, shown.y - gameSettingsY) > TOLERANCE)
     .filter((shown) => boxOf(shown).top < strip - TOLERANCE);
   expect(
     over.map(({ kind, key, text }) => `${kind} ${key}${text}`),

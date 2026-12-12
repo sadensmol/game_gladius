@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import indexHtml from '../index.html?raw';
 import { CharacterSetupScene } from './scenes/character-setup';
+import { GameSettingsScene } from './scenes/game-settings';
 import { TitleScene } from './scenes/title';
 import { TrainingScene } from './scenes/training';
 
@@ -180,7 +181,8 @@ describe('game entry', () => {
 
     expect(Array.isArray(config.scene), 'the game gets a list of screens').toBe(true);
     const scenes: unknown[] = Array.isArray(config.scene) ? config.scene : [];
-    expect(scenes, 'screens of the game').toHaveLength(3);
+    expect(scenes, 'screens of the game').toHaveLength(4);
+    expect(scenes[3], 'separate game settings follow the existing screens').toBe(GameSettingsScene);
     expect(scenes[0], 'first screen').toBe(TitleScene);
     expect(scenes[1], 'second screen').toBe(CharacterSetupScene);
     expect(scenes[2], 'third screen').toBe(TrainingScene);

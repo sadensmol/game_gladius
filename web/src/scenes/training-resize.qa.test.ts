@@ -80,7 +80,7 @@ function openRoom(size: WindowSize) {
     events: withFallback({}),
     add: withFallback({ image: (_x: number, _y: number, key: string) => draw(images, key), circle: () => draw(circles) }),
     load: withFallback({}),
-    registry: { get: () => PLAYER, has: () => true },
+    registry: { get: (key: string) => key === 'character' ? PLAYER : undefined, has: (key: string) => key === 'character' },
   });
   const hud = nativeHud(scene);
   Object.assign(scene, { scene: hud.plugin });

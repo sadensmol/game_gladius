@@ -103,7 +103,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
       language, player, onStart,
       ready: () => !credited && day.phase === 'attending',
       sequence: SEQUENCES[lessonIndex],
-      lessonLabel: () => `${texts.lesson} ${lessonIndex + 1} / 5`,
+      lessonLabel: () => `${texts.lessons} ${day.phase === 'travelling' ? 0 : day.completed} / 5 · ${texts.lesson} ${lessonIndex + 1} / 5`,
       beforeStart: () => {
         const open = synchronize();
         if (token !== generation) {

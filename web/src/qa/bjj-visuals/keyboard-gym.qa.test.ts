@@ -67,11 +67,11 @@ beforeEach(() => {
     Object.assign(this, { input: { keyboard: runtime.keyboard }, game: { events: runtime.events }, textures: { exists: () => true } });
     const on = this.events.on.bind(this.events);
     this.events.on = (event, callback, ...rest) => {
-      if (event === 'resume') runtime.resume = () => { runtime.paused = false; callback(); };
+      if (event === 'wake') runtime.resume = () => { runtime.paused = false; callback(); };
       return on(event, callback, ...rest);
     };
     this.scene.launch = vi.fn(() => this.scene);
-    this.scene.pause = () => { runtime.paused = true; return this.scene; };
+    this.scene.sleep = () => { runtime.paused = true; return this.scene; };
     this.init(args[0]);
     create.apply(this, args);
   });

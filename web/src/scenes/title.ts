@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 
 import { FIGHTER, FIGHTER_BACK_ARM_UP, FIGHTER_FRONT_ARM_UP, LOGO, TRAINER_WELCOME } from '../assets';
 import { wakeAudio } from '../audio';
+import { loadGameSettings } from '../game-settings';
 import { type Language, LANGUAGES, loadLanguage, saveLanguage } from '../language';
 import { fitTextWidth, showPageLanguage, TEXTS } from '../texts';
 import { fetchVersion } from '../version';
@@ -187,7 +188,7 @@ export class TitleScene extends Phaser.Scene {
     // timed by the known phrase length, so a muted, locked or failed sound still opens the next screen
     this.time.delayedCall(welcome.durationMs + SWITCH_PAUSE_MS, () => this.scene.start(CHARACTER_SETUP_SCENE_KEY, { resumeTraining: false }));
     // Phaser throws when the sound is missing from the cache, e.g. after a failed download or decode
-    if (this.cache.audio.exists(welcome.key)) {
+    if (loadGameSettings().sfxEnabled && this.cache.audio.exists(welcome.key)) {
       // the phrase starts on the touch, before iOS lets audio start, and plays once the finger lift wakes it
       if ('context' in this.sound) {
         wakeAudio(this.sound.context, document);

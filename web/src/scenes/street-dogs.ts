@@ -13,7 +13,7 @@ export const STREET_DOGS = [
 
 export const STREET_DOG_SIZE = { width: 200, height: 140 };
 
-export function addStreetDogs(scene: Phaser.Scene, station: Station | undefined): { readonly show: (elapsedMs: number) => void } {
+export function addStreetDogs(scene: Phaser.Scene, station: Station | undefined): { readonly show: (elapsedMs: number) => void; readonly destroy: () => void } {
   const dogs = STREET_DOGS.filter((dog) => dog.station === station).map((dog, index) => ({
     ...dog,
     index,
@@ -54,5 +54,12 @@ export function addStreetDogs(scene: Phaser.Scene, station: Station | undefined)
     }
   };
 
-  return { show };
+  return {
+    show,
+    destroy: () => {
+      for (const { shadow, backLegs, body, frontLegs } of dogs) {
+        for (const object of [shadow, backLegs, body, frontLegs]) object.destroy();
+      }
+    },
+  };
 }
