@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Character } from '../character';
+import { nativeHud } from '../qa/school98/native-hud';
 import { type ButtonName, buttonLayout, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -116,6 +117,7 @@ function openRoom(size: WindowSize) {
     load: withFallback({}),
     registry: { get: () => PLAYER, has: () => true },
   });
+  Object.assign(scene, { scene: nativeHud(scene).plugin });
   scene.preload();
   scene.create();
 
