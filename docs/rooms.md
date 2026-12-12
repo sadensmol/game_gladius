@@ -172,5 +172,5 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 
 ## Place of the clock
 
-In the toilet room, the corridor, the cabin and the ground floor the top 15 % of the window has only the wall and
-the settings button. It is the place of the game clock.
+In the toilet room, corridor, lift cabin and ground floor, reserve the shared [clock and school reminder strip](clock.md).
+Keep only the wall behind its two HUD rows, with the settings button clear beside them.
