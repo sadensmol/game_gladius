@@ -145,7 +145,7 @@ describe('the arrow keys', () => {
     game.run(SHORT_MS);
     expect(before - game.place().x, 'the walk before').toBeGreaterThan(WALKED);
     game.visitSetup(() => game.keyUp('ArrowLeft'));
-    expect(game.room).toBe('bedroom');
+    expect(game.room, 'settings retain the hall rather than reconstructing the bedroom').toBe('hall');
     expectStands(game, 'after the setup screen');
 
     const start = game.place().x;

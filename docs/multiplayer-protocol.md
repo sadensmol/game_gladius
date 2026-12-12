@@ -29,6 +29,8 @@ One game-wide GameSession and GameClock live in the existing registry.
 The first binary message is Join with the game's solo calendar. It must arrive within ten seconds of upgrade.
 `away()` clears scene visibility, peers and high fives, but never leaves clock membership.
 Private rooms, settings and room restarts keep membership. `stop()` or socket closure ends it.
+`destroy()` permanently retires the game-owned transport, cancels batching/retry/clock timers and detaches socket callbacks.
+Game teardown uses that disposal path; settings use only `away()` and keep the binary session reconnectable.
 Physical connection capacity stays 100, including incomplete handshakes; only validated joined games count toward shared mode.
 
 Zero-to-one membership accepts the first solo calendar and creates a 32-lowercase-hex epoch.
@@ -56,7 +58,9 @@ Real-time lesson, warm-up, penalty and audio progress remain local and never res
 
 Peer visibility retains reciprocal capped edges, recipient entry stamping, latest-state 100ms batching and stale-entry rejection.
 High fives require both peers to be eligible, preserve the one-second cooldown and follow a current peer snapshot.
-Opening settings removes public presence before pausing; only explicit resume refreshes the character and publishes a new entry.
+Opening either settings screen hides public presence and sleeps local activity/presentation without replacing the room or clock.
+Solo time pauses through setPaused; shared time and world-calendar schedules continue. Explicit wake rebases pending timestamps,
+refreshes the retained character and resumes enabled owned audio before publishing a fresh public entry.
 The four apartment rooms never publish peers. Other current meeting filters remain unchanged.
 
 ## Ownership, verification and rollout

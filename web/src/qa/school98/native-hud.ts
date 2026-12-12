@@ -40,6 +40,7 @@ export function nativeHud(owner: Phaser.Scene, delegate: object = owner.scene ??
   };
   owner.scale.on('resize', resize);
   owner.events.on('resume', () => { ownerActive = true; ownerVisible = true; update(); });
+  owner.events.on('wake', () => { ownerActive = true; ownerVisible = true; update(); });
   owner.events.on('shutdown', stop);
   const childPlugin = {
     get: (key: string) => key === TRAINING_SCENE_KEY ? owner : key === SCHOOL_GOAL_SCENE_KEY ? hud : null,
@@ -80,6 +81,8 @@ export function nativeHud(owner: Phaser.Scene, delegate: object = owner.scene ??
     },
     pause: (...args: unknown[]) => { ownerActive = false; update(); return call('pause', args); },
     resume: (...args: unknown[]) => { ownerActive = true; update(); return call('resume', args); },
+    sleep: (...args: unknown[]) => { ownerActive = false; ownerVisible = false; update(); return call('sleep', args); },
+    wake: (...args: unknown[]) => { ownerActive = true; ownerVisible = true; update(); return call('wake', args); },
     setVisible: (visible: boolean, ...args: unknown[]) => { ownerVisible = visible; update(); return call('setVisible', [visible, ...args]); },
   });
   function launch(key: string, data: SchoolGoalData): unknown {

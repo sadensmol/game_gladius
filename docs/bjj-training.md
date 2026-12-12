@@ -46,14 +46,14 @@ Success also restores the ordinary controls. Practice can then start another fre
 During an active lesson, Close remains available and the movement arrows stay hidden.
 An exit tap shows the global notification asking the player to close practice first: [notices.md](notices.md).
 
-The character settings button pauses the current lesson and opens the existing character setup screen without destroying the club.
-Done returns to that same lesson with its elapsed time and answers intact, using the changed character.
-The lesson pauses its own speech during settings and resumes it on return.
-The clock remains visible. Solo time stops while the training scene pauses; shared server time continues.
-The character hides its public presence before settings open but keeps game membership and clock updates.
+Both settings buttons pause the same club and lesson instead of replacing them: [settings.md](settings.md).
+Done returns to that lesson with its elapsed time and answers intact, using the changed character.
+Back from game settings also continues the same lesson. Settings never provide a shortcut home.
+The lesson pauses its owned speech during settings and resumes it on return, unless the player turned sound effects off.
+The clock remains visible. Solo time stops while the training scene sleeps; shared server time continues.
+The character hides public presence before settings open but keeps game membership and clock updates.
 Resizes still update layout, but cannot publish presence or permit interactions while settings are open.
-Only an explicit resume refreshes the character and publishes a new place entry. The lesson keeps its progress throughout.
-Outside a lesson, the existing character settings route still leads home.
+Only an explicit wake refreshes the character and publishes a new place entry. The lesson keeps its progress throughout.
 Leaving the club disposes the lesson; another entry follows the ordinary preparation and starts with no lesson answers.
 
 ## Language, audio and screen
@@ -70,6 +70,7 @@ The top clock strip stays clear. The five choices use picture-and-name touch but
 
 The practice readiness condition follows the integrated group warm-up and its final trainer phrase.
 Classmates remain in place. Practice and Watch again never restart arrival or warm-up.
-The lesson uses the existing character setup return path and shared audio wake hook.
-Independent game/character settings and location music are not part of this version's shared services.
-When those services are added, their return hooks must preserve this lesson's state and retain their own audio ownership.
+The lesson uses the explicit character setup return mode and shared audio controller.
+Initial setup explicitly uses ordinary mode; in-game settings explicitly retain the running scene.
+Trainer and lesson speech follow the independent sound-effects switch. Replay and exit dispose only their owned voices.
+Settings keep music continuous, pause current speech and stop location ambience; returning resumes enabled speech and ambience.

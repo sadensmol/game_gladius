@@ -6,6 +6,7 @@ import { SCHOOL_PLACE } from '../../school-day';
 import { schoolDoorBox } from '../../scenes/school';
 import { buttonLayout, handPlace } from '../../scenes/training';
 import { TEXTS } from '../../texts';
+import { comeInWithSettings } from '../club-warm-up/warm-up-game';
 import { ControlledClock, englishDevice, SchoolGame } from './runtime';
 
 vi.mock('phaser', () => ({
@@ -189,6 +190,55 @@ describe('school gameplay integration', () => {
     expect(count(game, 1)).toBe(true);
     game.tap(/^Hip escape$/i);
     game.until(() => game.canTap(/^Frame$/i) && /2\s*\/\s*3/.test(game.texts()));
+
+    // Exercise both real settings screens too, retaining completed school credit and the visitor exit.
+    const real = comeInWithSettings('en', {
+      roomData: { room: 'school98', from: 'avlabariStreet', carried: 'mug' },
+      player: { homeStop: 'avlabari' }, allowTravel: true,
+    });
+    real.clock.run(320 * 3_000);
+    real.run(40);
+    const ready = (words: string): boolean => {
+      const label = real.shown().find((node) => node.kind === 'text' && node.text === words);
+      return label !== undefined && real.shown().some((node) => node.kind === 'rectangle' && node.interactive
+        && Math.abs(label.x - node.x) <= node.displayWidth / 2 && Math.abs(label.y - node.y) <= node.displayHeight / 2);
+    };
+    const untilReal = (reached: () => boolean): void => {
+      for (let ms = 0; ms < 15_000 && !reached(); ms += 40) real.run(40);
+      expect(reached(), real.texts().join(' | ')).toBe(true);
+    };
+    real.words('Practice');
+    for (const words of ['Frame', 'Hip escape', 'Technical stand-up']) {
+      untilReal(() => ready('Frame'));
+      real.words(words);
+    }
+    untilReal(() => ready(TEXTS.en.school.next));
+    expect(real.texts().join('\n')).toMatch(/1\s*\/\s*5/);
+    real.words(TEXTS.en.school.next);
+    untilReal(() => ready('Frame'));
+    real.words('Bridge');
+    untilReal(() => ready('Frame') && /1\s*\/\s*3/.test(real.texts().join('\n')));
+    for (const entry of ['gameSettings', 'settings'] as const) {
+      const time = real.clock.totalMs();
+      real.button(entry);
+      real.run(10_000);
+      expect(real.clock.totalMs()).toBe(time);
+      if (entry === 'settings') {
+        real.words(TEXTS.en.stations.avlabari, 'pointerup');
+        real.words(TEXTS.en.stations.samgori, 'pointerup');
+      }
+      real.words(entry === 'settings' ? 'Done' : 'Back');
+      expect(real.room()).toBe('school98');
+      expect(real.texts().join('\n')).toMatch(/1\s*\/\s*5/);
+      expect(real.texts().join('\n')).toMatch(/1\s*\/\s*3/);
+      expect(ready('Hip escape')).toBe(true);
+    }
+    expect(real.transitions.filter((event) => event.startsWith('restart:'))).toEqual([]);
+    real.words('Close');
+    real.run(40);
+    real.useHand('leftDoor');
+    for (let ms = 0; ms < 1_000 && real.room() === 'school98'; ms += 40) real.run(40);
+    expect(real.room(), 'the completed door animation uses the original visitor exit despite home-stop edits').toBe('avlabariStreet');
   });
 
   it('does not complete an in-flight answer while settings pauses the school', () => {

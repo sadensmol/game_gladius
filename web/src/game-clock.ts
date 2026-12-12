@@ -46,6 +46,7 @@ export function timeText({ hour, minute }: ClockTime): string {
 }
 
 export class GameClock {
+  private paused = false;
   // since the midnight before the first Monday
   private passedMs = MORNING_MS;
   private pace = 1;
@@ -129,7 +130,7 @@ export class GameClock {
   }
 
   run(realMs: number): void {
-    if (this.shared() || !Number.isFinite(realMs) || realMs < 0) return;
+    if (this.paused || this.shared() || !Number.isFinite(realMs) || realMs < 0) return;
     const before = this.passedMs;
     if (this.sleep === undefined) {
       this.passedMs += this.pace * EVERYDAY_SPEED * realMs;
@@ -147,6 +148,10 @@ export class GameClock {
   setPace(pace: number): void {
     if (this.shared() || !Number.isFinite(pace) || pace < 0) return;
     this.pace = pace;
+  }
+
+  setPaused(paused: boolean): void {
+    this.paused = paused;
   }
 
   // until the morning of the next calendar day, also after midnight

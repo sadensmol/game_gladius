@@ -183,6 +183,16 @@ export class SchoolGame {
         if (state?.started && state.active) { state.active = false; this.emit(state, 'pause'); }
         return plugin;
       },
+      sleep: (key = owner.key) => {
+        const state = find(key);
+        if (state?.started) { state.active = false; state.visible = false; this.emit(state, 'sleep'); }
+        return plugin;
+      },
+      wake: (key = owner.key) => {
+        const state = find(key);
+        if (state?.started && !state.active) { state.active = true; state.visible = true; this.emit(state, 'wake'); }
+        return plugin;
+      },
       resume: (key = owner.key) => {
         const state = find(key);
         if (state?.started && !state.active) { state.active = true; this.emit(state, 'resume'); }
@@ -353,7 +363,7 @@ export class SchoolGame {
     this.registry.set(CHARACTER_REGISTRY_KEY, { ...current, ...player });
     this.room.active = true;
     this.room.visible = true;
-    this.emit(this.room, 'resume');
+    this.emit(this.room, 'wake');
     this.flush();
   }
 

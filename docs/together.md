@@ -46,6 +46,9 @@ Its playable lessons and progress stay local. This version adds no school-peer t
 - Game membership begins at the first training-room entry, even at home. Hiding in a private room or settings does not disconnect it.
 - A disconnect clears peers immediately and returns to solo time. Three seconds without a shared clock update does the same.
 - Reconnect adopts the server calendar without resetting activity progress: [clock.md](clock.md), *Clock-source transitions*.
+- Settings departure sends away but keeps the live transport reconnectable.
+- Game destruction permanently disposes its transport: it cancels batching/retry timers, detaches socket handlers and closes the socket.
+  Already queued callbacks cannot send or reconnect after disposal.
 
 ## Safety
 

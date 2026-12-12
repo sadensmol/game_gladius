@@ -11,7 +11,9 @@ export type Meeting = {
   readonly takeFives: () => readonly number[];
 };
 
-export type GameSession = Meeting & {
+export type MeetingTransport = Meeting & { readonly destroy: () => void };
+
+export type GameSession = MeetingTransport & {
   readonly start: () => void;
   readonly stop: () => void;
   readonly session: () => SessionState | undefined;
@@ -24,6 +26,8 @@ export function canHighFive({ pose, busy }: Pick<OtherPlayer, 'pose' | 'busy'>):
 export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
   let socket: WebSocket | undefined;
   let running = false;
+  let destroyed = false;
+  let detachSocket: (() => void) | undefined;
   let state: SessionState | undefined;
   let pendingPeers: Extract<ServerMessage, { readonly type: 'players' }> | undefined;
   let others: readonly OtherPlayer[] = [];
@@ -49,11 +53,12 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
     fives = fives.filter((id) => !isBusy && players.some((player) => player.id === id && canHighFive(player)));
   };
   const send = (message: PlayerMessage): void => {
+    if (destroyed) return;
     const bytes = encodePlayerMessage(message);
     if (bytes.length !== 0 && socket?.readyState === WebSocket.OPEN) socket.send(Uint8Array.from(bytes));
   };
   const flush = (): void => {
-    if (turn !== undefined || newest === undefined || socket?.readyState !== WebSocket.OPEN) return;
+    if (destroyed || turn !== undefined || newest === undefined || socket?.readyState !== WebSocket.OPEN) return;
     const key = newest.join(',');
     if (key === sent) return;
     socket.send(Uint8Array.from(newest));
@@ -65,6 +70,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
     }
   };
   const tell = (): void => {
+    if (destroyed) return;
     newest = encodePlayerMessage(place === undefined || character === undefined ? { type: 'away' } :
       { ...character, type: 'here', place, ...(entry === 0 ? {} : { entry }), ...(isBusy && character.pose !== 'pushUp' ? { busy: true } : {}) });
     flush();
@@ -72,6 +78,8 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
   const retry = (): void => {
     const old = socket;
     socket = undefined;
+    detachSocket?.();
+    detachSocket = undefined;
     clearInterval(pulse);
     clearTimeout(silence);
     clearTimeout(turn);
@@ -86,28 +94,28 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
     meet([]);
     clock.disconnect();
     if (old !== undefined && old.readyState !== WebSocket.CLOSED) old.close();
-    if (!running || retryTimer !== undefined) return;
+    if (destroyed || !running || retryTimer !== undefined) return;
     if (!warned) { warned = true; console.warn('the other players cannot be reached'); }
     retryTimer = setTimeout(() => { retryTimer = undefined; connect(); }, retryMs);
     retryMs = Math.min(retryMs * 2, 30_000);
   };
   const connect = (): void => {
-    if (!running || socket !== undefined || typeof location === 'undefined' || typeof WebSocket === 'undefined') return;
+    if (destroyed || !running || socket !== undefined || typeof location === 'undefined' || typeof WebSocket === 'undefined') return;
     let opened: WebSocket;
     try { opened = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/meet`); }
     catch { retry(); return; }
     socket = opened;
     opened.binaryType = 'arraybuffer';
-    opened.addEventListener('open', () => {
-      if (socket !== opened || !running) return;
+    const onOpen = (): void => {
+      if (destroyed || socket !== opened || !running) return;
       send({ type: 'join', soloTimeMs: clock.totalMs() });
       if (place !== undefined) tell();
       pulse = setInterval(() => {
         if (state?.mode === 'solo') send({ type: 'solo-clock', gameTimeMs: clock.totalMs() });
       }, 1_000);
-    });
-    opened.addEventListener('message', ({ data }: MessageEvent<unknown>) => {
-      if (socket !== opened || !running || !(data instanceof ArrayBuffer)) return;
+    };
+    const onMessage = ({ data }: MessageEvent<unknown>): void => {
+      if (destroyed || socket !== opened || !running || !(data instanceof ArrayBuffer)) return;
       const message = decodeServerMessage(new Uint8Array(data));
       if (message === undefined) return;
       if (message.type === 'session') {
@@ -129,11 +137,19 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
       if (place === undefined || (message.entry ?? 0) !== entry) return;
       if (message.type === 'players') meet(message.players);
       else if (!isBusy && others.some((player) => player.id === message.from && canHighFive(player))) fives = [...fives, message.from];
-    });
-    opened.addEventListener('close', () => { if (socket === opened) retry(); });
+    };
+    const onClose = (): void => { if (!destroyed && socket === opened) retry(); };
+    opened.addEventListener('open', onOpen);
+    opened.addEventListener('message', onMessage);
+    opened.addEventListener('close', onClose);
+    detachSocket = () => {
+      opened.removeEventListener('open', onOpen);
+      opened.removeEventListener('message', onMessage);
+      opened.removeEventListener('close', onClose);
+    };
   };
   const start = (): void => {
-    if (running) return;
+    if (destroyed || running) return;
     running = true;
     connect();
   };
@@ -146,9 +162,21 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
       retryTimer = undefined;
       retry();
     },
+    destroy: () => {
+      if (destroyed) return;
+      destroyed = true;
+      running = false;
+      clearTimeout(retryTimer);
+      retryTimer = undefined;
+      retry();
+      place = undefined;
+      character = undefined;
+      newest = undefined;
+    },
     session: () => state === undefined ? undefined : { ...state },
     others: () => others,
     here: (newPlace, nextCharacter, busy = false) => {
+      if (destroyed) return;
       character = nextCharacter;
       isBusy = busy || character.pose === 'pushUp';
       if (isBusy) { fives = []; waitingFive = undefined; }
@@ -164,6 +192,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
       tell();
     },
     away: () => {
+      if (destroyed) return;
       isBusy = true;
       place = undefined;
       pendingPeers = undefined;
@@ -173,7 +202,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
       tell();
     },
     giveFive: (to) => {
-      if (isBusy || place === undefined || socket?.readyState !== WebSocket.OPEN || !others.some((player) => player.id === to && canHighFive(player))) return;
+      if (destroyed || isBusy || place === undefined || socket?.readyState !== WebSocket.OPEN || !others.some((player) => player.id === to && canHighFive(player))) return;
       if (newest !== undefined && newest.join(',') !== sent) { waitingFive = to; flush(); }
       else send({ type: 'five', to });
     },

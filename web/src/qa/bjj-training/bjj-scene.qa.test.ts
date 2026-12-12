@@ -30,18 +30,22 @@ vi.mock('phaser', () => ({
       });
       Object.defineProperty(this, 'sound', {
         get: () => sound,
-        set: (value: { add: (key: string) => { play: () => boolean } }) => {
+        set: (value: { add: (key: string, config?: { loop?: boolean }) => { play: () => boolean } }) => {
           const add = value.add;
           const handles = new Map<string, ReturnType<typeof add>>();
-          const create = (key: string) => {
-            const handle = add(key);
+          const managed = new Set<ReturnType<typeof add>>();
+          const create = (key: string, config?: { loop?: boolean }) => {
+            const handle = add(key, config);
             const play = handle.play;
             const listeners: (() => void)[] = [];
+            const destroyed: (() => void)[] = [];
             const voice = {
               key,
               isPlaying: false,
+              isPaused: false,
+              pendingRemove: false,
               finish: () => {
-                if (voice.isPlaying) {
+                if (voice.isPlaying && !config?.loop) {
                   voice.isPlaying = false;
                   for (const listener of listeners.splice(0)) listener();
                 }
@@ -50,16 +54,32 @@ vi.mock('phaser', () => ({
             };
             audio.voices.push(voice);
             Object.defineProperty(handle, 'isPlaying', { get: () => voice.isPlaying });
+            Object.defineProperty(handle, 'isPaused', { get: () => voice.isPaused });
+            Object.defineProperty(handle, 'pendingRemove', { get: () => voice.pendingRemove });
             handles.set(key, handle);
+            managed.add(handle);
             return Object.assign(handle, {
               play: () => { voice.isPlaying = true; return play(); },
               stop: voice.stop,
-              once: (event: string, listener: () => void) => { if (event === 'complete') listeners.push(listener); return handle; },
+              pause: () => { if (voice.isPlaying) { voice.isPlaying = false; voice.isPaused = true; } return handle; },
+              resume: () => { if (voice.isPaused) { voice.isPaused = false; voice.isPlaying = true; } return handle; },
+              destroy: () => {
+                if (voice.pendingRemove) return;
+                voice.stop(); voice.isPaused = false; voice.pendingRemove = true;
+                for (const listener of destroyed.splice(0)) listener();
+                listeners.length = 0;
+              },
+              once: (event: string, listener: () => void) => {
+                if (event === 'complete') listeners.push(listener);
+                if (event === 'destroy') destroyed.push(listener);
+                return handle;
+              },
               on: (event: string, listener: () => void) => { if (event === 'complete') listeners.push(listener); return handle; },
             });
           };
           Object.assign(value, {
             add: create,
+            remove: (handle: ReturnType<typeof add> & { destroy: () => void }) => { if (!managed.delete(handle)) return false; handle.destroy(); return true; },
             play: (key: string) => create(key).play(),
             get: (key: string) => handles.get(key),
             stopByKey: (key: string) => {

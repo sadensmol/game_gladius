@@ -8,7 +8,7 @@ window keeps the strip under the clock free; a room keeps its wallpaper there.
 
 - A solo launch starts on Monday at 8:00, when the character wakes up. Joining an existing shared game adopts its server calendar.
 - In the rooms one minute of the game takes three real seconds. On the intro screen and the character setup
-  screen solo time stands still. Shared time continues during character settings and paused lessons.
+  screen and both settings screens solo time stands still. Shared time continues during settings and paused lessons.
 - Alone, a train seat makes time run four times as fast: [metro.md](metro.md), *Seats*. It never accelerates shared time.
 - A new train passenger waits for the player's first ten real scene seconds before sitting. This opportunity follows
   real movement time, not game-clock pace, and resizing never restarts it.
@@ -36,8 +36,9 @@ closes the door of the club: [metro.md](metro.md), *The club*.
 - Alone, in the kimono from the wardrobe it rests only one hour, each time it lies down. The clock is seen running
   fast: the hour takes one second.
 - After 8:00, or after the hour, the time runs as usual again. The character stays in the bed until the next tap on the hand.
-- Alone, when the character gets up or the player opens the settings before the night ends, it is 8:00 of the next day
-   at once. In the kimono the whole hour has passed at once.
+- Alone, when the character gets up before the night ends, it is 8:00 of the next day at once.
+  In the kimono the whole hour passes at once when the character gets up.
+- Opening either settings screen does not finish sleep or a nap. Returning resumes its target and speed while still solo.
 
 With two or more joined games, the server advances one game minute per three real seconds for everybody.
 Sleep, kimono rest and waking change only the character's activity; they never jump or accelerate that calendar.

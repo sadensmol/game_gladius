@@ -19,8 +19,7 @@ const WALL_HEIGHT = 420;
 const FLOOR_HEIGHT = 180;
 const FLOOR_LINE = 550;
 const RASTER_SCALE = 2;
-// left, right, up, the character settings and the hands of the bedside table, the bed and the two doors
-const BUTTONS = 8;
+const BUTTONS = 9;
 const BED_SHAPE = 360 / 180;
 const TOLERANCE = 0.5;
 
