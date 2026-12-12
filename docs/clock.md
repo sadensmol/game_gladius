@@ -10,6 +10,8 @@ window keeps the strip under the clock free; a room keeps its wallpaper there.
 - In the rooms one minute of the game takes three real seconds. On the intro screen and the character setup
   screen solo time stands still. Shared time continues during character settings and paused lessons.
 - Alone, a train seat makes time run four times as fast: [metro.md](metro.md), *Seats*. It never accelerates shared time.
+- A new train passenger waits for the player's first ten real scene seconds before sitting. This opportunity follows
+  real movement time, not game-clock pace, and resizing never restarts it.
 - The time has 24 hours, without a zero before the hour: "8:05", "17:00".
 
 ## Trainings
