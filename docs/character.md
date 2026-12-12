@@ -89,8 +89,10 @@ The room of the training screen follows the gender and the age.
   opens the setup screen with the saved answers. Done updates the character and continues the same paused room and activity.
   The separate gear in the top-right opens game settings: [settings.md](settings.md).
   This also retains the demonstration, answers and unfinished movements of [BJJ practice](bjj-training.md).
-- Left and right: the character walks while the button is held and never leaves the window. It turns
+- Left and right: the character walks while the button is held and stays within the room's walls. It turns
   to the side it walks to, and its arms and legs swing. When it stops, it faces the player.
+  Most rooms fit the window. In the wider gym, the view follows the character without moving the buttons:
+  [bjj-training.md](bjj-training.md), *Larger gym*.
 - Up: one press is one jump, also during a walk. The arms go up and the legs bend.
 - Keys on a desktop: the left and right arrows walk while they are held, the up arrow jumps, and space does what a tap
   on the hand does: [rooms.md](rooms.md), *The hand*. A key does only what its button can do at that moment, so no key

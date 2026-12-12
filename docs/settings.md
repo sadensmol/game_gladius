@@ -19,9 +19,12 @@ The character keeps its reached position, carried item, worn clothes and current
 Open furniture, orders, passengers, seats, travel time and partial push-ups remain intact.
 The club warm-up also keeps its elapsed course, classmates and completed runs or rolls across either settings screen.
 The BJJ lesson also retains its demonstration time, answer count and unfinished movement.
+The gym keeps its canonical world center and following view. Character edits never convert that center into a viewport-relative offset.
+Classmate gathering and lesson staging keep their elapsed time across both settings screens, including a resize while hidden.
 Settings pause the game clock and all activity updates. Returning resumes them without adding time spent in settings.
 A sleeping character keeps the same sleep endpoint. A seated train passenger keeps the faster clock pace.
 The controls release held movement fingers. A jump keeps its elapsed time instead of restarting.
+Held desktop keys also clear on entry and return, so an unobserved release cannot resume a walk.
 
 Valid edits update the character's appearance and movement, the bedroom, the hall pet and wardrobe colors.
 The character keeps its horizontal center and floor anchor. A larger body moves inward only when an edge requires it.

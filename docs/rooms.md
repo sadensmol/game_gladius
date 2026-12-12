@@ -17,6 +17,8 @@ An active school lesson uses the existing Close-before-exit and paused-settings 
 - In a tall window the kitchen cabinet, toilet mirror, shelf and towel stay on the wall, not over the floor.
   Their furniture ends as far below the wall as in a 4:3 window. The wardrobe keeps its place on the floor.
 - The club emblem hangs on the light wall above the blue pads, also in a tall window.
+- The club has a wider, finite floor. Its view follows ordinary walking, but its controls stay fixed to the window:
+  [bjj-training.md](bjj-training.md), *Larger gym*. The club door and its hand follow their world position together.
 
 ## Doors
 
@@ -60,6 +62,8 @@ A round button with a hand and no text. It lies right on the thing that it uses.
   the hand. At two hands, both show.
 - On a desktop one press of space uses it. Of two hands, space uses the one nearest to the character; at the same place,
   the thing in the open furniture.
+- In the scrolling gym, Space compares the projected on-screen hands with the player's projected world center.
+  It cannot select an offscreen hand. The same blocked-action rules still apply.
 - On a door that the character cannot enter, a red line crosses the hand out: *Doors*.
 
 | Thing | Tap | Next tap |

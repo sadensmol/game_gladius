@@ -364,11 +364,13 @@ function piecesOf(game: Game, picture: Picture): readonly Shown[] {
 }
 
 // the piece of the wall in the middle of the window
-function middlePiece(game: Game, picture: Picture, label: string): Box {
+function middlePiece(game: Game, picture: Picture, label: string, worldAnchored = false): Box {
   const pieces = piecesOf(game, picture).map(boxOf);
   const { width } = game.window();
   return (
-    pieces.find((piece) => Math.abs(piece.left + piece.width / 2 - width / 2) <= SEAM) ??
+    pieces.find((piece) => worldAnchored
+      ? piece.left <= width / 2 && piece.left + piece.width >= width / 2
+      : Math.abs(piece.left + piece.width / 2 - width / 2) <= SEAM) ??
     expect.fail(`${label}: no piece of ${picture.key} in the middle, only ${pieces.map(({ left, width: own }) => `${left}+${own}`).join(', ')}`)
   );
 }
@@ -411,7 +413,7 @@ function expectOneScale(game: Game, { start, wallpaper, floor }: Place): void {
       expect(ground.top + ground.height, `${label}: the floor down to the bottom`).toBeGreaterThanOrEqual(size.height - TOLERANCE);
     }
   }
-  middlePiece(game, wallpaper, label);
+  middlePiece(game, wallpaper, label, start.room === 'club');
 }
 
 function svgText({ key, url }: Picture): string {

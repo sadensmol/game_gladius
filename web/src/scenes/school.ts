@@ -7,7 +7,7 @@ import type { Language } from '../language';
 import { showNotice } from '../notices';
 import { arriveAtSchool, completeSchoolLesson, readSchoolTime, SCHOOL_OPEN_MS, SCHOOL_PLACE, schoolDayAt, type SchoolClock, type SchoolDay } from '../school-day';
 import { fitTextWidth, TEXTS } from '../texts';
-import { type BjjLesson, type BjjLessonParams, startBjjLesson } from './bjj-training';
+import { bjjStage, type BjjLesson, type BjjLessonParams, startBjjLesson } from './bjj-training';
 import { clockPlace } from './clock-place';
 import { type Box, DOOR_BOX, FLOOR_BOX, leftDoorBox, ROOM_HEIGHT, roomScale, WALLPAPER_BOX, wallAndFloorTiles } from './room-geometry';
 
@@ -103,6 +103,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
       language, player, onStart,
       ready: () => !credited && day.phase === 'attending',
       sequence: SEQUENCES[lessonIndex],
+      lessonLabel: () => `${texts.lessons} ${day.phase === 'travelling' ? 0 : day.completed} / 5 · ${texts.lesson} ${lessonIndex + 1} / 5`,
       beforeStart: () => {
         const open = synchronize();
         if (token !== generation) {
@@ -126,19 +127,20 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
   const layOut = (): void => {
     const { width, height } = scene.scale;
     const scale = roomScale(width, height);
+    const { commandY } = bjjStage(width, height);
     const completed = day.phase === 'travelling' ? 0 : day.completed;
     const arrival = day.phase === 'travelling' ? '' : texts[day.arrival];
     label.setText(day.phase === 'complete'
       ? `${texts.name} · ${texts.complete}`
       : `${texts.name} · ${arrival}\n${texts.lessons} ${completed} / 5 · ${texts.lesson} ${index + 1} / 5`)
-      .setPosition(width / 2, height - (lesson.active ? 170 : 200) * scale).setVisible(scale > 0);
-    if (scale > 0) fitTextWidth(label, 18 * scale, Math.max(1, width - 24 * scale));
+      .setPosition(width / 2, commandY - 56).setVisible(scale > 0 && !lesson.active);
+    if (scale > 0) fitTextWidth(label, Math.min(20, 18 * scale), Math.max(1, width - 24 * scale));
     const showNext = credited && day.phase === 'attending' && scale > 0;
-    next.setPosition(width / 2, height - 65 * scale).setDisplaySize(Math.min(300 * scale, width * 0.7), 44 * scale).setVisible(showNext);
-    nextLabel.setPosition(width / 2, height - 65 * scale).setVisible(showNext);
+    next.setPosition(width / 2, commandY).setDisplaySize(Math.min(300, width * 0.5), 44).setVisible(showNext);
+    nextLabel.setPosition(width / 2, commandY).setVisible(showNext);
     if (showNext && !settingsPaused) next.setInteractive();
     else next.disableInteractive();
-    if (scale > 0) fitTextWidth(nextLabel, 22 * scale, Math.min(280 * scale, width * 0.65));
+    if (scale > 0) fitTextWidth(nextLabel, 18, Math.min(280, width * 0.5 - 16));
     lesson.layOut();
   };
   lesson = makeLesson();

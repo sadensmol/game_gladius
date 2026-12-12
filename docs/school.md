@@ -5,6 +5,9 @@ The ordinary game shows its name and the arrival goal, 14:20, above the movement
 Its dedicated HUD scene owns that label, independently of room drawings, floor numbers and metro signs.
 The same HUD runs in every ordinary room. Active practice and character settings hide it until ordinary play resumes.
 Room shutdown stops its display; the next room relaunches the registered HUD. Rotation resizes its own label.
+Practice and Next lesson sit above this ordinary goal, with separate touch targets at least 44 pixels high.
+During a lesson, its number and completed-lesson count appear in the practice header instead of covering the picture-and-name choices.
+Between lessons, the school's arrival and completed-lesson summary stays above its action button.
 The intro remains the first screen. School adds no character field or saved attendance history.
 
 ## Route and appearance
