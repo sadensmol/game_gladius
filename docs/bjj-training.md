@@ -40,7 +40,9 @@ The lesson shows separate blue and yellow mat areas for the coach and the studen
 
 The five picture-and-name cards stay together at the bottom. Narrow screens use two rows in the same order.
 Lesson buttons have separate touch targets of at least 44 by 44 browser pixels.
-Replay and Close stay below the clock; instructions stay above the actors.
+Replay and Close stay below the clock, between reserved areas for the two corner settings controls.
+Their visible buttons and touch targets stay separate, including in school lessons and after rotation.
+Long command labels wrap inside their buttons. Instructions stay above the actors.
 
 ## Larger gym
 

@@ -1993,7 +1993,7 @@ export class TrainingScene extends Phaser.Scene {
       const places = buttonLayout(width, height);
       for (const { name, circle, icon } of buttons) {
         let { x, y, radius } = places[name];
-        if (room === 'club') {
+        if (room === 'club' || room === 'school98') {
           radius = Math.max(22, radius);
           x = name === 'up' || name === 'gameSettings' ? Math.min(x, width - radius - 8) : Math.max(x, radius + 8);
           if (name === 'right') x = Math.max(x, Math.max(22, places.left.radius) * 2 + 38);

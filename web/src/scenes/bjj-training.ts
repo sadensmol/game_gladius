@@ -9,7 +9,9 @@ import { GAME_AUDIO_KEY, type GameAudio } from '../game-audio';
 import type { Language } from '../language';
 import { fitTextWidth, TEXTS } from '../texts';
 import { addBjjCoach, type BjjActorPlace, bjjActorPlace } from './bjj-movement';
+import { BUTTON_INSET, BUTTON_RADIUS } from './button-place';
 import { clockStripHeight } from './clock-place';
+import { roomScale } from './room-geometry';
 
 type Command = { readonly hit: Phaser.GameObjects.Rectangle; readonly text: Phaser.GameObjects.Text };
 
@@ -142,14 +144,17 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
       mats.fillStyle(0x9dc7e2).fillRoundedRect(8, top + 104 + headerExtra, width * 0.47, Math.max(0, floorY - top - 94 - headerExtra), 8);
       mats.fillStyle(0xf5d779).fillRoundedRect(width * 0.50, top + 104 + headerExtra, width * 0.48 - 8, Math.max(0, floorY - top - 94 - headerExtra), 8);
     }
+    const settingsRadius = Math.max(22, BUTTON_RADIUS * roomScale(width, height));
+    const side = Math.max(BUTTON_INSET * roomScale(width, height), settingsRadius + 8) + settingsRadius + 8;
+    const commandWidth = width - 2 * side - 8;
     for (const [button, x, y, buttonWidth, visible] of [
       [start, width / 2, commandY, Math.min(300, width * 0.5), !active && ready()],
-      [replay, width * 0.40, top + 22, width * 0.46, shown && (onComplete === undefined || state.phase !== 'complete')],
-      [close, width * 0.82, top + 22, width * 0.32, shown],
+      [replay, side + commandWidth * 0.3, top + 22, commandWidth * 0.6, shown && (onComplete === undefined || state.phase !== 'complete')],
+      [close, width - side - commandWidth * 0.2, top + 22, commandWidth * 0.4, shown],
     ] as const) {
       button.hit.setPosition(x, y).setDisplaySize(buttonWidth, 44).setVisible(visible);
-      button.text.setPosition(x, y).setVisible(visible);
-      fitTextWidth(button.text, 18, buttonWidth - 12);
+      button.text.setPosition(x, y).setWordWrapWidth(buttonWidth - 12, true).setVisible(visible);
+      fitTextWidth(button.text, 16, buttonWidth - 12);
       if (visible && (!paused || button === close)) button.hit.setInteractive();
       else button.hit.disableInteractive();
     }
