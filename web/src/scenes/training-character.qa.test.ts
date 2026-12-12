@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { BED, BEDSIDE_TABLE, DOOR, ROOM_FLOOR, ROOM_WALLPAPER, TOILET_DOOR } from '../assets';
 import type { Character, Gender } from '../character';
+import { isSchoolGoal, type RecordedText, recordSceneText } from '../qa/school98/legacy-goal';
+import { nativeHud } from '../qa/school98/native-hud';
 import { TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -65,6 +67,7 @@ type Room = {
   readonly images: readonly ShownImage[];
   readonly svgs: readonly LoadedSvg[];
   readonly otherCalls: readonly string[];
+  readonly texts: readonly RecordedText[];
   readonly resize: (size: WindowSize) => void;
 };
 
@@ -103,6 +106,7 @@ function trainingScreen(): Screen {
   let images: ShownImage[] = [];
   let svgs: LoadedSvg[] = [];
   let otherCalls: string[] = [];
+  let texts: RecordedText[] = [];
   let listeners: ResizeListener[] = [];
 
   const scale = {
@@ -161,11 +165,12 @@ function trainingScreen(): Screen {
       images = [];
       svgs = [];
       otherCalls = [];
+      texts = [];
       listeners = [];
       Object.assign(scene, {
         scale,
         events,
-        add: recorderWith({ image: addImage }, 'add', otherCalls),
+        add: recorderWith({ image: addImage, text: (_x: number, _y: number, text: string | number) => recordSceneText({ calls: otherCalls, texts, text }) }, 'add', otherCalls),
         make: recorder('make', otherCalls),
         load: recorderWith(
           { svg: (key: string, url: string, config?: unknown) => svgs.push({ key, url, config }) },
@@ -177,12 +182,14 @@ function trainingScreen(): Screen {
         cameras: recorder('cameras', []),
         registry: { get: (key: string) => registry.get(key), has: (key: string) => registry.has(key) },
       });
+      Object.assign(scene, { scene: nativeHud(scene).plugin });
       scene.preload();
       scene.create();
       return {
         images,
         svgs,
         otherCalls,
+        texts,
         resize: ({ width, height }) => {
           scale.width = width;
           scale.height = height;
@@ -369,9 +376,11 @@ describe('the training room of the player', () => {
         `${label}: the round buttons`,
       ).toHaveLength(BUTTONS);
       expect(
-        drawn.filter((call) => !['add.circle', 'add.triangle', 'add.graphics'].includes(call)),
+        drawn.filter((call) => !['add.circle', 'add.triangle', 'add.graphics', 'add.text'].includes(call)),
         `${label}: texts or other shapes than the buttons, their icons and the arms and legs of the player`,
       ).toEqual([]);
+      expect(room.texts.filter(({ text }) => !isSchoolGoal(text)), `${label}: no labels except the school goal`).toEqual([]);
+      expect(room.texts.filter(({ interactive }) => interactive), `${label}: the goal takes no taps`).toEqual([]);
       expect(
         room.otherCalls.filter((call) => /^(add|make)\..*\.setInteractive$/.test(call)),
         `${label}: shapes that react to a tap`,

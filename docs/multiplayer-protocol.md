@@ -64,6 +64,8 @@ TECH-141 owns the named roster and wider public-place matching, including qualif
 Names belong only to that separate requested roster, never Character or chat. Add new messages/fields instead of repurposing current tags.
 TECH-139 owns scrolling; x still means normalized room position, not camera/viewport position. Add world metadata without redefining it.
 TECH-142 owns selected-belt scene publication/rendering. TECH-143/144 own inventory and hydration, not network bottle state.
+School No. 98 reads the same GameClock.worldTime boundary for its calendar and correction-safe daily progress.
+School participation never changes shared pace; lessons, answers and credits stay local, and its public-place descriptor adds no peer transport here.
 TECH-133/138 retain keyboard and settings/audio ownership; their hooks must preserve membership, explicit resume and local activity state.
 
 `make acceptance` runs the protected cross-language tests in `web/src/qa/shared-time/**` against a real Go handler.

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="280" viewBox="0 0 400 280">
+  <path d="M8 72 L200 24 L392 72 V280 H8Z" fill="#e9c884"/>
+  <path d="M0 72 L200 16 L400 72 L394 84 L200 34 L6 84Z" fill="#b75e4d"/>
+  <path d="M8 266 H392 V280 H8Z" fill="#a89880"/>
+  <path d="M144 160 H256 V280 H144Z" fill="#f5dfac"/>
+  <rect x="158" y="168" width="84" height="112" rx="3" fill="#425d77"/>
+  <rect x="164" y="174" width="72" height="106" fill="#273b51"/>
+  <path d="M164 174 L184 184 V272 L164 280Z M236 174 L216 184 V272 L236 280Z" fill="#80b9cf" stroke="#425d77" stroke-width="3"/>
+  <g fill="#93c9d8" stroke="#557f91" stroke-width="5">
+    <rect x="32" y="108" width="46" height="54"/><rect x="96" y="108" width="46" height="54"/>
+    <rect x="258" y="108" width="46" height="54"/><rect x="322" y="108" width="46" height="54"/>
+    <rect x="32" y="188" width="46" height="54"/><rect x="96" y="188" width="46" height="54"/>
+    <rect x="258" y="188" width="46" height="54"/><rect x="322" y="188" width="46" height="54"/>
+  </g>
+  <path d="M55 108 V162 M119 108 V162 M281 108 V162 M345 108 V162 M55 188 V242 M119 188 V242 M281 188 V242 M345 188 V242" stroke="#557f91" stroke-width="4"/>
+  <path d="M173 71 Q187 65 200 73 Q213 65 227 71 V97 Q213 91 200 99 Q187 91 173 97Z" fill="#ffffff" stroke="#425d77" stroke-width="3"/>
+  <path d="M200 73 V99" stroke="#425d77" stroke-width="3"/>
+  <g fill="none" stroke="#425d77" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M184 127 H174 V111 H188 V144 H177 M209 111 H224 V144 H209Z M209 127 H224"/>
+  </g>
+</svg>

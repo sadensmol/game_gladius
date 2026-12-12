@@ -26,6 +26,18 @@ export type BjjTexts = {
   readonly success: string;
 };
 
+export type SchoolTexts = {
+  readonly name: string;
+  readonly arriveBy: string;
+  readonly onTime: string;
+  readonly late: string;
+  readonly lessons: string;
+  readonly lesson: string;
+  readonly next: string;
+  readonly complete: string;
+  readonly wait: string;
+};
+
 export type Texts = {
   readonly languageName: string;
   readonly subtitle: string;
@@ -45,6 +57,7 @@ export type Texts = {
   readonly stations: Readonly<Record<Station, string>>;
   readonly mcdonalds: McDonaldsTexts;
   readonly bjj: BjjTexts;
+  readonly school: SchoolTexts;
   readonly trainerHello: string;
   // to a girl and to a boy
   readonly trainerLate: Readonly<Record<Gender, string>>;
@@ -110,10 +123,12 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       retry: 'სცადე თავიდან, პირველი მოძრაობიდან.', success: 'ყოჩაღ! სამივე სწორად გაიმეორე!',
     },
     trainerHello: 'გამარჯობა! მოდი ვარჯიშზე!',
+    school: { name: 'სკოლა №98', arriveBy: 'მიდი 14:20-მდე', onTime: 'დროულად მოხვედი', late: 'დაიგვიანე', lessons: 'გაკვეთილები', lesson: 'გაკვეთილი', next: 'შემდეგი გაკვეთილი', complete: 'ხუთივე გაკვეთილი დასრულებულია', wait: 'გაკვეთილები იწყება 14:20-ზე. ჯერ მოიცადე.' },
     trainerLate: { girl: 'დაიგვიანე! ასი აჯიმანია გააკეთე!', boy: 'დაიგვიანე! ასი აჯიმანია გააკეთე!' },
     trainerStart: 'ვიწყებთ ვარჯიშს!',
     notices: {
       closePractice: 'ჯერ დახურე მოძრაობების ვარჯიში.',
+      schoolWait: 'გაკვეთილები იწყება 14:20-ზე. ჯერ მოიცადე.',
       finishWarmUp: 'ჯერ გახურება დაასრულე!',
       putOnKimono: 'ჯერ კიმონო ჩაიცვი! ის საპირფარეშოს კარადაშია.',
       noTraining: 'დღეს ვარჯიში არ არის. მოდი სამშაბათს ან ხუთშაბათს 10:00-ზე ან შაბათს 17:00-ზე.',
@@ -186,10 +201,12 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       retry: 'Попробуй снова с первого движения.', success: 'Молодец! Все три движения правильно!',
     },
     trainerHello: 'Привет! Приходи на тренировку!',
+    school: { name: 'Школа №98', arriveBy: 'Приходи к 14:20', onTime: 'Вовремя', late: 'С опозданием', lessons: 'Уроки', lesson: 'Урок', next: 'Следующий урок', complete: 'Все пять уроков завершены', wait: 'Уроки начинаются в 14:20. Подожди немного.' },
     trainerLate: { girl: 'Ты опоздала! Отожмись сто раз!', boy: 'Ты опоздал! Отожмись сто раз!' },
     trainerStart: 'Начинаем тренировку!',
     notices: {
       closePractice: 'Сначала закрой упражнение.',
+      schoolWait: 'Уроки начинаются в 14:20. Подожди немного.',
       finishWarmUp: 'Сначала закончи разминку!',
       putOnKimono: 'Сначала надень кимоно! Оно в шкафу в туалете.',
       noTraining: 'Сегодня нет тренировки. Приходи во вторник или в четверг в 10:00 или в субботу в 17:00.',
@@ -262,10 +279,12 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       retry: 'Спробуй знову з першого руху.', success: 'Молодець! Усі три рухи правильно!',
     },
     trainerHello: 'Привіт! Приходь на тренування!',
+    school: { name: 'Школа №98', arriveBy: 'Приходь до 14:20', onTime: 'Вчасно', late: 'Із запізненням', lessons: 'Уроки', lesson: 'Урок', next: 'Наступний урок', complete: 'Усі п’ять уроків завершено', wait: 'Уроки починаються о 14:20. Зачекай трохи.' },
     trainerLate: { girl: 'Ти запізнилася! Віджмися сто разів!', boy: 'Ти запізнився! Віджмися сто разів!' },
     trainerStart: 'Починаємо тренування!',
     notices: {
       closePractice: 'Спочатку закрий вправу.',
+      schoolWait: 'Уроки починаються о 14:20. Зачекай трохи.',
       finishWarmUp: 'Спочатку закінчи розминку!',
       putOnKimono: 'Спочатку одягни кімоно! Воно в шафі в туалеті.',
       noTraining: 'Сьогодні немає тренування. Приходь у вівторок або четвер о 10:00 чи в суботу о 17:00.',
@@ -338,10 +357,12 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       retry: 'Try again from the first move.', success: 'Well done! All three moves are correct!',
     },
     trainerHello: 'Hi! Come to training!',
+    school: { name: 'School No. 98', arriveBy: 'Arrive by 14:20', onTime: 'On time', late: 'Late arrival', lessons: 'Lessons', lesson: 'Lesson', next: 'Next lesson', complete: 'All five lessons complete', wait: 'Lessons start at 14:20. Please wait.' },
     trainerLate: { girl: 'You are late! Do a hundred push-ups!', boy: 'You are late! Do a hundred push-ups!' },
     trainerStart: "Let's start the training!",
     notices: {
       closePractice: 'Close practice first.',
+      schoolWait: 'Lessons start at 14:20. Please wait.',
       finishWarmUp: 'Finish the warm-up first!',
       putOnKimono: 'Put on the kimono first! It is in the wardrobe in the toilet room.',
       noTraining: 'No training today. Come on Tuesday or Thursday at 10:00 or on Saturday at 17:00.',

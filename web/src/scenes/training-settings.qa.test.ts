@@ -20,6 +20,7 @@ import {
   TOILET_DOOR,
 } from '../assets';
 import { type CharacterDraft, KIMONO_COLORS, type KimonoColor } from '../character';
+import { nativeHud } from '../qa/school98/native-hud';
 import { TEXTS } from '../texts';
 import { CharacterSetupScene } from './character-setup';
 import { type ButtonName, buttonLayout, TrainingScene } from './training';
@@ -192,6 +193,7 @@ function gameAt(firstScreen: string, size: WindowSize): Game {
   let shutdownHandlers: Handler[] = [];
   let next: string | undefined;
   let now = 1_000;
+  let updateHud = (): void => undefined;
 
   const scale = withFallback({
     width: size.width,
@@ -264,6 +266,11 @@ function gameAt(firstScreen: string, size: WindowSize): Game {
         },
       },
     });
+    if (scene === scenes[TRAINING]) {
+      const hud = nativeHud(scene);
+      Object.assign(scene, { scene: hud.plugin });
+      updateHud = hud.update;
+    }
     scene.preload();
     scene.create();
   };
@@ -295,6 +302,7 @@ function gameAt(firstScreen: string, size: WindowSize): Game {
       for (let passed = 0; passed < ms; passed += FRAME_MS) {
         now += FRAME_MS;
         scenes[TRAINING].update(now, FRAME_MS);
+        updateHud();
       }
     },
     resize: ({ width, height }) => {

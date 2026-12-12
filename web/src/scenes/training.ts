@@ -54,6 +54,8 @@ import {
   ROOM_FLOOR,
   ROOM_WALLPAPER,
   ROOM_WALLPAPER_BLUE,
+  SCHOOL_BUILDING,
+  SCHOOL_BUILDING_OPEN,
   type Sound,
   STAR,
   TOILET_DOOR,
@@ -80,6 +82,7 @@ import { EATING_MS } from '../mcdonalds-order';
 import { type Meeting, MEETING_KEY } from '../meet/meeting';
 import type { MeetingPose } from '../meet/wire';
 import { isTrainOpen, type Station, trainRide, trainStations } from '../metro';
+import { SCHOOL_ROOM } from '../school-day';
 import { hideNotice, type Notice, showNotice } from '../notices';
 import {
   AT_REST,
@@ -110,6 +113,7 @@ import { type Cooking, COOKING_MS } from './cooking';
 import { CORRIDOR_SIZES, corridorLayout, type CorridorPart, corridorPictures, type LiftRoomName, signPlace } from './corridor';
 import { type Food, isFood, leftShare } from './eating';
 import { drawFoodIcon } from './food-icons';
+import { gameKey, type GameKey, isGameKeyPress } from './game-keys';
 import { HALL_SIZES, hallLayout, type HallPart, hallPictures } from './hall';
 import { KITCHEN_SIZES, kitchenLayout, type KitchenPart, kitchenPictures, type KitchenThing, kitchenThingBox } from './kitchen';
 import { GROUND_FLOOR, LANDING_SIZE, landings, type LiftRide, liftRide, type LiftTrip } from './lift';
@@ -164,8 +168,11 @@ import {
   WALLPAPER_BOX,
   wallpaperAndFloor,
 } from './room-geometry';
-import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
+import { CHARACTER_SETUP_SCENE_KEY, SCHOOL_GOAL_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
+import { schoolDoorBox, schoolLayout, schoolPictures, SCHOOL_SIZE, SCHOOL_SIZES, startSchoolVisit } from './school';
+import { type SchoolGoalData, SchoolGoalScene } from './school-goal';
 import { BUILT_IN, type HolderPart, isBuiltIn, type ItemPart, STORED, STORED_PARTS, type StoredPart } from './storage';
+import { addStreetDogs, STREET_DOGS, STREET_DOG_SIZE } from './street-dogs';
 import { TOILET_SIZES, toiletLayout, type ToiletPart, toiletPictures, type ToiletThing, toiletThingBox } from './toilet';
 import { boardPassengers, isTrainSeat, PASSENGER_SIZE, passengerBox, SEATED_PACE, TRAIN_SEATS, type TrainSeat, trainSeatBox } from './train-seats';
 import { drawWash, TAPS, WASHING_MS, type WashPart } from './washing';
@@ -174,7 +181,7 @@ export { TRAINING_SCENE_KEY };
 
 export type { Box, ButtonPlace };
 
-export type RoomName = 'bedroom' | 'hall' | 'kitchen' | 'toilet' | 'mcdonalds' | 'club' | LiftRoomName | MetroRoomName;
+export type RoomName = 'bedroom' | 'hall' | 'kitchen' | 'toilet' | 'mcdonalds' | 'club' | 'school98' | LiftRoomName | MetroRoomName;
 
 export type RoomLayout = {
   readonly room: Box;
@@ -201,7 +208,7 @@ type PicturePart = RoomPart | HallPart | KitchenPart | CorridorPart | ToiletPart
 
 type RoomDoorPart = 'door' | 'leftDoor' | 'toiletDoor';
 
-type DoorPart = RoomDoorPart | 'trainDoor' | 'restaurant';
+type DoorPart = RoomDoorPart | 'trainDoor' | 'restaurant' | 'school';
 
 // a door that needs the kimono opens only while the character wears it
 type RoomDoor = { readonly part: DoorPart; readonly leadsTo: RoomName; readonly needsKimono?: boolean };
@@ -215,6 +222,7 @@ type RoomData = {
   readonly kimonoOn?: boolean;
   readonly late?: boolean;
   readonly cooking?: Cooking;
+  readonly schoolFrom?: 'street' | 'avlabariStreet';
 };
 
 type Button = { readonly circle: Phaser.GameObjects.Arc; readonly icon: Phaser.GameObjects.Triangle | Phaser.GameObjects.Graphics };
@@ -260,6 +268,7 @@ const DEPTHS: Readonly<Record<PicturePart, number>> = {
   train: -3,
   trainDoor: -3,
   restaurant: -3,
+  school: -3,
   sight: -3,
   bedsideTable: -2,
   bed: -2,
@@ -303,11 +312,12 @@ const ROOMS: readonly RoomName[] = [
   'lift',
   'ground',
   ...METRO_ROOMS,
+  'school98',
   'club',
 ];
 
 // the rooms whose doors are the same for every home stop
-const DOORS: Readonly<Record<Exclude<RoomName, StopRoomName | 'street' | 'varketili' | 'stationSquare' | 'technicalUniversity'>, readonly RoomDoor[]>> = {
+const DOORS: Readonly<Record<Exclude<RoomName, StopRoomName | 'street' | 'varketili' | 'stationSquare' | 'technicalUniversity' | 'school98'>, readonly RoomDoor[]>> = {
   bedroom: [
     { part: 'door', leadsTo: 'hall' },
     { part: 'toiletDoor', leadsTo: 'toilet' },
@@ -377,6 +387,7 @@ function stopDoors(room: StopRoomName, homeStop: Station): readonly RoomDoor[] {
     return [
       { part: 'leftDoor', leadsTo: street },
       { part: 'door', leadsTo: `${street}Sight` },
+      ...(street === 'avlabari' ? [{ part: 'school', leadsTo: SCHOOL_ROOM } as const] : []),
     ];
   }
   const sight = sightStation(room);
@@ -384,15 +395,18 @@ function stopDoors(room: StopRoomName, homeStop: Station): readonly RoomDoor[] {
 }
 
 // the home street is over the platform of the home stop
-function doorsOf(room: RoomName, homeStop: Station): readonly RoomDoor[] {
+function doorsOf(room: RoomName, homeStop: Station, schoolFrom: 'street' | 'avlabariStreet' = 'avlabariStreet'): readonly RoomDoor[] {
   if (isStopRoom(room)) {
     return stopDoors(room, homeStop);
   }
   switch (room) {
+    case 'school98':
+      return [{ part: 'leftDoor', leadsTo: schoolFrom }];
     case 'street':
       return [
         { part: 'leftDoor', leadsTo: 'ground' },
         { part: 'door', leadsTo: homeStop },
+        ...(homeStop === 'avlabari' ? [{ part: 'school', leadsTo: SCHOOL_ROOM } as const] : []),
       ];
     case 'varketili':
       return [{ part: 'leftDoor', leadsTo: homeStop === room ? 'street' : 'varketiliStreet' }, ...boardingDoors(room)];
@@ -415,6 +429,7 @@ const DOOR_PLACES: Readonly<Record<DoorPart, (width: number, height: number) => 
   toiletDoor: toiletDoorBox,
   trainDoor: trainDoorBox,
   restaurant: restaurantDoorBox,
+  school: schoolDoorBox,
 };
 
 // by the key of the closed door
@@ -427,6 +442,7 @@ const OPEN_DOORS: ReadonlyMap<string, Picture> = new Map([
   [CLUB_DOOR.key, CLUB_DOOR_OPEN],
   [MCDONALDS.key, MCDONALDS_OPEN],
   [MCDONALDS_DOOR.key, MCDONALDS_DOOR_OPEN],
+  [SCHOOL_BUILDING.key, SCHOOL_BUILDING_OPEN],
 ]);
 
 const OPENING_FURNITURE: ReadonlyMap<HolderPart, { readonly closed: Picture; readonly open: Picture }> = new Map([
@@ -470,18 +486,19 @@ export const CROSSED_HAND_COLOR = 0xd0021b;
 const ARROW_ANGLES: Readonly<Record<ButtonName, number>> = { left: -90, right: 90, up: 0 };
 // the middle of each hand, as a share of the width and the height of its thing; a thing that the character can take has it on itself
 const HAND_SHARES: Readonly<Record<Exclude<HandName, StoredPart>, { readonly x: number; readonly y: number }>> = {
-  door: { x: 0.5, y: 0.5 },
+  door: { x: 0.15, y: 0.5 },
   leftDoor: { x: 0.5, y: 0.5 },
   toiletDoor: { x: 0.5, y: 0.5 },
   trainDoor: { x: 0.5, y: 0.5 },
   restaurant: { x: 0.5, y: 0.5 },
+  school: { x: 0.5, y: 0.5 },
   bedsideTable: { x: 0.5, y: 0.15 },
   bed: { x: 0.6, y: 0.62 },
   sofa: { x: 0.8, y: 0.65 },
   pet: { x: 0.5, y: 0.5 },
   wallCabinet: { x: 0.25, y: 0.5 },
   baseCabinet: { x: 0.25, y: 0.5 },
-  wardrobe: { x: 0.5, y: 0.63 },
+  wardrobe: { x: 0.15, y: 0.63 },
   seat1: { x: 0.5, y: 0.5 },
   seat2: { x: 0.5, y: 0.5 },
   seat3: { x: 0.5, y: 0.5 },
@@ -687,6 +704,8 @@ function roomPictures(room: RoomName, character: Character | undefined): readonl
       return placedPictures(toiletPictures(), TOILET_SIZES, toiletLayout);
     case 'mcdonalds':
       return placedPictures(mcdonaldsPictures(), MCDONALDS_SIZES, mcdonaldsLayout);
+    case 'school98':
+      return placedPictures(schoolPictures(), SCHOOL_SIZES, schoolLayout);
     case 'corridor':
     case 'lift':
     case 'ground':
@@ -787,9 +806,13 @@ function warmUpDepth(floorLine: number): number {
     : (DEPTHS.trainer * (PERSON_FLOOR_LINE - floorLine)) / (PERSON_FLOOR_LINE - FURNITURE_FLOOR_LINE);
 }
 
+function handDistance(part: HandName, person: StandingPerson): number {
+  return Math.abs(personMiddle(person) - handPlace(part, person.width, person.height).x);
+}
+
 function isAtHand(part: HandName, person: StandingPerson): boolean {
   const { width, height } = person;
-  return Math.abs(personMiddle(person) - handPlace(part, width, height).x) < roomScale(width, height) * HAND_REACH;
+  return handDistance(part, person) < roomScale(width, height) * HAND_REACH;
 }
 
 // beside the door, on the side of the middle of the room
@@ -809,7 +832,7 @@ function offsetAtTrain(width: number, height: number, heightShare: number): numb
 }
 
 // from where a person comes into a room
-function startOffset(width: number, height: number, { heightShare, room, from, homeStop }: RoomData & { readonly heightShare: number; readonly room: RoomName; readonly homeStop: Station }): number {
+function startOffset(width: number, height: number, { heightShare, room, from, homeStop, schoolFrom }: RoomData & { readonly heightShare: number; readonly room: RoomName; readonly homeStop: Station }): number {
   if (roomScale(width, height) === 0) {
     return 0;
   }
@@ -821,7 +844,7 @@ function startOffset(width: number, height: number, { heightShare, room, from, h
     return offsetAtTrain(width, height, heightShare);
   }
   // "Готово" names no room the character comes from, and then the player's room has no door to come out of
-  const entry = doorsOf(room, homeStop).find(({ part, leadsTo }) => (from === undefined ? part === 'leftDoor' : leadsTo === from));
+  const entry = doorsOf(room, homeStop, schoolFrom).find(({ part, leadsTo }) => (from === undefined ? part === 'leftDoor' : leadsTo === from));
   return entry === undefined ? 0 : offsetBesideDoor(width, height, heightShare, entry.part);
 }
 
@@ -887,6 +910,7 @@ function handPartBox(part: HandName, width: number, height: number): Box {
     case 'toiletDoor':
     case 'trainDoor':
     case 'restaurant':
+    case 'school':
       return DOOR_PLACES[part](width, height);
     case 'bedsideTable':
     case 'bed':
@@ -924,7 +948,7 @@ function handPartBox(part: HandName, width: number, height: number): Box {
 export function handPlace(part: HandName, width: number, height: number): ButtonPlace {
   const box = handPartBox(part, width, height);
   const share = isStored(part) ? STORED[part].place : HAND_SHARES[part];
-  return { x: box.x + share.x * box.width, y: box.y + share.y * box.height, radius: handRadius(width, height) };
+  return { x: box.x + (part === 'kimono' ? HAND_SHARES.wardrobe.x : share.x) * box.width, y: box.y + share.y * box.height, radius: handRadius(width, height) };
 }
 
 function drawHand(drawing: Phaser.GameObjects.Graphics, isCrossedOut: boolean): void {
@@ -964,9 +988,50 @@ function showWarmUpPerson(
 
 export class TrainingScene extends Phaser.Scene {
   private onFrame: (delta: number) => void = () => undefined;
+  private readonly heldKeys = new Set<GameKey>();
+  private readonly heardKeyEvents = new WeakSet<KeyboardEvent>();
+  private onKeyPress: (key: GameKey) => void = () => undefined;
 
   constructor() {
     super(TRAINING_SCENE_KEY);
+  }
+
+  // Phaser's key captures stay out: they also hold in the setup screen, and would keep a space out of its name fields
+  init({ from }: RoomData = {}): void {
+    // a key held through a door stays held; one let go on another screen was never heard
+    if (from === undefined) {
+      this.heldKeys.clear();
+    }
+    // the things of the room before are gone, and those of this one load first
+    this.onKeyPress = () => undefined;
+    const letGo = (): void => this.heldKeys.clear();
+    const onKey = (event: KeyboardEvent): void => {
+      // with several events in one frame, Phaser gives the earlier ones again
+      if (this.heardKeyEvents.has(event)) {
+        return;
+      }
+      this.heardKeyEvents.add(event);
+      // macOS tells nothing of a key let go while Cmd is down
+      if (event.key === 'Meta') {
+        letGo();
+        return;
+      }
+      const key = gameKey(event);
+      if (key === undefined) {
+        return;
+      }
+      if (event.type === 'keyup') {
+        this.heldKeys.delete(key);
+      } else if (isGameKeyPress(event)) {
+        this.heldKeys.add(key);
+        if (!event.repeat) {
+          this.onKeyPress(key);
+        }
+      }
+    };
+    this.input.keyboard?.on('keydown', onKey).on('keyup', onKey);
+    this.game.events.on('blur', letGo);
+    this.events.once('shutdown', () => this.game.events.off('blur', letGo));
   }
 
   preload(): void {
@@ -1000,6 +1065,9 @@ export class TrainingScene extends Phaser.Scene {
     for (const picture of PASSENGERS) {
       loadAt(picture, PASSENGER_SIZE);
     }
+    for (const { picture } of STREET_DOGS) {
+      loadAt(picture, STREET_DOG_SIZE);
+    }
     loadAt(DOOR_OPEN, DOOR_BOX);
     loadAt(TOILET_DOOR_OPEN, TOILET_DOOR_BOX);
     loadAt(LIFT_DOORS_OPEN, DOOR_BOX);
@@ -1007,6 +1075,7 @@ export class TrainingScene extends Phaser.Scene {
     loadAt(CLUB_DOOR_OPEN, DOOR_BOX);
     loadAt(MCDONALDS_OPEN, METRO_SIZES.restaurant);
     loadAt(MCDONALDS_DOOR_OPEN, DOOR_BOX);
+    loadAt(SCHOOL_BUILDING_OPEN, SCHOOL_SIZE);
     for (const picture of Object.values(DISH_PICTURES)) {
       loadAt(picture, { width: DISH_SIZE, height: DISH_SIZE });
     }
@@ -1026,7 +1095,8 @@ export class TrainingScene extends Phaser.Scene {
     }
   }
 
-  create({ room = 'bedroom', from, carried: broughtItem, kimonoOn: wornKimono = false, late = false, cooking: startedCooking }: RoomData = {}): void {
+  create({ room = 'bedroom', from, carried: broughtItem, kimonoOn: wornKimono = false, late = false, cooking: startedCooking, schoolFrom: enteredSchoolFrom }: RoomData = {}): void {
+    const schoolFrom = enteredSchoolFrom ?? (from === 'street' ? 'street' : 'avlabariStreet');
     let character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
     const pictures = roomPictures(room, character).map(({ part, asset, place }) => {
       const tiles: Phaser.GameObjects.Image[] = [];
@@ -1041,6 +1111,8 @@ export class TrainingScene extends Phaser.Scene {
     let heightShare = character === undefined ? 1 : characterLook(character.gender, character).heightShare;
     let person = character === undefined ? undefined : this.addPerson(character);
     const homeStop = homeStopOf(character ?? {});
+    const streetDogs = addStreetDogs(this, room === 'street' ? homeStop : streetStation(room) ?? sightStation(room));
+    let streetElapsedMs = 0;
     const buttons = character === undefined ? [] : BUTTON_NAMES.map((name) => ({ name, ...this.addButton(name) }));
     const taken = isTrain(room) ? boardPassengers(Math.random) : undefined;
     const passengers = [...(taken ?? [])].map(([seat, { key }]) => ({
@@ -1067,7 +1139,7 @@ export class TrainingScene extends Phaser.Scene {
     // those who have come in, in the order of CLASSMATES
     const classmates: RoomPerson[] = [];
     const gameClock = (): GameClock | undefined => this.registry.get(GAME_CLOCK_KEY);
-    const doors = doorsOf(room, homeStop);
+    const doors = doorsOf(room, homeStop, schoolFrom);
     const barredBy = ({ leadsTo, needsKimono = false }: RoomDoor): Notice | undefined => {
       if (pushUps !== undefined) {
         return 'doPushUps';
@@ -1088,7 +1160,7 @@ export class TrainingScene extends Phaser.Scene {
     const hands: readonly Hand[] = handParts.map((part) => ({ part, ...this.addHandButton(crossedParts.has(part)) }));
     const language = loadLanguage();
     const held = { left: new Set<Phaser.Input.Pointer>(), right: new Set<Phaser.Input.Pointer>() };
-    let motion: PersonMotion = { ...AT_REST, offset: startOffset(this.scale.width, this.scale.height, { heightShare, room, from, homeStop }) };
+    let motion: PersonMotion = { ...AT_REST, offset: startOffset(this.scale.width, this.scale.height, { heightShare, room, from, homeStop, schoolFrom }) };
     // undefined while the person stands
     let rest: RestPart | undefined;
     // the blanket or the foam, only while the person lies under it
@@ -1125,7 +1197,7 @@ export class TrainingScene extends Phaser.Scene {
     let shownFood: Food | undefined;
     let foodButton: (Button & { readonly icon: Phaser.GameObjects.Graphics }) | undefined;
     const pushUpButton = pushUps === undefined || character === undefined ? undefined : this.addPushUpButton();
-    const imageOf = (part: PicturePart | HolderPart): Phaser.GameObjects.Image | undefined => pictures.find((picture) => picture.part === part)?.image;
+    const imageOf = (part: PicturePart | HolderPart | DoorPart): Phaser.GameObjects.Image | undefined => pictures.find((picture) => picture.part === part)?.image;
 
     // from the first push-up to the end of the last one
     const isInPushUp = (): boolean => pushUps !== undefined && pushUps.done > 0;
@@ -1162,9 +1234,9 @@ export class TrainingScene extends Phaser.Scene {
       if ((part === 'counter' || part === 'table') && visit?.isHandShown(part) !== true) {
         return false;
       }
-      const { width, height } = this.scale;
-      return isAtHand(part, { width, height, heightShare, offset: motion.offset });
+      return isAtHand(part, personSpot());
     };
+    const personSpot = (): StandingPerson => ({ width: this.scale.width, height: this.scale.height, heightShare, offset: motion.offset });
     // the only way through any door
     const openDoor = (door: RoomDoor | undefined): void => {
       if (opened !== undefined || door === undefined) {
@@ -1458,6 +1530,7 @@ export class TrainingScene extends Phaser.Scene {
       toiletDoor: () => openDoor(doorOf('toiletDoor')),
       trainDoor: () => openDoor(trainDoor()),
       restaurant: () => openDoor(doorOf('restaurant')),
+      school: () => openDoor(doorOf('school')),
       counter: () => {
         visit?.openMenu();
         // a finger that lifts over the menu no longer reaches its button
@@ -1503,6 +1576,38 @@ export class TrainingScene extends Phaser.Scene {
     for (const { part, circle } of hands) {
       circle.on('pointerdown', uses[part]);
     }
+    const useNearest = (): void => {
+      const peer = others?.hand();
+      const shown = [
+        ...(peer === undefined ? [] : [peer]),
+        ...allHands().filter(({ part }) => isHandShown(part)).map(({ part }) => ({
+          ...handPlace(part, this.scale.width, this.scale.height), use: uses[part],
+        })),
+      ];
+      // at the same place, a thing in open furniture comes after the furniture
+      const nearest = shown.reduce<(typeof shown)[number] | undefined>(
+        (best, hand) => (best !== undefined && Math.abs(personMiddle(personSpot()) - best.x) < Math.abs(personMiddle(personSpot()) - hand.x) ? best : hand),
+        undefined,
+      );
+      if (nearest !== undefined) {
+        nearest.use();
+      }
+    };
+    // the menu covers the buttons
+    const areKeysOff = (): boolean => visit?.isMenuOpen() === true;
+    this.onKeyPress = (key) => {
+      if (areKeysOff()) {
+        return;
+      }
+      if (key === 'up') {
+        explainBlockedMove();
+        jump();
+      } else if (key === 'use') {
+        useNearest();
+      } else if (key === 'left' || key === 'right') {
+        explainBlockedMove();
+      }
+    };
     for (const door of hasHands ? doors : []) {
       imageOf(door.part)
         ?.setInteractive()
@@ -1518,6 +1623,7 @@ export class TrainingScene extends Phaser.Scene {
             meeting?.away();
             held.left.clear();
             held.right.clear();
+            this.heldKeys.clear();
             this.scene.launch(CHARACTER_SETUP_SCENE_KEY, { resumeTraining: true });
             this.scene.pause();
             this.scene.setVisible(false);
@@ -1786,6 +1892,7 @@ export class TrainingScene extends Phaser.Scene {
         image.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
       }
       placeMetro(width, height);
+      streetDogs.show(streetElapsedMs);
       for (const [part, { picture }] of openHolders) {
         const box = handPartBox(part, width, height);
         picture?.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
@@ -1837,6 +1944,21 @@ export class TrainingScene extends Phaser.Scene {
           motion = { ...AT_REST, offset: motion.offset };
         },
       });
+    } else if (room === 'school98' && character !== undefined) {
+      const player = character;
+      lesson = startSchoolVisit(this, {
+        language,
+        player: () => character ?? player,
+        onStart: () => {
+          held.left.clear();
+          held.right.clear();
+          motion = { ...AT_REST, offset: motion.offset };
+        },
+      });
+    }
+    if (character !== undefined) {
+      if (!this.scene.get(SCHOOL_GOAL_SCENE_KEY)) this.scene.add(SCHOOL_GOAL_SCENE_KEY, SchoolGoalScene, false);
+      this.scene.launch(SCHOOL_GOAL_SCENE_KEY, { language, isOrdinary: () => !lesson?.active && !meetingSuspended } satisfies SchoolGoalData);
     }
     layOut(this.scale.width, this.scale.height);
     watchDoors();
@@ -1851,12 +1973,15 @@ export class TrainingScene extends Phaser.Scene {
 
     this.onFrame = (deltaMs) => {
       rebaseProgress();
-      gameClock()?.setPace(pace());
+      if (isTrain(room)) gameClock()?.setPace(pace());
+      streetElapsedMs += deltaMs;
+      streetDogs.show(streetElapsedMs);
       if (person === undefined || meetingSuspended) {
         return;
       }
-      const left = held.left.size > 0;
-      const right = held.right.size > 0;
+      const isHeld = (name: 'left' | 'right'): boolean => held[name].size > 0 || (this.heldKeys.has(name) && !areKeysOff());
+      const left = isHeld('left');
+      const right = isHeld('right');
       const direction = left === right ? 0 : right ? 1 : -1;
       runPushUps(deltaMs);
       if (greetingMs !== undefined) {
@@ -1920,7 +2045,8 @@ export class TrainingScene extends Phaser.Scene {
         }
       }
       if (ms < DOOR_OPENS_MS && opened.ms >= DOOR_OPENS_MS) {
-        this.scene.restart({ room: door.leadsTo, from: room, carried, kimonoOn, late: isLate, cooking } satisfies RoomData);
+        this.scene.restart({ room: door.leadsTo, from: room, carried, kimonoOn, late: isLate, cooking,
+          schoolFrom: door.leadsTo === 'school98' ? (room === 'street' ? 'street' : 'avlabariStreet') : schoolFrom } satisfies RoomData);
       }
     };
 
@@ -1945,11 +2071,12 @@ export class TrainingScene extends Phaser.Scene {
       meeting?.away();
       this.events.off('resume', onResume);
       lesson?.destroy();
+      this.scene.stop(SCHOOL_GOAL_SCENE_KEY);
       hideNotice();
       if (rest === 'bed') {
         gameClock()?.wakeUp();
       }
-      gameClock()?.setPace(1);
+      if (isTrain(room)) gameClock()?.setPace(1);
       for (const voice of trainerVoices) {
         voice.destroy();
       }

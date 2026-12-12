@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { BED, BED_BOY, BED_GIRL, BEDSIDE_TABLE, DOOR, EMBLEM, ROOM_FLOOR, ROOM_WALLPAPER, ROOM_WALLPAPER_BLUE, TOILET_DOOR } from '../assets';
 import type { Character } from '../character';
+import { isSchoolGoal, type RecordedText, recordSceneText } from '../qa/school98/legacy-goal';
+import { nativeHud } from '../qa/school98/native-hud';
 import { type ButtonName, buttonLayout, type ButtonPlace, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -80,6 +82,7 @@ type Room = {
   // back to front
   readonly shown: readonly Shown[];
   readonly otherCalls: readonly string[];
+  readonly texts: readonly RecordedText[];
   readonly window: () => WindowSize;
   readonly person: () => Person;
   readonly fire: (name: ButtonName, event: PointerEvent, finger: Finger) => void;
@@ -170,6 +173,7 @@ function trainingScreen(): (character: Character, size: WindowSize) => Room {
   return (character, size) => {
     const shown: Shown[] = [];
     const otherCalls: string[] = [];
+    const texts: RecordedText[] = [];
     const resizeListeners: Listener[] = [];
     let now = 1_000;
 
@@ -190,6 +194,7 @@ function trainingScreen(): (character: Character, size: WindowSize) => Room {
       return gameObject(item, width, height);
     };
     const add = {
+      text: (_x: number, _y: number, text: string | number) => recordSceneText({ calls: otherCalls, texts, text }),
       image: (x: number, y: number, key: string) => draw('image', x, y, 0, 0, key),
       circle: (x = 0, y = 0, radius = 128) => draw('circle', x, y, 2 * radius, 2 * radius),
       triangle: (x = 0, y = 0) => draw('triangle', x, y, 1, 1),
@@ -215,17 +220,21 @@ function trainingScreen(): (character: Character, size: WindowSize) => Room {
       input: withFallback({}),
       registry: { get: (key: string) => (key === CHARACTER_KEY ? character : undefined), has: (key: string) => key === CHARACTER_KEY },
     });
+    const hud = nativeHud(scene);
+    Object.assign(scene, { scene: hud.plugin });
     scene.preload();
     scene.create();
 
     const frame = (ms: number): void => {
       now += ms;
       scene.update(now, ms);
+      hud.update();
     };
 
     return {
       shown,
       otherCalls,
+      texts,
       window: () => ({ width: scale.width, height: scale.height }),
       person: () => {
         const [body, ...rest] = shown.filter((item) => item.kind === 'image' && !isRoomPicture(item));
@@ -595,6 +604,10 @@ describe('the buttons of the training room', () => {
     const furniture = (): unknown[] => room.shown.filter(isRoomPicture).map(drawnBox);
     const start = room.person();
     const before = furniture();
+    const beforeText = room.texts.map((text) => ({ ...text }));
+    const beforeCalls = room.otherCalls.length;
+    expect(room.texts.filter(({ text }) => !isSchoolGoal(text)), 'only the ordinary school goal may label the room').toEqual([]);
+    expect(room.texts.filter(({ interactive }) => interactive), 'the goal takes no taps').toEqual([]);
 
     room.run(SHORT_MS);
     expect(room.person(), 'nobody moves before a press').toEqual(start);
@@ -606,10 +619,12 @@ describe('the buttons of the training room', () => {
     room.run(JUMP_MS);
 
     expect(furniture(), 'the room pictures').toEqual(before);
+    expect(room.texts, 'movement buttons do not add or change labels').toEqual(beforeText);
     expect(
-      room.otherCalls.filter((call) => /^(add|make)\.(text|bitmapText|dom)|^scene\.(start|launch|switch|run|restart)/.test(call)),
+      room.otherCalls.filter((call) => /^make\.(text|bitmapText|dom)|^add\.(bitmapText|dom)|^scene\.(start|launch|switch|run|restart)/.test(call)),
       'texts or other screens',
     ).toEqual([]);
+    expect(room.otherCalls.slice(beforeCalls).filter((call) => call === 'add.text'), 'movement buttons create no text').toEqual([]);
   });
 
   it('find the person at its first place and at rest when the screen opens again (AC7)', () => {

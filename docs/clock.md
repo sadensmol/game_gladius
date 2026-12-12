@@ -14,6 +14,10 @@ window keeps the strip under the clock free; a room keeps its wallpaper there.
 
 ## Trainings
 
+School No. 98 reads this same clock for its 14:20 arrival target and lesson opening: [school.md](school.md).
+School never ticks, jumps, pauses or changes its pace. Its common-time reader also accepts authoritative online snapshots.
+Calendar corrections preserve earned lessons; natural midnight starts a fresh school programme.
+
 | Day | Time |
 |---|---|
 | Tuesday | 10:00 |

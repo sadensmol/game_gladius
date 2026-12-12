@@ -11,6 +11,10 @@ The application method reads the existing game-wide clock.
 It returns the current calendar, elapsed world duration and current solo/shared mode.
 It does not implement hydration eligibility or alter existing solo behavior.
 
+School No. 98 uses this same registry clock through readSchoolTime: [school.md](school.md).
+Its 14:20 arrival/opening goal reads totalMs; elapsedMs separates natural midnight from a calendar-source correction.
+School answers, speech and lesson participation remain local real-time activities, without ticking or accelerating shared world time.
+
 ## Stable read API
 
 Import `WorldTime` and `GameClock` from `web/src/game-clock.ts`.

@@ -22,6 +22,7 @@ import {
 } from '../assets';
 import type { Character } from '../character';
 import { GAME_CLOCK_KEY, GameClock } from '../game-clock';
+import { isSchoolGoal } from '../qa/school98/legacy-goal';
 import { clockStripHeight } from './clock-place';
 import { type ButtonName, buttonLayout, handPlace, TrainingScene } from './training';
 
@@ -126,7 +127,6 @@ type Game = {
   readonly starts: readonly string[];
   // what the player sees, back to front
   readonly shown: () => readonly Shown[];
-  // all words on the screen
   readonly sign: () => string;
   // of the game clock
   readonly time: () => string;
@@ -400,7 +400,7 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, dayMs = MO
     shown: visible,
     sign: () =>
       visible()
-        .filter(({ kind }) => kind === 'text')
+        .filter(({ kind, text }) => kind === 'text' && !isSchoolGoal(text))
         .map(({ text }) => text)
         .join('\n'),
     time: () => {
