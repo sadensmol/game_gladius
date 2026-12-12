@@ -3,6 +3,7 @@ import { expect } from 'vitest';
 import { GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE } from '../../assets';
 import { type Character, CHARACTER_REGISTRY_KEY } from '../../character';
 import { GAME_CLOCK_KEY, type GameClock } from '../../game-clock';
+import { GAME_AUDIO_KEY, GameAudio } from '../../game-audio';
 import { pushUpButtonPlace } from '../../scenes/club';
 import { type ButtonName, buttonLayout, CROSSED_HAND_COLOR, handPlace, type RoomName, TrainingScene } from '../../scenes/training';
 
@@ -141,7 +142,7 @@ type Opening = {
 export class FakeGame {
   // the rooms opened after the first one
   readonly opened: (RoomName | undefined)[] = [];
-  // the keys of the sounds played
+  // Loop playback must not count as trainer speech or knocking.
   readonly sounds: string[] = [];
   private readonly scene = new TrainingScene();
   private readonly textures = new Map<string, Texture>();
@@ -153,6 +154,7 @@ export class FakeGame {
   private timers: { atMs: number; readonly call: () => void }[] = [];
   private passedMs = 0;
   private restarting = false;
+  private audio: GameAudio | undefined;
 
   constructor(
     private data: RoomData,
@@ -220,12 +222,13 @@ export class FakeGame {
       }),
       cache: withFallback({ audio: withFallback({ exists: (key: string) => this.loadedSounds.has(key), has: (key: string) => this.loadedSounds.has(key) }) }),
       sound: withFallback({
+        locked: false,
         play,
-        add: (key: string) => {
+        add: (key: string, config?: { readonly loop?: boolean }) => {
           if (!this.loadedSounds.has(key)) {
             throw new Error(`there is no audio asset with key "${key}" in the cache`);
           }
-          return withFallback({ key, play: () => play(key) });
+          return withFallback({ key, play: () => config?.loop === true ? true : play(key) });
         },
       }),
       time: withFallback({
@@ -243,6 +246,8 @@ export class FakeGame {
       }),
       registry: { get: (key: string) => registry.get(key), has: (key: string) => registry.get(key) !== undefined },
     });
+    this.audio ??= new GameAudio(this.scene);
+    registry.set(GAME_AUDIO_KEY, this.audio);
     this.scene.preload();
     this.scene.create(this.data);
   }

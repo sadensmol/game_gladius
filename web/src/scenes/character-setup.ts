@@ -376,8 +376,7 @@ export class CharacterSetupScene extends Phaser.Scene {
       if (character !== undefined) {
         this.registry.set(CHARACTER_REGISTRY_KEY, character);
         if (resumeTraining) {
-          this.scene.setVisible(true, TRAINING_SCENE_KEY);
-          this.scene.resume(TRAINING_SCENE_KEY);
+          this.scene.wake(TRAINING_SCENE_KEY);
           this.scene.stop();
         } else {
           this.scene.start(TRAINING_SCENE_KEY, { room: 'bedroom' } satisfies { readonly room: RoomName });

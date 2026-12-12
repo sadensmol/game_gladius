@@ -9,6 +9,7 @@ When something is wrong or not allowed, a notification explains it, on every scr
   a tap goes to the screen under it.
 - It stays for five real seconds. A newer one replaces it, and the same one again starts the five seconds anew.
 - It goes away at once when the screen or the room changes.
+  This includes sleeping gameplay to open either settings screen and returning to the retained room.
 
 ## When one shows
 
@@ -26,6 +27,7 @@ Each one answers a tap that the game refuses. The words are in [language.md](lan
 | a closed door of a train | the train is moving |
 | any other door, from afar | come closer |
 | the order button of the McDonald's, without a dish | choose a dish |
+| Practice or Next lesson at school before 14:20 | lessons start at 14:20; wait |
 | "Готово" on the character setup screen, with a missing answer | the first one missing: gender, name, pet or name of the pet. The next answer hides it |
 | "no kimono" on the character setup screen | no kimono is chosen. It stays an answer |
 

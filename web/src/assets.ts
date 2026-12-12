@@ -102,10 +102,18 @@ import mugUrl from './assets/images/mug.svg';
 import passageArchUrl from './assets/images/passage-arch.svg';
 import pastaUrl from './assets/images/pasta.svg';
 import passengerGirlUrl from './assets/images/passenger-girl.svg';
+import passengerGirlWalkingUrl from './assets/images/passenger-girl-walking.svg';
 import passengerGrandmotherUrl from './assets/images/passenger-grandmother.svg';
+import passengerGrandmotherWalkingUrl from './assets/images/passenger-grandmother-walking.svg';
 import passengerManUrl from './assets/images/passenger-man.svg';
+import passengerManWalkingUrl from './assets/images/passenger-man-walking.svg';
 import passengerSchoolboyUrl from './assets/images/passenger-schoolboy.svg';
+import passengerSchoolboyWalkingUrl from './assets/images/passenger-schoolboy-walking.svg';
+import school98Url from './assets/images/school98.svg';
+import school98OpenUrl from './assets/images/school98-open.svg';
+import school98WallpaperUrl from './assets/images/school98-wallpaper.svg';
 import passengerWomanUrl from './assets/images/passenger-woman.svg';
+import passengerWomanWalkingUrl from './assets/images/passenger-woman-walking.svg';
 import petCatSittingUrl from './assets/images/pet-cat-sitting.svg';
 import petCatUrl from './assets/images/pet-cat.svg';
 import petDogSittingUrl from './assets/images/pet-dog-sitting.svg';
@@ -133,6 +141,10 @@ import starUrl from './assets/images/star.svg';
 import streetCornerUrl from './assets/images/street-corner.svg';
 import streetFloorUrl from './assets/images/street-floor.svg';
 import streetWallpaperUrl from './assets/images/street-wallpaper.svg';
+import streetDogBukhankaUrl from './assets/images/street-dog-bukhanka.svg';
+import streetDogChernopsUrl from './assets/images/street-dog-chernops.svg';
+import streetDogBellopsUrl from './assets/images/street-dog-bellops.svg';
+import streetDogTatushkaUrl from './assets/images/street-dog-tatushka.svg';
 import toiletDoorUrl from './assets/images/toilet-door.svg';
 import toiletDoorOpenUrl from './assets/images/toilet-door-open.svg';
 import toiletFloorUrl from './assets/images/toilet-floor.svg';
@@ -438,9 +450,22 @@ export const PASSENGERS: readonly { readonly key: string; readonly url: string }
   { key: 'passenger-girl', url: passengerGirlUrl },
 ];
 
+export const PASSENGER_WALKS = {
+  grandmother: { key: 'passenger-grandmother-walking', url: passengerGrandmotherWalkingUrl },
+  man: { key: 'passenger-man-walking', url: passengerManWalkingUrl },
+  woman: { key: 'passenger-woman-walking', url: passengerWomanWalkingUrl },
+  schoolboy: { key: 'passenger-schoolboy-walking', url: passengerSchoolboyWalkingUrl },
+  girl: { key: 'passenger-girl-walking', url: passengerGirlWalkingUrl },
+} as const;
+
 export const CITY_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'city-wallpaper', url: cityWallpaperUrl };
 
 export const STREET_CORNER: { readonly key: string; readonly url: string } = { key: 'street-corner', url: streetCornerUrl };
+
+export const STREET_DOG_BUKHANKA = { key: 'street-dog-bukhanka', url: streetDogBukhankaUrl };
+export const STREET_DOG_CHERNOPS = { key: 'street-dog-chernops', url: streetDogChernopsUrl };
+export const STREET_DOG_BELLOPS = { key: 'street-dog-bellops', url: streetDogBellopsUrl };
+export const STREET_DOG_TATUSHKA = { key: 'street-dog-tatushka', url: streetDogTatushkaUrl };
 
 export const MCDONALDS: { readonly key: string; readonly url: string } = { key: 'mcdonalds', url: mcdonaldsUrl };
 
@@ -488,6 +513,10 @@ export const TRAINER_WELCOME: Readonly<Record<Language, { readonly key: string; 
 export const CLUB_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'club-wallpaper', url: clubWallpaperUrl };
 
 export const CLUB_FLOOR: { readonly key: string; readonly url: string } = { key: 'club-floor', url: clubFloorUrl };
+
+export const SCHOOL_BUILDING = { key: 'school98', url: school98Url };
+export const SCHOOL_BUILDING_OPEN = { key: 'school98-open', url: school98OpenUrl };
+export const SCHOOL_WALLPAPER = { key: 'school98-wallpaper', url: school98WallpaperUrl };
 
 export type Sound = { readonly key: string; readonly url: string };
 

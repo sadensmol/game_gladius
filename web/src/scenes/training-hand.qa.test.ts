@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { nativeHud } from '../qa/school98/native-hud';
 
 import {
   BED,
@@ -219,6 +220,7 @@ function gameObject(shown: Shown, textures: ReadonlyMap<string, Texture>, remove
 // the training screen as Phaser runs it: a restart takes effect after the frame, gives its data to the screen, and no data means the old data
 function openGame(character: Character, size: WindowSize, first: RoomData = {}): Game {
   const scene = new TrainingScene();
+  let updateHud = (): void => undefined;
   // the setup screen has loaded its small pet pictures before, and Phaser never loads a key twice
   const textures = new Map<string, Texture>([PET_CAT, PET_DOG, PET_RABBIT].map(({ key, url }) => [key, { url, width: 200, height: 200 }]));
   const restarts: (RoomData | undefined)[] = [];
@@ -291,6 +293,7 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
       input: withFallback({}),
       scene: withFallback({
         start: (key: string) => opened.push(key),
+        launch: (key: string) => opened.push(key),
         restart: (next?: RoomData) => {
           restarts.push(next);
           data = next ?? data;
@@ -299,6 +302,9 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
       }),
       registry: { get: (key: string) => (key === CHARACTER_KEY ? character : undefined), has: (key: string) => key === CHARACTER_KEY },
     });
+    const hud = nativeHud(scene);
+    Object.assign(scene, { scene: hud.plugin });
+    updateHud = hud.update;
     scene.preload();
     scene.create(data);
   };
@@ -343,6 +349,7 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
       for (let passed = 0; passed < ms; passed += frameMs) {
         now += frameMs;
         scene.update(now, frameMs);
+        updateHud();
         if (restarting) {
           restarting = false;
           reopen();

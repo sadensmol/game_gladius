@@ -272,7 +272,7 @@ describe('screen flow', () => {
       index = next;
     }
 
-    expect(keys, 'registered screens').toEqual([INTRO_KEY, CHARACTER_SETUP_KEY, TRAINING_KEY]);
+    expect(keys, 'registered screens').toEqual([INTRO_KEY, CHARACTER_SETUP_KEY, TRAINING_KEY, 'game-settings']);
     expect(visited, 'screens a player goes through').toEqual([INTRO_KEY, CHARACTER_SETUP_KEY, TRAINING_KEY]);
   });
 
@@ -281,7 +281,7 @@ describe('screen flow', () => {
     vi.stubGlobal('localStorage', storage);
     const screens = await registeredScenes();
     const [intro, setup, training] = screens;
-    expect(screens.map((s) => s.key), 'registered screens').toEqual([INTRO_KEY, CHARACTER_SETUP_KEY, TRAINING_KEY]);
+    expect(screens.map((s) => s.key), 'registered screens').toEqual([INTRO_KEY, CHARACTER_SETUP_KEY, TRAINING_KEY, 'game-settings']);
 
     const introOrder: PlayOrder = { lastKey: FIGHTER_KEY };
     const fromIntro = intro === undefined ? [] : playScreen(intro.scene, [], introOrder);

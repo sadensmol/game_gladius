@@ -29,6 +29,7 @@ import {
   TOILET_DOOR_OPEN,
 } from '../assets';
 import type { Character } from '../character';
+import { isSchoolGoal, type RecordedText, recordSceneText } from '../qa/school98/legacy-goal';
 import { type ButtonName, buttonLayout, type HandPart, handPlace, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -66,7 +67,6 @@ const BESIDE_DOOR_GAP = 10;
 const PERSON_FLOOR_LINE = 580;
 // in pixels, and smaller with the room in a window smaller than 800x600
 const HAND_RADIUS = 30;
-// from the middle of the character to the middle of the door
 const HAND_REACH = DOOR_WIDTH / 2;
 
 const CHILD_AGE = 3;
@@ -103,7 +103,7 @@ type Shown = {
 type Game = {
   // what the player sees, back to front
   readonly shown: () => readonly Shown[];
-  readonly texts: () => number;
+  readonly texts: () => readonly RecordedText[];
   readonly restarts: readonly (RoomData | undefined)[];
   readonly textureOf: (shown: Shown) => Texture | undefined;
   readonly pictures: (picture: Picture | undefined) => readonly Shown[];
@@ -248,7 +248,7 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
   let objects: Shown[] = [];
   let resizeListeners: Listener[] = [];
   let sceneListeners: Listener[] = [];
-  let texts = 0;
+  let texts: RecordedText[] = [];
   let now = 1_000;
 
   const draw = (kind: Shown['kind'], x: number, y: number, diameter: number, key = ''): object => {
@@ -286,7 +286,7 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
 
   const open = (): void => {
     objects = [];
-    texts = 0;
+    texts = [];
     Object.assign(scene, {
       scale,
       events: withFallback({ on: listen, once: listen }),
@@ -295,10 +295,7 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
         circle: (x = 0, y = 0, radius = 128) => draw('circle', x, y, 2 * radius),
         triangle: (x = 0, y = 0) => draw('triangle', x, y, 1),
         graphics: () => draw('graphics', 0, 0, 1),
-        text: () => {
-          texts += 1;
-          return withFallback({});
-        },
+        text: (_x: number, _y: number, text: string | number) => recordSceneText({ calls: [], texts, text }),
       }),
       load: withFallback({
         svg: (key: string, url: string, raster?: { readonly width?: number; readonly height?: number }) =>
@@ -507,7 +504,6 @@ function tapHand(game: Game, end: End): void {
   game.tap(handPlace(DOOR_PARTS[end], width, height));
 }
 
-// near the four corners of the door, far from the hand in its middle
 function doorPoints(game: Game, end: End): readonly Point[] {
   const { left, top, width, height } = boxOf(doorAt(game, end, 'door to tap'));
   return [0.05, 0.95].flatMap((across) => [0.05, 0.95].map((down) => ({ x: left + across * width, y: top + down * height })));
@@ -532,8 +528,11 @@ function expectHandOnDoor(game: Game, end: End, label: string): void {
   }
 
   expectNear(button.displayWidth, 2 * HAND_RADIUS * Math.min(scaleOf({ width, height }), 1), `${where}: width of the hand button`);
-  expectNear(button.x, door.left + door.width / 2, `${where}: the hand in the middle of the door, from the left`);
+  expect(button.x, `${where}: the hand is right of the door's left edge`).toBeGreaterThan(door.left);
+  expect(button.x, `${where}: the hand is left of the door's right edge`).toBeLessThan(door.left + door.width);
   expectNear(button.y, door.top + door.height / 2, `${where}: the hand in the middle of the door, from the top`);
+  expectNear(drawing.x, button.x, `${where}: the drawing follows the button horizontally`);
+  expectNear(drawing.y, button.y, `${where}: the drawing follows the button vertically`);
   const order = game.shown();
   expect(order.indexOf(button), `${where}: the hand in front of every picture`).toBeGreaterThan(order.map(({ kind }) => kind).lastIndexOf('image'));
 
@@ -568,8 +567,9 @@ function walkToHand(game: Game, end: End): void {
 // how far the middle of the character is from where the hand of the door shows; negative at the door
 function beforeDoor(game: Game, end: End): number {
   const { left, right } = personOf(game);
-  const door = boxOf(doorAt(game, end, 'the door'));
-  return Math.abs((left + right) / 2 - door.left - door.width / 2) - HAND_REACH * scaleOf(game.window());
+  const { width, height } = game.window();
+  const hand = handPlace(DOOR_PARTS[end], width, height);
+  return Math.abs((left + right) / 2 - hand.x) - HAND_REACH * scaleOf({ width, height });
 }
 
 function goThrough(game: Game, end: End, label: string): void {
@@ -637,7 +637,8 @@ describe('the hand button', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
     expect(order.indexOf(`graphics ${drawing?.x} ${drawing?.y}`), 'the hand in front of its button').toBeGreaterThan(
       order.indexOf(`circle ${button?.x} ${button?.y}`),
     );
-    expect(game.texts(), 'texts in the room').toBe(0);
+    expect(game.texts().filter(({ text }) => !isSchoolGoal(text)), 'no words on the hand or door; only the school goal labels the room').toEqual([]);
+    expect(game.texts().filter(({ interactive }) => interactive), 'the goal takes no taps').toEqual([]);
 
     walk(game, 'left');
     expectHandButton(game, 'right', false, 'after a walk to the left');
@@ -652,6 +653,7 @@ describe('the hand button', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
     for (const age of [CHILD_AGE, ADULT_AGE]) {
       const game = openGame(player(age), WIDE);
       let stepsAtDoor = 0;
+      let stepsAway = 0;
 
       for (let step = 0; step < 400; step += 1) {
         game.hold('right', FRAME_MS);
@@ -660,8 +662,10 @@ describe('the hand button', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
           expectHandButton(game, 'right', before < 0, `age ${age}, ${before} before the door`);
         }
         stepsAtDoor += before < 0 ? 1 : 0;
+        stepsAway += before > TOLERANCE ? 1 : 0;
       }
       expect(stepsAtDoor, `age ${age}: steps in front of the door`).toBeGreaterThan(0);
+      expect(stepsAway, `age ${age}: steps outside hand reach`).toBeGreaterThan(0);
     }
   });
 

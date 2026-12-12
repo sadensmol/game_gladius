@@ -46,6 +46,7 @@ export type McDonaldsVisit = {
   // the place of the button that eats the food in the hand is free
   readonly isFoodButtonFree: () => boolean;
   readonly openMenu: () => void;
+  readonly isMenuOpen: () => boolean;
   readonly eatNext: () => void;
   readonly passTime: (ms: number) => void;
   readonly layOut: () => void;
@@ -203,6 +204,7 @@ export function startMcDonaldsVisit(scene: Phaser.Scene, texts: McDonaldsTexts):
     isHandShown: (part) => order.step === (part === 'counter' ? 'none' : 'served'),
     isFoodButtonFree: () => order.step === 'none' || order.step === 'cooking',
     openMenu: () => change(openMenu(order)),
+    isMenuOpen: () => order.step === 'choosing',
     eatNext: () => change(eatNext(order)),
     passTime: (ms) => change(passTime(order, ms)),
     layOut,

@@ -2,8 +2,11 @@
 
 The training screen shows one room at a time: the player's room, the toilet room, the hall, the kitchen, the
 corridor, the lift cabin or the ground floor. Outside the house it shows the places of [metro.md](metro.md).
-"Готово" opens the player's room, except when settings return to an ongoing [BJJ lesson](bjj-training.md).
+The first setup opens the player's room. Later settings return to the same room and activity: [settings.md](settings.md).
 Its walls, furniture and character are in [character.md](character.md), *Room*.
+
+The school is another room of this screen: [school.md](school.md). Its left door returns to its original Avlabari street.
+An active school lesson uses the existing Close-before-exit and paused-settings rules.
 
 ## Scale
 
@@ -55,6 +58,8 @@ A round button with a hand and no text. It lies right on the thing that it uses.
 - The button, its border and the hand are half transparent, so the thing behind them shows.
 - It shows only when the character is at it: the middle of the character is less than half a door from the middle of
   the hand. At two hands, both show.
+- On a desktop one press of space uses it. Of two hands, space uses the one nearest to the character; at the same place,
+  the thing in the open furniture.
 - On a door that the character cannot enter, a red line crosses the hand out: *Doors*.
 
 | Thing | Tap | Next tap |
@@ -93,8 +98,7 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 - The character carries the thing in its hand, on a walk, in a jump and to the other rooms. On the sofa, a
   chair, the toilet or a seat in a train the thing lies on its lap; in the bed and in the bath it does not show.
 - It carries one thing. When it takes another one, the first one is back in its place.
-- When character settings return home, every carried thing is back in its place.
-  The [lesson settings return](bjj-training.md) preserves the carried thing instead.
+- Character settings preserve the carried thing and open furniture.
 - The bedside table opens and closes, and it is empty.
 
 ### Cooking
@@ -104,8 +108,7 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
   counts the minutes down. While it cooks, a tap on the stove changes nothing.
 - The ready pie or pasta stands on the stove with its own hand. Its place is there until the character has eaten it.
   Then the stove cooks again.
-- Food never runs out. Settings that return home reset the stove.
-  Settings opened during a BJJ lesson preserve the current scene and its cooking state, like its carried item and worn kimono.
+- Food never runs out. Both settings screens preserve the current stove, cooking time, carried item and worn kimono.
 
 ### Eating
 
@@ -126,8 +129,8 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 - The belt keeps its own color, stripe and black rank details, without the kimono's tint.
   It follows the character's position, size, facing and rotation in every gameplay scene and animation.
   A blanket or bath foam covers the belt with the body. Getting up restores it; returning the kimono removes it.
-- The kimono stays on in every room. When character settings return home, it is back in the wardrobe.
-  The [lesson settings return](bjj-training.md) preserves the worn kimono instead.
+- The kimono stays on in every room and through character settings. Its color follows a valid character edit.
+  Its belt follows the updated belt choice: [settings.md](settings.md).
 - The character can carry a thing while it wears the kimono.
 - A towel lies on a shelf under the kimono. The character takes it like any other thing: *Things to take*.
 
@@ -171,4 +174,4 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 ## Place of the clock
 
 In the toilet room, the corridor, the cabin and the ground floor the top 15 % of the window has only the wall and
-the settings button. It is the place of the game clock.
+the two settings buttons at opposite corners. The middle stays clear for the game clock.

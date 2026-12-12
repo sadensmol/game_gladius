@@ -47,7 +47,7 @@ export function sideTiles(box: Box, width: number): readonly (Box & { readonly f
   }
   const tiles = [{ ...box, flipX: false }];
   const pitch = box.width - Math.min(1, box.width / 2);
-  for (let index = 1; box.x - (index - 1) * pitch > 0 || box.x + box.width + (index - 1) * pitch < width; index += 1) {
+  for (let index = 1; box.x - (index - 1) * pitch > 0.000001 || box.x + box.width + (index - 1) * pitch < width - 0.000001; index += 1) {
     for (const direction of [-1, 1]) {
       tiles.push({ ...box, x: box.x + direction * index * pitch, flipX: index % 2 === 1 });
     }

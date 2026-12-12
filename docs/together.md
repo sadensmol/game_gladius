@@ -14,6 +14,9 @@ Two or more people who play at the same time, each on an own device, see each ot
 
 ## What shows
 
+School No. 98 has a stable public school-place identity for future presence: [school.md](school.md).
+Its playable lessons and progress stay local. This version adds no school-peer transport or shared apartment location.
+
 - Another character has its own sex, age and kimono color, and always wears the kimono. It stands behind the own
   character. A character that sits in a train stands on the other screens.
 - A walk, a jump and push-ups of one player show to the other one within half a second.
@@ -40,6 +43,9 @@ Two or more people who play at the same time, each on an own device, see each ot
 
 - The game works alone, with no message. The other characters go away, and the game tries again by itself: after 1, 2,
   4 and up to 30 seconds.
+- Settings departure sends away but keeps the live transport reconnectable.
+- Game destruction permanently disposes its transport: it cancels batching/retry timers, detaches socket handlers and closes the socket.
+  Already queued callbacks cannot send or reconnect after disposal.
 
 ## Safety
 
