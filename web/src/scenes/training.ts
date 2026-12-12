@@ -51,6 +51,7 @@ import {
   MCDONALDS_DOOR_OPEN,
   MCDONALDS_OPEN,
   PASSENGERS,
+  PASSENGER_WALKS,
   ROOM_FLOOR,
   ROOM_WALLPAPER,
   ROOM_WALLPAPER_BLUE,
@@ -81,7 +82,7 @@ import { loadLanguage } from '../language';
 import { EATING_MS } from '../mcdonalds-order';
 import { type Meeting, MEETING_KEY } from '../meet/meeting';
 import type { MeetingPose } from '../meet/wire';
-import { isTrainOpen, type Station, trainRide, trainStations } from '../metro';
+import { isTrainOpen, type Station, type TrainName, trainRide, trainStations } from '../metro';
 import { SCHOOL_ROOM } from '../school-day';
 import { hideNotice, type Notice, showNotice } from '../notices';
 import {
@@ -174,7 +175,8 @@ import { type SchoolGoalData, SchoolGoalScene } from './school-goal';
 import { BUILT_IN, type HolderPart, isBuiltIn, type ItemPart, STORED, STORED_PARTS, type StoredPart } from './storage';
 import { addStreetDogs, STREET_DOGS, STREET_DOG_SIZE } from './street-dogs';
 import { TOILET_SIZES, toiletLayout, type ToiletPart, toiletPictures, type ToiletThing, toiletThingBox } from './toilet';
-import { boardPassengers, isTrainSeat, PASSENGER_SIZE, passengerBox, SEATED_PACE, TRAIN_SEATS, type TrainSeat, trainSeatBox } from './train-seats';
+import { boardPassengers, isTrainSeat, PASSENGER_SIZE, SEATED_PACE, TRAIN_SEATS, type TrainSeat, trainSeatBox } from './train-seats';
+import { addTrainPassengers, PASSENGER_WALK_SIZE } from './train-passengers';
 import { drawWash, TAPS, WASHING_MS, type WashPart } from './washing';
 
 export { TRAINING_SCENE_KEY };
@@ -222,6 +224,7 @@ type RoomData = {
   readonly kimonoOn?: boolean;
   readonly late?: boolean;
   readonly cooking?: Cooking;
+  readonly arrival?: { readonly train: TrainName; readonly boardedAt: Station | undefined; readonly startedMs: number };
   readonly schoolFrom?: 'street' | 'avlabariStreet';
 };
 
@@ -1065,6 +1068,9 @@ export class TrainingScene extends Phaser.Scene {
     for (const picture of PASSENGERS) {
       loadAt(picture, PASSENGER_SIZE);
     }
+    for (const picture of Object.values(PASSENGER_WALKS)) {
+      loadAt(picture, PASSENGER_WALK_SIZE);
+    }
     for (const { picture } of STREET_DOGS) {
       loadAt(picture, STREET_DOG_SIZE);
     }
@@ -1095,7 +1101,7 @@ export class TrainingScene extends Phaser.Scene {
     }
   }
 
-  create({ room = 'bedroom', from, carried: broughtItem, kimonoOn: wornKimono = false, late = false, cooking: startedCooking, schoolFrom: enteredSchoolFrom }: RoomData = {}): void {
+  create({ room = 'bedroom', from, carried: broughtItem, kimonoOn: wornKimono = false, late = false, cooking: startedCooking, arrival, schoolFrom: enteredSchoolFrom }: RoomData = {}): void {
     const schoolFrom = enteredSchoolFrom ?? (from === 'street' ? 'street' : 'avlabariStreet');
     let character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
     const pictures = roomPictures(room, character).map(({ part, asset, place }) => {
@@ -1114,16 +1120,11 @@ export class TrainingScene extends Phaser.Scene {
     const streetDogs = addStreetDogs(this, room === 'street' ? homeStop : streetStation(room) ?? sightStation(room));
     let streetElapsedMs = 0;
     const buttons = character === undefined ? [] : BUTTON_NAMES.map((name) => ({ name, ...this.addButton(name) }));
-    const taken = isTrain(room) ? boardPassengers(Math.random) : undefined;
-    const passengers = [...(taken ?? [])].map(([seat, { key }]) => ({
-      seat,
-      image: this.add.image(0, 0, key).setOrigin(0).setDepth(DEPTHS.benches),
-    }));
-    const freeSeats = taken === undefined ? [] : TRAIN_SEATS.filter((seat) => !taken.has(seat));
+    const passengers = isTrain(room) ? addTrainPassengers(this, boardPassengers(Math.random)) : undefined;
     // nothing in the cabin takes a tap: its doors open at the end of the ride
     const hasHands = character !== undefined && room !== 'lift';
     const handParts: readonly HandName[] = hasHands
-      ? [...pictures.map(({ part }) => part).filter(isHandPart), ...(FURNITURE_HANDS[room] ?? []), ...freeSeats]
+      ? [...pictures.map(({ part }) => part).filter(isHandPart), ...(FURNITURE_HANDS[room] ?? []), ...(isTrain(room) ? TRAIN_SEATS : [])]
       : [];
     let kimonoOn = wornKimono;
     // only until a late player has done all of them
@@ -1221,6 +1222,9 @@ export class TrainingScene extends Phaser.Scene {
     const isHandShown = (part: HandName): boolean => {
       if (rest !== undefined) {
         return part === rest;
+      }
+      if (isTrainSeat(part) && passengers?.occupied(part)) {
+        return false;
       }
       if (part === 'trainDoor' && !hasOpenTrain) {
         return false;
@@ -1348,7 +1352,7 @@ export class TrainingScene extends Phaser.Scene {
         return { part: 'trainDoor', leadsTo: isSecondPlatform ? 'stationSquare2' : station };
       }
       const { dayMs } = metroMoment;
-      const train = isMetroRoom(room) && dayMs !== undefined ? trainInSight(room, dayMs)?.train : undefined;
+      const train = isMetroRoom(room) && dayMs !== undefined ? trainInSight(room, dayMs, metroMoment.arrival)?.train : undefined;
       return train === undefined ? undefined : { part: 'trainDoor', leadsTo: train };
     };
     // the player sees the pet while the person sits beside it or strokes it
@@ -1361,6 +1365,7 @@ export class TrainingScene extends Phaser.Scene {
     // of the clock, and of the lights behind the windows of a train
     const pace = (): number => (isTrainSeat(rest) ? SEATED_PACE : 1);
     const toggleRest = (part: RestPart): void => {
+      if (rest === undefined && isTrainSeat(part) && passengers?.occupied(part)) return;
       rest = rest === undefined ? part : undefined;
       if (rest === 'bed' && kimonoOn) {
         gameClock()?.nap();
@@ -1830,7 +1835,10 @@ export class TrainingScene extends Phaser.Scene {
       }
       // a train waits for the character that goes through its doors
       if (opened?.door.part !== 'trainDoor') {
-        metroMoment = { rideMs: clockMs() - cameInMs, boardedAt, dayMs: gameClock()?.dayMs() };
+        metroMoment = {
+          rideMs: clockMs() - cameInMs, boardedAt, dayMs: gameClock()?.dayMs(),
+          arrival: arrival === undefined ? undefined : { train: arrival.train, boardedAt: arrival.boardedAt, rideMs: clockMs() - arrival.startedMs },
+        };
       }
       const { dayMs } = metroMoment;
       const trainDoors = imageOf('trainDoor');
@@ -1838,7 +1846,7 @@ export class TrainingScene extends Phaser.Scene {
         hasOpenTrain = isTrainOpen(metroMoment.rideMs, room, boardedAt);
         trainDoors?.setTexture((hasOpenTrain ? TRAIN_DOORS_OPEN : TRAIN_DOORS).key);
       } else if (trainDoors !== undefined) {
-        const train = dayMs === undefined ? undefined : trainInSight(room, dayMs);
+        const train = dayMs === undefined ? undefined : trainInSight(room, dayMs, metroMoment.arrival);
         hasOpenTrain = train?.state === 'standing';
         trainDoors.setVisible(hasOpenTrain);
         const box = metroLayout(width, height).train;
@@ -1871,10 +1879,7 @@ export class TrainingScene extends Phaser.Scene {
           image.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
         }
       }
-      for (const { seat, image } of passengers) {
-        const box = passengerBox(seat, width, height);
-        image.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
-      }
+      passengers?.show(width, height);
       placeMetro(width, height);
       streetDogs.show(streetElapsedMs);
       for (const [part, { picture }] of openHolders) {
@@ -1987,6 +1992,12 @@ export class TrainingScene extends Phaser.Scene {
       }
       visit?.passTime(deltaMs);
       placeMetro(this.scale.width, this.scale.height);
+      passengers?.move({
+        deltaMs,
+        stop: isTrain(room) && hasOpenTrain && opened === undefined ? trainRide(metroMoment.rideMs, room, boardedAt).station : undefined,
+        playerSeat: isTrainSeat(rest) ? rest : undefined,
+      });
+      passengers?.show(this.scale.width, this.scale.height);
       placePerson(this.scale.width, this.scale.height);
       meetOthers(deltaMs);
       if (lesson !== undefined) {
@@ -2027,8 +2038,11 @@ export class TrainingScene extends Phaser.Scene {
         }
       }
       if (ms < DOOR_OPENS_MS && opened.ms >= DOOR_OPENS_MS) {
-        this.scene.restart({ room: door.leadsTo, from: room, carried, kimonoOn, late: isLate, cooking,
-          schoolFrom: door.leadsTo === 'school98' ? (room === 'street' ? 'street' : 'avlabariStreet') : schoolFrom } satisfies RoomData);
+        this.scene.restart({
+          room: door.leadsTo, from: room, carried, kimonoOn, late: isLate, cooking,
+          schoolFrom: door.leadsTo === 'school98' ? (room === 'street' ? 'street' : 'avlabariStreet') : schoolFrom,
+          ...(isTrain(room) ? { arrival: { train: room, boardedAt, startedMs: cameInMs } } : {}),
+        } satisfies RoomData);
       }
     };
 

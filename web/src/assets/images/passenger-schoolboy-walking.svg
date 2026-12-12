@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="132" height="420" viewBox="135 16 130 414">
+  <g transform="translate(40 84) scale(0.8)">
+    <path d="M152 144 Q200 128 248 144 L253 264 L147 264 Z" fill="#F2C063" stroke="#C79A40" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M168 145 L168 250 M232 145 L232 250" fill="none" stroke="#2A6A42" stroke-width="9"/>
+    <rect x="172" y="215" width="56" height="40" rx="8" fill="#4FA872" stroke="#2A6A42" stroke-width="4"/>
+    <rect x="185" y="116" width="30" height="26" fill="#D9A47A"/>
+    <circle cx="200" cy="88" r="44" fill="#D9A47A"/>
+    <circle cx="184" cy="92" r="5" fill="#1A1A1A"/>
+    <circle cx="216" cy="92" r="5" fill="#1A1A1A"/>
+    <path d="M180 104 Q200 108 220 104 Q216 124 200 124 Q184 124 180 104 Z" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="4" stroke-linejoin="round"/>
+    <ellipse cx="170" cy="106" rx="8" ry="6" fill="#E48B78"/>
+    <ellipse cx="230" cy="106" rx="8" ry="6" fill="#E48B78"/>
+    <path d="M154 78 Q154 32 200 32 Q246 32 246 78 Q200 66 154 78 Z" fill="#D8433B"/>
+    <path d="M152 80 Q200 58 248 80 Q250 88 242 88 Q200 72 158 88 Q150 88 152 80 Z" fill="#A9302A"/>
+    <circle cx="200" cy="33" r="6" fill="#A9302A"/>
+  </g>
+</svg>
