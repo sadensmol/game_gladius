@@ -6,7 +6,7 @@ import { type ButtonName, buttonLayout, handPlace, TrainingScene } from './train
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
-  Scenes: { Events: { SHUTDOWN: 'shutdown' } },
+  Scenes: { Events: { SHUTDOWN: 'shutdown', SLEEP: 'sleep', WAKE: 'wake' } },
   Scene: class {},
 }));
 
@@ -56,6 +56,8 @@ class Room {
   private leaving: Handler[] = [];
   private next: RoomData | undefined;
   private isLeaving = false;
+  private sleeping = false;
+  private waking: Handler[] = [];
 
   constructor(data: RoomData) {
     this.open(data);
@@ -64,7 +66,7 @@ class Room {
   private open(data: RoomData): void {
     this.leave();
     this.circles = [];
-    const listen = (event: string, handler: Handler): unknown => event === 'shutdown' && this.leaving.push(handler);
+    const listen = (event: string, handler: Handler): unknown => event === 'shutdown' ? this.leaving.push(handler) : event === 'wake' && this.waking.push(handler);
     Object.assign(this.scene, {
       scale: withFallback({ ...WINDOW }),
       events: withFallback({ on: listen, once: listen }),
@@ -78,6 +80,8 @@ class Room {
         start: () => {
           this.isLeaving = true;
         },
+        sleep: () => { this.isLeaving = true; this.sleeping = true; },
+        launch: () => undefined,
       }),
     });
     this.scene.create(data);
@@ -123,7 +127,7 @@ class Room {
 
   run(ms: number): void {
     for (let passed = 0; passed < ms; passed += FRAME_MS) {
-      this.scene.update(passed, FRAME_MS);
+      if (!this.sleeping) this.scene.update(passed, FRAME_MS);
       if (this.next !== undefined) {
         const data = this.next;
         this.next = undefined;
@@ -162,7 +166,12 @@ class Room {
     this.touch(this.circleAt(buttonLayout(WINDOW.width, WINDOW.height).settings), 'pointerdown', 'settings');
     this.run(FRAME_MS);
     expect(this.isLeaving, 'the player leaves the room').toBe(true);
-    this.leave();
+    if (!this.sleeping) this.leave();
+  }
+
+  resume(): void {
+    this.sleeping = false;
+    for (const handler of this.waking) handler();
   }
 
   moment(): string {
@@ -224,10 +233,10 @@ describe('TrainingScene, the bed in the kimono', () => {
     room.clock.run(500);
 
     room.openSettings();
-    expect(room.moment(), 'on the setup screen').toBe('monday 14:20');
-
-    room.clock.run(MINUTE_MS);
-    expect(room.moment(), 'a minute later in the room').toBe('monday 14:21');
+    expect(room.moment(), 'settings preserve the unfinished nap').toBe('monday 13:50');
+    room.resume();
+    room.clock.run(250);
+    expect(room.moment(), 'the same nap resumes at its previous speed').toBe('monday 14:05');
   });
 
   it('passes one more hour each time the character lies down, also over midnight from Sunday to Monday', () => {

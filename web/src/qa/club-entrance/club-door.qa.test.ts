@@ -88,11 +88,12 @@ function expectClubFills(game: FakeGame): void {
 function expectClockStripFree(game: FakeGame): void {
   const { width, height } = game.window;
   const strip = clockStripHeight(width, height);
-  const { settings } = buttonLayout(width, height);
+  const { settings, gameSettings } = buttonLayout(width, height);
   const over = game
     .shown()
     .filter((shown) => shown.kind !== 'graphics' && (shown.kind !== 'text' || shown.text !== '') && !game.pictures(CLUB_WALLPAPER).includes(shown))
     .filter(({ x, y }) => Math.hypot(x - settings.x, y - settings.y) > TOLERANCE)
+    .filter((shown) => shown.kind !== 'circle' || Math.hypot(shown.x - gameSettings.x, shown.y - gameSettings.y) > TOLERANCE)
     .filter((shown) => boxOf(shown).top < strip - TOLERANCE);
   expect(
     over.map(({ kind, key, text }) => `${kind} ${key}${text}`),

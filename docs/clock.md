@@ -8,7 +8,7 @@ window keeps the strip under the clock free; a room keeps its wallpaper there.
 
 - The game starts on Monday at 8:00, when the character wakes up. A new launch starts there again.
 - In the rooms one minute of the game takes three real seconds. On the intro screen and the character setup
-  screen the time stands still.
+  screen and game settings screen the time stands still. In-game settings also pause ongoing room activities.
 - In solo play, while the character sits on a seat of a train, the time runs four times as fast:
   [metro.md](metro.md), *Seats*. Seating never accelerates shared time.
 - A new train passenger waits for the player's first ten real scene seconds before sitting. This opportunity follows
@@ -37,5 +37,6 @@ closes the door of the club: [metro.md](metro.md), *The club*.
 - In the kimono from the wardrobe it rests only one hour, each time it lies down. The clock is seen running
   fast: the hour takes one second.
 - After 8:00, or after the hour, the time runs as usual again. The character stays in the bed until the next tap on the hand.
-- When the character gets up or the player opens the settings before the night ends, it is 8:00 of the next day
-  at once. In the kimono the whole hour has passed at once.
+- When the character gets up before the night ends, it is 8:00 of the next day at once.
+  In the kimono the whole hour passes at once when the character gets up.
+- Opening either settings screen does not finish sleep or a nap. Returning resumes the same sleep target and speed.

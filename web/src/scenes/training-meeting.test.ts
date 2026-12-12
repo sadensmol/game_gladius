@@ -20,7 +20,7 @@ vi.mock('phaser', () => ({
         set: (value: { on: (event: string, listener: () => void) => unknown }) => {
           const on = value.on;
           value.on = (event, listener) => {
-            if (event === 'resume') runtime.resume = listener;
+            if (event === 'wake') runtime.resume = listener;
             return on(event, listener);
           };
           events = value;
@@ -42,7 +42,7 @@ it('keeps lesson presence suspended through global resizes until explicit resume
   const scene = runtime.scene;
   assert(scene instanceof TrainingScene);
   scene.scene.launch = vi.fn();
-  scene.scene.pause = vi.fn();
+  scene.scene.sleep = vi.fn();
   game.run(100);
   expect(publish.mock.calls.at(-1)?.[2], 'warm-up eligibility').toBe(true);
   for (let ms = 0; ms < 120_000 && !game.texts().includes('Practice'); ms += 100) game.run(100);

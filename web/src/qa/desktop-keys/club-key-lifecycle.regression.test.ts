@@ -21,6 +21,7 @@ vi.mock('phaser', () => ({
   Scenes: { Events: { SHUTDOWN: 'shutdown' } },
   Scene: class {
     constructor() {
+      if (!(this instanceof TrainingScene)) return;
       runtime.scene = this;
       runtime.resume = undefined;
       runtime.labels = [];
@@ -32,7 +33,7 @@ vi.mock('phaser', () => ({
         set: (value: { on: (event: string, handler: () => void) => unknown }) => {
           const on = value.on;
           value.on = (event, handler) => {
-            if (event === 'resume') runtime.resume = handler;
+            if (event === 'wake') runtime.resume = handler;
             return on(event, handler);
           };
           events = value;
@@ -224,7 +225,7 @@ describe('club keyboard lifecycle', () => {
     let paused = false;
     const launch = vi.fn(() => scene.scene);
     scene.scene.launch = launch;
-    scene.scene.pause = () => { paused = true; return scene.scene; };
+    scene.scene.sleep = () => { paused = true; return scene.scene; };
     const keyboard = scene.input.keyboard;
     assert(keyboard !== null);
     const emit = keyboard.emit.bind(keyboard);

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nativeHud } from '../qa/school98/native-hud';
 
 import {
   GIRL,
@@ -273,6 +274,7 @@ function gameObject(shown: Shown, textures: ReadonlyMap<string, Texture>): objec
 // the training screen as Phaser runs it, at this moment of the game clock: a restart takes effect after the frame
 function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, dayMs = MORNING_MS): Game {
   const scene = new TrainingScene();
+  let updateHud = (): void => undefined;
   const textures = new Map<string, Texture>();
   const opened: (RoomName | undefined)[] = [];
   const starts: string[] = [];
@@ -352,6 +354,7 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, dayMs = MO
       input: withFallback({}),
       scene: withFallback({
         start: (key: string) => starts.push(key),
+        launch: (key: string) => starts.push(key),
         restart: (next?: RoomData) => {
           opened.push(next?.room);
           data = next ?? data;
@@ -360,6 +363,9 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, dayMs = MO
       }),
       registry: { get: (key: string) => registry.get(key), has: (key: string) => registry.has(key) },
     });
+    const hud = nativeHud(scene);
+    Object.assign(scene, { scene: hud.plugin });
+    updateHud = hud.update;
     scene.preload();
     scene.create(data);
   };
@@ -371,6 +377,7 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, dayMs = MO
       clock.run(frameMs);
       passedMs += frameMs;
       scene.update(passedMs, frameMs);
+      updateHud();
       if (restarting) {
         restarting = false;
         const leaving = shutdownListeners;
@@ -713,7 +720,7 @@ function expectFilled(game: Game, { room, wallpaper, floor }: Place): void {
 function expectClockStripFree(game: Game, { room, wallpaper }: Place): void {
   const { width, height } = game.window();
   const strip = clockStripHeight(width, height);
-  const { settings } = buttonLayout(width, height);
+  const { settings, gameSettings } = buttonLayout(width, height);
   for (let moment = 0; moment < TRAIN_PERIOD_MS; moment += 1_500) {
     const label = `${room} in ${width}x${height} after ${moment} ms`;
     const walls = game.pictures(wallpaper);
@@ -722,6 +729,7 @@ function expectClockStripFree(game: Game, { room, wallpaper }: Place): void {
       .shown()
       .filter((shown) => shown.kind !== 'graphics' && (shown.kind !== 'text' || shown.text !== '') && !walls.includes(shown))
       .filter((shown) => Math.hypot(shown.x - settings.x, shown.y - settings.y) > TOLERANCE)
+      .filter((shown) => shown.kind !== 'circle' || Math.hypot(shown.x - gameSettings.x, shown.y - gameSettings.y) > TOLERANCE)
       .filter((shown) => boxOf(shown).top < strip - TOLERANCE && boxOf(shown).left < width && boxOf(shown).left + boxOf(shown).width > 0);
     expect(
       over.map(({ kind, key, text, y }) => `${kind} ${key}${text} at ${y}`),

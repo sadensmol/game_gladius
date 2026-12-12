@@ -9,6 +9,7 @@ When something is wrong or not allowed, a notification explains it, on every scr
   a tap goes to the screen under it.
 - It stays for five real seconds. A newer one replaces it, and the same one again starts the five seconds anew.
 - It goes away at once when the screen or the room changes.
+  This includes sleeping gameplay to open either settings screen and returning to the retained room.
 
 ## When one shows
 

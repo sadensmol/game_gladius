@@ -44,18 +44,25 @@ class Cue {
   isPaused = false;
   pendingRemove = false;
   private readonly completed: (() => void)[] = [];
+  private readonly destroyed: (() => void)[] = [];
 
   constructor(readonly key: string, private readonly playAsset: () => boolean = () => true) {}
   play(): boolean { this.isPlaying = true; return this.playAsset(); }
   stop(): this { this.isPlaying = false; this.isPaused = false; return this; }
-  pause(): this { this.isPaused = this.isPlaying; this.isPlaying = false; return this; }
-  resume(): this { this.isPlaying = this.isPaused; this.isPaused = false; return this; }
+  pause(): this { if (this.isPlaying) { this.isPaused = true; this.isPlaying = false; } return this; }
+  resume(): this { if (this.isPaused) { this.isPlaying = true; this.isPaused = false; } return this; }
   once(event: string, callback: () => void, context?: object): this {
     if (event === 'complete') this.completed.push(() => callback.call(context));
+    if (event === 'destroy') this.destroyed.push(() => callback.call(context));
     return this;
   }
   complete(): void { this.isPlaying = false; for (const callback of this.completed.splice(0)) callback(); }
-  destroy(): void { this.stop(); this.pendingRemove = true; }
+  destroy(): void {
+    if (this.pendingRemove) return;
+    this.stop(); this.pendingRemove = true;
+    for (const callback of this.destroyed.splice(0)) callback();
+    this.completed.length = 0;
+  }
 }
 
 class ClubApplication {
@@ -105,7 +112,7 @@ class ClubApplication {
     if (property === 'scene') {
       const plugin = Object.assign(value, {
         launch: (key: string, data?: object) => { this.queued.push(() => this.openSetup(key, data)); return value; },
-        pause: () => { this.queued.push(() => { this.paused = true; }); return value; },
+        sleep: () => { this.queued.push(() => { this.paused = true; }); return value; },
         start: (key: string, data?: object) => {
           this.queued.push(() => {
             this.emit(owner, 'shutdown');
@@ -115,13 +122,14 @@ class ClubApplication {
               assert.equal(key, TRAINING_SCENE_KEY);
               const room = data !== undefined && 'room' in data ? data.room : undefined;
               assert.equal(room, 'bedroom');
+              if (!this.stopped) this.emit(this.training, 'shutdown');
               this.openRoom('bedroom');
             }
           });
           return value;
         },
-        resume: (key: string) => {
-          this.queued.push(() => { assert.equal(key, TRAINING_SCENE_KEY); this.stopped = false; this.paused = false; this.emit(this.training, 'resume'); });
+        wake: (key: string) => {
+          this.queued.push(() => { assert.equal(key, TRAINING_SCENE_KEY); this.stopped = false; this.paused = false; this.emit(this.training, 'wake'); });
           return value;
         },
         stop: () => { this.queued.push(() => this.emit(owner, 'shutdown')); return value; },
@@ -144,6 +152,10 @@ class ClubApplication {
       };
       return Object.assign(value, {
         add,
+        remove: (cue: Cue) => {
+          if (!this.managed.includes(cue)) return false;
+          cue.destroy(); this.managed = this.managed.filter((other) => other !== cue); return true;
+        },
         play: (key: string) => { const cue = add(key); cue.once('complete', cue.destroy, cue); return cue.play(); },
         get: (key: string) => this.managed.find((cue) => cue.key === key) ?? null,
         getAll: (key?: string) => this.managed.filter((cue) => key === undefined || cue.key === key),
@@ -172,7 +184,7 @@ class ClubApplication {
 
   private openSetup(key: string, data?: object): void {
     assert.equal(key, CHARACTER_SETUP_SCENE_KEY);
-    if (data) this.setupData = data;
+    this.setupData = data ?? {};
     this.drawn = [];
     const draw = (kind: string, x = 0, y = 0, words = ''): object => {
       const item: Drawn = { kind, x, y, words, taps: [] };
@@ -210,6 +222,10 @@ class ClubApplication {
   private flush(): void { while (this.queued.length > 0) this.queued.shift()?.(); this.hud?.update(); }
 
   settings(): void { this.game.tap(buttonLayout(this.game.window.width, this.game.window.height).settings); this.flush(); }
+
+  freshSetup(): void { this.openSetup(CHARACTER_SETUP_SCENE_KEY, { resumeTraining: false }); }
+
+  leaveVisit(): void { this.emit(this.training, 'shutdown'); this.stopped = true; }
 
   step(): void {
     if (!this.paused && !this.stopped) this.game.run(100);
@@ -257,7 +273,11 @@ describe('consecutive club visit lifecycles', () => {
     app.tap('Close');
     const previous = app.game;
     app.settings();
-    expect(app.stopped).toBe(true);
+    expect(app.paused).toBe(true);
+    expect(app.stopped).toBe(false);
+    app.done();
+    expect({ room: app.game.room, sameScene: app.game === previous, stopped: app.stopped }).toEqual({ room: 'club', sameScene: true, stopped: false });
+    app.freshSetup();
     app.done();
     expect({ room: app.game.room, freshScene: app.game !== previous, stopped: app.stopped }).toEqual({ room: 'bedroom', freshScene: true, stopped: false });
   });
@@ -269,9 +289,14 @@ describe('consecutive club visit lifecycles', () => {
     assert(first !== undefined);
     expect(app.game.texts()).not.toContain('Practice');
     app.settings();
-    expect(app.stopped).toBe(true);
+    expect(app.paused).toBe(true);
+    expect(app.stopped).toBe(false);
+    expect(first.isPaused).toBe(true);
     app.done();
-    expect(app.game.room).toBe('bedroom');
+    expect(app.game.room).toBe('club');
+    expect(first.isPlaying).toBe(true);
+    app.leaveVisit();
+    expect(first.pendingRemove, 'real visit exit disposes the old owned cue').toBe(true);
     app.enterClub();
     app.until(() => app.currentStart() !== first && app.currentStart()?.isPlaying === true);
     const current = app.currentStart();
@@ -283,7 +308,7 @@ describe('consecutive club visit lifecycles', () => {
     }).toEqual({ practice: false, currentPlaying: true, interruptedCueDestroyed: true, backgroundPlaying: true, globalAudioCalls: [] });
     current.complete();
     app.until(() => !current.isPlaying && app.game.texts().includes('Practice'));
-    app.settings();
+    app.leaveVisit();
     expect(current.pendingRemove, 'cleanup destroys the owned current cue').toBe(true);
     expect(app.background.isPlaying).toBe(true);
     expect(app.globalAudioCalls).toEqual([]);

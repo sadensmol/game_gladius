@@ -1,0 +1,52 @@
+# Settings
+
+The existing person-and-gear button at the top-left opens character settings.
+The plain gear at the top-right opens game settings.
+Both screens keep the clock visible and use the chosen game language.
+An open restaurant menu captures all taps. Close that menu before opening settings.
+
+## Character settings
+
+The editor uses the existing saved answers, defaults and validation in [character.md](character.md).
+Each answer still saves as the player types or selects it.
+Done applies only a complete, valid character to the running game.
+An invalid draft never replaces the active character.
+The existing missing-answer hint explains invalid Done taps. Notices clear when the player changes screens.
+
+On the first setup, Done starts the bedroom.
+During a game, Done wakes the same room instead of starting another one.
+The character keeps its reached position, carried item, worn clothes and current activity.
+Open furniture, orders, passengers, seats, travel time and partial push-ups remain intact.
+The club warm-up also keeps its elapsed course, classmates and completed runs or rolls across either settings screen.
+The BJJ lesson also retains its demonstration time, answer count and unfinished movement.
+Settings pause the game clock and all activity updates. Returning resumes them without adding time spent in settings.
+A sleeping character keeps the same sleep endpoint. A seated train passenger keeps the faster clock pace.
+The controls release held movement fingers. A jump keeps its elapsed time instead of restarting.
+
+Valid edits update the character's appearance and movement, the bedroom, the hall pet and wardrobe colors.
+The character keeps its horizontal center and floor anchor. A larger body moves inward only when an edge requires it.
+The selected kimono color updates even while the character wears it. Selecting no kimono uses the existing white wardrobe fallback.
+Removing a pet ends that pet's stroke animation, without changing another activity.
+
+A floor edit does not change the endpoints or elapsed time of an active lift trip.
+The corridor and later trips use the new home floor.
+No settings visit clears training counters or sends the player home.
+Changing the home stop updates the current platform's home exit and future travel without moving the character to another place.
+On the retained home street, its school entrance and local dogs also follow the changed home stop.
+The stove, unfinished food, washing, toilet and bath state also stay in the retained scene.
+
+Before either settings screen opens, multiplayer presence leaves and high fives stop.
+Resizing a hidden room updates its layout only. Returning refreshes the character before publishing a new public-place entry.
+
+## Game settings
+
+Music and Sound effects have separate On/Off switches. Both start on for a new player.
+Each switch changes playback at once. Back returns to the paused room.
+Music continues during settings. Location ambience stops there, then returns with the room.
+The sound-effects switch controls ambience, knocks, trainer recordings and lesson speech. Speech bubbles remain visible when sound is off.
+Settings pause owned speech instead of disposing it. Return resumes it only while sound effects remain enabled.
+
+The browser stores audio choices under `gladius.settings`, separately from character answers and language.
+Missing or invalid fields use their own enabled default.
+If storage fails, switches still control the current game and retain their choices during later settings visits.
+Reloading starts a new game at the intro and Monday 8:00; settings do not add a whole-game save.

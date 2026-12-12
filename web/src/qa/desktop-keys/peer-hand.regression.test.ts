@@ -3,7 +3,7 @@ import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { STAR } from '../../assets';
 import { pushUpButtonPlace } from '../../scenes/club';
-import { buttonLayout, handPlace } from '../../scenes/training';
+import { buttonLayout, handPlace, TrainingScene } from '../../scenes/training';
 import { BOY_PLAYER, FakeMeeting, meetIn } from '../together/fake-meeting';
 import { FakeKeyboardGame, FRAME_MS } from './fake-keyboard-game';
 
@@ -18,6 +18,7 @@ vi.mock('phaser', () => ({
   Loader: { Events: { COMPLETE: 'complete', FILE_COMPLETE: 'filecomplete' } },
   Scene: class {
     constructor() {
+      if (!(this instanceof TrainingScene)) return;
       runtime.circles = [];
       runtime.images = [];
       let factory: unknown;

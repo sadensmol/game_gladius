@@ -1,11 +1,11 @@
 import type * as Phaser from 'phaser';
 
 import { BJJ_SPEECH } from '../assets';
-import { wakeAudio } from '../audio';
 import { advanceBjjPractice, BJJ_CHOICES, BJJ_SEQUENCE, type BjjPractice, type BjjSequence, chooseBjjMove, startBjjPractice } from '../bjj-training';
 import type { Character } from '../character';
 import { characterAbilities } from '../character-abilities';
 import { characterLook } from '../character-look';
+import { GAME_AUDIO_KEY, type GameAudio } from '../game-audio';
 import type { Language } from '../language';
 import { fitTextWidth, TEXTS } from '../texts';
 import { addBjjCoach, type BjjActorPlace, bjjActorPlace } from './bjj-movement';
@@ -38,6 +38,7 @@ export type BjjLessonParams = {
 
 export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, onStart, sequence = BJJ_SEQUENCE, onComplete, beforeStart }: BjjLessonParams): BjjLesson {
   const texts = TEXTS[language].bjj;
+  const audio: GameAudio | undefined = scene.registry.get(GAME_AUDIO_KEY);
   let state: BjjPractice = { phase: 'idle' };
   let voice: Phaser.Sound.BaseSound | undefined;
   let paused = false;
@@ -52,20 +53,12 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
     return { hit, text };
   };
   const stopSpeech = (): void => {
-    voice?.stop();
     voice?.destroy();
     voice = undefined;
   };
   const speak = (cue: 'watch' | 'turn' | 'retry' | 'success'): void => {
     stopSpeech();
-    const { key } = BJJ_SPEECH[language][cue];
-    if (scene.cache.audio.exists(key)) {
-      if ('context' in scene.sound) {
-        wakeAudio(scene.sound.context, document);
-      }
-      voice = scene.sound.add(key);
-      voice.play();
-    }
+    voice = audio?.playSpeech(BJJ_SPEECH[language][cue]);
   };
   const begin = (): void => {
     if (!ready() || paused || beforeStart?.() === false) {
@@ -188,8 +181,15 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
       return bjjActorPlace({ move: state.phase === 'moving' ? state.move : 'frame', progress: state.phase === 'moving' ? state.elapsedMs / 1_500 : 0 },
         { middleX: scene.scale.width * 0.75, floorY, size: size * characterLook(character.gender, character).heightShare });
     },
-    pause: () => { paused = true; voice?.pause(); },
-    resume: () => { paused = false; voice?.resume(); layOut(); },
+    pause: () => {
+      paused = true;
+      if (voice?.isPlaying === true && !voice.pendingRemove) voice.pause();
+    },
+    resume: () => {
+      paused = false;
+      if (voice?.isPaused === true && !voice.pendingRemove) voice.resume();
+      layOut();
+    },
     destroy: () => {
       stopSpeech();
       coach.destroy();
