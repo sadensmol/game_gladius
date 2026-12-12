@@ -3,6 +3,10 @@
 Gladius is exclusively Brazilian jiu-jitsu. Every request uses the BJJ context, including the street and gym.
 Use BJJ techniques and combat rules only. Never add strikes.
 
+School No. 98 reuses this practice with five selected movement sequences: [school.md](school.md).
+Its calendar gate and five-lesson progress do not change the club's default sequence, greeting, warm-up or late push-ups.
+Each school success credits only its own lesson after the final movement finishes.
+
 ## The lesson
 
 Practice becomes available after the full club warm-up and the trainer's final start phrase finish.
@@ -48,6 +52,9 @@ The door still refuses exit during push-ups, warm-up and an active lesson.
 
 The view frames the warm-up group during preparation and the coach and students during practice.
 The clock, settings, movement controls and lesson tray do not scroll with the floor.
+Desktop arrows use that same walking and following view. Space selects the nearest visible projected hand,
+including a reachable online peer, without bypassing the activity's refusal rules.
+Practice stays above the ordinary school-goal HUD, not on top of it.
 Close and success restore ordinary drawing and following at the character's retained world position.
 Rotation changes the view, not the character's distance from the gym door.
 A zero-sized window suspends movement and activity time until the window becomes visible again.
@@ -104,3 +111,5 @@ Classmates remain present and gather beside the player. Practice and Watch again
 The lesson uses the existing character setup return path and shared audio wake hook.
 Independent game/character settings and location music are not part of this version's shared services.
 When those services are added, their return hooks must preserve this lesson's state and retain their own audio ownership.
+School lessons keep their own sequence, completion and calendar gates. Their current lesson number appears in the practice header.
+The separate ordinary school-goal HUD hides during active practice and character settings, while the clock remains above both scenes.

@@ -2,7 +2,7 @@ import type * as Phaser from 'phaser';
 
 import { BJJ_MOVE_PICTURES, BJJ_SPEECH } from '../assets';
 import { wakeAudio } from '../audio';
-import { advanceBjjPractice, BJJ_CHOICES, BJJ_SEQUENCE, type BjjPractice, chooseBjjMove, startBjjPractice } from '../bjj-training';
+import { advanceBjjPractice, BJJ_CHOICES, BJJ_SEQUENCE, type BjjPractice, type BjjSequence, chooseBjjMove, startBjjPractice } from '../bjj-training';
 import type { Character } from '../character';
 import { characterAbilities } from '../character-abilities';
 import { characterLook } from '../character-look';
@@ -20,6 +20,7 @@ export function bjjStage(width: number, height: number, showChoices = false): {
   readonly columns: number;
   readonly cardHeight: number;
   readonly trayTop: number;
+  readonly commandY: number;
   readonly spectators: readonly { readonly x: number; readonly y: number }[];
 } {
   const columns = width < 560 ? 3 : 5;
@@ -30,6 +31,7 @@ export function bjjStage(width: number, height: number, showChoices = false): {
   const size = Math.max(0, Math.min(width * 0.4, (floorY - top - 108) / 0.9));
   return {
     top, floorY, size, columns, cardHeight, trayTop,
+    commandY: height - Math.max(110, 140 * Math.min(width / 800, height / 600)) - 52,
     spectators: [
       { x: width * 0.80, y: floorY - size * 0.40 },
       { x: width * 0.93, y: floorY - size * 0.40 },
@@ -43,6 +45,7 @@ export type BjjLesson = {
   readonly active: boolean;
   readonly shown: boolean;
   readonly state: BjjPractice;
+  readonly begin: () => void;
   readonly passTime: (ms: number) => void;
   readonly layOut: () => void;
   readonly playerPlace: () => BjjActorPlace | undefined;
@@ -56,9 +59,13 @@ export type BjjLessonParams = {
   readonly player: () => Character;
   readonly ready: () => boolean;
   readonly onStart: () => void;
+  readonly sequence?: BjjSequence;
+  readonly onComplete?: () => void;
+  readonly beforeStart?: () => boolean;
+  readonly lessonLabel?: () => string;
 };
 
-export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, onStart }: BjjLessonParams): BjjLesson {
+export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, onStart, sequence = BJJ_SEQUENCE, onComplete, beforeStart, lessonLabel }: BjjLessonParams): BjjLesson {
   const texts = TEXTS[language].bjj;
   let state: BjjPractice = { phase: 'idle' };
   let voice: Phaser.Sound.BaseSound | undefined;
@@ -91,7 +98,7 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
     }
   };
   const begin = (): void => {
-    if (!ready() || paused) {
+    if (!ready() || paused || beforeStart?.() === false) {
       return;
     }
     onStart();
@@ -110,7 +117,7 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
     move,
     ...command(texts.moves[move], () => {
       if (!paused) {
-        state = chooseBjjMove(state, move);
+        state = chooseBjjMove(state, move, sequence);
         layOut();
       }
     }),
@@ -122,14 +129,15 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
       return;
     }
     const showChoices = state.phase === 'choosing' || state.phase === 'moving';
-    const { top, size, floorY, columns, cardHeight, trayTop } = bjjStage(width, height, showChoices);
+    const { top, size, floorY, columns, cardHeight, trayTop, commandY } = bjjStage(width, height, showChoices);
     const active = state.phase !== 'idle' && state.phase !== 'complete';
     const shown = state.phase !== 'idle';
     const demonstration = state.phase === 'demonstrating' ? state : undefined;
-    const move = demonstration === undefined ? 'frame' : (BJJ_SEQUENCE[Math.floor(demonstration.elapsedMs / 1_800)] ?? 'frame');
+    const move = demonstration === undefined ? 'frame' : (sequence[Math.floor(demonstration.elapsedMs / 1_800)] ?? 'frame');
     const progress = demonstration === undefined ? 0 : Math.min(1, (demonstration.elapsedMs % 1_800) / 1_500);
     coach.show(bjjActorPlace({ move, progress }, { middleX: width * 0.28, floorY, size }), active);
-    const wanted = `${width} ${height} ${state.phase} ${'correctCount' in state ? state.correctCount : 0} ${'feedback' in state ? state.feedback : ''} ${move} ${ready()} ${paused}`;
+    const context = lessonLabel?.() ?? '';
+    const wanted = `${width} ${height} ${state.phase} ${'correctCount' in state ? state.correctCount : 0} ${'feedback' in state ? state.feedback : ''} ${move} ${ready()} ${paused} ${context}`;
     if (wanted === laidOut) {
       return;
     }
@@ -140,14 +148,14 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
       mats.fillStyle(0xf5d779).fillRoundedRect(width * 0.50, top + 104, width * 0.48 - 8, Math.max(0, floorY - top - 94), 8);
     }
     for (const [button, x, y, buttonWidth, visible] of [
-      [start, width / 2, height - Math.max(110, 140 * Math.min(width / 800, height / 600)), Math.min(300, width * 0.5), !active && ready()],
-      [replay, width * 0.40, top + 22, width * 0.46, shown],
+      [start, width / 2, commandY, Math.min(300, width * 0.5), !active && ready()],
+      [replay, width * 0.40, top + 22, width * 0.46, shown && (onComplete === undefined || state.phase !== 'complete')],
       [close, width * 0.82, top + 22, width * 0.32, shown],
     ] as const) {
       button.hit.setPosition(x, y).setDisplaySize(buttonWidth, 44).setVisible(visible);
       button.text.setPosition(x, y).setVisible(visible);
       fitTextWidth(button.text, 18, buttonWidth - 12);
-      if (visible) button.hit.setInteractive();
+      if (visible && (!paused || button === close)) button.hit.setInteractive();
       else button.hit.disableInteractive();
     }
     let instruction = texts.watch;
@@ -162,7 +170,7 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
       instruction = texts.success;
       count = 3;
     }
-    caption.setText(`${instruction}\n${count} / 3`).setPosition(width / 2, top + 50).setWordWrapWidth(width - 24, true).setFontSize(14).setVisible(shown);
+    caption.setText(`${instruction}\n${count} / 3${context === '' ? '' : ` · ${context}`}`).setPosition(width / 2, top + 50).setWordWrapWidth(width - 24, true).setFontSize(14).setVisible(shown);
     movementName.setText(demonstration === undefined ? '' : `${Math.floor(demonstration.elapsedMs / 1_800) + 1}. ${texts.moves[move]}`)
       .setPosition(width * 0.28, floorY + 14).setVisible(demonstration !== undefined);
     fitTextWidth(movementName, 16, width * 0.46);
@@ -183,6 +191,7 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
     get active() { return state.phase !== 'idle' && state.phase !== 'complete'; },
     get shown() { return state.phase !== 'idle'; },
     get state() { return state; },
+    begin,
     passTime: (ms) => {
       if (paused || scene.scale.width <= 0 || scene.scale.height <= 0) {
         return;
@@ -192,7 +201,10 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
       state = advanceBjjPractice(state, ms * (state.phase === 'moving' ? characterAbilities(character.gender, character.age).speedShare : 1));
       if (state.phase === 'choosing' && previous.phase === 'demonstrating') speak('turn');
       if (state.phase === 'choosing' && state.feedback === 'retry' && previous.phase === 'moving') speak('retry');
-      if (state.phase === 'complete' && previous.phase !== 'complete') speak('success');
+      if (state.phase === 'complete' && previous.phase !== 'complete') {
+        speak('success');
+        onComplete?.();
+      }
       layOut();
     },
     layOut,

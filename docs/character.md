@@ -94,6 +94,11 @@ The room of the training screen follows the gender and the age.
   Most rooms fit the window. In the wider gym, the view follows the character without moving the buttons:
   [bjj-training.md](bjj-training.md), *Larger gym*.
 - Up: one press is one jump, also during a walk. The arms go up and the legs bend.
+- Keys on a desktop: the left and right arrows walk while they are held, the up arrow jumps, and space does what a tap
+  on the hand does: [rooms.md](rooms.md), *The hand*. A key does only what its button can do at that moment, so no key
+  works behind the open menu of the McDonald's. The push-up button has no key.
+- A key typed into a text field or pressed with Ctrl, Alt or Cmd moves nothing. A walk also ends when the browser
+  window loses the focus.
 
 ## Movement
 

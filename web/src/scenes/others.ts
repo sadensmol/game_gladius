@@ -33,6 +33,7 @@ export type OthersMoment = {
 export type Others = {
   // moves all the others and shows them; no time puts each one at its place at once
   readonly move: (deltaMs: number, moment: OthersMoment) => void;
+  readonly hand: () => (ButtonPlace & { readonly use: () => void }) | undefined;
 };
 
 type Other = {
@@ -266,13 +267,17 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
   };
 
   let lastMoment: OthersMoment | undefined;
-  hand.circle.on('pointerdown', () => {
+  const giveFive = (): void => {
     if (near !== undefined && lastMoment !== undefined && celebrate(near.id, lastMoment.me)) {
       meeting.giveFive(near.id);
     }
-  });
+  };
+  hand.circle.on('pointerdown', giveFive);
 
   return {
+    hand: () => near === undefined || lastMoment === undefined || lastMoment.isBusy || !hand.circle.visible
+      ? undefined
+      : { x: hand.circle.x, y: hand.circle.y, radius: handRadius(lastMoment.me.width, lastMoment.me.height), use: giveFive },
     move: (deltaMs, moment) => {
       const { me } = moment;
       lastMoment = moment;

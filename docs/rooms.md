@@ -5,6 +5,9 @@ corridor, the lift cabin or the ground floor. Outside the house it shows the pla
 "Готово" opens the player's room, except when settings return to an ongoing [BJJ lesson](bjj-training.md).
 Its walls, furniture and character are in [character.md](character.md), *Room*.
 
+The school is another room of this screen: [school.md](school.md). Its left door returns to its original Avlabari street.
+An active school lesson uses the existing Close-before-exit and paused-settings rules.
+
 ## Scale
 
 - Every screen fits a big or small window, also after a resize or a turn of the device.
@@ -57,6 +60,10 @@ A round button with a hand and no text. It lies right on the thing that it uses.
 - The button, its border and the hand are half transparent, so the thing behind them shows.
 - It shows only when the character is at it: the middle of the character is less than half a door from the middle of
   the hand. At two hands, both show.
+- On a desktop one press of space uses it. Of two hands, space uses the one nearest to the character; at the same place,
+  the thing in the open furniture.
+- In the scrolling gym, Space compares the projected on-screen hands with the player's projected world center.
+  It cannot select an offscreen hand. The same blocked-action rules still apply.
 - On a door that the character cannot enter, a red line crosses the hand out: *Doors*.
 
 | Thing | Tap | Next tap |

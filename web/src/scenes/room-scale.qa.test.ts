@@ -31,6 +31,7 @@ import {
 } from '../assets';
 import type { Character } from '../character';
 import { GAME_CLOCK_KEY, GameClock } from '../game-clock';
+import { isSchoolGoal } from '../qa/school98/legacy-goal';
 import { clockPlace, clockStripHeight } from './clock-place';
 import { metroSignPlace } from './metro-rooms';
 import { type ButtonName, buttonLayout, handPlace, TrainingScene } from './training';
@@ -696,7 +697,7 @@ function expectSignClearOfSettings(game: Game, start: RoomData): void {
 }
 
 function signOf(game: Game, label: string): Shown {
-  const [sign, ...more] = game.shown().filter(({ kind, text }) => kind === 'text' && text !== '');
+  const [sign, ...more] = game.shown().filter(({ kind, text }) => kind === 'text' && text !== '' && !isSchoolGoal(text));
   expect(more, `${label}: more words`).toEqual([]);
   return sign ?? expect.fail(`${label}: no sign`);
 }

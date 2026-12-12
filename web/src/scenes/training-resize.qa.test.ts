@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { BED, BED_BOY, BED_GIRL, BEDSIDE_TABLE, DOOR, EMBLEM, ROOM_FLOOR, ROOM_WALLPAPER, ROOM_WALLPAPER_BLUE, TOILET_DOOR } from '../assets';
 import type { Character } from '../character';
+import { nativeHud } from '../qa/school98/native-hud';
 import { type ButtonName, buttonLayout, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -81,6 +82,8 @@ function openRoom(size: WindowSize) {
     load: withFallback({}),
     registry: { get: () => PLAYER, has: () => true },
   });
+  const hud = nativeHud(scene);
+  Object.assign(scene, { scene: hud.plugin });
   scene.preload();
   scene.create();
 
@@ -89,6 +92,7 @@ function openRoom(size: WindowSize) {
       for (let frame = 0; frame < FRAMES; frame += 1) {
         now += FRAME_MS;
         scene.update(now, FRAME_MS);
+        hud.update();
       }
     },
     resize: ({ width, height }: WindowSize): void => {
