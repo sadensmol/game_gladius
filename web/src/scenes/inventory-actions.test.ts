@@ -10,10 +10,70 @@ vi.mock('phaser', () => ({
 
 const APPLE = { item: 'apple', sourceId: 'kitchen.fridge.apple' } as const;
 const PLATE = { item: 'plate', sourceId: 'kitchen.wallCabinet.plate' } as const;
+const CAKE = { item: 'cake', sourceId: 'kitchen.fridge.cake' } as const;
 
 afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 describe('contextual inventory pointer targets', () => {
+  it.each([
+    { width: 390, height: 844, command: 'Practice' },
+    { width: 320, height: 568, command: 'Practice' },
+    { width: 390, height: 844, command: 'Next lesson' },
+    { width: 320, height: 568, command: 'Next lesson' },
+  ])('keeps school $command, its summary and Eat separate at $width by $height through rotation', ({ width, height, command }) => {
+    const game = openCombinedGame({
+      room: 'school98', from: 'avlabariStreet', kimonoOn: true,
+      inventory: { slots: [APPLE, CAKE, PLATE, undefined], selected: 0 },
+    });
+    for (const [key, value] of Object.entries(game.device)) vi.stubGlobal(key, value);
+    game.start();
+    game.clock().run(380 * 3_000);
+    game.run(20);
+    if (command === 'Next lesson') {
+      game.text('Practice');
+      for (const move of ['Frame', 'Hip escape', 'Technical stand-up']) {
+        game.until(() => {
+          const label = game.shown().find((node) => node.kind === 'text' && node.text === 'Frame');
+          return label !== undefined && game.shown().some((node) => node.kind === 'rectangle' && node.interactive
+            && node.x === label.x && Math.abs(node.y - label.y) < node.displayHeight / 2);
+        });
+        game.text(move);
+      }
+      game.until(() => game.words().includes('Next lesson'));
+    }
+    for (const size of [{ width, height }, { width: height, height: width }, { width, height }]) {
+      game.resize(size);
+      const eatLabel = game.shown().find((node) => node.kind === 'text' && node.text === 'Eat');
+      const commandLabel = game.shown().find((node) => node.kind === 'text' && node.text === command);
+      const summary = game.shown().find((node) => node.kind === 'text' && node.text.startsWith('School No. 98') && node.text.includes('\n'));
+      assert(eatLabel !== undefined && commandLabel !== undefined && summary !== undefined);
+      const eat = game.shown().find((node) => node.kind === 'rectangle' && node.interactive && node.x === eatLabel.x && node.y === eatLabel.y);
+      const lesson = game.shown().find((node) => node.kind === 'rectangle' && node.interactive && node.x === commandLabel.x && node.y === commandLabel.y);
+      assert(eat !== undefined && lesson !== undefined);
+      expect.soft(Math.abs(eat.y - lesson.y), `${size.width}x${size.height}: full lesson and food targets`)
+        .toBeGreaterThan((eat.displayHeight + lesson.displayHeight) / 2);
+      expect.soft(eat.y + eat.displayHeight / 2, `${size.width}x${size.height}: actual school summary stays clear`)
+        .toBeLessThanOrEqual(summary.y - summary.originY * summary.displayHeight - 8);
+      expect.soft(eat.y - eat.displayHeight / 2).toBeGreaterThanOrEqual(0);
+      expect.soft(eat.y + eat.displayHeight / 2).toBeLessThanOrEqual(size.height);
+      expect(eat.displayHeight).toBeGreaterThanOrEqual(44);
+      expect(lesson.displayHeight).toBeGreaterThanOrEqual(44);
+    }
+    game.text('Eat');
+    expect(game.controlsUsed.at(-1), 'a real topmost pointer dispatch chooses Eat, not the school command').toBe('Eat');
+    expect(game.checkpoint()).toMatchObject({ slots: [APPLE, CAKE, PLATE, null], selected: 0, using: { slot: 0, elapsedMs: 0 } });
+    game.run(1500);
+    const cakeSlot = inventoryLayout(width, height)[1];
+    assert(cakeSlot !== undefined);
+    game.tap({ x: cakeSlot.x + cakeSlot.width / 2, y: cakeSlot.y + cakeSlot.height / 2 });
+    expect(game.words()).toContain('Eat');
+    game.text(command);
+    expect(game.controlsUsed.at(-1)).toBe(command);
+    game.run(20);
+    expect(game.words()).not.toContain('Eat');
+    expect(game.checkpoint()).toEqual({ slots: [null, CAKE, PLATE, null], selected: 1 });
+  });
+
   it('keeps Eat separate from Practice after rotation without disabling the Practice target', () => {
     const game = openCombinedGame({
       room: 'club', from: 'clubStreet', kimonoOn: true,

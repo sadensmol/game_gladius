@@ -43,7 +43,7 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
         icon.setVisible(visible);
         if (visible) hit.setInteractive(); else hit.disableInteractive();
         if (box === undefined) return;
-        hit.setPosition(box.x + box.width / 2, box.y + box.height / 2).setDisplaySize(box.width, box.height)
+        hit.setPosition(box.x + box.width / 2, box.y + box.height / 2).setSize(box.width, box.height)
           .setStrokeStyle(inventory.selected === index ? 4 : 2, inventory.selected === index ? 0x2467a8 : 0x000000);
         icon.clear().setPosition(box.x + box.width / 2, box.y + box.height / 2).setScale(box.width / 80);
         const entry = inventory.slots[index];
@@ -63,7 +63,7 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
       fitTextWidth(caption, 16, Math.min(280, width - 16));
       action = view.action;
       const actionVisible = action !== undefined && width > 0 && height > 0;
-      actionHit.setVisible(actionVisible).setPosition(view.actionX ?? width / 2, view.actionY ?? top - 48).setDisplaySize(Math.min(160, width - 16), 44).setStrokeStyle(2, 0x000000);
+      actionHit.setVisible(actionVisible).setPosition(view.actionX ?? width / 2, view.actionY ?? top - 48).setSize(Math.min(160, width - 16), 44).setStrokeStyle(2, 0x000000);
       actionText.setVisible(actionVisible).setText(action?.label ?? '').setPosition(view.actionX ?? width / 2, view.actionY ?? top - 48);
       fitTextWidth(actionText, 18, Math.min(144, width - 32));
       if (actionVisible) actionHit.setInteractive(); else actionHit.disableInteractive();

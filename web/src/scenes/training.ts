@@ -1939,7 +1939,8 @@ export class TrainingScene extends Phaser.Scene {
       }
       let actionX = width / 2;
       let actionY = (inventoryLayout(width, height)[0]?.y ?? height) - 48;
-      if (room === 'club') actionY = Math.min(actionY, bjjStage(width, height).commandY - 44 - 8);
+      if (room === 'club' || room === 'school98') actionY = Math.min(actionY, bjjStage(width, height).commandY - 44 - 8);
+      if (room === 'school98' && lesson?.summaryTop !== undefined) actionY = Math.min(actionY, lesson.summaryTop - 22 - 8);
       if (outdoor !== undefined && isHandShown(outdoor.hand.part)) {
         const hand = shownHandPlace(outdoor.hand.part, width, height);
         const halfWidth = Math.min(160, width - 16) / 2;
@@ -2098,6 +2099,7 @@ export class TrainingScene extends Phaser.Scene {
           .setVisible(item === 'kimono' ? !kimonoOn : !inventory.slots.some((entry) => entry?.sourceId === sourceOf(item)));
       }
       visit?.layOut();
+      lesson?.layOut();
       placePerson(width, height);
       const places = buttonLayout(width, height);
       for (const { name, circle, icon } of buttons) {
@@ -2126,7 +2128,6 @@ export class TrainingScene extends Phaser.Scene {
       speech?.setVisible(!lesson?.shown && trainer !== undefined && trainer.x + trainer.width > 0 && trainer.x < width);
       meetOthers(deltaMs);
       imageOf('trainer')?.setVisible(!lesson?.active);
-      lesson?.layOut();
     };
     if (room === 'club' && character !== undefined) {
       const player = character;
@@ -2266,7 +2267,12 @@ export class TrainingScene extends Phaser.Scene {
     };
 
     const checkpoint = (): void => saveInventory(inventory);
+    const retireCheckpoint = (): void => {
+      globalThis.removeEventListener?.('pagehide', checkpoint);
+      this.events.off('destroy', retireCheckpoint);
+    };
     globalThis.addEventListener?.('pagehide', checkpoint);
+    this.events.once('destroy', retireCheckpoint);
     const onWake = (): void => {
       rebaseProgress();
       const updated: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
@@ -2364,7 +2370,7 @@ export class TrainingScene extends Phaser.Scene {
     const onResize = (gameSize: Phaser.Structs.Size): void => layOut(gameSize.width, gameSize.height);
     this.scale.on('resize', onResize);
     this.events.once('shutdown', () => {
-      globalThis.removeEventListener?.('pagehide', checkpoint);
+      retireCheckpoint();
       saveInventory(inventory);
       this.events.off('wake', onWake);
       this.scale.off('resize', onResize);

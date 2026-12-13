@@ -213,7 +213,7 @@ export function startMcDonaldsVisit(scene: Phaser.Scene, texts: McDonaldsTexts, 
       const { table } = mcdonaldsLayout(width, height);
       const x = table.x + table.width / 2;
       const y = table.y - 28;
-      takeaway.hit.setVisible(visible).setPosition(x, y).setDisplaySize(Math.max(132, Math.min(table.width, 180)), 44);
+      takeaway.hit.setVisible(visible).setPosition(x, y).setSize(Math.max(132, Math.min(table.width, 180)), 44);
       takeaway.text.setVisible(visible).setPosition(x, y);
       fitTextWidth(takeaway.text, 18, Math.max(116, Math.min(table.width, 180) - 16));
       if (visible) takeaway.hit.setInteractive(); else takeaway.hit.disableInteractive();
