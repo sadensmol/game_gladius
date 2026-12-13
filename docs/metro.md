@@ -57,7 +57,7 @@ station to another one.
 School No. 98 stands on Avlabari's first street, before its cathedral street: [school.md](school.md).
 For an Avlabari home, the home street has the same school instead. Its door returns to the original street.
 The school adds no train route or replacement landmark. Its facade uses a book symbol and the digits 98, not words.
-The localized school goal belongs to the game interface, above the movement controls, not to station signs or street scenery.
+The localized school goal belongs to the top game interface, directly below the clock, not to station signs or street scenery.
 
 ## Roaming dogs
 
@@ -198,5 +198,6 @@ Each street visit starts their local movement again; they do not follow the play
 
 ## Place of the clock
 
-The top 15 % of the window has only the wall, ceiling or sky, the two corner settings buttons, and the sign under the clock.
+The top of the window keeps the wall, ceiling or sky behind the clock and school reminder.
+The station sign sits below their reserved strip, clear of both corner settings buttons; notices sit below the sign.
 The sign's words never exceed the clock's font size. The red M on each metro entrance stays clear of the settings button.

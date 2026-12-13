@@ -875,9 +875,11 @@ export function roomLayout(width: number, height: number): RoomLayout {
   const toiletDoor = toiletDoorBox(width, height);
   const doorGap = scale * EMBLEM_DOOR_GAP;
   const besideDoor = 2 * (toiletDoor.x - doorGap - width / 2);
-  const aboveDoor = toiletDoor.y - 2 * doorGap - clockStripHeight(width, height);
-  const emblemSize = Math.min(EMBLEM_WALL_SHARE * freeWallHeight, EMBLEM_MAX_WIDTH_SHARE * width, Math.max(besideDoor, aboveDoor));
-  const inMiddle = (freeWallHeight - emblemSize) / 2;
+  const beddingTop = bed.y + (46 / 180) * bed.height;
+  const clockBottom = Math.min(clockStripHeight(width, height), beddingTop / 2);
+  const aboveDoor = toiletDoor.y - 2 * doorGap - clockBottom;
+  const emblemSize = Math.max(0, Math.min(EMBLEM_WALL_SHARE * freeWallHeight, EMBLEM_MAX_WIDTH_SHARE * width, Math.max(besideDoor, aboveDoor), beddingTop - clockBottom));
+  const inMiddle = Math.max(Math.min(clockBottom, freeWallHeight), (freeWallHeight - emblemSize) / 2);
   const emblemY = emblemSize > besideDoor ? Math.min(inMiddle, toiletDoor.y - doorGap - emblemSize) : inMiddle;
   return {
     room: { x: 0, y: 0, width, height },
@@ -1939,8 +1941,11 @@ export class TrainingScene extends Phaser.Scene {
       }
       let actionX = width / 2;
       let actionY = (inventoryLayout(width, height)[0]?.y ?? height) - 48;
-      if (room === 'club' || room === 'school98') actionY = Math.min(actionY, bjjStage(width, height).commandY - 44 - 8);
-      if (room === 'school98' && lesson?.summaryTop !== undefined) actionY = Math.min(actionY, lesson.summaryTop - 22 - 8);
+      if (room === 'club') actionY = Math.min(actionY, bjjStage(width, height).commandY - 44 - 8);
+      if (room === 'school98' && lesson?.itemActionPlace !== undefined) {
+        actionX = lesson.itemActionPlace.x;
+        actionY = lesson.itemActionPlace.y;
+      }
       if (outdoor !== undefined && isHandShown(outdoor.hand.part)) {
         const hand = shownHandPlace(outdoor.hand.part, width, height);
         const halfWidth = Math.min(160, width - 16) / 2;
