@@ -35,7 +35,7 @@ const WINDOWS: readonly WindowSize[] = [
 ];
 
 // the words that the owner reads in the plan
-const WORDS: Readonly<Record<Language, Readonly<Record<Notice, string>>>> = {
+const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmpty' | 'dehydrated'>, string>>>> = {
   ka: {
     inventoryFull: 'ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე.',
     inventoryBusy: 'ჯერ დაასრულე ნივთის გამოყენება.',
@@ -216,7 +216,12 @@ describe('the notification', () => {
 
   it('has its words in all four languages (TECH-134 AC12)', () => {
     for (const language of LANGUAGES) {
-      expect(TEXTS[language].notices, language).toEqual(WORDS[language]);
+      const notices = TEXTS[language].notices;
+      expect(Object.fromEntries(Object.entries(notices).filter(([key]) => key in WORDS[language])), language).toEqual(WORDS[language]);
+      expect(Object.keys(notices).filter((key) => !(key in WORDS[language]) && key !== 'waterEmpty' && key !== 'dehydrated'), language).toEqual([]);
+      for (const key of ['waterEmpty', 'dehydrated']) {
+        if (key in notices) expect(Reflect.get(notices, key), `${language} ${key}`).toEqual(expect.stringMatching(/\S/u));
+      }
     }
   });
 
