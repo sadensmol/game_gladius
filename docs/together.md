@@ -23,6 +23,10 @@ Its playable lessons and progress stay local. This version adds no school-peer t
 - Push-ups share the current repetition's progress, not a repeating remote timer. A pause stays on straight arms until another tap.
   The local hundred-tap penalty, blocked exit, and completion rules do not change.
 - Remote positions catch up within 100 milliseconds of an update, regardless of window shape. Age and sex still control gait animation.
+- In the club, each shared horizontal position is a fraction of the same 2,400-unit gym, independent of age or window size.
+  A center at 1,200 units has position 0.5 on every device. Scrolling and rotation change its view, not that position.
+  Local and remote characters, high-five reach, hands and stars use world coordinates before the local view projection.
+  Push-up floor limits also use the gym walls, not the current viewport edges.
 - A character that goes away is gone at once.
 - Each place entry has a connection-local number. The first is zero and omits the field; every later entry increases it.
   Snapshots and high fives carry the recipient's entry number. The game rejects previous entries, even after a rapid return.
@@ -35,6 +39,7 @@ Its playable lessons and progress stay local. This version adds no school-peer t
 - A tap on the hand gives a high five. On both screens both characters jump, with stars between them. More taps within
   a second change nothing.
 - The recipient receives its current peer snapshot before the high-five event. Both follow the same entry and visibility checks.
+- The hand targets an on-screen peer within the same world-space reach. Stars stay at the celebration's world position while the view moves.
 - Both participants must be free to jump. Sitting, push-ups, automatic warm-up, active practice, and paused settings block high fives.
   An idle player sees no hand on a busy peer. Stale requests and events cannot make a busy participant celebrate.
   Finishing the activity or closing practice restores eligibility. Settings restore it only after explicit resume and character refresh.

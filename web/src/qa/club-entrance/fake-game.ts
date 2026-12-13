@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 
-import { GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE } from '../../assets';
+import { CLUB_DOOR, CLUB_DOOR_OPEN, CLUB_WALLPAPER, GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE } from '../../assets';
 import { type Character, CHARACTER_REGISTRY_KEY } from '../../character';
 import { GAME_CLOCK_KEY, type GameClock } from '../../game-clock';
 import { GAME_AUDIO_KEY, GameAudio } from '../../game-audio';
@@ -376,6 +376,10 @@ export class FakeGame {
   }
 
   private hand(end: End): Point {
+    if (this.room === 'club' && end === 'right') {
+      const box = this.doorAt(end);
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    }
     const part: HandName = end === 'left' ? 'leftDoor' : 'door';
     return handPlace(part, this.scale.width, this.scale.height);
   }
@@ -392,6 +396,13 @@ export class FakeGame {
   }
 
   doorAt(end: End): Box {
+    if (this.room === 'club' && end === 'right') {
+      const doors = [CLUB_DOOR, CLUB_DOOR_OPEN].flatMap((picture) => this.pictures(picture));
+      expect(doors, 'one rendered club exit').toHaveLength(1);
+      const door = doors[0];
+      if (door === undefined) return expect.fail('the club exit must exist');
+      return boxOf(door);
+    }
     const { width, height } = this.window;
     const scale = Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);
     return {
@@ -403,7 +414,14 @@ export class FakeGame {
   }
 
   expectDoor(picture: Picture, end: End): void {
-    const door = this.doorAt(end);
+    const { width, height } = this.window;
+    const scale = Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);
+    const wall = this.pictures(CLUB_WALLPAPER)[0];
+    const worldAnchored = this.room === 'club' && wall !== undefined && Math.abs(wall.x - (width - ROOM_WIDTH * scale) / 2) > TOLERANCE;
+    const door = this.room === 'club' && end === 'right'
+      ? { left: worldAnchored ? (wall?.x ?? 0) + 2240 * scale : width - (DOOR_GAP + DOOR_WIDTH) * scale,
+        top: height * FLOOR_TOP / ROOM_HEIGHT - DOOR_HEIGHT * scale, width: DOOR_WIDTH * scale, height: DOOR_HEIGHT * scale }
+      : this.doorAt(end);
     const there = this.pictures(picture)
       .map(boxOf)
       .filter((box) => (['left', 'top', 'width', 'height'] as const).every((side) => Math.abs(box[side] - door[side]) <= TOLERANCE));

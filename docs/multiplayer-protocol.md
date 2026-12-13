@@ -67,7 +67,8 @@ The four apartment rooms never publish peers. Other current meeting filters rema
 
 TECH-141 owns the named roster and wider public-place matching, including qualified station/floor/train context and private apartment isolation.
 Names belong only to that separate requested roster, never Character or chat. Add new messages/fields instead of repurposing current tags.
-TECH-139 owns scrolling; x still means normalized room position, not camera/viewport position. Add world metadata without redefining it.
+The integrated gym uses the existing 2400-unit room and clubView projection. x is its normalized world center, never camera/viewport position.
+Other rooms retain their existing normalized walk-limit position. Camera offset is local presentation, not a network field or another world model.
 TECH-142 owns selected-belt scene publication/rendering. TECH-143/144 own inventory and hydration, not network bottle state.
 School No. 98 reads the same GameClock.worldTime boundary for its calendar and correction-safe daily progress.
 School participation never changes shared pace; lessons, answers and credits stay local, and its public-place descriptor adds no peer transport here.
