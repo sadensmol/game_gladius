@@ -929,7 +929,7 @@ describe('selected belt with the wardrobe kimono (TECH-142)', () => {
   });
 
   it('keeps the selected grey-white belt in every gameplay room with a carried plate', () => {
-    const rooms: readonly NonNullable<RoomData['room']>[] = ['bedroom', 'hall', 'kitchen', 'toilet', 'mcdonalds', 'corridor', 'lift', 'ground', ...METRO_ROOMS, 'club'];
+    const rooms: readonly NonNullable<RoomData['room']>[] = ['bedroom', 'hall', 'kitchen', 'toilet', 'mcdonalds', 'corridor', 'lift', 'ground', ...METRO_ROOMS, 'club', 'school98'];
     const counts = rooms.map((room) => {
       const game = openDressed({ room, carried: 'plate' }, { ...player(), belt: 'grey-white' });
       game.run(FRAME_MS);
