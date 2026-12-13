@@ -272,7 +272,7 @@ const DEPTHS: Readonly<Record<PicturePart, number>> = {
   trainDoor: -3,
   restaurant: -3,
   school: -3,
-  sight: -3,
+  sight: -3.5,
   bedsideTable: -2,
   bed: -2,
   emblem: -3,
@@ -394,7 +394,7 @@ function stopDoors(room: StopRoomName, homeStop: Station): readonly RoomDoor[] {
     ];
   }
   const sight = sightStation(room);
-  return sight === undefined ? [] : [{ part: 'door', leadsTo: `${sight}Street` }];
+  return sight === undefined ? [] : [{ part: 'leftDoor', leadsTo: `${sight}Street` }];
 }
 
 // the home street is over the platform of the home stop

@@ -18,7 +18,7 @@ The character wears the kimono in all these places, because the door out of the 
 | Varketili | the stairs up, to its first street | – | the first train |
 | station on the way, for example Samgori | the stairs up, to its first street | – | the train of its line, on and back |
 | first street over a station | the metro entrance, to its platform | the corner, to its second street | – |
-| second street over a station | – | the corner, to its first street | – |
+| second street over a station | the corner, to its first street | – | – |
 | Station Square, first platform | the stairs up, to its first street | the passage | the first train back |
 | passage | to the first platform | to the second platform | – |
 | Station Square, second platform | to the passage | – | the second train |
@@ -40,6 +40,19 @@ The character wears the kimono in all these places, because the door out of the 
 
 The second street over a station has a sight of that part of the city in the middle. No way on foot leads from one
 station to another one.
+
+Walk right through the first street's corner to reach the landmark. Turn left to return through that same corner,
+then left again to reach the original platform. The landmark street's right end has no return passage.
+An arriving character stands beside the matching passage, outside its hand's reach. Repeated taps cannot cause a bounce.
+These two streets are an out-and-back route, not a square loop. A genuine square loop needs three or four consistent turns.
+The intentional turn from Technical University toward the club stays unchanged.
+
+Each landmark belongs to a complete flat vector setting with nearby houses, terrain, paths and vegetation.
+Small, subdued distant houses and converging paths establish depth. Landmark bases stand on their forecourts or park ground,
+which join the street pavement. Never paste rectangular landmark pictures over unrelated buildings.
+The setting scales uniformly and appears once, without mirroring or tiling its landmark. A matching sky backdrop fills
+wide margins and tall windows. The complete setting stays behind passages, dogs and characters; the top HUD strip stays clear.
+Resizing or rotating keeps the whole landmark visible and preserves the ground line and passage access.
 
 | Station | Sight |
 |---|---|
