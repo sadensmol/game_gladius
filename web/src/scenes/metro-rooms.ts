@@ -1,10 +1,8 @@
 import {
-  CITY_WALLPAPER,
   CLUB_DOOR,
   EMBLEM,
   HOUSE_DOOR,
   MCDONALDS,
-  METRO_ENTRANCE,
   METRO_FLOOR,
   METRO_STAIRS,
   METRO_WALLPAPER,
@@ -13,7 +11,6 @@ import {
   SCHOOL_BUILDING,
   STREET_CORNER,
   STREET_FLOOR,
-  STREET_WALLPAPER,
   TRAIN,
   TRAIN_BENCHES,
   TRAIN_DOORS,
@@ -40,6 +37,9 @@ import {
   type WayStation,
 } from '../metro';
 import type { Texts } from '../texts';
+import { tbilisiPicture } from '../tbilisi-art';
+import skyUrl from '../assets/images/tbilisi-sky.svg';
+import { streetContext } from './street-world';
 import { clockPlace, clockStripHeight } from './clock-place';
 import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, leftDoorBox, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallAndFloorTiles } from './room-geometry';
 import { schoolBuildingBox, SCHOOL_SIZE } from './school';
@@ -76,7 +76,7 @@ export type MetroRoomName = (typeof TRIP_ROOMS)[number] | StopRoomName;
 // the streets, the platforms, the passage between the two lines and the trains
 export const METRO_ROOMS: readonly MetroRoomName[] = [...TRIP_ROOMS, ...STOP_ROOMS];
 
-export type MetroPart = 'wallpaper' | 'floor' | 'train' | 'trainDoor' | 'benches' | 'restaurant' | 'school' | 'sight' | 'leftDoor' | 'door' | 'emblem';
+export type MetroPart = 'wallpaper' | 'frontage' | 'architecture' | 'floor' | 'train' | 'trainDoor' | 'benches' | 'restaurant' | 'school' | 'sight' | 'leftDoor' | 'door' | 'emblem';
 
 type Picture = { readonly key: string; readonly url: string };
 
@@ -92,6 +92,8 @@ export type MetroSignPlace = { readonly x: number; readonly y: number; readonly 
 
 // in the 800x600 room
 export const METRO_SIZES: Readonly<Record<MetroPart, Size>> = {
+  frontage: { width: 3200, height: 330 },
+  architecture: WALLPAPER_BOX,
   wallpaper: WALLPAPER_BOX,
   floor: FLOOR_BOX,
   train: { width: 800, height: 310 },
@@ -211,13 +213,15 @@ export function metroPictures(room: MetroRoomName, homeStop: Station): readonly 
   const platform: readonly PlacedPicture[] = [
     { part: 'wallpaper', asset: METRO_WALLPAPER },
     { part: 'floor', asset: METRO_FLOOR },
+    { part: 'architecture', asset: tbilisiPicture('platform', room === 'stationSquare2' ? room : PLATFORM_STATIONS[room] ?? 'stationSquare') },
   ];
   const train: readonly PlacedPicture[] = [
     { part: 'train', asset: TRAIN },
     { part: 'trainDoor', asset: TRAIN_DOORS_OPEN },
   ];
   const city: readonly PlacedPicture[] = [
-    { part: 'wallpaper', asset: CITY_WALLPAPER },
+    { part: 'wallpaper', asset: { key: 'tbilisi-sky', url: skyUrl } },
+    { part: 'frontage', asset: tbilisiPicture('frontage', streetContext(room, homeStop) ?? 'technicalUniversity') },
     { part: 'floor', asset: STREET_FLOOR },
     { part: 'door', asset: STREET_CORNER },
   ];
@@ -239,10 +243,11 @@ export function metroPictures(room: MetroRoomName, homeStop: Station): readonly 
   switch (room) {
     case 'street':
       return [
-        { part: 'wallpaper', asset: STREET_WALLPAPER },
+        { part: 'wallpaper', asset: { key: 'tbilisi-sky', url: skyUrl } },
+        { part: 'frontage', asset: tbilisiPicture('frontage', homeStop) },
         { part: 'floor', asset: STREET_FLOOR },
         { part: 'leftDoor', asset: HOUSE_DOOR },
-        { part: 'door', asset: METRO_ENTRANCE },
+        { part: 'door', asset: tbilisiPicture('entrance', homeStop) },
         ...(homeStop === 'avlabari' ? [{ part: 'school', asset: SCHOOL_BUILDING } as const] : []),
       ];
     case 'stationSquare':
@@ -262,7 +267,7 @@ export function metroPictures(room: MetroRoomName, homeStop: Station): readonly 
       return [...city, { part: 'restaurant', asset: MCDONALDS }, { part: 'leftDoor', asset: CLUB_DOOR }, { part: 'emblem', asset: EMBLEM }];
     // the first streets over the stations
     default:
-      return [...city, { part: 'leftDoor', asset: METRO_ENTRANCE }, ...(room === 'avlabariStreet' ? [{ part: 'school', asset: SCHOOL_BUILDING } as const] : [])];
+      return [...city, { part: 'leftDoor', asset: tbilisiPicture('entrance', streetContext(room, homeStop) ?? 'technicalUniversity') }, ...(room === 'avlabariStreet' ? [{ part: 'school', asset: SCHOOL_BUILDING } as const] : [])];
   }
 }
 
@@ -306,6 +311,8 @@ export function metroLayout(width: number, height: number, train = false): Reado
   const benches = inMiddle(METRO_SIZES.benches, width, height);
   return {
     ...wallAndFloorTiles(width, height, train ? roomScale(width, height) : height / ROOM_HEIGHT),
+    frontage: inMiddle(METRO_SIZES.frontage, width, height),
+    architecture: { x: (width - roomScale(width, height) * 800) / 2, y: height * FLOOR_BOX.y / ROOM_HEIGHT - roomScale(width, height) * 420, width: roomScale(width, height) * 800, height: roomScale(width, height) * 420 },
     train: inMiddle(METRO_SIZES.train, width, height),
     trainDoor: trainDoorBox(width, height),
     benches: { ...benches, y: (height * TRAIN_BENCH_FLOOR_LINE) / ROOM_HEIGHT - benches.height },

@@ -9,7 +9,7 @@ import { BUTTON_RADIUS, type ButtonPlace, handRadius } from './button-place';
 import { pushUpButtonPlace } from './club';
 import { HAND_REACH, personBox, personMiddle, type StandingPerson, walkLimits } from './person-place';
 import { pushUpPlace, pushUpPose } from './person-push-up';
-import { roomScale, type Size } from './room-geometry';
+import { roomScale } from './room-geometry';
 import type { HandButton, PersonLook, RoomPerson } from './training';
 
 export type OthersStage = {
@@ -46,7 +46,7 @@ type Other = {
   readonly arrivedMs: number;
 };
 
-type HighFive = { readonly ms: number; readonly x: number; readonly y: number; readonly stars: readonly Phaser.GameObjects.Image[] };
+type HighFive = { readonly ms: number; readonly x: number; readonly y: number; readonly world: boolean; readonly heightShare: number; readonly stars: readonly Phaser.GameObjects.Image[] };
 
 // between the furniture and this player's character, also one that sits
 const OTHERS_DEPTH = -1.5;
@@ -73,14 +73,15 @@ function personKey({ id, gender, age, kimono }: OtherPlayer): string {
   return [id, gender, age, kimono].join(' ');
 }
 
-function offsetOf({ x }: OtherPlayer, heightShare: number, { width, height }: Size): number {
+function offsetOf({ x }: OtherPlayer, heightShare: number, { width, height, worldView }: StandingPerson): number {
+  if (worldView !== undefined) return x * worldView.width;
   const { min, max } = walkLimits(width, height, heightShare);
   return min + x * (max - min);
 }
 
-function moved(other: Other, deltaMs: number, size: Size): Other {
+function moved(other: Other, deltaMs: number, size: StandingPerson): Other {
   const { player, person, heightShare, motion, arrivedMs } = other;
-  const { min, max } = walkLimits(size.width, size.height, heightShare);
+  const { min, max } = size.worldView === undefined ? walkLimits(size.width, size.height, heightShare) : { min: 0, max: size.worldView.width };
   const offset = offsetOf(player, heightShare, size);
   const way = offset - motion.offset;
   if (player.pose === 'pushUp') {
@@ -108,11 +109,12 @@ function moved(other: Other, deltaMs: number, size: Size): Other {
   };
 }
 
-function show({ player, person, heightShare, motion }: Other, { width, height }: Size): void {
+function show({ player, person, heightShare, motion }: Other, view: StandingPerson): void {
+  const { width, height } = view;
   const box = personBox(width, height, heightShare);
   const scale = roomScale(width, height);
   const depth = player.pose === 'pushUp' ? pushUpDepth({ movedMs: player.pushUpMs ?? 0 }) : undefined;
-  const standing = { x: box.x + scale * motion.offset, y: box.y, angle: 0 };
+  const standing = { x: personMiddle({ ...view, heightShare, offset: motion.offset }) - box.width / 2, y: box.y, angle: 0 };
   const button = pushUpButtonPlace(width, height);
   const place =
     depth === undefined
@@ -145,7 +147,7 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
   let highFive: HighFive | undefined;
   const hand = stage.addHand();
 
-  const watch = (size: Size): void => {
+  const watch = (size: StandingPerson): void => {
     const here = new Map<string, Other>();
     for (const player of meeting.others()) {
       const key = personKey(player);
@@ -188,17 +190,19 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
     const box = personBox(me.width, me.height, Math.min(heightShare, me.heightShare));
     highFive = {
       ms: 0,
-      x: (personMiddle(me) + personMiddle({ ...me, heightShare, offset: motion.offset })) / 2,
+      x: me.worldView === undefined ? (personMiddle(me) + personMiddle({ ...me, heightShare, offset: motion.offset })) / 2 : (me.offset + motion.offset) / 2,
       y: box.y + (box.height * STARS_LINE) / PERSON_FRAME,
+      world: me.worldView !== undefined,
+      heightShare: Math.min(heightShare, me.heightShare),
       stars: STARS.map(() => stage.addStar()),
     };
     return true;
   };
-  const placeStars = (deltaMs: number, { width, height }: Size): void => {
+  const placeStars = (deltaMs: number, { width, height, worldView }: StandingPerson): void => {
     if (highFive === undefined) {
       return;
     }
-    const { x, y, stars } = highFive;
+    const { x, y, stars, world, heightShare } = highFive;
     const ms = highFive.ms + deltaMs;
     if (ms >= HIGH_FIVE_MS) {
       stars.forEach((star) => star.destroy());
@@ -207,10 +211,13 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
     }
     highFive = { ...highFive, ms };
     const scale = roomScale(width, height);
+    const box = personBox(width, height, heightShare);
+    const centerX = world ? x * scale - (worldView?.offset ?? 0) : x;
+    const centerY = world ? box.y + box.height * STARS_LINE / PERSON_FRAME : y;
     const share = ms / HIGH_FIVE_MS;
     STARS.forEach(([right, up], index) => {
       stars[index]
-        ?.setPosition(x + scale * right, y - scale * (up + STAR_RISE * share))
+        ?.setPosition(centerX + scale * right, centerY - scale * (up + STAR_RISE * share))
         .setDisplaySize(scale * STAR_SIZE, scale * STAR_SIZE)
         .setAlpha(1 - share ** 2);
     });
@@ -223,6 +230,7 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
       .map(({ player, heightShare, motion }) => ({ player, heightShare, x: personMiddle({ ...me, heightShare, offset: motion.offset }) }))
       .map((other) => ({ ...other, far: Math.abs(other.x - personMiddle(me)) }))
       .filter(({ far }) => far < reach)
+      .filter(({ x }) => me.worldView === undefined || (x >= handRadius(width, height) && x <= width - handRadius(width, height)))
       .sort((a, b) => a.far - b.far);
     near = nearest?.player;
     hand.circle.setVisible(nearest !== undefined);

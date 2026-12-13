@@ -39,6 +39,12 @@ character puts it on again before it goes out.
 
 ## The city
 
+Every exterior street has a fixed 3200-unit world. The player can walk left and right beyond the opening view.
+The view follows the player and stops at both world ends. Stone walls mark these ends; they do not lead to another station.
+The clock, notices, school goal and controls stay on the screen. Doors and their hands move with the street.
+Rotation preserves the character's world position, including after a zero-sized window.
+Reference periods, station architecture and designed frontage: [metro-visuals.md](metro-visuals.md).
+
 The second street over a station has a sight of that part of the city in the middle. No way on foot leads from one
 station to another one.
 

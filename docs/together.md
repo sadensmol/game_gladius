@@ -23,6 +23,9 @@ Its playable lessons and progress stay local. This version adds no school-peer t
 - Push-ups share the current repetition's progress, not a repeating remote timer. A pause stays on straight arms until another tap.
   The local hundred-tap penalty, blocked exit, and completion rules do not change.
 - Remote positions catch up within 100 milliseconds of an update, regardless of window shape. Age and sex still control gait animation.
+- On streets, the shared horizontal position is a fraction of the fixed street world, not of the visible window.
+  Each device applies its own view offset after reconstructing that world position. Rotation and scrolling send no camera data.
+  Nearby hands use the same world distance; an offscreen peer has no usable hand. Geometry: [metro-visuals.md](metro-visuals.md).
 - A character that goes away is gone at once.
 - Each place entry has a connection-local number. The first is zero and omits the field; every later entry increases it.
   Snapshots and high fives carry the recipient's entry number. The game rejects previous entries, even after a rapid return.
