@@ -586,6 +586,8 @@ export const SHAMPOO: { readonly key: string; readonly url: string } = { key: 's
 
 export const TOWEL: { readonly key: string; readonly url: string } = { key: 'towel', url: towelUrl };
 
+export const TOOTHBRUSH: { readonly key: string; readonly url: string } = { key: '', url: '' };
+
 export const BATH: { readonly key: string; readonly url: string } = { key: 'bath', url: bathUrl };
 
 export const BATH_FRONT: { readonly key: string; readonly url: string } = { key: 'bath-front', url: bathFrontUrl };

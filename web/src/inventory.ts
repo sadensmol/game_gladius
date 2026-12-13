@@ -7,6 +7,8 @@ export type InventoryItem = ItemPart | Dish;
 
 export type InventorySlot = 0 | 1 | 2 | 3;
 
+export type HouseholdActivity = 'dry' | 'brush';
+
 export type InventoryEntry = {
   readonly item: InventoryItem;
   readonly sourceId?: string;
@@ -20,7 +22,7 @@ export type Inventory = {
     InventoryEntry | undefined,
   ];
   readonly selected?: InventorySlot;
-  readonly using?: { readonly slot: InventorySlot; readonly elapsedMs: number };
+  readonly using?: { readonly slot: InventorySlot; readonly elapsedMs: number; readonly kind?: HouseholdActivity };
 };
 
 export type InventoryTakeResult = {
@@ -64,6 +66,10 @@ export function startItemUse(inventory: Inventory): Inventory {
   return entry !== undefined && isFood(entry.item)
     ? { ...inventory, using: { slot: inventory.selected, elapsedMs: 0 } }
     : inventory;
+}
+
+export function startHouseholdUse(inventory: Inventory, activity: HouseholdActivity): Inventory {
+  return inventory;
 }
 
 export function advanceItemUse(inventory: Inventory, deltaMs: number): Inventory {
