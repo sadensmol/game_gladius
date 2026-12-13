@@ -94,6 +94,7 @@ export function decodeServerMessage(bytes: Uint8Array): ServerMessage | undefine
         if (!safe(value.entry) || !safe(value.from, true)) return undefined;
         return { type: 'five', ...(value.entry === 0n ? {} : { entry: Number(value.entry) }), from: Number(value.from) };
       }
+      case 'roster': return undefined;
       case undefined: return undefined;
     }
   } catch { return undefined; }

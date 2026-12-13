@@ -13,10 +13,20 @@ export type Meeting = {
 
 export type MeetingTransport = Meeting & { readonly destroy: () => void };
 
+export type RosterPlayer = { readonly id: number; readonly name?: string };
+
+export type RosterPage = {
+  readonly players: readonly RosterPlayer[];
+  readonly nextAfter?: number;
+};
+
 export type GameSession = MeetingTransport & {
   readonly start: () => void;
   readonly stop: () => void;
   readonly session: () => SessionState | undefined;
+  readonly setName: (name: string) => void;
+  readonly requestRoster: (afterId?: number) => void;
+  readonly roster: () => RosterPage | undefined;
 };
 
 export function canHighFive({ pose, busy }: Pick<OtherPlayer, 'pose' | 'busy'>): boolean {
@@ -174,6 +184,9 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
       newest = undefined;
     },
     session: () => state === undefined ? undefined : { ...state },
+    setName: (_name: string): void => {},
+    requestRoster: (_afterId?: number): void => {},
+    roster: (): RosterPage | undefined => undefined,
     others: () => others,
     here: (newPlace, nextCharacter, busy = false) => {
       if (destroyed) return;

@@ -233,6 +233,8 @@ type ClientFrame struct {
 	//	*ClientFrame_Here
 	//	*ClientFrame_Away
 	//	*ClientFrame_Five
+	//	*ClientFrame_Profile
+	//	*ClientFrame_RosterRequest
 	Payload       isClientFrame_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -327,6 +329,24 @@ func (x *ClientFrame) GetFive() *GiveFive {
 	return nil
 }
 
+func (x *ClientFrame) GetProfile() *Profile {
+	if x != nil {
+		if x, ok := x.Payload.(*ClientFrame_Profile); ok {
+			return x.Profile
+		}
+	}
+	return nil
+}
+
+func (x *ClientFrame) GetRosterRequest() *RosterRequest {
+	if x != nil {
+		if x, ok := x.Payload.(*ClientFrame_RosterRequest); ok {
+			return x.RosterRequest
+		}
+	}
+	return nil
+}
+
 type isClientFrame_Payload interface {
 	isClientFrame_Payload()
 }
@@ -351,6 +371,14 @@ type ClientFrame_Five struct {
 	Five *GiveFive `protobuf:"bytes,6,opt,name=five,proto3,oneof"`
 }
 
+type ClientFrame_Profile struct {
+	Profile *Profile `protobuf:"bytes,24,opt,name=profile,proto3,oneof"`
+}
+
+type ClientFrame_RosterRequest struct {
+	RosterRequest *RosterRequest `protobuf:"bytes,25,opt,name=roster_request,json=rosterRequest,proto3,oneof"`
+}
+
 func (*ClientFrame_Join) isClientFrame_Payload() {}
 
 func (*ClientFrame_SoloClock) isClientFrame_Payload() {}
@@ -361,6 +389,10 @@ func (*ClientFrame_Away) isClientFrame_Payload() {}
 
 func (*ClientFrame_Five) isClientFrame_Payload() {}
 
+func (*ClientFrame_Profile) isClientFrame_Payload() {}
+
+func (*ClientFrame_RosterRequest) isClientFrame_Payload() {}
+
 type ServerFrame struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Version uint32                 `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
@@ -369,6 +401,7 @@ type ServerFrame struct {
 	//	*ServerFrame_Session
 	//	*ServerFrame_Players
 	//	*ServerFrame_Five
+	//	*ServerFrame_Roster
 	Payload       isServerFrame_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -445,6 +478,15 @@ func (x *ServerFrame) GetFive() *TakeFive {
 	return nil
 }
 
+func (x *ServerFrame) GetRoster() *Roster {
+	if x != nil {
+		if x, ok := x.Payload.(*ServerFrame_Roster); ok {
+			return x.Roster
+		}
+	}
+	return nil
+}
+
 type isServerFrame_Payload interface {
 	isServerFrame_Payload()
 }
@@ -461,11 +503,17 @@ type ServerFrame_Five struct {
 	Five *TakeFive `protobuf:"bytes,4,opt,name=five,proto3,oneof"`
 }
 
+type ServerFrame_Roster struct {
+	Roster *Roster `protobuf:"bytes,24,opt,name=roster,proto3,oneof"`
+}
+
 func (*ServerFrame_Session) isServerFrame_Payload() {}
 
 func (*ServerFrame_Players) isServerFrame_Payload() {}
 
 func (*ServerFrame_Five) isServerFrame_Payload() {}
+
+func (*ServerFrame_Roster) isServerFrame_Payload() {}
 
 type Join struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1019,11 +1067,219 @@ func (x *TakeFive) GetFrom() uint64 {
 	return 0
 }
 
+type Profile struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Profile) Reset() {
+	*x = Profile{}
+	mi := &file_gladius_meet_v1_meet_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Profile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Profile) ProtoMessage() {}
+
+func (x *Profile) ProtoReflect() protoreflect.Message {
+	mi := &file_gladius_meet_v1_meet_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Profile.ProtoReflect.Descriptor instead.
+func (*Profile) Descriptor() ([]byte, []int) {
+	return file_gladius_meet_v1_meet_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *Profile) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type RosterRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     uint64                 `protobuf:"varint,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	AfterId       uint64                 `protobuf:"varint,2,opt,name=after_id,json=afterId,proto3" json:"after_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RosterRequest) Reset() {
+	*x = RosterRequest{}
+	mi := &file_gladius_meet_v1_meet_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RosterRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RosterRequest) ProtoMessage() {}
+
+func (x *RosterRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_gladius_meet_v1_meet_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RosterRequest.ProtoReflect.Descriptor instead.
+func (*RosterRequest) Descriptor() ([]byte, []int) {
+	return file_gladius_meet_v1_meet_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *RosterRequest) GetRequestId() uint64 {
+	if x != nil {
+		return x.RequestId
+	}
+	return 0
+}
+
+func (x *RosterRequest) GetAfterId() uint64 {
+	if x != nil {
+		return x.AfterId
+	}
+	return 0
+}
+
+type RosterPlayer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RosterPlayer) Reset() {
+	*x = RosterPlayer{}
+	mi := &file_gladius_meet_v1_meet_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RosterPlayer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RosterPlayer) ProtoMessage() {}
+
+func (x *RosterPlayer) ProtoReflect() protoreflect.Message {
+	mi := &file_gladius_meet_v1_meet_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RosterPlayer.ProtoReflect.Descriptor instead.
+func (*RosterPlayer) Descriptor() ([]byte, []int) {
+	return file_gladius_meet_v1_meet_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *RosterPlayer) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *RosterPlayer) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+type Roster struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     uint64                 `protobuf:"varint,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Players       []*RosterPlayer        `protobuf:"bytes,2,rep,name=players,proto3" json:"players,omitempty"`
+	NextAfterId   uint64                 `protobuf:"varint,3,opt,name=next_after_id,json=nextAfterId,proto3" json:"next_after_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Roster) Reset() {
+	*x = Roster{}
+	mi := &file_gladius_meet_v1_meet_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Roster) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Roster) ProtoMessage() {}
+
+func (x *Roster) ProtoReflect() protoreflect.Message {
+	mi := &file_gladius_meet_v1_meet_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Roster.ProtoReflect.Descriptor instead.
+func (*Roster) Descriptor() ([]byte, []int) {
+	return file_gladius_meet_v1_meet_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *Roster) GetRequestId() uint64 {
+	if x != nil {
+		return x.RequestId
+	}
+	return 0
+}
+
+func (x *Roster) GetPlayers() []*RosterPlayer {
+	if x != nil {
+		return x.Players
+	}
+	return nil
+}
+
+func (x *Roster) GetNextAfterId() uint64 {
+	if x != nil {
+		return x.NextAfterId
+	}
+	return 0
+}
+
 var File_gladius_meet_v1_meet_proto protoreflect.FileDescriptor
 
 const file_gladius_meet_v1_meet_proto_rawDesc = "" +
 	"\n" +
-	"\x1agladius/meet/v1/meet.proto\x12\x0fgladius.meet.v1\"\xa7\x02\n" +
+	"\x1agladius/meet/v1/meet.proto\x12\x0fgladius.meet.v1\"\xa6\x03\n" +
 	"\vClientFrame\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\rR\aversion\x12+\n" +
 	"\x04join\x18\x02 \x01(\v2\x15.gladius.meet.v1.JoinH\x00R\x04join\x12;\n" +
@@ -1031,13 +1287,16 @@ const file_gladius_meet_v1_meet_proto_rawDesc = "" +
 	"solo_clock\x18\x03 \x01(\v2\x1a.gladius.meet.v1.SoloClockH\x00R\tsoloClock\x12+\n" +
 	"\x04here\x18\x04 \x01(\v2\x15.gladius.meet.v1.HereH\x00R\x04here\x12+\n" +
 	"\x04away\x18\x05 \x01(\v2\x15.gladius.meet.v1.AwayH\x00R\x04away\x12/\n" +
-	"\x04five\x18\x06 \x01(\v2\x19.gladius.meet.v1.GiveFiveH\x00R\x04fiveB\t\n" +
-	"\apayload\"\xcf\x01\n" +
+	"\x04five\x18\x06 \x01(\v2\x19.gladius.meet.v1.GiveFiveH\x00R\x04five\x124\n" +
+	"\aprofile\x18\x18 \x01(\v2\x18.gladius.meet.v1.ProfileH\x00R\aprofile\x12G\n" +
+	"\x0eroster_request\x18\x19 \x01(\v2\x1e.gladius.meet.v1.RosterRequestH\x00R\rrosterRequestB\t\n" +
+	"\apayload\"\x82\x02\n" +
 	"\vServerFrame\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\rR\aversion\x124\n" +
 	"\asession\x18\x02 \x01(\v2\x18.gladius.meet.v1.SessionH\x00R\asession\x124\n" +
 	"\aplayers\x18\x03 \x01(\v2\x18.gladius.meet.v1.PlayersH\x00R\aplayers\x12/\n" +
-	"\x04five\x18\x04 \x01(\v2\x19.gladius.meet.v1.TakeFiveH\x00R\x04fiveB\t\n" +
+	"\x04five\x18\x04 \x01(\v2\x19.gladius.meet.v1.TakeFiveH\x00R\x04five\x121\n" +
+	"\x06roster\x18\x18 \x01(\v2\x17.gladius.meet.v1.RosterH\x00R\x06rosterB\t\n" +
 	"\apayload\">\n" +
 	"\x04Join\x12%\n" +
 	"\fsolo_time_ms\x18\x01 \x01(\x01H\x00R\n" +
@@ -1081,7 +1340,22 @@ const file_gladius_meet_v1_meet_proto_rawDesc = "" +
 	"\x02to\x18\x01 \x01(\x04R\x02to\"4\n" +
 	"\bTakeFive\x12\x14\n" +
 	"\x05entry\x18\x01 \x01(\x04R\x05entry\x12\x12\n" +
-	"\x04from\x18\x02 \x01(\x04R\x04from*S\n" +
+	"\x04from\x18\x02 \x01(\x04R\x04from\"\x1d\n" +
+	"\aProfile\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"I\n" +
+	"\rRosterRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\x04R\trequestId\x12\x19\n" +
+	"\bafter_id\x18\x02 \x01(\x04R\aafterId\"@\n" +
+	"\fRosterPlayer\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
+	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01B\a\n" +
+	"\x05_name\"\x84\x01\n" +
+	"\x06Roster\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\x04R\trequestId\x127\n" +
+	"\aplayers\x18\x02 \x03(\v2\x1d.gladius.meet.v1.RosterPlayerR\aplayers\x12\"\n" +
+	"\rnext_after_id\x18\x03 \x01(\x04R\vnextAfterId*S\n" +
 	"\tClockMode\x12\x1a\n" +
 	"\x16CLOCK_MODE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fCLOCK_MODE_SOLO\x10\x01\x12\x15\n" +
@@ -1117,24 +1391,28 @@ func file_gladius_meet_v1_meet_proto_rawDescGZIP() []byte {
 }
 
 var file_gladius_meet_v1_meet_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_gladius_meet_v1_meet_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_gladius_meet_v1_meet_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_gladius_meet_v1_meet_proto_goTypes = []any{
-	(ClockMode)(0),      // 0: gladius.meet.v1.ClockMode
-	(Pose)(0),           // 1: gladius.meet.v1.Pose
-	(Gender)(0),         // 2: gladius.meet.v1.Gender
-	(Belt)(0),           // 3: gladius.meet.v1.Belt
-	(*ClientFrame)(nil), // 4: gladius.meet.v1.ClientFrame
-	(*ServerFrame)(nil), // 5: gladius.meet.v1.ServerFrame
-	(*Join)(nil),        // 6: gladius.meet.v1.Join
-	(*SoloClock)(nil),   // 7: gladius.meet.v1.SoloClock
-	(*Session)(nil),     // 8: gladius.meet.v1.Session
-	(*Here)(nil),        // 9: gladius.meet.v1.Here
-	(*Away)(nil),        // 10: gladius.meet.v1.Away
-	(*Character)(nil),   // 11: gladius.meet.v1.Character
-	(*OtherPlayer)(nil), // 12: gladius.meet.v1.OtherPlayer
-	(*Players)(nil),     // 13: gladius.meet.v1.Players
-	(*GiveFive)(nil),    // 14: gladius.meet.v1.GiveFive
-	(*TakeFive)(nil),    // 15: gladius.meet.v1.TakeFive
+	(ClockMode)(0),        // 0: gladius.meet.v1.ClockMode
+	(Pose)(0),             // 1: gladius.meet.v1.Pose
+	(Gender)(0),           // 2: gladius.meet.v1.Gender
+	(Belt)(0),             // 3: gladius.meet.v1.Belt
+	(*ClientFrame)(nil),   // 4: gladius.meet.v1.ClientFrame
+	(*ServerFrame)(nil),   // 5: gladius.meet.v1.ServerFrame
+	(*Join)(nil),          // 6: gladius.meet.v1.Join
+	(*SoloClock)(nil),     // 7: gladius.meet.v1.SoloClock
+	(*Session)(nil),       // 8: gladius.meet.v1.Session
+	(*Here)(nil),          // 9: gladius.meet.v1.Here
+	(*Away)(nil),          // 10: gladius.meet.v1.Away
+	(*Character)(nil),     // 11: gladius.meet.v1.Character
+	(*OtherPlayer)(nil),   // 12: gladius.meet.v1.OtherPlayer
+	(*Players)(nil),       // 13: gladius.meet.v1.Players
+	(*GiveFive)(nil),      // 14: gladius.meet.v1.GiveFive
+	(*TakeFive)(nil),      // 15: gladius.meet.v1.TakeFive
+	(*Profile)(nil),       // 16: gladius.meet.v1.Profile
+	(*RosterRequest)(nil), // 17: gladius.meet.v1.RosterRequest
+	(*RosterPlayer)(nil),  // 18: gladius.meet.v1.RosterPlayer
+	(*Roster)(nil),        // 19: gladius.meet.v1.Roster
 }
 var file_gladius_meet_v1_meet_proto_depIdxs = []int32{
 	6,  // 0: gladius.meet.v1.ClientFrame.join:type_name -> gladius.meet.v1.Join
@@ -1142,21 +1420,25 @@ var file_gladius_meet_v1_meet_proto_depIdxs = []int32{
 	9,  // 2: gladius.meet.v1.ClientFrame.here:type_name -> gladius.meet.v1.Here
 	10, // 3: gladius.meet.v1.ClientFrame.away:type_name -> gladius.meet.v1.Away
 	14, // 4: gladius.meet.v1.ClientFrame.five:type_name -> gladius.meet.v1.GiveFive
-	8,  // 5: gladius.meet.v1.ServerFrame.session:type_name -> gladius.meet.v1.Session
-	13, // 6: gladius.meet.v1.ServerFrame.players:type_name -> gladius.meet.v1.Players
-	15, // 7: gladius.meet.v1.ServerFrame.five:type_name -> gladius.meet.v1.TakeFive
-	0,  // 8: gladius.meet.v1.Session.mode:type_name -> gladius.meet.v1.ClockMode
-	11, // 9: gladius.meet.v1.Here.character:type_name -> gladius.meet.v1.Character
-	1,  // 10: gladius.meet.v1.Character.pose:type_name -> gladius.meet.v1.Pose
-	2,  // 11: gladius.meet.v1.Character.gender:type_name -> gladius.meet.v1.Gender
-	3,  // 12: gladius.meet.v1.Character.belt:type_name -> gladius.meet.v1.Belt
-	11, // 13: gladius.meet.v1.OtherPlayer.character:type_name -> gladius.meet.v1.Character
-	12, // 14: gladius.meet.v1.Players.players:type_name -> gladius.meet.v1.OtherPlayer
-	15, // [15:15] is the sub-list for method output_type
-	15, // [15:15] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	16, // 5: gladius.meet.v1.ClientFrame.profile:type_name -> gladius.meet.v1.Profile
+	17, // 6: gladius.meet.v1.ClientFrame.roster_request:type_name -> gladius.meet.v1.RosterRequest
+	8,  // 7: gladius.meet.v1.ServerFrame.session:type_name -> gladius.meet.v1.Session
+	13, // 8: gladius.meet.v1.ServerFrame.players:type_name -> gladius.meet.v1.Players
+	15, // 9: gladius.meet.v1.ServerFrame.five:type_name -> gladius.meet.v1.TakeFive
+	19, // 10: gladius.meet.v1.ServerFrame.roster:type_name -> gladius.meet.v1.Roster
+	0,  // 11: gladius.meet.v1.Session.mode:type_name -> gladius.meet.v1.ClockMode
+	11, // 12: gladius.meet.v1.Here.character:type_name -> gladius.meet.v1.Character
+	1,  // 13: gladius.meet.v1.Character.pose:type_name -> gladius.meet.v1.Pose
+	2,  // 14: gladius.meet.v1.Character.gender:type_name -> gladius.meet.v1.Gender
+	3,  // 15: gladius.meet.v1.Character.belt:type_name -> gladius.meet.v1.Belt
+	11, // 16: gladius.meet.v1.OtherPlayer.character:type_name -> gladius.meet.v1.Character
+	12, // 17: gladius.meet.v1.Players.players:type_name -> gladius.meet.v1.OtherPlayer
+	18, // 18: gladius.meet.v1.Roster.players:type_name -> gladius.meet.v1.RosterPlayer
+	19, // [19:19] is the sub-list for method output_type
+	19, // [19:19] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_gladius_meet_v1_meet_proto_init() }
@@ -1170,23 +1452,27 @@ func file_gladius_meet_v1_meet_proto_init() {
 		(*ClientFrame_Here)(nil),
 		(*ClientFrame_Away)(nil),
 		(*ClientFrame_Five)(nil),
+		(*ClientFrame_Profile)(nil),
+		(*ClientFrame_RosterRequest)(nil),
 	}
 	file_gladius_meet_v1_meet_proto_msgTypes[1].OneofWrappers = []any{
 		(*ServerFrame_Session)(nil),
 		(*ServerFrame_Players)(nil),
 		(*ServerFrame_Five)(nil),
+		(*ServerFrame_Roster)(nil),
 	}
 	file_gladius_meet_v1_meet_proto_msgTypes[2].OneofWrappers = []any{}
 	file_gladius_meet_v1_meet_proto_msgTypes[3].OneofWrappers = []any{}
 	file_gladius_meet_v1_meet_proto_msgTypes[4].OneofWrappers = []any{}
 	file_gladius_meet_v1_meet_proto_msgTypes[7].OneofWrappers = []any{}
+	file_gladius_meet_v1_meet_proto_msgTypes[14].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_gladius_meet_v1_meet_proto_rawDesc), len(file_gladius_meet_v1_meet_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   12,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

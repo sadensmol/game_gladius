@@ -85,6 +85,8 @@ func readMessage(data []byte) (any, error) {
 		value := frame.GetFive()
 		if value == nil || value.To < 1 || value.To > 1<<53-1 { return nil, errWrongMessage }
 		return giveFiveMessage{Type: "five", To: playerID(value.To)}, nil
+	case *meetv1.ClientFrame_Profile, *meetv1.ClientFrame_RosterRequest:
+		return nil, nil
 	default:
 		return nil, errWrongMessage
 	}
