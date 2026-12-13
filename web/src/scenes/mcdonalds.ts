@@ -1,7 +1,7 @@
 import type * as Phaser from 'phaser';
 
 import { MCDONALDS_COUNTER, MCDONALDS_DOOR, MCDONALDS_FLOOR, MCDONALDS_TABLE, MCDONALDS_WALLPAPER } from '../assets';
-import { closeMenu, type Dish, eatNext, NO_ORDER, openMenu, type Order, passTime, placeOrder, toggleDish } from '../mcdonalds-order';
+import { closeMenu, type Dish, eatNext, NO_ORDER, openMenu, type Order, passTime, placeOrder, takeNext, toggleDish } from '../mcdonalds-order';
 import { showNotice } from '../notices';
 import { fitTextWidth, type McDonaldsTexts } from '../texts';
 import { leftShare } from './eating';
@@ -129,13 +129,28 @@ function signWords(order: Order, { cooking, enjoy }: McDonaldsTexts): string | u
   }
 }
 
-export function startMcDonaldsVisit(scene: Phaser.Scene, texts: McDonaldsTexts): McDonaldsVisit {
-  let order = NO_ORDER;
+export type McDonaldsVisitOptions = {
+  readonly state: { order: Order };
+  readonly accept: (dish: Dish) => boolean;
+  readonly nearTable: () => boolean;
+};
+
+export function startMcDonaldsVisit(scene: Phaser.Scene, texts: McDonaldsTexts, options?: McDonaldsVisitOptions): McDonaldsVisit {
+  let order = options?.state.order ?? NO_ORDER;
   let menu: Menu | undefined;
   // the dishes on the tray, and the one that the character eats
   const food = new Map<Dish, Phaser.GameObjects.Image>();
   let sign: Phaser.GameObjects.Text | undefined;
   let shownSign = '';
+  const takeaway = options === undefined ? undefined : {
+    hit: scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.95).setStrokeStyle(2, 0x000000).setDepth(1).setVisible(false),
+    text: scene.add.text(0, 0, texts.takeaway, { fontFamily: 'sans-serif', color: '#000000' }).setOrigin(0.5).setDepth(1).setVisible(false),
+  };
+  takeaway?.hit.on('pointerdown', () => {
+    if (!options?.nearTable()) return;
+    const candidate = takeNext(order);
+    if (candidate.dish !== undefined && options.accept(candidate.dish)) change(candidate.order);
+  });
 
   const showMenu = (width: number, height: number): void => {
     if (order.step !== 'choosing') {
@@ -193,10 +208,21 @@ export function startMcDonaldsVisit(scene: Phaser.Scene, texts: McDonaldsTexts):
     showMenu(width, height);
     showFood(width, height);
     showSign(width, height);
+    if (takeaway !== undefined) {
+      const visible = order.step === 'served' && order.eating === undefined && order.tray.length > 0 && options?.nearTable() === true;
+      const { table } = mcdonaldsLayout(width, height);
+      const x = table.x + table.width / 2;
+      const y = table.y - 28;
+      takeaway.hit.setVisible(visible).setPosition(x, y).setSize(Math.max(132, Math.min(table.width, 180)), 44);
+      takeaway.text.setVisible(visible).setPosition(x, y);
+      fitTextWidth(takeaway.text, 18, Math.max(116, Math.min(table.width, 180) - 16));
+      if (visible) takeaway.hit.setInteractive(); else takeaway.hit.disableInteractive();
+    }
   };
   const change = (next: Order): void => {
     if (next !== order) {
       order = next;
+      if (options !== undefined) options.state.order = next;
       layOut();
     }
   };

@@ -43,6 +43,13 @@ export function eatNext(order: Order): Order {
   return dish === undefined ? order : { step: 'served', tray, eating: { dish, ms: 0 } };
 }
 
+export function takeNext(order: Order): { readonly order: Order; readonly dish?: Dish } {
+  if (order.step !== 'served' || order.eating !== undefined) return { order };
+  const [dish, ...tray] = order.tray;
+  if (dish === undefined) return { order };
+  return { dish, order: tray.length === 0 ? NO_ORDER : { step: 'served', tray, eating: undefined } };
+}
+
 export function passTime(order: Order, ms: number): Order {
   if (order.step === 'cooking') {
     const leftMs = order.leftMs - ms;

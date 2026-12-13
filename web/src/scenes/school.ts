@@ -8,7 +8,8 @@ import { showNotice } from '../notices';
 import { arriveAtSchool, completeSchoolLesson, readSchoolTime, SCHOOL_OPEN_MS, SCHOOL_PLACE, schoolDayAt, type SchoolClock, type SchoolDay } from '../school-day';
 import { fitTextWidth, TEXTS } from '../texts';
 import { bjjStage, type BjjLesson, type BjjLessonParams, startBjjLesson } from './bjj-training';
-import { clockPlace } from './clock-place';
+import { clockPlace, clockStripHeight } from './clock-place';
+import { inventoryLayout } from './inventory-bar';
 import { type Box, DOOR_BOX, FLOOR_BOX, leftDoorBox, ROOM_HEIGHT, roomScale, WALLPAPER_BOX, wallAndFloorTiles } from './room-geometry';
 
 const SCHOOL_DAY_KEY = 'school-day';
@@ -48,13 +49,22 @@ export function schoolLayout(width: number, height: number): Readonly<Record<key
 
 export function addSchoolGoal(scene: Phaser.Scene, language: Language): { readonly show: (visible: boolean) => void; readonly destroy: () => void } {
   const texts = TEXTS[language].school;
-  const label = scene.add.text(0, 0, '', TEXT_STYLE).setOrigin(0.5).setDepth(1);
+  const label = scene.add.text(0, 0, `${texts.name} · ${texts.arriveBy}`, TEXT_STYLE).setOrigin(0.5).setDepth(1);
+  let laidOut = '';
   return {
     show: (visible) => {
       const { width, height } = scene.scale;
-      const scale = roomScale(width, height);
-      label.setText(`${texts.name} · ${texts.arriveBy}`).setVisible(visible && scale > 0).setPosition(width / 2, height - 140 * scale)
-        .setFontSize(`${Math.min(18 * scale, clockPlace(width, height).fontSize)}px`).setWordWrapWidth(Math.max(1, width - 32 * scale));
+      label.setVisible(visible && width > 0 && height > 0);
+      if (width <= 0 || height <= 0) {
+        laidOut = '';
+        return;
+      }
+      const size = `${width}x${height}`;
+      if (size === laidOut) return;
+      laidOut = size;
+      const fontSize = Math.min(Math.max(18 * roomScale(width, height), 12), 18);
+      label.setPosition(width / 2, clockStripHeight(width, height) - 4 - 1.25 * fontSize / 2);
+      fitTextWidth(label, fontSize, clockPlace(width, height).maxWidth);
     },
     destroy: () => label.destroy(),
   };
@@ -74,6 +84,20 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
   const label = scene.add.text(0, 0, '', TEXT_STYLE).setOrigin(0.5).setDepth(2).setData('place', SCHOOL_PLACE);
   const next = scene.add.rectangle(0, 0, 1, 1, 0xffffff).setStrokeStyle(2, 0x172334).setDepth(3).setVisible(false);
   const nextLabel = scene.add.text(0, 0, texts.next, TEXT_STYLE).setOrigin(0.5).setDepth(4).setVisible(false);
+  const controls = (): { readonly command: Box; readonly action: { readonly x: number; readonly y: number }; readonly summaryY: number } => {
+    const { width, height } = scene.scale;
+    const actionWidth = Math.min(160, width - 16);
+    const commandWidth = Math.min(300, Math.max(44, width - 24 - actionWidth));
+    const left = (width - commandWidth - 8 - actionWidth) / 2;
+    const summaryHeight = label.displayHeight + 8;
+    const y = Math.max(clockStripHeight(width, height) + 8 + summaryHeight + 8 + 22,
+      Math.min(bjjStage(width, height).commandY, (inventoryLayout(width, height)[0]?.y ?? height) - 5 - 24 - 8 - 22));
+    return {
+      command: { x: left, y: y - 22, width: commandWidth, height: 44 },
+      action: { x: left + commandWidth + 8 + actionWidth / 2, y },
+      summaryY: y - 22 - 8 - summaryHeight / 2,
+    };
+  };
 
   const synchronize = (): boolean => {
     const time = clock === undefined ? MORNING : readSchoolTime(clock);
@@ -104,6 +128,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
       ready: () => !credited && day.phase === 'attending',
       sequence: SEQUENCES[lessonIndex],
       lessonLabel: () => `${texts.lessons} ${day.phase === 'travelling' ? 0 : day.completed} / 5 · ${texts.lesson} ${lessonIndex + 1} / 5`,
+      startPlace: () => controls().command,
       beforeStart: () => {
         const open = synchronize();
         if (token !== generation) {
@@ -127,20 +152,21 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
   const layOut = (): void => {
     const { width, height } = scene.scale;
     const scale = roomScale(width, height);
-    const { commandY } = bjjStage(width, height);
     const completed = day.phase === 'travelling' ? 0 : day.completed;
     const arrival = day.phase === 'travelling' ? '' : texts[day.arrival];
     label.setText(day.phase === 'complete'
       ? `${texts.name} · ${texts.complete}`
       : `${texts.name} · ${arrival}\n${texts.lessons} ${completed} / 5 · ${texts.lesson} ${index + 1} / 5`)
-      .setPosition(width / 2, commandY - 56).setVisible(scale > 0 && !lesson.active);
+      .setVisible(scale > 0 && !lesson.active);
     if (scale > 0) fitTextWidth(label, Math.min(20, 18 * scale), Math.max(1, width - 24 * scale));
+    const { command, summaryY } = controls();
+    label.setPosition(width / 2, summaryY);
     const showNext = credited && day.phase === 'attending' && scale > 0;
-    next.setPosition(width / 2, commandY).setDisplaySize(Math.min(300, width * 0.5), 44).setVisible(showNext);
-    nextLabel.setPosition(width / 2, commandY).setVisible(showNext);
+    next.setPosition(command.x + command.width / 2, command.y + command.height / 2).setDisplaySize(command.width, command.height).setVisible(showNext);
+    nextLabel.setPosition(command.x + command.width / 2, command.y + command.height / 2).setVisible(showNext);
     if (showNext && !settingsPaused) next.setInteractive();
     else next.disableInteractive();
-    if (scale > 0) fitTextWidth(nextLabel, 18, Math.min(280, width * 0.5 - 16));
+    if (scale > 0) fitTextWidth(nextLabel, 18, command.width - 16);
     lesson.layOut();
   };
   lesson = makeLesson();
@@ -161,6 +187,8 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
   return {
     get active() { return lesson.active; },
     get shown() { return lesson.shown; },
+    get summaryTop() { return label.y - label.displayHeight / 2; },
+    get itemActionPlace() { return controls().action; },
     get state() { return lesson.state; },
     begin: () => { lesson.begin(); layOut(); },
     passTime: (ms) => { synchronize(); lesson.passTime(ms); layOut(); },

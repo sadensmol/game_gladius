@@ -1,0 +1,149 @@
+# Inventory
+
+The player has four fixed slots. Each slot holds one object or food portion.
+There are no automatic stacks. Two apples from different sources use two slots.
+A blue frame marks the selected slot. Its object follows the character's hand or lap.
+Tapping an empty slot clears the hand without removing any belongings.
+
+## Sources and returns
+
+Open furniture and approach its item hand to take an object.
+The fridge, both kitchen cabinets, washbasin cabinet, wardrobe towel and cooked stove dishes use the same inventory.
+The fridge holds raw pasta, apple, milk and ready-to-eat cake, each with its own source hand.
+The bedside table holds cookies. An apple lies on the home street.
+These sources are separate from the kitchen cookies and fridge apple.
+The kimono and belt remain equipment, not inventory entries.
+
+A pickup fills the first empty slot and selects it. It never returns another object automatically.
+An owned source hides its object but keeps its nearby return hand.
+Tap that hand to return that exact object, even when another slot is selected.
+The source then shows the object again. A source cannot supply a second copy while its object remains owned.
+Food sources replenish after consumption, as before. A full bag leaves the refused source unchanged.
+The full-inventory notice explains the refusal in the selected language.
+
+## Use and cooking
+
+The selected food offers Eat and the existing food-picture button.
+Eating takes 1.5 active real seconds. Repeated taps cannot restart it or eat another slot.
+While it runs, pickup, return and selection cannot replace that portion. A notice explains the refusal.
+The character can eat food in other rooms, subject to the existing activity restrictions in [rooms.md](rooms.md).
+Raw pasta, soap, shampoo, towel, plate and mug have no eating action.
+
+The stove cooks selected raw pasta only. Pasta in an unselected slot stays there.
+Cooking removes that one raw portion and leaves all other slots unchanged.
+The stove retains its existing game-clock preparation time and one-dish lifecycle.
+Taking another object never returns an owned cooked dish to the stove.
+
+### Fridge cake and pasta
+
+Cake is a separate frosted cake, not the stove pie or restaurant apple pie.
+It uses the existing selected-food action and 1.5-active-second eating animation.
+The four languages name it ნამცხვარი, Торт, Торт and Cake.
+Its source is `kitchen.fridge.cake`; raw pasta keeps `kitchen.fridge.pasta`.
+Taking cake fills one free slot and selects it. Its source stays hidden until explicit return or consumption.
+Full or busy refusal changes neither the source nor another possession.
+The selected cake finishes once; it does not clear or restart a pending stove dish.
+
+Take raw pasta from its fridge hand, select it, use the stove, and take the ready pasta after three game minutes.
+The cooked portion uses `kitchen.stove.cookedPasta`. Eating it leaves an owned cake and every unrelated slot unchanged.
+A full inventory leaves ready pasta on the stove. Cake needs no cooking and is not a new stove recipe.
+The catalogue now has thirteen household item kinds and the six restaurant dishes.
+
+## Restaurant
+
+The table hand still eats the next served dish. Take away transfers the next served portion into one slot.
+It appears only near a served table, outside an unfinished table meal.
+Successful transfer removes that portion from the tray. Full or busy refusal changes neither the tray nor the inventory.
+All six dishes use the same carry and food-use path outside the restaurant.
+Four empty slots accept four portions of a six-dish order. The other two stay on the tray.
+Uncollected portions and unfinished preparation survive room visits during the current game.
+Preparation advances in active real time even while the player is outside the restaurant.
+
+## Device save and lifecycle
+
+The browser stores belongings under `gladius.inventory`, separately from character answers, language and audio settings.
+The record holds four slot positions, optional selection and optional unfinished-use progress.
+Each source-backed entry includes its source identity. Validation rejects unknown kinds and mismatched or duplicate sources.
+Invalid fields default independently. Loading does not repair or overwrite the original record.
+Accepted changes save immediately. Room exits and settings checkpoint unfinished use without advancing it offline.
+If storage refuses a write, the current in-memory inventory remains usable.
+Cake adds an allowed item/source pair, not a new save field or version.
+Existing pie, pasta and other source identities remain unchanged; loading does not migrate or refill any slot.
+Cake uses the same selection and unfinished-use fields, including when it occupies a nonzero slot.
+The decoder rejects duplicate or mismatched cake sources independently and retains unrelated valid entries.
+A new launch retains the intro. Solo time starts on Monday at 8:00; joining shared play adopts the server calendar.
+The inventory save is independent of that calendar and is not a whole-game save.
+Restaurant orders and obsolete stove timestamps do not restore across a browser reload.
+
+Room transitions carry the complete inventory and current restaurant order explicitly.
+An explicit fresh scene start without inventory data is not a settings-return operation.
+The combined implementation uses TECH-138's actual sleep/wake lifecycle for both settings screens.
+The retained scene keeps its live inventory, use progress, cooking and restaurant order, including when a browser save fails.
+The inventory bar stays in viewport coordinates while TECH-139 scrolls the gym's world and carried character.
+Combined settings/scrolling/input verification remains required before acceptance; the current merge is not that proof.
+The combined renderer uses TECH-142's actual selected-belt implementation; equipment/inventory proof remains required.
+The combined implementation uses TECH-140's actual game-wide clock and binary session, including private-room membership and reconnect.
+Its calendar and world duration continue in shared mode while one player opens settings.
+Inventory consumption, restaurant preparation and table eating still advance only through local active real-time updates.
+The stove's three-game-minute deadline follows the common calendar. Actual shared advancement can finish it while local presentation is paused.
+Calendar-source corrections rebase its start timestamp without creating or erasing preparation duration.
+Cooking and arrival data carry their correction origin across queued room transitions; those fields are not inventory-save fields.
+The selected belt uses the reviewed appearance field and refreshes a remote actor when the selection changes.
+Inventory contents, slot selection, source identities and partial use never enter multiplayer presence messages.
+Actual shared-time/private-state and equipment/inventory proof remains required; upstream implementation is no longer missing.
+
+## TECH-144 handoff
+
+TECH-144 owns the kitchen drinking-water bottle and remaining-water state.
+It must extend the typed entry, source validation and saved format with the actual bottle's remaining amount.
+A sip updates that same entry. It must not consume the whole bottle or replace it with a new full bottle.
+Full refusal and room/settings changes must keep the remaining amount unchanged.
+
+The inventory bar accepts a contextual action independently of slot visibility.
+Its action callback is separate from movement buttons and lesson-answer handlers.
+The food adapter supplies Eat only when existing food rules allow it.
+TECH-144 must supply an accessible drink action during lessons without enabling blocked lesson answers or movement.
+Combined routing and viewport checks remain part of TECH-139 integration; a food-only gate does not prove lesson drinking.
+
+The accepted hydration default is three sips every twelve game minutes.
+TECH-144 owns reminders, drinking during training and temporary illness/missed-training consequences.
+It must use the actual game clock, including the incoming shared-time contract, not the food-animation timer.
+This inventory foundation contains no bottle identifier, sip counter, hydration schedule or penalty.
+
+## TECH-147 household activity handoff
+
+The existing towel is `towel` from `toilet.wardrobe.towel`.
+TECH-147 reuses its normal acquisition, selection, explicit source return and device-save path.
+Drying must keep the same towel entry. Do not consume it and take a replacement to simulate completion.
+TECH-147 owns drying, teeth brushing, eligibility, animation and any saved activity state.
+It must add its toothbrush kind, picture, source and localized action to the actual catalogue and decoder.
+This cake increment adds no toothbrush or household activity.
+
+The real action interface is `ContextualItemAction`, with a localized `label` and a `use` callback.
+The inventory bar accepts it through `show(inventory, { slotsVisible, action })` independently of visible slot controls.
+Optional `actionX` and `actionY` position the action's visible label and hit target together in viewport coordinates.
+The club keeps its 44-pixel food action at least eight pixels clear of the 44-pixel Practice target.
+Near the street find, the action moves beside its visible hand, or above it when horizontal room is insufficient.
+The hand stays enabled and independently reachable; selecting or using food never disables the source globally.
+Contextual actions draw above world hands but below lesson controls. Their visibility and activity gates still apply.
+The adapter's `targets()` reports its currently visible hit areas so peer-hand placement follows the same geometry.
+That adapter routes a callback; it does not supply a generic household reducer, non-consuming lock or activity persistence.
+The existing `startItemUse` accepts food only, and `advanceItemUse` removes its portion on completion.
+Do not mark towel or toothbrush as food to obtain those transitions.
+The consumer must coordinate actual activity state and guards with inventory selection, source ownership and the existing use lock.
+It must preserve the same entry across successful non-consuming use and actual settings pause/return.
+
+## TECH-148 phone handoff
+
+TECH-148 owns a small bedside phone, its item/source, localized presentation and phone activity/UI.
+It uses the same acquisition, selection, explicit source return, save validation and contextual-action interface.
+The current `addOpenHolder` implementation special-cases the bedside table to cookies only.
+TECH-148 must extend that real branch while keeping the cookies and their source hand.
+Setting only a metadata holder to the bedside table does not render a phone today.
+
+The phone action must check actual metro location and standing eligibility, not the food-only availability gate.
+It must keep the phone entry when the activity closes and must not trigger movement, doors or lesson answers.
+TECH-148 must add its own activity state and pause/return guards; the callback adapter alone does not implement them.
+This increment adds no phone kind, screen, passenger or seating behaviour.
+Both household consumers must reuse the actual retained settings and common clock interfaces and prove their own combined activity behaviour.
+Keep their private possessions and activity state outside multiplayer presence messages.

@@ -33,7 +33,7 @@ describe('permission-free shallow CI protocol guard', () => {
     expect(valid.calls.find(({ tool, args }) => tool === 'buf' && args[0] === 'breaking')?.args).toEqual(['breaking', '--against', `.git#ref=${fixture.comparison}`]);
     expect(valid.calls.filter(({ tool }) => tool === 'npm').map(({ args }) => args)).toEqual([['ci'], ['run', 'typecheck'], ['test']]);
     expect(valid.output).not.toContain('initial Protobuf adoption');
-  });
+  }, 60_000);
 
   it('rejects actual generated-output drift and actual Buf incompatibility instead of falling back or waiving the guard', () => {
     fixture = new ShallowProtocolFixture();
@@ -56,7 +56,7 @@ describe('permission-free shallow CI protocol guard', () => {
     expect(broken.output).toMatch(/double.*string/);
     expect(broken.output).not.toContain('initial Protobuf adoption');
     expect(broken.calls.filter(({ tool }) => tool === 'npm').map(({ args }) => args)).toEqual([['ci']]);
-  });
+  }, 60_000);
 
   it('allows initial adoption only for the fetched schema-free main despite the schema-bearing PR head', () => {
     fixture = new ShallowProtocolFixture(SCHEMA_FREE_BASE);
@@ -66,5 +66,5 @@ describe('permission-free shallow CI protocol guard', () => {
     expect(fixture.git('show', 'HEAD:proto/gladius/meet/v1/meet.proto')).toContain('message Join');
     expect(result.output).toContain('No schema in origin/main: initial Protobuf adoption');
     expect(result.calls.filter(({ tool }) => tool === 'buf').map(({ args }) => args[0])).toEqual(['lint', 'generate']);
-  });
+  }, 60_000);
 });

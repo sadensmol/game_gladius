@@ -637,7 +637,7 @@ describe('the hand button', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
     expect(order.indexOf(`graphics ${drawing?.x} ${drawing?.y}`), 'the hand in front of its button').toBeGreaterThan(
       order.indexOf(`circle ${button?.x} ${button?.y}`),
     );
-    expect(game.texts().filter(({ text }) => !isSchoolGoal(text)), 'no words on the hand or door; only the school goal labels the room').toEqual([]);
+    expect(game.texts().filter(({ text, visible }) => visible && !isSchoolGoal(text)).map(({ text }) => text), 'no extra hand or door text beside inventory and the school HUD').toEqual(['ინვენტარი · ცარიელი']);
     expect(game.texts().filter(({ interactive }) => interactive), 'the goal takes no taps').toEqual([]);
 
     walk(game, 'left');

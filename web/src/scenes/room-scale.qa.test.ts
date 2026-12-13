@@ -697,7 +697,7 @@ function expectSignClearOfSettings(game: Game, start: RoomData): void {
 }
 
 function signOf(game: Game, label: string): Shown {
-  const [sign, ...more] = game.shown().filter(({ kind, text }) => kind === 'text' && text !== '' && !isSchoolGoal(text));
+  const [sign, ...more] = game.shown().filter(({ kind, text, y }) => kind === 'text' && text !== '' && !isSchoolGoal(text) && y < game.window().height / 2);
   expect(more, `${label}: more words`).toEqual([]);
   return sign ?? expect.fail(`${label}: no sign`);
 }

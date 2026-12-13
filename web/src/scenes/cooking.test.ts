@@ -1,14 +1,16 @@
-import { describe, expect, it, vi } from 'vitest';
+import { assert, describe, expect, it, vi } from 'vitest';
 
 import { PIE, PLATE, SOAP } from '../assets';
 import { GameClock } from '../game-clock';
-import { FakeGame } from '../qa/club-entrance/fake-game';
-import { expectHand, expectPicture, isHandAt, jump, MINUTE_MS, use } from '../qa/metro-stops/moves';
+import { boxOf, FakeGame } from '../qa/club-entrance/fake-game';
+import { expectHand, expectPicture, goThrough, isHandAt, jump, MINUTE_MS, use } from '../qa/metro-stops/moves';
+import { TrainingScene } from './training';
 
+const runtime = vi.hoisted(() => ({ scene: undefined as object | undefined }));
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
   Scenes: { Events: { SHUTDOWN: 'shutdown' } },
-  Scene: class {},
+  Scene: class { constructor() { runtime.scene = this; } },
 }));
 
 const BAKED_MS = 4 * MINUTE_MS;
@@ -22,15 +24,21 @@ function kitchenWithPie(): { readonly game: FakeGame; readonly clock: GameClock 
 }
 
 describe('a pie from the stove', () => {
-  it('is back on the stove when the character takes another thing', () => {
+  it('stays owned off the stove when the character takes another thing', () => {
     const { game } = kitchenWithPie();
+    const source = game.pictures(PIE).map(boxOf);
     use(game, 'pie');
     use(game, 'wallCabinet');
     use(game, 'plate');
+    expect(game.pictures(PIE).map(boxOf).some((box) => source.some((original) => original.left === box.left && original.top === box.top)), 'the owned pie must not return to its stove').toBe(false);
 
-    expectPicture(game, PIE);
-    use(game, 'pie');
-    expectPicture(game, PLATE);
+    const scene = runtime.scene;
+    assert(scene instanceof TrainingScene);
+    const restart = vi.spyOn(scene.scene, 'restart');
+    goThrough(game, 'left', 'hall');
+    expect(restart.mock.calls.at(-1)?.[0]).toMatchObject({
+      inventory: { slots: [{ item: 'pie' }, { item: 'plate' }, undefined, undefined], selected: 1 }, carried: 'plate',
+    });
   });
 
   it('is gone from the stove when the character has eaten it, and the stove bakes the next one', () => {

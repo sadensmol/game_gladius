@@ -86,7 +86,7 @@ describe('existing character-settings return', () => {
     expect(game.pictures(WORN_BELT_WHITE), 'the initial practice belt').toHaveLength(1);
     expect(meeting.sent.at(-1)).toEqual({
       place: 'club',
-      character: { x: expect.any(Number), pose: 'stand', gender: 'girl', age: 30, kimono: 'white' },
+      character: { x: expect.any(Number), pose: 'stand', gender: 'girl', age: 30, kimono: 'white', belt: 'white' },
     });
 
     game.tap(buttonLayout(game.window.width, game.window.height).settings);
@@ -118,9 +118,9 @@ describe('existing character-settings return', () => {
     runtime.resume();
     expect(publish.mock.calls.length, 'only explicit resume republishes').toBeGreaterThan(published);
     expect(publish.mock.calls.at(-1)?.[2], 'resumed active practice stays unavailable').toBe(true);
-    expect(meeting.sent.at(-1), 'resume must publish the new appearance without names, home, pet, floor, or belt').toEqual({
+    expect(meeting.sent.at(-1), 'resume must publish only rendering fields, including the selected belt, without names, home, pet or floor').toEqual({
       place: 'club',
-      character: { x: expect.any(Number), pose: 'stand', gender: 'boy', age: 50, kimono: 'black' },
+      character: { x: expect.any(Number), pose: 'stand', gender: 'boy', age: 50, kimono: 'black', belt: 'grey-white' },
     });
     expect(meeting.aways).toBe(1);
     expect(meeting.given).toEqual([]);
@@ -371,7 +371,7 @@ describe('existing character-settings return', () => {
       expect(publish.mock.calls.at(-1)?.[2]).toBe(false);
       expect(meeting.sent.at(-1)).toEqual({
         place: 'varketiliStreet',
-        character: { x: expect.any(Number), pose: 'stand', gender: entry === 'settings' ? 'boy' : 'girl', age: 30, kimono: 'white' },
+        character: { x: expect.any(Number), pose: 'stand', gender: entry === 'settings' ? 'boy' : 'girl', age: 30, kimono: 'white', belt: 'white' },
       });
     }
   });

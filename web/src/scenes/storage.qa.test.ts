@@ -56,7 +56,7 @@ const WHITE = 0xffffff;
 type WindowSize = { readonly width: number; readonly height: number };
 type Point = { readonly x: number; readonly y: number };
 type Picture = { readonly key: string; readonly url: string };
-type RoomData = { readonly room?: RoomName };
+type RoomData = NonNullable<Parameters<TrainingScene['create']>[0]>;
 // a thing that the character carries
 type Item = 'plate' | 'mug';
 type Part = HandPart | CabinetPart | Item;
@@ -93,6 +93,7 @@ type Game = {
   readonly resize: (size: WindowSize) => void;
   // another screen starts this one
   readonly start: (data: RoomData) => void;
+  readonly data: () => RoomData;
 };
 
 const IPAD_LANDSCAPE: WindowSize = { width: 1180, height: 820 };
@@ -281,6 +282,7 @@ function openGame(character: Character, size: WindowSize, first: RoomData): Game
   };
 
   return {
+    data: () => data,
     shown: visible,
     pictures: ({ url }) => visible().filter(({ kind, key }) => kind === 'image' && url !== '' && urls.get(key) === url),
     window: () => ({ width: scale.width, height: scale.height }),
@@ -615,7 +617,7 @@ describe('the kitchen cabinets', () => {
 });
 
 describe('the bedside table', () => {
-  it('opens and closes with no uniform in it and no second hand on it, for each kimono of the player (TECH-128 AC1)', () => {
+  it('opens and closes with no uniform in it, for each kimono of the player (TECH-128 AC1)', () => {
     for (const kimono of KIMONOS) {
       const game = openBedroom(kimono);
       walk(game, 'left');
@@ -623,7 +625,7 @@ describe('the bedside table', () => {
       tapHand(game, 'bedsideTable');
       only(game, BEDSIDE_TABLE_OPEN, `${kimono}: the open table`);
       expect(game.pictures(KIMONO), `${kimono}: uniforms in the open table`).toEqual([]);
-      expectHands(game, BEDROOM_PARTS, ['bedsideTable'], `${kimono}: the open table`);
+      expect(handsOf(game, BEDROOM_PARTS), `${kimono}: the open table hand`).toContain('bedsideTable');
 
       tapHand(game, 'bedsideTable');
       only(game, BEDSIDE_TABLE, `${kimono}: the closed table`);
@@ -719,7 +721,7 @@ describe('a carried thing', () => {
     expectCarried(game, 'plate', 'left', "in the player's room");
   });
 
-  it('follows the character through resizes, is not in the cabinet a second time, and is gone after the settings (AC5)', () => {
+  it('follows the character through resizes, is not in the cabinet a second time, and is absent in an explicit fresh room start (AC5)', () => {
     const game = openKitchen();
     goToCabinets(game);
     tapHand(game, 'wallCabinet');
@@ -738,10 +740,10 @@ describe('a carried thing', () => {
 
     game.start({ room: 'bedroom' });
     game.run(FRAME_MS);
-    expectNotShown(game, 'plate', 'after the settings');
+    expectNotShown(game, 'plate', 'a fresh start without carried or inventory input');
   });
 
-  it('goes back to its place on the next tap, and when the character takes another thing (AC6)', () => {
+  it('goes back only on an explicit source tap and stays owned when another thing is taken (AC6)', () => {
     const game = openKitchen();
     goToCabinets(game);
     tapHand(game, 'wallCabinet');
@@ -756,12 +758,14 @@ describe('a carried thing', () => {
 
     tapHand(game, 'plate');
     tapHand(game, 'mug');
-    expect(expectInPlace(game, 'plate', 'after the swap'), 'place of the plate').toEqual(plate);
+    expect(game.pictures(PLATE).filter((shown) => isInside(middleOf(shown), holderBoxOf(game, 'plate'))), 'the owned plate must not reappear in its cabinet').toEqual([]);
     expect(expectInHand(game, 'mug', 'after the swap'), 'the mug in the hand').not.toEqual(mug);
     expectCarried(game, 'mug', 'left', 'after the swap');
+    leaveBy(game, 'leftDoor', SOFA);
+    expect(game.data().inventory?.slots.map((entry) => entry?.item)).toEqual(['plate', 'mug', undefined, undefined]);
   });
 
-  it('from another room is back in its place when the character comes back with it and takes another thing (AC6)', () => {
+  it('from another room stays owned when the character returns and takes another thing (AC6)', () => {
     const game = openKitchen();
     goToCabinets(game);
     tapHand(game, 'wallCabinet');
@@ -773,12 +777,11 @@ describe('a carried thing', () => {
 
     tapHand(game, 'baseCabinet');
     tapHand(game, 'mug');
-    expectNotShown(game, 'plate', 'after the swap, cabinet closed');
     tapHand(game, 'wallCabinet');
-    expectInPlace(game, 'plate', 'after the swap, cabinet open');
+    expect(game.pictures(PLATE).filter((shown) => isInside(middleOf(shown), holderBoxOf(game, 'plate'))), 'the owned plate must not reappear after travel').toEqual([]);
 
     leaveBy(game, 'leftDoor', SOFA);
-    expectNotShown(game, 'plate', 'in the hall');
+    expect(game.data().inventory?.slots.map((entry) => entry?.item)).toEqual(['plate', 'mug', undefined, undefined]);
     expectInHand(game, 'mug', 'in the hall');
   });
 });

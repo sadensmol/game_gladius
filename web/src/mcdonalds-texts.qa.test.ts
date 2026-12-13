@@ -15,6 +15,7 @@ const WORDS = {
     order: 'შეკვეთა',
     cooking: 'შეკვეთა მზადდება',
     enjoy: 'გემრიელად მიირთვით!',
+    takeaway: 'თან წაღება',
   },
   ru: {
     dishes: {
@@ -28,6 +29,7 @@ const WORDS = {
     order: 'Заказать',
     cooking: 'Заказ готовится',
     enjoy: 'Приятного аппетита!',
+    takeaway: 'Взять с собой',
   },
   uk: {
     dishes: {
@@ -41,6 +43,7 @@ const WORDS = {
     order: 'Замовити',
     cooking: 'Замовлення готується',
     enjoy: 'Смачного!',
+    takeaway: 'Взяти з собою',
   },
   en: {
     dishes: {
@@ -54,6 +57,7 @@ const WORDS = {
     order: 'Order',
     cooking: 'Your order is cooking',
     enjoy: 'Enjoy your meal!',
+    takeaway: 'Take away',
   },
 };
 

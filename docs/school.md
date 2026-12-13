@@ -1,11 +1,13 @@
 # School No. 98
 
 School No. 98 is a fictional BJJ teaching place in Avlabari. Its location and routine do not describe a real child's school.
-The ordinary game shows its name and the arrival goal, 14:20, above the movement controls.
+The ordinary game shows its name and the arrival goal, 14:20, directly below the top clock.
 Its dedicated HUD scene owns that label, independently of room drawings, floor numbers and metro signs.
+The clock reserves a second top row for it. Place signs and notices stay below both rows.
+The reminder stays static after arrival and after all five lessons; lesson feedback uses its separate display.
 The same HUD runs in every ordinary room. Active practice and character settings hide it until ordinary play resumes.
 Room shutdown stops its display; the next room relaunches the registered HUD. Rotation resizes its own label.
-Practice and Next lesson sit above this ordinary goal, with separate touch targets at least 44 pixels high.
+Practice and Next lesson stay clear of this top reminder, with separate touch targets at least 44 pixels high.
 During a lesson, its number and completed-lesson count appear in the practice header instead of covering the picture-and-name choices.
 Between lessons, the school's arrival and completed-lesson summary stays above its action button.
 The intro remains the first screen. School adds no character field or saved attendance history.
