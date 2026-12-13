@@ -128,9 +128,13 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 
 - It stands in the toilet room, at the right end. The kimono that the player chose hangs in it, white for
   "no kimono". It is the only kimono of the flat, and the character never carries it in its hand.
-- The character wears the kimono in place of the T-shirt and the trousers, with no belt. Its hand stays on its
-  place in the open wardrobe.
+- The character wears the kimono in place of the T-shirt and the trousers, with the selected white or grey-white belt.
+  "No belt" stays beltless. The kimono's hand stays in its place in the open wardrobe.
+- The belt keeps its own color, stripe and black rank details, without the kimono's tint.
+  It follows the character's position, size, facing and rotation in every gameplay scene and animation.
+  A blanket or bath foam covers the belt with the body. Getting up restores it; returning the kimono removes it.
 - The kimono stays on in every room and through character settings. Its color follows a valid character edit.
+  Its belt follows the updated belt choice: [settings.md](settings.md).
 - The character can carry a thing while it wears the kimono.
 - A towel lies on a shelf under the kimono. The character takes it like any other thing: *Things to take*.
 
