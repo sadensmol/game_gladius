@@ -65,7 +65,7 @@ describe('street dog movement', () => {
     expect(game.bodyMiddle().x).toBeLessThan(standing.x);
     goThrough(game, 'right', 'samgoriSight');
     expectRoster(game, ['bukhanka', 'chernops']);
-    goThrough(game, 'right', 'samgoriStreet');
+    goThrough(game, 'left', 'samgoriStreet');
     expectRoster(game, ['bukhanka', 'chernops']);
     goThrough(game, 'left', 'samgori');
     expectRoster(game, []);
