@@ -10,7 +10,10 @@ The intro greeting follows the saved effects choice, while its screen timing sta
 One audio controller owns gameplay music, ambience and one-shot sounds.
 The original music loop starts on first gameplay entry. It continues across rooms and settings without another overlapping copy.
 Changing rooms disposes the previous ambience. Settings stop ambience and pause gameplay, but keep music for switch preview.
+This pause applies to local activity and presentation; the shared world clock continues independently.
 Settings pause current owned speech and resume it on return. Turning sound effects off disposes it without replaying old cues.
+Room settings and a speech owner keep separate pause reasons. Room wake resumes ordinary trainer speech but cannot release a lesson's suspension.
+The owning lesson releases its own speech pause when eligible; playback resumes only while the room is active and sound effects remain enabled.
 Music plays at 30% and ambience at 45% of their generated levels. Trainer recordings keep their existing full level.
 
 The existing Safari playback role and gesture wake remain in use.

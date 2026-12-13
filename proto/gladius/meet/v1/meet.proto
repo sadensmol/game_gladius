@@ -1,0 +1,104 @@
+syntax = "proto3";
+
+package gladius.meet.v1;
+
+option go_package = "github.com/sadensmol/game_gladius/internal/meet/meetv1;meetv1";
+
+message ClientFrame {
+  uint32 version = 1;
+  oneof payload {
+    Join join = 2;
+    SoloClock solo_clock = 3;
+    Here here = 4;
+    Away away = 5;
+    GiveFive five = 6;
+  }
+}
+
+message ServerFrame {
+  uint32 version = 1;
+  oneof payload {
+    Session session = 2;
+    Players players = 3;
+    TakeFive five = 4;
+  }
+}
+
+message Join {
+  optional double solo_time_ms = 1;
+}
+
+message SoloClock {
+  optional double game_time_ms = 1;
+}
+
+message Session {
+  string epoch = 1;
+  uint64 sequence = 2;
+  ClockMode mode = 3;
+  optional double game_time_ms = 4;
+}
+
+message Here {
+  string place = 1;
+  uint64 entry = 2;
+  Character character = 3;
+}
+
+message Away {}
+
+message Character {
+  optional double x = 1;
+  Pose pose = 2;
+  Gender gender = 3;
+  uint32 age = 4;
+  string kimono = 5;
+  uint32 push_up_ms = 6;
+  bool busy = 7;
+  optional Belt belt = 8;
+}
+
+message OtherPlayer {
+  uint64 id = 1;
+  Character character = 2;
+}
+
+message Players {
+  uint64 entry = 1;
+  repeated OtherPlayer players = 2;
+}
+
+message GiveFive {
+  uint64 to = 1;
+}
+
+message TakeFive {
+  uint64 entry = 1;
+  uint64 from = 2;
+}
+
+enum ClockMode {
+  CLOCK_MODE_UNSPECIFIED = 0;
+  CLOCK_MODE_SOLO = 1;
+  CLOCK_MODE_SHARED = 2;
+}
+
+enum Pose {
+  POSE_UNSPECIFIED = 0;
+  POSE_STAND = 1;
+  POSE_JUMP = 2;
+  POSE_PUSH_UP = 3;
+}
+
+enum Gender {
+  GENDER_UNSPECIFIED = 0;
+  GENDER_GIRL = 1;
+  GENDER_BOY = 2;
+}
+
+enum Belt {
+  BELT_UNSPECIFIED = 0;
+  BELT_NONE = 1;
+  BELT_WHITE = 2;
+  BELT_GREY_WHITE = 3;
+}

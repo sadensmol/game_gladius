@@ -21,8 +21,9 @@ The club warm-up also keeps its elapsed course, classmates and completed runs or
 The BJJ lesson also retains its demonstration time, answer count and unfinished movement.
 The gym keeps its canonical world center and following view. Character edits never convert that center into a viewport-relative offset.
 Classmate gathering and lesson staging keep their elapsed time across both settings screens, including a resize while hidden.
-Settings pause the game clock and all activity updates. Returning resumes them without adding time spent in settings.
-A sleeping character keeps the same sleep endpoint. A seated train passenger keeps the faster clock pace.
+Settings pause solo clock advancement and local activity/presentation updates. Returning resumes those local updates without adding paused animation time.
+Shared server time and world-calendar schedules continue; settings never pause another player's clock or remove game membership.
+A sleeping solo character keeps the same sleep endpoint. A seated solo train passenger keeps the faster clock pace.
 The controls release held movement fingers. A jump keeps its elapsed time instead of restarting.
 Held desktop keys also clear on entry and return, so an unobserved release cannot resume a walk.
 
@@ -39,7 +40,7 @@ Changing the home stop updates the current platform's home exit and future trave
 On the retained home street, its school entrance and local dogs also follow the changed home stop.
 The stove, unfinished food, washing, toilet and bath state also stay in the retained scene.
 
-Before either settings screen opens, multiplayer presence leaves and high fives stop.
+Before either settings screen opens, public multiplayer presence hides and high fives stop; clock membership remains connected.
 Resizing a hidden room updates its layout only. Returning refreshes the character before publishing a new public-place entry.
 
 ## Game settings

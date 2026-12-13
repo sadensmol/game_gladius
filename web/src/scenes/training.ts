@@ -225,7 +225,7 @@ type RoomData = {
   readonly kimonoOn?: boolean;
   readonly late?: boolean;
   readonly cooking?: Cooking;
-  readonly arrival?: { readonly train: TrainName; readonly boardedAt: Station | undefined; readonly startedMs: number };
+  readonly arrival?: { readonly train: TrainName; readonly boardedAt: Station | undefined; readonly startedMs: number; readonly rebaseMs?: number };
   readonly schoolFrom?: 'street' | 'avlabariStreet';
 };
 
@@ -1114,7 +1114,7 @@ export class TrainingScene extends Phaser.Scene {
     }
   }
 
-  create({ room = 'bedroom', from, carried: broughtItem, kimonoOn: wornKimono = false, late = false, cooking: startedCooking, arrival, schoolFrom: enteredSchoolFrom }: RoomData = {}): void {
+  create({ room = 'bedroom', from, carried: broughtItem, kimonoOn: wornKimono = false, late = false, cooking: startedCooking, arrival: startedArrival, schoolFrom: enteredSchoolFrom }: RoomData = {}): void {
     const schoolFrom = enteredSchoolFrom ?? (from === 'street' ? 'street' : 'avlabariStreet');
     let character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
     const audio: GameAudio | undefined = this.registry.get(GAME_AUDIO_KEY);
@@ -1193,6 +1193,7 @@ export class TrainingScene extends Phaser.Scene {
     let eatenMs: number | undefined;
     // a dish is on the stove, or in the hand, until the character has eaten it
     let cooking = startedCooking;
+    let arrival = startedArrival;
     // only when it is ready
     let dish: StoredItem | undefined;
     let cookingCount: Phaser.GameObjects.Text | undefined;
@@ -1242,7 +1243,10 @@ export class TrainingScene extends Phaser.Scene {
       motion = startJump(motion);
       return true;
     };
-    const meeting: Meeting | undefined = isMeetingPlace(room) ? this.registry.get(MEETING_KEY) : undefined;
+    const membership: Meeting & { readonly start?: () => void } | undefined = this.registry.get(MEETING_KEY);
+    if (character !== undefined) membership?.start?.();
+    const meeting: Meeting | undefined = isMeetingPlace(room) ? membership : undefined;
+    if (!isMeetingPlace(room)) membership?.away();
     const others =
       meeting === undefined
         ? undefined
@@ -1384,6 +1388,7 @@ export class TrainingScene extends Phaser.Scene {
     const doorOf = (part: DoorPart): RoomDoor | undefined => doors.find((door) => door.part === part);
     // the doors of a train lead to the station where it stands, and the doors at a platform into the train that stands there
     const trainDoor = (): RoomDoor | undefined => {
+      rebaseProgress();
       if (isTrain(room)) {
         const { station } = trainRide(metroMoment.rideMs, room, boardedAt);
         const isSecondPlatform = station === 'stationSquare' && room === 'secondTrainBack';
@@ -1399,9 +1404,20 @@ export class TrainingScene extends Phaser.Scene {
       person?.setDepth(depth);
     };
     const clockMs = (): number => gameClock()?.totalMs() ?? 0;
-    const cameInMs = isMetroRoom(room) ? clockMs() : 0;
+    let cameInMs = isMetroRoom(room) ? clockMs() : 0;
+    let lastRebaseMs = gameClock()?.rebaseMs() ?? 0;
+    const rebaseProgress = (): void => {
+      const correction = gameClock()?.rebaseMs() ?? 0;
+      cameInMs += correction - lastRebaseMs;
+      if (arrival !== undefined) arrival = { ...arrival,
+        startedMs: arrival.startedMs + correction - (arrival.rebaseMs ?? lastRebaseMs), rebaseMs: correction };
+      if (cooking !== undefined) cooking = { ...cooking,
+        startedMs: cooking.startedMs + correction - (cooking.rebaseMs ?? lastRebaseMs), rebaseMs: correction };
+      lastRebaseMs = correction;
+    };
+    rebaseProgress();
     // of the clock, and of the lights behind the windows of a train
-    const pace = (): number => (isTrainSeat(rest) ? SEATED_PACE : 1);
+    const pace = (): number => (isTrainSeat(rest) && !gameClock()?.shared() ? SEATED_PACE : 1);
     const toggleRest = (part: RestPart): void => {
       if (rest === undefined && isTrainSeat(part) && passengers?.occupied(part)) return;
       rest = rest === undefined ? part : undefined;
@@ -1480,11 +1496,12 @@ export class TrainingScene extends Phaser.Scene {
         return;
       }
       const isPasta = carried === 'pasta';
-      cooking = { dish: isPasta ? 'cookedPasta' : 'pie', startedMs: clockMs() };
+      cooking = { dish: isPasta ? 'cookedPasta' : 'pie', startedMs: clockMs(), rebaseMs: gameClock()?.rebaseMs() ?? 0 };
       carried = isPasta ? undefined : carried;
       layOut(this.scale.width, this.scale.height);
     };
     const watchStove = (): void => {
+      rebaseProgress();
       if (room !== 'kitchen' || cooking === undefined || dish !== undefined) {
         return;
       }
@@ -1816,6 +1833,7 @@ export class TrainingScene extends Phaser.Scene {
     };
     const meetOthers = (deltaMs: number): void => {
       const { width, height } = this.scale;
+      if (roomScale(width, height) === 0) { meeting?.away(); return; }
       if (meetingSuspended || meeting === undefined || character === undefined || roomScale(width, height) === 0) {
         return;
       }
@@ -1900,6 +1918,7 @@ export class TrainingScene extends Phaser.Scene {
       return ride;
     };
     const placeMetro = (width: number, height: number): void => {
+      rebaseProgress();
       if (!isMetroRoom(room)) {
         return;
       }
@@ -2058,9 +2077,11 @@ export class TrainingScene extends Phaser.Scene {
     }
 
     this.onFrame = (deltaMs) => {
+      rebaseProgress();
       if (inSettings || meetingSuspended || (room === 'club' && (this.scale.width <= 0 || this.scale.height <= 0))) {
         return;
       }
+      if (isTrain(room)) gameClock()?.setPace(pace());
       streetElapsedMs += deltaMs;
       streetDogs.show(streetElapsedMs);
       if (person === undefined) {
@@ -2145,12 +2166,13 @@ export class TrainingScene extends Phaser.Scene {
         this.scene.restart({
           room: door.leadsTo, from: room, carried, kimonoOn, late: isLate, cooking,
           schoolFrom: door.leadsTo === 'school98' ? (room === 'street' ? 'street' : 'avlabariStreet') : schoolFrom,
-          ...(isTrain(room) ? { arrival: { train: room, boardedAt, startedMs: cameInMs } } : {}),
+          ...(isTrain(room) ? { arrival: { train: room, boardedAt, startedMs: cameInMs, rebaseMs: lastRebaseMs } } : {}),
         } satisfies RoomData);
       }
     };
 
     const onWake = (): void => {
+      rebaseProgress();
       const updated: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
       if (updated !== undefined && character !== undefined) {
         const { width, height } = this.scale;

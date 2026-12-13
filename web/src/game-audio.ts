@@ -121,6 +121,7 @@ export class GameAudio {
   private music: Phaser.Sound.BaseSound | undefined;
   private ambience: Phaser.Sound.BaseSound | undefined;
   private readonly effects = new Set<Phaser.Sound.BaseSound>();
+  private readonly ownerPaused = new Set<Phaser.Sound.BaseSound>();
   private recovery: AudioRecovery | undefined;
 
   constructor(private readonly game: Pick<Phaser.Game, 'sound' | 'cache'>) {
@@ -146,6 +147,7 @@ export class GameAudio {
         this.game.sound.remove(effect);
       }
       this.effects.clear();
+      this.ownerPaused.clear();
     }
     this.sync();
   }
@@ -176,7 +178,7 @@ export class GameAudio {
     this.room = room;
     this.started = true;
     for (const effect of this.effects) {
-      if (effect.isPaused === true && !effect.pendingRemove) {
+      if (!this.ownerPaused.has(effect) && effect.isPaused === true && !effect.pendingRemove) {
         effect.resume();
       }
     }
@@ -193,6 +195,19 @@ export class GameAudio {
       this.game.sound.remove(effect);
     }
     this.effects.clear();
+    this.ownerPaused.clear();
+  }
+
+  pauseSpeech(voice: Phaser.Sound.BaseSound): void {
+    if (this.destroyed || !this.effects.has(voice) || voice.pendingRemove) return;
+    this.ownerPaused.add(voice);
+    if (voice.isPlaying === true) voice.pause();
+  }
+
+  resumeSpeech(voice: Phaser.Sound.BaseSound): void {
+    this.ownerPaused.delete(voice);
+    if (this.destroyed || this.room === undefined || !this.settings.sfxEnabled || !this.effects.has(voice) || voice.pendingRemove) return;
+    if (voice.isPaused === true) voice.resume();
   }
 
   playEffect(sound: Sound): void {
@@ -218,9 +233,10 @@ export class GameAudio {
       this.effects.add(voice);
       voice.once('complete', () => {
         this.effects.delete(voice);
+        this.ownerPaused.delete(voice);
         this.game.sound.remove(voice);
       });
-      voice.once('destroy', () => this.effects.delete(voice));
+      voice.once('destroy', () => { this.effects.delete(voice); this.ownerPaused.delete(voice); });
     }
     return voice;
   }
@@ -240,6 +256,7 @@ export class GameAudio {
     this.music = undefined;
     this.ambience = undefined;
     this.effects.clear();
+    this.ownerPaused.clear();
   }
 
   private sync(): void {

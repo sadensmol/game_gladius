@@ -1,82 +1,33 @@
 package meet
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
+	"math"
 	"regexp"
 	"slices"
+
+	"google.golang.org/protobuf/proto"
+
+	"github.com/sadensmol/game_gladius/internal/meet/meetv1"
 )
 
-const (
-	minAge = 3
-	maxAge = 50
-)
-
-// errWrongMessage holds nothing of the message: what players send never reaches the log
 var errWrongMessage = errors.New("a message is wrong")
-
-var (
-	genders = []string{"girl", "boy"}
-	poses   = []string{"stand", "jump", "pushUp"}
-	// the name of a place or of a color, too short and too plain for a text
-	word = regexp.MustCompile(`^[A-Za-z0-9-]{1,32}$`)
-)
+var word = regexp.MustCompile(`^[A-Za-z0-9-]{1,32}$`)
 
 type playerID int64
-
 type entryNumber uint64
-
-func (e *entryNumber) UnmarshalJSON(text []byte) error {
-	var value uint64
-	if bytes.Equal(bytes.TrimSpace(text), []byte("null")) || json.Unmarshal(text, &value) != nil || value > 1<<53-1 {
-		return errWrongMessage
-	}
-	*e = entryNumber(value)
-	return nil
-}
-
 type pushUpMillis uint16
-
-func (m *pushUpMillis) UnmarshalJSON(text []byte) error {
-	var value uint16
-	if bytes.Equal(bytes.TrimSpace(text), []byte("null")) || json.Unmarshal(text, &value) != nil || value > 600 {
-		return errWrongMessage
-	}
-	*m = pushUpMillis(value)
-	return nil
-}
-
 type busyState bool
 
-func (b *busyState) UnmarshalJSON(text []byte) error {
-	text = bytes.TrimSpace(text)
-	if !bytes.Equal(text, []byte("true")) && !bytes.Equal(text, []byte("false")) {
-		return errWrongMessage
-	}
-	*b = busyState(bytes.Equal(text, []byte("true")))
-	return nil
-}
-
-// character is all that another screen needs to draw a player
 type character struct {
-	// the share of the way between the two walls of the window
-	X        float64      `json:"x"`
-	Pose     string       `json:"pose"`
-	PushUpMs pushUpMillis `json:"pushUpMs,omitempty"`
-	Busy     busyState    `json:"busy,omitempty"`
-	Gender   string       `json:"gender"`
-	Age      int          `json:"age"`
-	Kimono   string       `json:"kimono"`
-}
-
-func (c character) isRight() bool {
-	return c.X >= 0 && c.X <= 1 &&
-		slices.Contains(poses, c.Pose) &&
-		(c.Pose == "pushUp" || c.PushUpMs == 0) &&
-		slices.Contains(genders, c.Gender) &&
-		c.Age >= minAge && c.Age <= maxAge &&
-		word.MatchString(c.Kimono)
+	X float64
+	Pose string
+	PushUpMs pushUpMillis
+	Busy busyState
+	Gender string
+	Age int
+	Kimono string
+	Belt uint8
 }
 
 func (c character) canHighFive() bool {
@@ -84,75 +35,74 @@ func (c character) canHighFive() bool {
 }
 
 type hereMessage struct {
-	Type  string      `json:"type"`
-	Place string      `json:"place"`
-	Entry entryNumber `json:"entry,omitempty"`
+	Type string
+	Place string
+	Entry entryNumber
 	character
 }
+type awayMessage struct { Type string }
+type giveFiveMessage struct { Type string; To playerID }
+type otherPlayer struct { ID playerID; character }
+type playersMessage struct { Type string; Entry entryNumber; Players []otherPlayer; canFive bool }
+type takeFiveMessage struct { Type string; Entry entryNumber; From playerID }
+type joinMessage struct { Time float64 }
+type soloClockMessage struct { Time float64 }
 
-type awayMessage struct {
-	Type string `json:"type"`
+func validTime(value float64) bool {
+	return !math.IsNaN(value) && !math.IsInf(value, 0) && value >= 480000 && value <= 1<<53-1
 }
 
-type giveFiveMessage struct {
-	Type string   `json:"type"`
-	To   playerID `json:"to"`
-}
-
-type otherPlayer struct {
-	ID playerID `json:"id"`
-	character
-}
-
-type playersMessage struct {
-	Type    string        `json:"type"`
-	Entry   entryNumber   `json:"entry,omitempty"`
-	Players []otherPlayer `json:"players"`
-	canFive bool
-}
-
-type takeFiveMessage struct {
-	Type  string      `json:"type"`
-	Entry entryNumber `json:"entry,omitempty"`
-	From  playerID    `json:"from"`
-}
-
-// readMessage returns a hereMessage, an awayMessage or a giveFiveMessage
-func readMessage(text []byte) (any, error) {
-	var kind struct {
-		Type string `json:"type"`
-	}
-	if json.Unmarshal(text, &kind) != nil {
+func readMessage(data []byte) (any, error) {
+	frame := &meetv1.ClientFrame{}
+	if !validWire(data, frame.ProtoReflect().Descriptor(), 0) || proto.Unmarshal(data, frame) != nil || frame.Version != 1 {
 		return nil, errWrongMessage
 	}
-	switch kind.Type {
-	case "here":
-		// a message without x stays wrong
-		message := hereMessage{character: character{X: -1}}
-		if !readFields(text, &message) || !word.MatchString(message.Place) || !message.character.isRight() {
+	switch frame.Payload.(type) {
+	case *meetv1.ClientFrame_Join:
+		value := frame.GetJoin()
+		if value == nil || value.SoloTimeMs == nil || !validTime(value.GetSoloTimeMs()) { return nil, errWrongMessage }
+		return joinMessage{Time: value.GetSoloTimeMs()}, nil
+	case *meetv1.ClientFrame_SoloClock:
+		value := frame.GetSoloClock()
+		if value == nil || value.GameTimeMs == nil || !validTime(value.GetGameTimeMs()) { return nil, errWrongMessage }
+		return soloClockMessage{Time: value.GetGameTimeMs()}, nil
+	case *meetv1.ClientFrame_Here:
+		value := frame.GetHere()
+		if value == nil || !word.MatchString(value.Place) || value.Entry > 1<<53-1 { return nil, errWrongMessage }
+		c := value.Character
+		if c == nil || c.X == nil || math.IsNaN(c.GetX()) || math.IsInf(c.GetX(), 0) || c.GetX() < 0 || c.GetX() > 1 ||
+			c.Pose < meetv1.Pose_POSE_STAND || c.Pose > meetv1.Pose_POSE_PUSH_UP ||
+			c.Gender < meetv1.Gender_GENDER_GIRL || c.Gender > meetv1.Gender_GENDER_BOY ||
+			c.Age < 3 || c.Age > 50 || c.PushUpMs > 600 || (c.Pose != meetv1.Pose_POSE_PUSH_UP && c.PushUpMs != 0) ||
+			c.GetBelt() < 0 || c.GetBelt() > meetv1.Belt_BELT_GREY_WHITE ||
+			!slices.Contains([]string{"none", "white", "blue", "light-blue", "black", "grey", "yellow", "orange", "red", "green", "pink"}, c.Kimono) {
 			return nil, errWrongMessage
 		}
-		return message, nil
-	case "away":
-		var message awayMessage
-		if !readFields(text, &message) {
-			return nil, errWrongMessage
-		}
-		return message, nil
-	case "five":
-		var message giveFiveMessage
-		if !readFields(text, &message) || message.To < 1 {
-			return nil, errWrongMessage
-		}
-		return message, nil
+		return hereMessage{Type: "here", Place: value.Place, Entry: entryNumber(value.Entry), character: (*apiCharacter)(c).toDomain()}, nil
+	case *meetv1.ClientFrame_Away:
+		return awayMessage{Type: "away"}, nil
+	case *meetv1.ClientFrame_Five:
+		value := frame.GetFive()
+		if value == nil || value.To < 1 || value.To > 1<<53-1 { return nil, errWrongMessage }
+		return giveFiveMessage{Type: "five", To: playerID(value.To)}, nil
 	default:
 		return nil, errWrongMessage
 	}
 }
 
-// readFields reports whether the message has no other fields
-func readFields(text []byte, message any) bool {
-	decoder := json.NewDecoder(bytes.NewReader(text))
-	decoder.DisallowUnknownFields()
-	return decoder.Decode(message) == nil
+type apiCharacter meetv1.Character
+
+func (c *apiCharacter) toDomain() character {
+	value := (*meetv1.Character)(c)
+	return character{X: value.GetX(), Pose: []string{"", "stand", "jump", "pushUp"}[value.GetPose()], PushUpMs: pushUpMillis(value.GetPushUpMs()),
+		Busy: busyState(value.GetBusy()), Gender: []string{"", "girl", "boy"}[value.GetGender()], Age: int(value.GetAge()), Kimono: value.GetKimono(), Belt: uint8(value.GetBelt())}
+}
+
+func (c character) toAPI() *meetv1.Character {
+	pose := map[string]meetv1.Pose{"stand": meetv1.Pose_POSE_STAND, "jump": meetv1.Pose_POSE_JUMP, "pushUp": meetv1.Pose_POSE_PUSH_UP}[c.Pose]
+	gender := meetv1.Gender_GENDER_GIRL
+	if c.Gender == "boy" { gender = meetv1.Gender_GENDER_BOY }
+	value := &meetv1.Character{X: proto.Float64(c.X), Pose: pose, Gender: gender, Age: uint32(c.Age), Kimono: c.Kimono, PushUpMs: uint32(c.PushUpMs), Busy: bool(c.Busy)}
+	if c.Belt != 0 { value.Belt = meetv1.Belt(c.Belt).Enum() }
+	return value
 }

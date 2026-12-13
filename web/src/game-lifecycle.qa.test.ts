@@ -5,6 +5,7 @@ import { KNOCK } from './assets';
 import { BACKGROUND_MUSIC, GAME_AUDIO_KEY, GameAudio, LOCATION_SOUNDS } from './game-audio';
 import { MEETING_KEY, type Meeting } from './meet/meeting';
 import type { SharedCharacter } from './meet/wire';
+import { CLIENT, readFrame } from './qa/shared-time/codec';
 
 type Config = { loop?: boolean; volume?: number };
 type Voice = EventEmitter & {
@@ -140,12 +141,13 @@ class Socket extends ListenerTarget {
   static readonly CLOSED = 3;
   static all: Socket[] = [];
   readyState = 0;
-  readonly sent: string[] = [];
+  readonly sent: Uint8Array[] = [];
   readonly close = vi.fn(() => { this.readyState = 2; });
   constructor(readonly address: string) { super(); Socket.all.push(this); }
-  send(message: string): void {
+  send(message: Uint8Array): void {
     expect(this.readyState, 'transport sends only on open sockets').toBe(Socket.OPEN);
-    this.sent.push(message);
+    expect(message, 'game transport uses binary frames').toBeInstanceOf(Uint8Array);
+    this.sent.push(Uint8Array.from(message));
   }
   open(): void { this.readyState = Socket.OPEN; this.dispatchEvent(new Event('open')); }
   drop(): void { this.readyState = Socket.CLOSED; this.dispatchEvent(new Event('close')); }
@@ -243,7 +245,7 @@ describe('TECH-138 game-owned lifecycle review regressions', () => {
     meeting.away();
     vi.advanceTimersByTime(100);
     expect(first.close, 'settings departure is not permanent disposal').not.toHaveBeenCalled();
-    expect(JSON.parse(first.sent.at(-1) ?? '{}')).toEqual({ type: 'away' });
+    expect(readFrame(first.sent.at(-1) ?? new Uint8Array(), CLIENT)).toEqual({ version: 1, away: {} });
     first.drop();
     vi.advanceTimersByTime(1000);
     expect(Socket.all, 'a live game can reconnect while settings is open').toHaveLength(2);
