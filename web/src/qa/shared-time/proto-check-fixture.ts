@@ -5,8 +5,43 @@ import { expect } from 'vitest';
 
 import { REPO } from './codec';
 
-export const SCHEMA_FREE_BASE = '795d445b5e2354859abf1252c9369b82c32820a8';
-export const SCHEMA_BASE = '1ec2c6b16f478343971d2587f90dba4d9bab585f';
+export const SCHEMA_FREE_BASE = 'refs/heads/qa-before-protocol';
+export const SCHEMA_BASE = 'refs/heads/qa-protocol';
+
+export function seedProtocolBases(gitDir: string): void {
+  const config = readFileSync(join(REPO, 'buf.yaml'), 'utf8');
+  const schema = readFileSync(join(REPO, 'proto/gladius/meet/v1/meet.proto'), 'utf8');
+  const makefile = readFileSync(join(REPO, 'Makefile'), 'utf8');
+  const result = spawnSync('git', ['--git-dir', gitDir, 'fast-import', '--quiet'], {
+    encoding: 'utf8',
+    input: `blob
+mark :1
+data ${Buffer.byteLength(config)}
+${config}
+blob
+mark :2
+data ${Buffer.byteLength(schema)}
+${schema}
+blob
+mark :3
+data ${Buffer.byteLength(makefile)}
+${makefile}
+commit ${SCHEMA_FREE_BASE}
+committer QA Fixture <qa@example.invalid> 0 +0000
+data 0
+
+commit ${SCHEMA_BASE}
+committer QA Fixture <qa@example.invalid> 1 +0000
+data 0
+M 100644 :1 buf.yaml
+M 100644 :2 proto/gladius/meet/v1/meet.proto
+M 100644 :3 Makefile
+
+done
+`,
+  });
+  expect(result.status, result.stderr).toBe(0);
+}
 
 export class ProtoCheckFixture {
   readonly root: string;
@@ -17,18 +52,11 @@ export class ProtoCheckFixture {
     this.root = mkdtempSync(join(REPO, '.scratch', 'qa-proto-'));
     this.trace = join(this.root, 'buf-calls.jsonl');
     const gitDir = join(this.root, '.git');
-    for (const args of [
-      ['init', '--bare', '--quiet', gitDir],
-      ['--git-dir', gitDir, 'remote', 'add', 'qa-source', REPO],
-      ['--git-dir', gitDir, 'config', 'remote.qa-source.promisor', 'true'],
-      ['--git-dir', gitDir, '-c', 'protocol.version=2', 'fetch', '--quiet', '--no-tags', '--depth=1', '--filter=blob:limit=16384', '--upload-pack=git -c uploadpack.allowFilter=true upload-pack', 'qa-source', SCHEMA_BASE, SCHEMA_FREE_BASE],
-      ['--git-dir', gitDir, 'update-ref', 'refs/heads/qa-protocol', SCHEMA_BASE],
-      ['--git-dir', gitDir, 'symbolic-ref', 'HEAD', 'refs/heads/qa-protocol'],
-      ['--git-dir', gitDir, 'remote', 'remove', 'qa-source'],
-    ]) {
-      const result = spawnSync('git', args, { encoding: 'utf8' });
-      expect(result.status, result.stderr).toBe(0);
-    }
+    const initialized = spawnSync('git', ['init', '--bare', '--quiet', gitDir], { encoding: 'utf8' });
+    expect(initialized.status, initialized.stderr).toBe(0);
+    seedProtocolBases(gitDir);
+    const pointed = spawnSync('git', ['--git-dir', gitDir, 'symbolic-ref', 'HEAD', SCHEMA_BASE], { encoding: 'utf8' });
+    expect(pointed.status, pointed.stderr).toBe(0);
     expect(existsSync(join(gitDir, 'objects/info/alternates'))).toBe(false);
     for (const file of ['Makefile', 'buf.yaml', 'proto/gladius/meet/v1/meet.proto']) {
       mkdirSync(dirname(join(this.root, file)), { recursive: true });
@@ -86,6 +114,12 @@ if (args[0] === 'generate') {
       output: `${result.stdout}${result.stderr}`,
       calls: readFileSync(this.trace, 'utf8').trim().split('\n').filter(Boolean).map((line: string): string[] => JSON.parse(line)),
     };
+  }
+
+  commit(ref: string): string {
+    const result = spawnSync('git', ['rev-parse', ref], { cwd: this.root, encoding: 'utf8' });
+    expect(result.status, result.stderr).toBe(0);
+    return result.stdout.trim();
   }
 
   breakJoinType(): void {
