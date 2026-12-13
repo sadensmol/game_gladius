@@ -25,11 +25,11 @@ export function bjjStage(width: number, height: number, showChoices = false): {
   readonly commandY: number;
   readonly spectators: readonly { readonly x: number; readonly y: number }[];
 } {
-  const columns = width < 560 ? 3 : 5;
-  const cardHeight = width < 560 ? 108 : 116;
-  const trayTop = height - (showChoices ? (columns === 3 ? 2 : 1) * (cardHeight + 6) + 8 : 12);
   const top = Math.max(clockStripHeight(width, height) + 8, 60);
-  const floorY = trayTop - 28;
+  const columns = width < 560 && height - top >= 2 * (108 + 6) + 8 + 28 + 108 + 24 + 16 ? 3 : 5;
+  const cardHeight = columns === 3 ? 108 : Math.min(116, Math.max(72, height * 0.2));
+  const trayTop = height - (showChoices ? (columns === 3 ? 2 : 1) * (cardHeight + 6) + 8 : 12);
+  const floorY = trayTop - (cardHeight < 108 ? 16 : 28);
   const size = Math.max(0, Math.min(width * 0.4, (floorY - top - 108) / 0.9));
   return {
     top, floorY, size, columns, cardHeight, trayTop,
@@ -126,7 +126,7 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
     const showChoices = state.phase === 'choosing' || state.phase === 'moving';
     const { top, size: stageSize, floorY, columns, cardHeight, trayTop, commandY } = bjjStage(width, height, showChoices);
     const context = lessonLabel?.() ?? '';
-    const headerExtra = context !== '' && width < 560 ? 24 : 0;
+    const headerExtra = context !== '' && columns === 3 ? 24 : 0;
     const size = Math.max(0, Math.min(stageSize, (floorY - top - 108 - headerExtra) / 0.9));
     const active = state.phase !== 'idle' && state.phase !== 'complete';
     const shown = state.phase !== 'idle';
@@ -179,11 +179,12 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
       const x = 8 + cardWidth * ((index % columns) + 0.5);
       const y = trayTop + Math.floor(index / columns) * (cardHeight + 6) + cardHeight / 2;
       hit.setPosition(x, y).setDisplaySize(cardWidth - 6, cardHeight).setVisible(showChoices);
-      text.setPosition(x, y + 24).setWordWrapWidth(cardWidth - 18, true).setFontSize(14).setVisible(showChoices);
+      text.setPosition(x, y + (cardHeight < 108 ? cardHeight / 2 - 20 : 24)).setWordWrapWidth(cardWidth - 18, true).setFontSize(14).setVisible(showChoices);
       if (state.phase === 'choosing' && !paused) hit.setInteractive();
       else hit.disableInteractive();
-      const pictureWidth = Math.min(cardWidth - 12, 132);
-      picture.setPosition(x, y - 20).setDisplaySize(pictureWidth, pictureWidth * 140 / 240).setVisible(showChoices);
+      const pictureWidth = Math.min(cardWidth - 12, 132, cardHeight < 108 ? (cardHeight - 40) * 240 / 140 : 132);
+      picture.setPosition(x, cardHeight < 108 ? y - cardHeight / 2 + 4 + pictureWidth * 140 / 240 / 2 : y - 20)
+        .setDisplaySize(pictureWidth, pictureWidth * 140 / 240).setVisible(showChoices);
     });
   };
   layOut();
@@ -212,8 +213,8 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
       if (state.phase === 'idle' || state.phase === 'complete') {
         return undefined;
       }
-      const { size: stageSize, floorY, top } = bjjStage(scene.scale.width, scene.scale.height, state.phase === 'choosing' || state.phase === 'moving');
-      const headerExtra = (lessonLabel?.() ?? '') !== '' && scene.scale.width < 560 ? 24 : 0;
+      const { size: stageSize, floorY, top, columns } = bjjStage(scene.scale.width, scene.scale.height, state.phase === 'choosing' || state.phase === 'moving');
+      const headerExtra = (lessonLabel?.() ?? '') !== '' && columns === 3 ? 24 : 0;
       const size = Math.max(0, Math.min(stageSize, (floorY - top - 108 - headerExtra) / 0.9));
       const character = player();
       return bjjActorPlace({ move: state.phase === 'moving' ? state.move : 'frame', progress: state.phase === 'moving' ? state.elapsedMs / 1_500 : 0 },

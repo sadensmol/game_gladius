@@ -9,9 +9,11 @@ The game speaks Georgian, Russian, Ukrainian or English.
 - A tap on a button chooses that language at once: the intro texts, the clock and the browser tab title change, and the choice is saved on this device.
 - After a tap on the fighter, the language buttons do nothing until the next screen opens. The greeting speaks the language that was chosen at the tap.
 - Every screen opens in the saved language. A saved value that is not one of the four languages gives Georgian.
-- A text that is too wide for its place gets a smaller font. The layout does not move.
-  Only a notification keeps its font and takes more lines; its font gets smaller only when one word is too wide:
+- Ordinary labels, including the clock and school reminder, use a smaller font when too wide. The layout does not move.
+- A notification keeps its font and takes more lines; its font gets smaller only when one word is too wide:
   [notices.md](notices.md), *Plate*.
+- BJJ lesson command labels, instructions and movement-card names can wrap inside their reserved areas:
+  [bjj-training.md](bjj-training.md), *Demonstration space*. Command labels can also shrink to fit their button width.
 - The name "GLADIUS", the "Ø" mark, the numbers and the version text are the same in every language.
 
 ## Texts

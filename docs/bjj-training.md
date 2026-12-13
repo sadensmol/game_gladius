@@ -38,7 +38,9 @@ Their age and gender control their walking gait. Practice and replay keep these 
 On Practice, the group moves into its demonstration places beside the player, away from the coach's moving limbs.
 The lesson shows separate blue and yellow mat areas for the coach and the students.
 
-The five picture-and-name cards stay together at the bottom. Narrow screens use two rows in the same order.
+The five picture-and-name cards stay together at the bottom, in the same order.
+Narrow screens use two rows only when enough height remains for the header and actors.
+Short landscape screens use one compact row, leaving the actors visible and Replay and Close separate from the cards.
 Lesson buttons have separate touch targets of at least 44 by 44 browser pixels.
 Replay and Close stay below the clock, between reserved areas for the two corner settings controls.
 Their visible buttons and touch targets stay separate, including in school lessons and after rotation.
