@@ -46,6 +46,7 @@ export function bjjStage(width: number, height: number, showChoices = false): {
 export type BjjLesson = {
   readonly active: boolean;
   readonly shown: boolean;
+  readonly summaryTop?: number;
   readonly state: BjjPractice;
   readonly begin: () => void;
   readonly passTime: (ms: number) => void;
@@ -222,11 +223,11 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
     },
     pause: () => {
       paused = true;
-      if (voice?.isPlaying === true && !voice.pendingRemove) voice.pause();
+      if (voice !== undefined) audio?.pauseSpeech(voice);
     },
     resume: () => {
       paused = false;
-      if (voice?.isPaused === true && !voice.pendingRemove) voice.resume();
+      if (voice !== undefined) audio?.resumeSpeech(voice);
       layOut();
     },
     destroy: () => {

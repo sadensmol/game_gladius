@@ -170,6 +170,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
   return {
     get active() { return lesson.active; },
     get shown() { return lesson.shown; },
+    get summaryTop() { return label.y - label.displayHeight / 2; },
     get state() { return lesson.state; },
     begin: () => { lesson.begin(); layOut(); },
     passTime: (ms) => { synchronize(); lesson.passTime(ms); layOut(); },

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { FakeSocket, openPage } from '../qa/together/fake-server';
+import { FakeSocket as BinarySocket, openPage as openBinaryPage } from '../qa/shared-time/fake-socket';
+import { CHARACTER, EPOCH } from '../qa/shared-time/codec';
 import { serverMeeting } from './meeting';
 import type { OtherPlayer, SharedCharacter } from './wire';
 
@@ -15,6 +17,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.useRealTimers();
+});
+
+it('waits for membership before applying an early current-entry snapshot', () => {
+  openBinaryPage();
+  const meeting = serverMeeting();
+  meeting.here('club', ME);
+  const socket = BinarySocket.all[0];
+  expect(socket).toBeDefined();
+  if (socket === undefined) return;
+  socket.open();
+  socket.receive({ players: { players: [{ id: PEER.id, character: CHARACTER }] } });
+  expect(meeting.others()).toEqual([]);
+  socket.receive({ session: { epoch: EPOCH, sequence: 1, mode: 2, gameTimeMs: 480000 } });
+  expect(meeting.others()).toEqual([{ ...PEER, x: 0.5 }]);
+  meeting.stop();
 });
 
 it.each(['another place', 'the same place after leaving'])('rejects snapshots from a previous entry into %s', (transition) => {

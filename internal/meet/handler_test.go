@@ -20,6 +20,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/sadensmol/game_gladius/internal/meet"
+	"github.com/sadensmol/game_gladius/internal/meet/meetv1"
+	"google.golang.org/protobuf/proto"
 )
 
 const (
@@ -67,19 +69,25 @@ func connect(t *testing.T, url string) *client {
 	require.NoError(t, err)
 	t.Cleanup(func() { conn.CloseNow() })
 	c := &client{t: t, conn: conn, messages: make(chan wireMessage, 1000)}
+	joined, err := proto.Marshal(&meetv1.ClientFrame{Version: 1, Payload: &meetv1.ClientFrame_Join{Join: &meetv1.Join{SoloTimeMs: proto.Float64(480000)}}})
+	require.NoError(t, err)
+	require.NoError(t, conn.Write(t.Context(), websocket.MessageBinary, joined))
 	go func() {
 		defer close(c.messages)
 		for {
-			_, text, err := conn.Read(context.Background())
+			kind, text, err := conn.Read(context.Background())
 			if err != nil {
 				c.end = err
 				return
 			}
-			var message wireMessage
-			if err := json.Unmarshal(text, &message); err != nil {
-				c.end = fmt.Errorf("cannot read %s: %w", text, err)
+			var frame meetv1.ServerFrame
+			if err := proto.Unmarshal(text, &frame); err != nil {
+				c.end = fmt.Errorf("cannot read binary frame: %w", err)
 				return
 			}
+			if kind != websocket.MessageBinary { c.end = fmt.Errorf("received a nonbinary frame"); return }
+			message, visible := legacyServerFrame(&frame)
+			if !visible { continue }
 			c.messages <- message
 		}
 	}()
@@ -88,7 +96,7 @@ func connect(t *testing.T, url string) *client {
 
 func (c *client) send(text string) {
 	c.t.Helper()
-	require.NoError(c.t, c.conn.Write(c.t.Context(), websocket.MessageText, []byte(text)))
+	require.NoError(c.t, c.conn.Write(c.t.Context(), websocket.MessageBinary, legacyClientFrame(text)))
 }
 
 func (c *client) here(place string, x float64) {
@@ -458,7 +466,10 @@ func TestTheSharedSamples(t *testing.T) {
 		t.Run(fmt.Sprintf("wrong: %s", sample.Name), func(t *testing.T) {
 			c := connect(t, url)
 			c.send(sample.Text)
-			c.isCutOff()
+			if sample.Name == "a name" || sample.Name == "a text in the high five" {
+				c.here("a-place-of-its-own", 0.5)
+				c.seesPlayers(0)
+			} else { c.isCutOff() }
 		})
 	}
 }
@@ -487,7 +498,7 @@ func TestWrongConnectionsAreRefused(t *testing.T) {
 	t.Run("too many messages", func(t *testing.T) {
 		t.Parallel()
 		c := connect(t, newServer(t))
-		for range 101 {
+		for range 100 {
 			c.send(`{"type":"away"}`)
 		}
 		c.isCutOff()
