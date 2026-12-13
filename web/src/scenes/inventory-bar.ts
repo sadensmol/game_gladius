@@ -6,6 +6,7 @@ import { fitTextWidth, type Texts } from '../texts';
 import { type Food, isFood } from './eating';
 import { drawFoodIcon } from './food-icons';
 import type { ItemPart } from './storage';
+import type { ButtonPlace } from './button-place';
 
 export function inventoryLayout(width: number, height: number): readonly Box[] {
   if (width <= 0 || height <= 0) return [];
@@ -19,15 +20,16 @@ export function inventoryLayout(width: number, height: number): readonly Box[] {
 export type ContextualItemAction = { readonly label: string; readonly use: () => void };
 
 export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot: InventorySlot) => void): {
-  readonly show: (inventory: Inventory, view: { readonly slotsVisible: boolean; readonly raiseBy?: number; readonly action?: ContextualItemAction }) => void;
+  readonly show: (inventory: Inventory, view: { readonly slotsVisible: boolean; readonly raiseBy?: number; readonly actionX?: number; readonly actionY?: number; readonly action?: ContextualItemAction }) => void;
+  readonly targets: () => readonly ButtonPlace[];
 } {
   const slots = ([0, 1, 2, 3] as const).map((slot) => ({
     hit: scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.9).setDepth(1).setInteractive().on('pointerdown', () => select(slot)),
     icon: scene.add.graphics().setDepth(1),
   }));
   const caption = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#000000', backgroundColor: '#ffffff' }).setOrigin(0.5, 1).setDepth(1);
-  const actionHit = scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.95).setDepth(1).setVisible(false);
-  const actionText = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#000000' }).setOrigin(0.5).setDepth(1).setVisible(false);
+  const actionHit = scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.95).setDepth(2).setVisible(false);
+  const actionText = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#000000' }).setOrigin(0.5).setDepth(2).setVisible(false);
   let action: ContextualItemAction | undefined;
   actionHit.on('pointerdown', () => action?.use());
   return {
@@ -61,11 +63,14 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
       fitTextWidth(caption, 16, Math.min(280, width - 16));
       action = view.action;
       const actionVisible = action !== undefined && width > 0 && height > 0;
-      actionHit.setVisible(actionVisible).setPosition(width / 2, top - 48).setDisplaySize(Math.min(160, width - 16), 44).setStrokeStyle(2, 0x000000);
-      actionText.setVisible(actionVisible).setText(action?.label ?? '').setPosition(width / 2, top - 48);
+      actionHit.setVisible(actionVisible).setPosition(view.actionX ?? width / 2, view.actionY ?? top - 48).setDisplaySize(Math.min(160, width - 16), 44).setStrokeStyle(2, 0x000000);
+      actionText.setVisible(actionVisible).setText(action?.label ?? '').setPosition(view.actionX ?? width / 2, view.actionY ?? top - 48);
       fitTextWidth(actionText, 18, Math.min(144, width - 32));
       if (actionVisible) actionHit.setInteractive(); else actionHit.disableInteractive();
     },
+    targets: () => [...slots.map(({ hit }) => hit), actionHit].filter((hit) => hit.visible).map((hit) => ({
+      x: hit.x, y: hit.y, radius: Math.hypot(hit.displayWidth, hit.displayHeight) / 2,
+    })),
   };
 }
 

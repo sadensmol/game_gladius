@@ -1900,13 +1900,7 @@ export class TrainingScene extends Phaser.Scene {
           ...buttons.filter(({ circle }) => circle.visible).map(({ circle }) => ({ x: circle.x, y: circle.y, radius: circle.displayWidth / 2 })),
           pushUpButtonPlace(width, height),
           ...hands.filter(({ part }) => isHandShown(part)).map(({ part }) => shownHandPlace(part, width, height)),
-          ...(bar === undefined || lesson?.active || visit?.isMenuOpen() === true ? [] : inventoryLayout(width, height).map((box) => ({
-            x: box.x + box.width / 2, y: box.y + box.height / 2, radius: Math.hypot(box.width, box.height) / 2,
-          }))),
-          ...(foodToEat() === undefined ? [] : [{
-            x: width / 2, y: (inventoryLayout(width, height)[0]?.y ?? height) - 48,
-            radius: Math.hypot(Math.min(160, width - 16), 44) / 2,
-          }]),
+          ...(bar?.targets() ?? []),
         ],
       });
     };
@@ -1925,8 +1919,23 @@ export class TrainingScene extends Phaser.Scene {
         drawFoodIcon(foodButton.icon, food);
         shownFood = food;
       }
+      let actionX = width / 2;
+      let actionY = (inventoryLayout(width, height)[0]?.y ?? height) - 48;
+      if (room === 'club') actionY = Math.min(actionY, bjjStage(width, height).commandY - 44 - 8);
+      if (outdoor !== undefined && isHandShown(outdoor.hand.part)) {
+        const hand = shownHandPlace(outdoor.hand.part, width, height);
+        const halfWidth = Math.min(160, width - 16) / 2;
+        if (Math.abs(hand.x - actionX) < hand.radius + halfWidth + 8 && Math.abs(hand.y - actionY) < hand.radius + 22 + 8) {
+          const right = hand.x + hand.radius + halfWidth + 8;
+          const left = hand.x - hand.radius - halfWidth - 8;
+          if (right + halfWidth <= width - 8) actionX = right;
+          else if (left - halfWidth >= 8) actionX = left;
+          else actionY = hand.y - hand.radius - 22 - 8;
+        }
+      }
       bar?.show(inventory, {
         slotsVisible: !meetingSuspended && !lesson?.active && (meal.order.step !== 'choosing'),
+        actionX, actionY,
         ...(food === undefined ? {} : { action: { label: TEXTS[language].inventory.eat, use: () => {
           if (foodToEat() !== undefined) changeInventory(startItemUse(inventory));
         } } }),

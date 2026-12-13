@@ -112,6 +112,12 @@ This cake increment adds no toothbrush or household activity.
 
 The real action interface is `ContextualItemAction`, with a localized `label` and a `use` callback.
 The inventory bar accepts it through `show(inventory, { slotsVisible, action })` independently of visible slot controls.
+Optional `actionX` and `actionY` position the action's visible label and hit target together in viewport coordinates.
+The club keeps its 44-pixel food action at least eight pixels clear of the 44-pixel Practice target.
+Near the street find, the action moves beside its visible hand, or above it when horizontal room is insufficient.
+The hand stays enabled and independently reachable; selecting or using food never disables the source globally.
+Contextual actions draw above world hands but below lesson controls. Their visibility and activity gates still apply.
+The adapter's `targets()` reports its currently visible hit areas so peer-hand placement follows the same geometry.
 That adapter routes a callback; it does not supply a generic household reducer, non-consuming lock or activity persistence.
 The existing `startItemUse` accepts food only, and `advanceItemUse` removes its portion on completion.
 Do not mark towel or toothbrush as food to obtain those transitions.
