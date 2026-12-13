@@ -50,10 +50,12 @@ describe('contextual inventory pointer targets', () => {
       const eat = game.shown().find((node) => node.kind === 'rectangle' && node.interactive && node.x === eatLabel.x && node.y === eatLabel.y);
       const lesson = game.shown().find((node) => node.kind === 'rectangle' && node.interactive && node.x === commandLabel.x && node.y === commandLabel.y);
       assert(eat !== undefined && lesson !== undefined);
-      expect.soft(Math.abs(eat.y - lesson.y), `${size.width}x${size.height}: full lesson and food targets`)
-        .toBeGreaterThan((eat.displayHeight + lesson.displayHeight) / 2);
-      expect.soft(eat.y + eat.displayHeight / 2, `${size.width}x${size.height}: actual school summary stays clear`)
-        .toBeLessThanOrEqual(summary.y - summary.originY * summary.displayHeight - 8);
+      expect.soft(Math.abs(eat.x - lesson.x) >= (eat.displayWidth + lesson.displayWidth) / 2 + 8
+        || Math.abs(eat.y - lesson.y) >= (eat.displayHeight + lesson.displayHeight) / 2 + 8,
+      `${size.width}x${size.height}: full lesson and food targets keep an eight-pixel gap`).toBe(true);
+      expect.soft(Math.abs(eat.x - summary.x) >= (eat.displayWidth + summary.displayWidth) / 2 + 8
+        || Math.abs(eat.y - summary.y) >= (eat.displayHeight + summary.displayHeight) / 2 + 8,
+      `${size.width}x${size.height}: actual school summary stays eight pixels clear`).toBe(true);
       expect.soft(eat.y - eat.displayHeight / 2).toBeGreaterThanOrEqual(0);
       expect.soft(eat.y + eat.displayHeight / 2).toBeLessThanOrEqual(size.height);
       expect(eat.displayHeight).toBeGreaterThanOrEqual(44);
