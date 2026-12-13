@@ -1941,8 +1941,11 @@ export class TrainingScene extends Phaser.Scene {
       }
       let actionX = width / 2;
       let actionY = (inventoryLayout(width, height)[0]?.y ?? height) - 48;
-      if (room === 'club' || room === 'school98') actionY = Math.min(actionY, bjjStage(width, height).commandY - 44 - 8);
-      if (room === 'school98' && lesson?.summaryTop !== undefined) actionY = Math.min(actionY, lesson.summaryTop - 22 - 8);
+      if (room === 'club') actionY = Math.min(actionY, bjjStage(width, height).commandY - 44 - 8);
+      if (room === 'school98' && lesson?.itemActionPlace !== undefined) {
+        actionX = lesson.itemActionPlace.x;
+        actionY = lesson.itemActionPlace.y;
+      }
       if (outdoor !== undefined && isHandShown(outdoor.hand.part)) {
         const hand = shownHandPlace(outdoor.hand.part, width, height);
         const halfWidth = Math.min(160, width - 16) / 2;

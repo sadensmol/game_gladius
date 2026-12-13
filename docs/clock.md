@@ -51,6 +51,8 @@ Private apartments and settings hide presence without leaving the shared clock.
 ## Clock-source transitions
 
 The first running game keeps its solo behavior and reports its calendar to the server.
+A first solo reply preserves local advancement only when it echoes the calendar sent in Join.
+A different first reply adopts the authoritative calendar through normal correction accounting, without adding elapsed duration.
 The second running game promotes the incumbent's latest acknowledged calendar to shared server time.
 Newcomers cannot replace an active shared calendar with their own solo day.
 When one game remains, it continues solo from the final shared instant.
