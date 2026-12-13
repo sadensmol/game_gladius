@@ -32,6 +32,7 @@ import {
 import type { Character } from '../character';
 import { GAME_CLOCK_KEY, GameClock } from '../game-clock';
 import { isSchoolGoal } from '../qa/school98/legacy-goal';
+import { TEXTS } from '../texts';
 import { clockPlace, clockStripHeight } from './clock-place';
 import { metroSignPlace } from './metro-rooms';
 import { type ButtonName, buttonLayout, handPlace, TrainingScene } from './training';
@@ -697,9 +698,17 @@ function expectSignClearOfSettings(game: Game, start: RoomData): void {
 }
 
 function signOf(game: Game, label: string): Shown {
-  const [sign, ...more] = game.shown().filter(({ kind, text, y }) => kind === 'text' && text !== '' && !isSchoolGoal(text) && y < game.window().height / 2);
+  const inventoryCaptions = game.shown().filter(({ kind, text }) => kind === 'text'
+    && Object.values(TEXTS).some(({ inventory }) => text.startsWith(`${inventory.title} · `)));
+  const [sign, ...more] = game.shown().filter((shown) => shown.kind === 'text' && shown.text !== ''
+    && !isSchoolGoal(shown.text) && !inventoryCaptions.includes(shown) && shown.y < game.window().height / 2);
   expect(more, `${label}: more words`).toEqual([]);
-  return sign ?? expect.fail(`${label}: no sign`);
+  const stationSign = sign ?? expect.fail(`${label}: no sign`);
+  for (const hud of [...inventoryCaptions, ...game.shown().filter(({ kind, color, interactive }) =>
+    kind === 'rectangle' && color === 0xffffff && interactive)]) {
+    expect(overlap(boxOf(hud), boxOf(stationSign)), `${label}: inventory paint stays clear of the actual station sign`).toBe(false);
+  }
+  return stationSign;
 }
 
 function expectSignNoBiggerThanClock(start: RoomData, size: WindowSize): void {
