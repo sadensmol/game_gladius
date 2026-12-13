@@ -23,6 +23,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 
 ## Platform
 
+- Run needed browser checks headlessly in the remote run environment; never use a host session for browser testing.
 - The game works in Safari on iPad, and its sounds play there on the first tap.
 - Game settings control background music and sound effects independently. Each location has its own fitting sounds. Rules: [docs/audio.md](docs/audio.md).
 - New music and sounds are generated originally or come from compatible free libraries, with source attribution and reuse terms. Rules: [docs/audio.md](docs/audio.md).
