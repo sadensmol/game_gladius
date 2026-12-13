@@ -78,6 +78,7 @@ import { type AgeDetail, characterLook } from '../character-look';
 import { DETAIL_PICTURES } from '../character-pictures';
 import { clubDoorState, PUSH_UPS } from '../club';
 import { GAME_CLOCK_KEY, type GameClock, MINUTE_MS } from '../game-clock';
+import type { TrainingHydration } from '../hydration';
 import { advanceItemUse, emptyInventory, type Inventory, type InventoryEntry, type InventoryItem, returnItem, selectInventorySlot, startItemUse, takeItem } from '../inventory';
 import { saveInventory } from '../inventory-memory';
 import { ITEM_SOURCES } from '../item-sources';
@@ -227,6 +228,7 @@ type RoomData = {
   readonly from?: RoomName;
   readonly carried?: InventoryItem;
   readonly inventory?: Inventory;
+  readonly hydration?: TrainingHydration;
   readonly kimonoOn?: boolean;
   readonly late?: boolean;
   readonly cooking?: Cooking;
@@ -1202,7 +1204,7 @@ export class TrainingScene extends Phaser.Scene {
     // the blanket or the foam, only while the person lies under it
     let cover: Phaser.GameObjects.Image | undefined;
     const openHolders = new Map<HolderPart, OpenHolder>();
-    let inventory = broughtInventory ?? (broughtItem === undefined ? emptyInventory() : takeItem(emptyInventory(), { item: broughtItem, ...((broughtItem in ITEM_SOURCES) ? { sourceId: ITEM_SOURCES[broughtItem as ItemPart] } : {}) }).inventory);
+    let inventory = broughtInventory ?? (broughtItem === undefined || broughtItem === 'waterBottle' ? emptyInventory() : takeItem(emptyInventory(), { item: broughtItem, ...((broughtItem in ITEM_SOURCES) ? { sourceId: ITEM_SOURCES[broughtItem as ItemPart] } : {}) }).inventory);
     let carried = inventory.selected === undefined ? undefined : inventory.slots[inventory.selected]?.item;
     // only while the character eats the thing in its hand
     let eatenMs = inventory.using?.elapsedMs;
@@ -1497,6 +1499,7 @@ export class TrainingScene extends Phaser.Scene {
       layOut(this.scale.width, this.scale.height);
     };
     const toggleItem = (item: ItemPart): void => {
+      if (item === 'waterBottle') return;
       if (meetingSuspended || opened !== undefined) return;
       if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
       const sourceId = sourceOf(item);
@@ -1666,6 +1669,7 @@ export class TrainingScene extends Phaser.Scene {
       soap: () => toggleItem('soap'),
       shampoo: () => toggleItem('shampoo'),
       towel: () => toggleItem('towel'),
+      waterBottle: () => toggleItem('waterBottle'),
       pet: strokePet,
       wardrobe: () => toggleHolder('wardrobe'),
       kimono: toggleKimono,

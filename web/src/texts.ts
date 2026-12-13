@@ -13,7 +13,16 @@ export type InventoryTexts = {
   readonly title: string;
   readonly empty: string;
   readonly eat: string;
+  readonly drink: string;
+  readonly refill: string;
+  readonly remainingSips: string;
   readonly items: Readonly<Record<ItemPart, string>>;
+};
+
+export type HydrationTexts = {
+  readonly progress: string;
+  readonly reminder: string;
+  readonly recovering: string;
 };
 
 export type McDonaldsTexts = {
@@ -79,11 +88,13 @@ export type Texts = {
   readonly trainerStart: string;
   readonly notices: Readonly<Record<Notice, string>>;
   readonly inventory: InventoryTexts;
+  readonly hydration: HydrationTexts;
 };
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
   ka: {
-    inventory: { title: 'ინვენტარი', empty: 'ცარიელი', eat: 'ჭამა', items: { plate: 'თეფში', mug: 'ჭიქა', pasta: 'უმი მაკარონი', apple: 'ვაშლი', milk: 'რძე', cookies: 'ორცხობილა', jam: 'მურაბა', pie: 'ღვეზელი', cake: 'ნამცხვარი', cookedPasta: 'მოხარშული მაკარონი', soap: 'საპონი', shampoo: 'შამპუნი', towel: 'პირსახოცი' } },
+    inventory: { title: 'ინვენტარი', empty: 'ცარიელი', eat: 'ჭამა', drink: '', refill: '', remainingSips: '', items: { plate: 'თეფში', mug: 'ჭიქა', pasta: 'უმი მაკარონი', apple: 'ვაშლი', milk: 'რძე', cookies: 'ორცხობილა', jam: 'მურაბა', pie: 'ღვეზელი', cake: 'ნამცხვარი', cookedPasta: 'მოხარშული მაკარონი', soap: 'საპონი', shampoo: 'შამპუნი', towel: 'პირსახოცი', waterBottle: '' } },
+    hydration: { progress: '', reminder: '', recovering: '' },
     gameSettings: 'თამაშის პარამეტრები',
     music: 'მუსიკა',
     soundEffects: 'ხმოვანი ეფექტები',
@@ -171,7 +182,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   ru: {
-    inventory: { title: 'Инвентарь', empty: 'Пусто', eat: 'Есть', items: { plate: 'Тарелка', mug: 'Кружка', pasta: 'Сырые макароны', apple: 'Яблоко', milk: 'Молоко', cookies: 'Печенье', jam: 'Варенье', pie: 'Пирог', cake: 'Торт', cookedPasta: 'Варёные макароны', soap: 'Мыло', shampoo: 'Шампунь', towel: 'Полотенце' } },
+    inventory: { title: 'Инвентарь', empty: 'Пусто', eat: 'Есть', drink: '', refill: '', remainingSips: '', items: { plate: 'Тарелка', mug: 'Кружка', pasta: 'Сырые макароны', apple: 'Яблоко', milk: 'Молоко', cookies: 'Печенье', jam: 'Варенье', pie: 'Пирог', cake: 'Торт', cookedPasta: 'Варёные макароны', soap: 'Мыло', shampoo: 'Шампунь', towel: 'Полотенце', waterBottle: '' } },
+    hydration: { progress: '', reminder: '', recovering: '' },
     gameSettings: 'Настройки игры',
     music: 'Музыка',
     soundEffects: 'Звуковые эффекты',
@@ -259,7 +271,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   uk: {
-    inventory: { title: 'Інвентар', empty: 'Порожньо', eat: 'Їсти', items: { plate: 'Тарілка', mug: 'Кухоль', pasta: 'Сирі макарони', apple: 'Яблуко', milk: 'Молоко', cookies: 'Печиво', jam: 'Варення', pie: 'Пиріг', cake: 'Торт', cookedPasta: 'Варені макарони', soap: 'Мило', shampoo: 'Шампунь', towel: 'Рушник' } },
+    inventory: { title: 'Інвентар', empty: 'Порожньо', eat: 'Їсти', drink: '', refill: '', remainingSips: '', items: { plate: 'Тарілка', mug: 'Кухоль', pasta: 'Сирі макарони', apple: 'Яблуко', milk: 'Молоко', cookies: 'Печиво', jam: 'Варення', pie: 'Пиріг', cake: 'Торт', cookedPasta: 'Варені макарони', soap: 'Мило', shampoo: 'Шампунь', towel: 'Рушник', waterBottle: '' } },
+    hydration: { progress: '', reminder: '', recovering: '' },
     gameSettings: 'Налаштування гри',
     music: 'Музика',
     soundEffects: 'Звукові ефекти',
@@ -347,7 +360,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   en: {
-    inventory: { title: 'Inventory', empty: 'Empty', eat: 'Eat', items: { plate: 'Plate', mug: 'Mug', pasta: 'Raw pasta', apple: 'Apple', milk: 'Milk', cookies: 'Cookies', jam: 'Jam', pie: 'Pie', cake: 'Cake', cookedPasta: 'Cooked pasta', soap: 'Soap', shampoo: 'Shampoo', towel: 'Towel' } },
+    inventory: { title: 'Inventory', empty: 'Empty', eat: 'Eat', drink: '', refill: '', remainingSips: '', items: { plate: 'Plate', mug: 'Mug', pasta: 'Raw pasta', apple: 'Apple', milk: 'Milk', cookies: 'Cookies', jam: 'Jam', pie: 'Pie', cake: 'Cake', cookedPasta: 'Cooked pasta', soap: 'Soap', shampoo: 'Shampoo', towel: 'Towel', waterBottle: '' } },
+    hydration: { progress: '', reminder: '', recovering: '' },
     gameSettings: 'Game settings',
     music: 'Music',
     soundEffects: 'Sound effects',

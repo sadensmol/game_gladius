@@ -58,6 +58,7 @@ export type BjjLesson = {
 };
 
 export type BjjLessonParams = {
+  readonly canParticipate?: () => boolean;
   readonly language: Language;
   readonly player: () => Character;
   readonly ready: () => boolean;

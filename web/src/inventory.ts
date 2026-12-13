@@ -7,8 +7,14 @@ export type InventoryItem = ItemPart | Dish;
 
 export type InventorySlot = 0 | 1 | 2 | 3;
 
-export type InventoryEntry = {
-  readonly item: InventoryItem;
+export type WaterBottleEntry = {
+  readonly item: 'waterBottle';
+  readonly sourceId: 'kitchen.fridge.waterBottle';
+  readonly remainingSips: number;
+};
+
+export type InventoryEntry = WaterBottleEntry | {
+  readonly item: Exclude<InventoryItem, 'waterBottle'>;
   readonly sourceId?: string;
 };
 
@@ -21,12 +27,26 @@ export type Inventory = {
   ];
   readonly selected?: InventorySlot;
   readonly using?: { readonly slot: InventorySlot; readonly elapsedMs: number };
+  readonly storedWaterSips?: number;
 };
 
 export type InventoryTakeResult = {
   readonly inventory: Inventory;
   readonly outcome: 'taken' | 'full' | 'alreadyHeld' | 'busy';
 };
+
+export type InventoryDrinkResult = {
+  readonly inventory: Inventory;
+  readonly outcome: 'drank' | 'empty' | 'notWater' | 'busy';
+};
+
+export function drinkWater(inventory: Inventory, _slot: InventorySlot): InventoryDrinkResult {
+  return { inventory, outcome: 'notWater' };
+}
+
+export function refillWaterBottle(inventory: Inventory, _slot: InventorySlot): Inventory {
+  return inventory;
+}
 
 export function emptyInventory(): Inventory {
   return { slots: [undefined, undefined, undefined, undefined] };
