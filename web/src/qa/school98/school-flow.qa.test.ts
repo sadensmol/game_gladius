@@ -318,10 +318,18 @@ describe('school gameplay integration', () => {
     expect(SCHOOL_PLACE).toEqual({ id: 'school98', type: 'school', access: 'public' });
     const here = vi.fn();
     const meeting = { here, others: () => [], away: vi.fn(), giveFive: vi.fn(), takeFives: () => [] };
-    for (const room of ['bedroom', 'hall', 'kitchen', 'toilet', 'corridor', 'lift', 'street'] as const) {
+    for (const room of ['bedroom', 'hall', 'kitchen', 'toilet'] as const) {
       const game = new SchoolGame({ room, from: 'corridor', kimonoOn: true }, undefined, { homeStop: 'avlabari' }, meeting);
       game.run(100);
     }
     expect(here.mock.calls).toEqual([]);
+    for (const [room, place] of [
+      ['corridor', 'corridor-avlabari-3'], ['lift', 'lift-avlabari'], ['street', 'avlabariStreet'],
+    ] as const) {
+      here.mockClear();
+      const game = new SchoolGame({ room, from: 'corridor', kimonoOn: true }, undefined, { homeStop: 'avlabari' }, meeting);
+      game.run(100);
+      expect(here.mock.calls.at(-1)?.[0], `${room}: the public place beside the private apartment`).toBe(place);
+    }
   });
 });
