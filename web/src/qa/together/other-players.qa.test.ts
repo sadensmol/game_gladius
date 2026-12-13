@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BOY_GI } from '../../assets';
-import type { SharedCharacter } from '../../meet/wire';
+import type { SharedAppearance } from '../../meet/wire';
 import type { RoomName } from '../../scenes/training';
 import { clockAt } from '../club-entrance/clock-at';
 import { FakeGame, TOLERANCE } from '../club-entrance/fake-game';
@@ -19,7 +19,7 @@ vi.mock('phaser', () => ({
 const SOON_MS = 500;
 const LONG_MS = 4_000;
 // of the girl that FakeGame plays
-const SHARED: Omit<SharedCharacter, 'x'> = { pose: 'stand', gender: 'girl', age: 30, kimono: 'white' };
+const SHARED: Omit<SharedAppearance, 'x'> = { pose: 'stand', gender: 'girl', age: 30, kimono: 'white', belt: 'white' };
 
 let meeting: FakeMeeting;
 
