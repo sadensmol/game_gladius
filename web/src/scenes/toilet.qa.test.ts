@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { nativeHud } from '../qa/school98/native-hud';
 
 import {
   BATH,
@@ -203,6 +204,7 @@ function textSize(text: string, fontSize: string | number): Pick<Shown, 'display
 // the training screen as Phaser runs it: a restart takes effect after the frame and gives its data to the screen
 function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, player: Character = PLAYER): Game {
   const scene = new TrainingScene();
+  let updateHud = (): void => undefined;
   const textures = new Map<string, Texture>();
   const restarts: (RoomData | undefined)[] = [];
   const starts: string[] = [];
@@ -275,6 +277,7 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, player: Ch
       }),
       input: withFallback({}),
       scene: withFallback({
+        launch: (key: string) => starts.push(key),
         start: (key: string) => {
           starts.push(key);
           isLeft = true;
@@ -287,6 +290,9 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, player: Ch
       }),
       registry: { get: (key: string) => (key === CHARACTER_KEY ? character : undefined), has: (key: string) => key === CHARACTER_KEY },
     });
+    const hud = nativeHud(scene);
+    Object.assign(scene, { scene: hud.plugin });
+    updateHud = hud.update;
     scene.preload();
     scene.create(data);
   };
@@ -304,6 +310,7 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, player: Ch
     for (let passed = 0; passed < ms && !isLeft; passed += frameMs) {
       now += frameMs;
       scene.update(now, frameMs);
+      updateHud();
       if (restarting) {
         restarting = false;
         close();
@@ -523,11 +530,12 @@ function expectTopFree(game: Game, wallpaper: Picture, label: string): void {
   const { width, height } = game.window();
   expectPresent(game, wallpaper, label);
   const walls = game.pictures(wallpaper);
-  const { settings } = buttonLayout(width, height);
+  const { settings, gameSettings } = buttonLayout(width, height);
   const person = game.person();
   const above = game
     .shown()
     .filter((shown) => shown.kind !== 'graphics' && !walls.includes(shown) && !person.includes(shown) && Math.hypot(shown.x - settings.x, shown.y - settings.y) > TOLERANCE)
+    .filter((shown) => shown.kind !== 'circle' || Math.hypot(shown.x - gameSettings.x, shown.y - gameSettings.y) > TOLERANCE)
     .filter((shown) => seenBoxOf(game, shown).top < CLOCK_SHARE * height - TOLERANCE);
   expect(
     above.map(({ kind, key, text, y }) => `${kind} ${key}${text} at ${y}`),

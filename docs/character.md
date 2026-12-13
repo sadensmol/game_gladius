@@ -86,12 +86,19 @@ The room of the training screen follows the gender and the age.
 - Buttons: left and right in the bottom-left corner, up in the bottom-right corner, with arrows
   and no text.
 - Character settings: the button in the top-left corner, with a person and a gear and no text. A tap
-  opens the setup screen with the saved answers; "Готово" opens the room again with the changed character.
-  During [BJJ practice](bjj-training.md), the same setup screen pauses rather than destroys the lesson.
-  Done returns to its unchanged progress with the changed character instead of going home.
-- Left and right: the character walks while the button is held and never leaves the window. It turns
+  opens the setup screen with the saved answers. Done updates the character and continues the same paused room and activity.
+  The separate gear in the top-right opens game settings: [settings.md](settings.md).
+  This also retains the demonstration, answers and unfinished movements of [BJJ practice](bjj-training.md).
+- Left and right: the character walks while the button is held and stays within the room's walls. It turns
   to the side it walks to, and its arms and legs swing. When it stops, it faces the player.
+  Most rooms fit the window. In the wider gym, the view follows the character without moving the buttons:
+  [bjj-training.md](bjj-training.md), *Larger gym*.
 - Up: one press is one jump, also during a walk. The arms go up and the legs bend.
+- Keys on a desktop: the left and right arrows walk while they are held, the up arrow jumps, and space does what a tap
+  on the hand does: [rooms.md](rooms.md), *The hand*. A key does only what its button can do at that moment, so no key
+  works behind the open menu of the McDonald's. The push-up button has no key.
+- A key typed into a text field or pressed with Ctrl, Alt or Cmd moves nothing. A walk also ends when the browser
+  window loses the focus.
 
 ## Movement
 

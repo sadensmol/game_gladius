@@ -35,6 +35,7 @@ import {
   WORN_BELT_WHITE,
 } from '../assets';
 import type { Belt, Character, Gender, Kimono } from '../character';
+import { nativeHud } from '../qa/school98/native-hud';
 import { TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -226,6 +227,7 @@ function trainingScreen(window: WindowSize = LANDSCAPE_DESKTOP): Screen {
         load: withFallback({ svg: (key: string, url: string) => urls.set(key, urls.get(key) ?? url) }),
         registry: { get: (key: string) => (key === CHARACTER_KEY ? character : undefined), has: (key: string) => key === CHARACTER_KEY },
       });
+      Object.assign(scene, { scene: nativeHud(scene).plugin });
       scene.preload();
       scene.create();
 

@@ -3,6 +3,10 @@
 Gladius is exclusively Brazilian jiu-jitsu. Every request uses the BJJ context, including the street and gym.
 Use BJJ techniques and combat rules only. Never add strikes.
 
+School No. 98 reuses this practice with five selected movement sequences: [school.md](school.md).
+Its calendar gate and five-lesson progress do not change the club's default sequence, greeting, warm-up or late push-ups.
+Each school success credits only its own lesson after the final movement finishes.
+
 ## The lesson
 
 Practice becomes available after the full club warm-up and the trainer's final start phrase finish.
@@ -21,6 +25,47 @@ Their order stays fixed: Frame, Hip escape, Technical stand-up, Bridge, Hip swit
 A bridge raises the hips from planted feet while lying on the back.
 A hip switch turns the hips and changes the position of the bent legs while seated.
 These are grappling movements, not kicks, strikes or partner submissions.
+
+Each choice has its own original, wordless vector picture of the movement, a mat and a localized name.
+The pictures distinguish protective forearms, a hip escape, a posted stand-up, a raised bridge and a seated hip switch.
+The coach uses preparation, action and recovery poses with changing limbs, not only a rotated body.
+The renderer anchors the full limb outline to the mat while the body turns.
+
+## Demonstration space
+
+After the back rolls, the same four classmates walk into two staggered rows beside the lesson player's reserved area.
+Their age and gender control their walking gait. Practice and replay keep these people instead of adding another group.
+On Practice, the group moves into its demonstration places beside the player, away from the coach's moving limbs.
+The lesson shows separate blue and yellow mat areas for the coach and the students.
+
+The five picture-and-name cards stay together at the bottom. Narrow screens use two rows in the same order.
+Lesson buttons have separate touch targets of at least 44 by 44 browser pixels.
+Replay and Close stay below the clock, between reserved areas for the two corner settings controls.
+Their visible buttons and touch targets stay separate, including in school lessons and after rotation.
+Long command labels wrap inside their buttons. Instructions stay above the actors.
+
+## Larger gym
+
+The gym has a finite floor three times the usual room width: 2,400 reference units.
+The entrance and exit stay at its right wall. The training area stays beside that entrance.
+Outside an active activity, the existing left and right buttons walk through the gym and the view follows.
+The character stops at the real walls. Walking back reaches the same door, with its hand on that door.
+The door still refuses exit during push-ups, warm-up and an active lesson.
+
+The view frames the warm-up group during preparation and the coach and students during practice.
+The clock, settings, movement controls and lesson tray do not scroll with the floor.
+Desktop arrows use that same walking and following view. Space selects the nearest visible projected hand,
+including a reachable online peer, without bypassing the activity's refusal rules.
+Practice stays above the ordinary school-goal HUD, not on top of it.
+Close and success restore ordinary drawing and following at the character's retained world position.
+Rotation changes the view, not the character's distance from the gym door.
+A zero-sized window suspends movement and activity time until the window becomes visible again.
+
+World position and view offset are separate. Multiplayer uses the same full gym coordinates
+for the local player, remote people and interaction reach, then projects them into each device's view.
+View changes alone must never change the normalized position sent to another player.
+Lesson staging changes only the local demonstration view, not the player's shared world center.
+Gathering, demonstration and remote animation use elapsed active-play time, independently of each player's game clock.
 
 ## Repetition
 
@@ -42,13 +87,14 @@ Success also restores the ordinary controls. Practice can then start another fre
 During an active lesson, Close remains available and the movement arrows stay hidden.
 An exit tap shows the global notification asking the player to close practice first: [notices.md](notices.md).
 
-The character settings button pauses the current lesson and opens the existing character setup screen without destroying the club.
-Done returns to that same lesson with its elapsed time and answers intact, using the changed character.
-The lesson pauses its own speech during settings and resumes it on return.
-The clock remains visible and stops advancing while the training scene is paused.
+Both settings buttons pause the same club and lesson instead of replacing them: [settings.md](settings.md).
+Done returns to that lesson with its elapsed time and answers intact, using the changed character.
+Back from game settings also continues the same lesson. Settings never provide a shortcut home.
+The lesson pauses its owned speech during settings and resumes it on return, unless the player turned sound effects off.
+Gathering and demonstration poses also pause. Hidden-room resizes change projection only, never elapsed movement or answers.
+The clock remains visible and stops advancing while the training scene sleeps.
 The character leaves multiplayer before settings open. Resizes still update layout, but cannot publish presence or permit interactions.
 Only an explicit resume refreshes the character and publishes a new place entry. The lesson keeps its progress throughout.
-Outside a lesson, the existing character settings route still leads home.
 Leaving the club disposes the lesson; another entry follows the ordinary preparation and starts with no lesson answers.
 
 ## Language, audio and screen
@@ -64,7 +110,10 @@ The top clock strip stays clear. The five choices use picture-and-name touch but
 ## Shared club preparation and settings
 
 The practice readiness condition follows the integrated group warm-up and its final trainer phrase.
-Classmates remain in place. Practice and Watch again never restart arrival or warm-up.
-The lesson uses the existing character setup return path and shared audio wake hook.
-Independent game/character settings and location music are not part of this version's shared services.
-When those services are added, their return hooks must preserve this lesson's state and retain their own audio ownership.
+Classmates remain present and gather beside the player. Practice and Watch again never restart arrival or warm-up.
+School lessons keep their own sequence, completion and calendar gates. Their current lesson number appears in the practice header.
+The separate ordinary school-goal HUD hides during active practice and character settings, while the clock remains above both scenes.
+The lesson uses the explicit character setup return mode and shared audio controller.
+Initial setup explicitly uses ordinary mode; in-game settings explicitly retain the running scene.
+Trainer and lesson speech follow the independent sound-effects switch. Replay and exit dispose only their owned voices.
+Settings keep music continuous, pause current speech and stop location ambience; returning resumes enabled speech and ambience.

@@ -31,6 +31,7 @@ import {
 } from '../assets';
 import type { Character } from '../character';
 import { GAME_CLOCK_KEY, GameClock } from '../game-clock';
+import { isSchoolGoal } from '../qa/school98/legacy-goal';
 import { clockPlace, clockStripHeight } from './clock-place';
 import { metroSignPlace } from './metro-rooms';
 import { type ButtonName, buttonLayout, handPlace, TrainingScene } from './training';
@@ -363,11 +364,13 @@ function piecesOf(game: Game, picture: Picture): readonly Shown[] {
 }
 
 // the piece of the wall in the middle of the window
-function middlePiece(game: Game, picture: Picture, label: string): Box {
+function middlePiece(game: Game, picture: Picture, label: string, worldAnchored = false): Box {
   const pieces = piecesOf(game, picture).map(boxOf);
   const { width } = game.window();
   return (
-    pieces.find((piece) => Math.abs(piece.left + piece.width / 2 - width / 2) <= SEAM) ??
+    pieces.find((piece) => worldAnchored
+      ? piece.left <= width / 2 && piece.left + piece.width >= width / 2
+      : Math.abs(piece.left + piece.width / 2 - width / 2) <= SEAM) ??
     expect.fail(`${label}: no piece of ${picture.key} in the middle, only ${pieces.map(({ left, width: own }) => `${left}+${own}`).join(', ')}`)
   );
 }
@@ -410,7 +413,7 @@ function expectOneScale(game: Game, { start, wallpaper, floor }: Place): void {
       expect(ground.top + ground.height, `${label}: the floor down to the bottom`).toBeGreaterThanOrEqual(size.height - TOLERANCE);
     }
   }
-  middlePiece(game, wallpaper, label);
+  middlePiece(game, wallpaper, label, start.room === 'club');
 }
 
 function svgText({ key, url }: Picture): string {
@@ -694,7 +697,7 @@ function expectSignClearOfSettings(game: Game, start: RoomData): void {
 }
 
 function signOf(game: Game, label: string): Shown {
-  const [sign, ...more] = game.shown().filter(({ kind, text, y }) => kind === 'text' && text !== '' && y < game.window().height / 2);
+  const [sign, ...more] = game.shown().filter(({ kind, text, y }) => kind === 'text' && text !== '' && !isSchoolGoal(text) && y < game.window().height / 2);
   expect(more, `${label}: more words`).toEqual([]);
   return sign ?? expect.fail(`${label}: no sign`);
 }

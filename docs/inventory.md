@@ -76,9 +76,11 @@ Restaurant orders and obsolete stove timestamps do not restore across a browser 
 
 Room transitions carry the complete inventory and current restaurant order explicitly.
 An explicit fresh scene start without inventory data is not a settings-return operation.
-The incoming TECH-138 settings lifecycle must retain the same scene, inventory, use progress and order through both screens.
-Until that code merges, ordinary settings still use the older destructive room route; saved inventory alone cannot prove full continuity.
-Incoming TECH-139 gym scrolling, TECH-140 shared time/reconnect and TECH-142 belt rendering need combined QA verification.
+The combined implementation uses TECH-138's actual sleep/wake lifecycle for both settings screens.
+The retained scene keeps its live inventory, use progress, cooking and restaurant order, including when a browser save fails.
+The inventory bar stays in viewport coordinates while TECH-139 scrolls the gym's world and carried character.
+Combined settings/scrolling/input verification remains required before acceptance; the current merge is not that proof.
+TECH-140 shared time/reconnect and TECH-142 general belt rendering still await actual integration and combined QA.
 Inventory and source identities never enter multiplayer presence messages.
 
 ## TECH-144 handoff

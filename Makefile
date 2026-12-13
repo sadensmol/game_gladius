@@ -49,4 +49,4 @@ deploy-ci:
 	deploy/deploy-ci.sh
 
 secret-scan:
-	docker run --rm -v "$(CURDIR)":/repo ghcr.io/gitleaks/gitleaks:v8.30.1 git -v /repo
+	docker run --rm -v "$(CURDIR)":/repo ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact --gitleaks-ignore-path=/repo/.gitleaksignore -v /repo

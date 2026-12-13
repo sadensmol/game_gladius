@@ -1,8 +1,9 @@
 import { expect } from 'vitest';
 
-import { GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE } from '../../assets';
+import { CLUB_DOOR, CLUB_DOOR_OPEN, CLUB_WALLPAPER, GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE } from '../../assets';
 import { type Character, CHARACTER_REGISTRY_KEY } from '../../character';
 import { GAME_CLOCK_KEY, type GameClock } from '../../game-clock';
+import { GAME_AUDIO_KEY, GameAudio } from '../../game-audio';
 import { pushUpButtonPlace } from '../../scenes/club';
 import { type ButtonName, buttonLayout, CROSSED_HAND_COLOR, handPlace, type RoomName, TrainingScene } from '../../scenes/training';
 
@@ -141,7 +142,7 @@ type Opening = {
 export class FakeGame {
   // the rooms opened after the first one
   readonly opened: (RoomName | undefined)[] = [];
-  // the keys of the sounds played
+  // Loop playback must not count as trainer speech or knocking.
   readonly sounds: string[] = [];
   private readonly scene = new TrainingScene();
   private readonly textures = new Map<string, Texture>();
@@ -153,6 +154,7 @@ export class FakeGame {
   private timers: { atMs: number; readonly call: () => void }[] = [];
   private passedMs = 0;
   private restarting = false;
+  private audio: GameAudio | undefined;
 
   constructor(
     private data: RoomData,
@@ -220,12 +222,13 @@ export class FakeGame {
       }),
       cache: withFallback({ audio: withFallback({ exists: (key: string) => this.loadedSounds.has(key), has: (key: string) => this.loadedSounds.has(key) }) }),
       sound: withFallback({
+        locked: false,
         play,
-        add: (key: string) => {
+        add: (key: string, config?: { readonly loop?: boolean }) => {
           if (!this.loadedSounds.has(key)) {
             throw new Error(`there is no audio asset with key "${key}" in the cache`);
           }
-          return withFallback({ key, play: () => play(key) });
+          return withFallback({ key, play: () => config?.loop === true ? true : play(key) });
         },
       }),
       time: withFallback({
@@ -243,6 +246,8 @@ export class FakeGame {
       }),
       registry: { get: (key: string) => registry.get(key), has: (key: string) => registry.get(key) !== undefined },
     });
+    this.audio ??= new GameAudio(this.scene);
+    registry.set(GAME_AUDIO_KEY, this.audio);
     this.scene.preload();
     this.scene.create(this.data);
   }
@@ -371,6 +376,10 @@ export class FakeGame {
   }
 
   private hand(end: End): Point {
+    if (this.room === 'club' && end === 'right') {
+      const box = this.doorAt(end);
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    }
     const part: HandName = end === 'left' ? 'leftDoor' : 'door';
     return handPlace(part, this.scale.width, this.scale.height);
   }
@@ -387,6 +396,13 @@ export class FakeGame {
   }
 
   doorAt(end: End): Box {
+    if (this.room === 'club' && end === 'right') {
+      const doors = [CLUB_DOOR, CLUB_DOOR_OPEN].flatMap((picture) => this.pictures(picture));
+      expect(doors, 'one rendered club exit').toHaveLength(1);
+      const door = doors[0];
+      if (door === undefined) return expect.fail('the club exit must exist');
+      return boxOf(door);
+    }
     const { width, height } = this.window;
     const scale = Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);
     return {
@@ -398,7 +414,14 @@ export class FakeGame {
   }
 
   expectDoor(picture: Picture, end: End): void {
-    const door = this.doorAt(end);
+    const { width, height } = this.window;
+    const scale = Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);
+    const wall = this.pictures(CLUB_WALLPAPER)[0];
+    const worldAnchored = this.room === 'club' && wall !== undefined && Math.abs(wall.x - (width - ROOM_WIDTH * scale) / 2) > TOLERANCE;
+    const door = this.room === 'club' && end === 'right'
+      ? { left: worldAnchored ? (wall?.x ?? 0) + 2240 * scale : width - (DOOR_GAP + DOOR_WIDTH) * scale,
+        top: height * FLOOR_TOP / ROOM_HEIGHT - DOOR_HEIGHT * scale, width: DOOR_WIDTH * scale, height: DOOR_HEIGHT * scale }
+      : this.doorAt(end);
     const there = this.pictures(picture)
       .map(boxOf)
       .filter((box) => (['left', 'top', 'width', 'height'] as const).every((side) => Math.abs(box[side] - door[side]) <= TOLERANCE));

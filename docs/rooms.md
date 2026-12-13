@@ -2,8 +2,11 @@
 
 The training screen shows one room at a time: the player's room, the toilet room, the hall, the kitchen, the
 corridor, the lift cabin or the ground floor. Outside the house it shows the places of [metro.md](metro.md).
-"Готово" opens the player's room, except when settings return to an ongoing [BJJ lesson](bjj-training.md).
+The first setup opens the player's room. Later settings return to the same room and activity: [settings.md](settings.md).
 Its walls, furniture and character are in [character.md](character.md), *Room*.
+
+The school is another room of this screen: [school.md](school.md). Its left door returns to its original Avlabari street.
+An active school lesson uses the existing Close-before-exit and paused-settings rules.
 
 ## Scale
 
@@ -14,6 +17,8 @@ Its walls, furniture and character are in [character.md](character.md), *Room*.
 - In a tall window the kitchen cabinet, toilet mirror, shelf and towel stay on the wall, not over the floor.
   Their furniture ends as far below the wall as in a 4:3 window. The wardrobe keeps its place on the floor.
 - The club emblem hangs on the light wall above the blue pads, also in a tall window.
+- The club has a wider, finite floor. Its view follows ordinary walking, but its controls stay fixed to the window:
+  [bjj-training.md](bjj-training.md), *Larger gym*. The club door and its hand follow their world position together.
 
 ## Doors
 
@@ -55,6 +60,10 @@ A round button with a hand and no text. It lies right on the thing that it uses.
 - The button, its border and the hand are half transparent, so the thing behind them shows.
 - It shows only when the character is at it: the middle of the character is less than half a door from the middle of
   the hand. At two hands, both show.
+- On a desktop one press of space uses it. Of two hands, space uses the one nearest to the character; at the same place,
+  the thing in the open furniture.
+- In the scrolling gym, Space compares the projected on-screen hands with the player's projected world center.
+  It cannot select an offscreen hand. The same blocked-action rules still apply.
 - On a door that the character cannot enter, a red line crosses the hand out: *Doors*.
 
 | Thing | Tap | Next tap |
@@ -95,7 +104,8 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 - Four inventory slots retain the things the player takes. Selecting one supplies the carried thing: [inventory.md](inventory.md).
 - Taking another item never returns a possession automatically. Tap its original source hand for an explicit return.
 - The bedside table opens and closes, and holds cookies. Its kimono remains only in the wardrobe.
-- Room transitions preserve slots, selection and unfinished use. Both settings screens must preserve the same state; the actual TECH-138 hooks still require integration.
+- Room transitions preserve slots, selection and unfinished use. Both settings screens retain the same scene and open furniture through sleep/wake.
+- Combined inventory/settings verification remains required; the presence of those hooks alone does not complete acceptance.
 
 ### Cooking
 
@@ -105,7 +115,7 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 - The ready pie or pasta stands on the stove with its own hand. Its place is there until the character has eaten it.
   Then the stove cooks again.
 - Food never runs out. The stove follows its current game-clock preparation time across rooms.
-  The incoming TECH-138 settings hooks must preserve cooking with the rest of the scene; settings acceptance remains pending until integration.
+- Both settings screens preserve the current stove, cooking time, carried item and worn kimono.
 
 ### Eating
 
@@ -124,8 +134,7 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
   "no kimono". It is the only kimono of the flat, and the character never carries it in its hand.
 - The character wears the kimono in place of the T-shirt and the trousers, with no belt. Its hand stays on its
   place in the open wardrobe.
-- The kimono stays on in every room. When character settings return home, it is back in the wardrobe.
-  The [lesson settings return](bjj-training.md) preserves the worn kimono instead.
+- The kimono stays on in every room and through character settings. Its color follows a valid character edit.
 - The character can carry a thing while it wears the kimono.
 - A towel lies on a shelf under the kimono. The character takes it like any other thing: *Things to take*.
 
@@ -169,4 +178,4 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 ## Place of the clock
 
 In the toilet room, the corridor, the cabin and the ground floor the top 15 % of the window has only the wall and
-the settings button. It is the place of the game clock.
+the two settings buttons at opposite corners. The middle stays clear for the game clock.

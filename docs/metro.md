@@ -6,12 +6,11 @@ character, the buttons, the hand and the carried thing of [rooms.md](rooms.md).
 ## Places
 
 A left door leads one place back, a right door one place on. On the second street to the club it is the other way
-round: the character comes out at the right end and walks to the left. Trains go both ways. Outside an ongoing BJJ
-lesson, the settings button and "Готово" also lead home, to the player's room.
+round: the character comes out at the right end and walks to the left. Trains go both ways.
+Settings preserve the current location; they do not provide a shortcut home.
 
 The character wears the kimono in all these places, because the door out of the flat opens only in it:
-[rooms.md](rooms.md), *Wardrobe*. After the settings route leads home the kimono is back in the wardrobe, so the
-character puts it on again before it goes out.
+[rooms.md](rooms.md), *Wardrobe*. Character settings keep the kimono on and apply its edited color.
 
 | Place | Left | Right | Train |
 |---|---|---|---|
@@ -55,6 +54,29 @@ station to another one.
 | Station Square | the railway station |
 | Tsereteli | a garden with a wheel and a little train |
 
+School No. 98 stands on Avlabari's first street, before its cathedral street: [school.md](school.md).
+For an Avlabari home, the home street has the same school instead. Its door returns to the original street.
+The school adds no train route or replacement landmark. Its facade uses a book symbol and the digits 98, not words.
+The localized school goal belongs to the game interface, above the movement controls, not to station signs or street scenery.
+
+## Roaming dogs
+
+Four named street dogs run in the city:
+
+| Station | Dog | Coat |
+|---|---|---|
+| Samgori | Буханка (Bukhanka) | ginger |
+| Samgori | Чернопс (Chernops) | black |
+| 300 Aragveli | Беллопс (Bellops) | white |
+| Liberty Square | Татушка (Tatushka) | brown |
+
+The same dogs appear on both streets over their station. If the player lives there, they run on the home street instead.
+They run and turn on the pavement without player input, within the visible street, also after a window resize or rotation.
+Their names identify them in the world rules, not on-screen labels: the streets remain text-free.
+They take no touches and do not block hands, doors or controls. They never enter platforms or indoor rooms.
+They are local street characters, not the chosen household pet or real online players. They never join the player roster.
+Each street visit starts their local movement again; they do not follow the player into the next place.
+
 ## Trains
 
 - A train that goes on stops at every full ten minutes of the game clock: 8:00, 8:10, 8:20. A train back stops five minutes
@@ -88,17 +110,34 @@ station to another one.
 - The hand shows on the doors only while they are open. A tap leads to the platform of that station.
 - The character boards in front of the doors, in the middle of the window. It gets off there too; on a platform where it
   can board again, it comes out beside the doors.
+- At an intermediate stop, the train the player just left remains available for the rest of its open-door period.
+  The platform sign follows that arrival. Getting off does not restart or extend the stop.
 
 ## Seats
 
 - Each train has four seats, two on each side of the doors. They stand on the floor and fit the window with the
-  character.
+  character. The benches stand farther back, leaving a deeper aisle for walking and waiting passengers.
+  The seats keep their full size and horizontal positions; the central doors and movement buttons stay clear.
 - Each time the character boards, two or three different people sit on seats chosen at random, so at least one seat is
-  always free. They stay there until the end of the ride.
+  initially free. They stay there until the end of the ride.
+- When the doors open at another stop, one new passenger enters if room remains. The passenger walks from the doorway
+  to a free seat, with moving arms and legs. Its age and gender set its gait, as for the player.
+  Closing the doors does not cancel a walk already inside. A stop admits at most one newcomer, including the last stop.
+- The first ten real seconds after player entry give the player time to reach any initially free seat.
+  New passengers can walk during that time but cannot sit yet. Faster game time does not shorten this opportunity.
+- A walking passenger does not reserve its target. The free-seat hand remains usable until someone sits.
+  If the player takes the seat first, the passenger walks to another free seat or waits beside the doorway, clear of it.
+  A waiting passenger can take a seat the player later leaves. Nobody displaces a seated player or shares an occupied seat.
+- A full carriage admits nobody. Skipping stops does not create a crowd, and resizing does not restart a passenger's walk.
+  Leaving the scene discards its boarding work. These passengers are local scenery, separate from the other players
+  described in [together.md](together.md); they have no high-five hands or shared player identities.
 - The hand shows on a free seat when the character is at it. A tap seats the character, in its kimono; the next tap
   makes it stand up where it stood: [rooms.md](rooms.md), *The hand*. A taken seat has no hand.
-- While the character sits, the game clock and the ride run four times as fast. When it stands up or the player opens
-  the settings, they run as usual again.
+- In solo play, while the character sits, the game clock and the ride run four times as fast. Standing restores normal speed.
+  Settings pause the same ride and passengers. Returning restores the seat and its faster speed.
+  Seating never accelerates a shared clock.
+- Boarding passengers and a full carriage do not change the player's carried item, its hand/lap rendering or movement
+  controls. Held-item actions keep their own controls; passengers do not intercept taps.
 - The train stops at every station for a sitting character too: *In the train*. The character gets off there only after
   it stands up.
 
@@ -119,7 +158,9 @@ station to another one.
   It stays whole in every window shape and in every door state. A tap passes through it to the door.
 - The streets have no words apart from the letters on the Gladius emblem.
 - Inside, the club has a light wall with blue pads, the Gladius emblem and blue and yellow mats, over the whole window.
-  The trainer, the fighter of the intro screen, stands on the left.
+  The trainer, the fighter of the intro screen, stands on the left of its training area.
+  The gym extends beyond the first view. Left and right follow the character across its finite floor:
+  [bjj-training.md](bjj-training.md), *Larger gym*. Its exit stays at the actual right wall, not the screen edge.
 - The trainer speaks in a bubble and with a recording: [language.md](language.md). In time he says hello, come to
   training.
 - After the full warm-up and final start phrase, Practice offers an ordered BJJ lesson: [bjj-training.md](bjj-training.md).
@@ -145,14 +186,15 @@ station to another one.
 - Everyone moves by age and gender, with the rules of [character.md](character.md), *Movement*.
   Faster people wait for the others before the next exercise.
 - The warm-up runs by itself. Arrows and jump do nothing, and the hand on the door is crossed out.
-  The settings button still works.
+  Both settings buttons still work. They pause the same course and classmates, then continue it without restarting.
 - After the back rolls the trainer says "Let's start the training!" in a bubble and aloud:
   [language.md](language.md). The classmates stay, and the player can walk, jump and leave again.
   Practice becomes available after that phrase finishes. It starts only when the player asks.
+  The four classmates then gather beside the lesson player's area, leaving the coach clear for demonstrations.
 - A late player does all hundred push-ups alone with the trainer before the hello starts the warm-up.
   Every new visit starts the warm-up again.
 
 ## Place of the clock
 
-The top 15 % of the window has only the wall, the ceiling or the sky, the settings button, and the sign under the clock.
+The top 15 % of the window has only the wall, ceiling or sky, the two corner settings buttons, and the sign under the clock.
 The sign's words never exceed the clock's font size. The red M on each metro entrance stays clear of the settings button.

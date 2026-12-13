@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { BED, BED_BOY, BED_GIRL, BEDSIDE_TABLE, DOOR, EMBLEM, ROOM_FLOOR, ROOM_WALLPAPER, ROOM_WALLPAPER_BLUE, TOILET_DOOR } from '../assets';
 import type { Character } from '../character';
+import { isSchoolGoal, type RecordedText, recordSceneText } from '../qa/school98/legacy-goal';
+import { nativeHud } from '../qa/school98/native-hud';
 import { type ButtonName, buttonLayout, type ButtonPlace, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -47,7 +49,7 @@ const WIDE: WindowSize = { width: 2400, height: 800 };
 const EVERY_WINDOW = [IPAD_LANDSCAPE, IPAD_PORTRAIT, LANDSCAPE_DESKTOP, VERY_WIDE, VERY_TALL, WIDE];
 
 const BUTTONS: readonly ButtonName[] = ['left', 'right', 'up'];
-const SETTINGS_BUTTONS = 1;
+const SETTINGS_BUTTONS = 2;
 // the hands of the bedside table, the bed and the two doors
 const HAND_BUTTONS = 4;
 const WALKS = [
@@ -80,7 +82,7 @@ type Room = {
   // back to front
   readonly shown: readonly Shown[];
   readonly otherCalls: readonly string[];
-  readonly texts: () => readonly string[];
+  readonly texts: readonly RecordedText[];
   readonly window: () => WindowSize;
   readonly person: () => Person;
   readonly fire: (name: ButtonName, event: PointerEvent, finger: Finger) => void;
@@ -171,7 +173,7 @@ function trainingScreen(): (character: Character, size: WindowSize) => Room {
   return (character, size) => {
     const shown: Shown[] = [];
     const otherCalls: string[] = [];
-    const texts: { text: string; visible: boolean }[] = [];
+    const texts: RecordedText[] = [];
     const resizeListeners: Listener[] = [];
     let now = 1_000;
 
@@ -192,22 +194,10 @@ function trainingScreen(): (character: Character, size: WindowSize) => Room {
       return gameObject(item, width, height);
     };
     const add = {
+      text: (_x: number, _y: number, text: string | number) => recordSceneText({ calls: otherCalls, texts, text }),
       image: (x: number, y: number, key: string) => draw('image', x, y, 0, 0, key),
       circle: (x = 0, y = 0, radius = 128) => draw('circle', x, y, 2 * radius, 2 * radius),
       triangle: (x = 0, y = 0) => draw('triangle', x, y, 1, 1),
-      text: (_x: number, _y: number, words: string) => {
-        otherCalls.push('add.text');
-        const text = { text: words, visible: true };
-        texts.push(text);
-        let fontSize = 16;
-        const handle: object = withFallback({
-          get width() { return text.text.length * fontSize * 0.6; },
-          setText: (words: string) => { text.text = words; return handle; },
-          setFontSize: (size: string | number) => { fontSize = Number.parseFloat(String(size)); return handle; },
-          setVisible: (visible: boolean) => { text.visible = visible; return handle; },
-        });
-        return handle;
-      },
     };
     const scale = withFallback({
       width: size.width,
@@ -230,18 +220,21 @@ function trainingScreen(): (character: Character, size: WindowSize) => Room {
       input: withFallback({}),
       registry: { get: (key: string) => (key === CHARACTER_KEY ? character : undefined), has: (key: string) => key === CHARACTER_KEY },
     });
+    const hud = nativeHud(scene);
+    Object.assign(scene, { scene: hud.plugin });
     scene.preload();
     scene.create();
 
     const frame = (ms: number): void => {
       now += ms;
       scene.update(now, ms);
+      hud.update();
     };
 
     return {
       shown,
       otherCalls,
-      texts: () => texts.filter(({ visible }) => visible).map(({ text }) => text),
+      texts,
       window: () => ({ width: scale.width, height: scale.height }),
       person: () => {
         const [body, ...rest] = shown.filter((item) => item.kind === 'image' && !isRoomPicture(item));
@@ -345,6 +338,9 @@ function expectButtonsShown(room: Room): void {
   const lastPicture = room.shown.map(({ kind }) => kind).lastIndexOf('image');
 
   expect(buttonsOf(room), `${label}: buttons`).toHaveLength(BUTTONS.length + SETTINGS_BUTTONS + HAND_BUTTONS);
+  for (const name of ['settings', 'gameSettings'] as const) {
+    expect(room.shown.filter((item) => isButtonAt(item, layout[name])), `${label}: ${name}`).toHaveLength(1);
+  }
   for (const name of BUTTONS) {
     const { x, y, radius } = layout[name];
     const circle = room.shown.findIndex((item) => isButtonAt(item, layout[name]));
@@ -612,7 +608,10 @@ describe('the buttons of the training room', () => {
     const start = room.person();
     const before = furniture();
     const beforeCalls = room.otherCalls.length;
-    const beforeTexts = room.texts();
+    const beforeText = room.texts.map((text) => ({ ...text }));
+    const beforeTexts = room.texts.filter(({ text, visible }) => visible && !isSchoolGoal(text)).map(({ text }) => text);
+    expect(beforeTexts, 'only the inventory caption may label the room beside its school HUD').toEqual(['ინვენტარი · ცარიელი']);
+    expect(room.texts.filter(({ interactive }) => interactive), 'the goal takes no taps').toEqual([]);
 
     room.run(SHORT_MS);
     expect(room.person(), 'nobody moves before a press').toEqual(start);
@@ -624,12 +623,13 @@ describe('the buttons of the training room', () => {
     room.run(JUMP_MS);
 
     expect(furniture(), 'the room pictures').toEqual(before);
+    expect(room.texts, 'movement buttons do not add or change labels').toEqual(beforeText);
     expect(
-      room.otherCalls.slice(beforeCalls).filter((call) => /^(add|make)\.(text|bitmapText|dom)|^scene\.(start|launch|switch|run|restart)/.test(call)),
+      room.otherCalls.slice(beforeCalls).filter((call) => /^(add|make)\.(text|bitmapText|dom)$|^scene\.(start|launch|switch|run|restart)/.test(call)),
       'extra texts or other screens after movement',
     ).toEqual([]);
-    expect(beforeTexts, 'the existing inventory caption').toEqual(['ინვენტარი · ცარიელი']);
-    expect(room.texts(), 'movement adds no text').toEqual(beforeTexts);
+    expect(room.texts.filter(({ text, visible }) => visible && !isSchoolGoal(text)).map(({ text }) => text), 'movement adds no text').toEqual(beforeTexts);
+    expect(room.otherCalls.slice(beforeCalls).filter((call) => call === 'add.text'), 'movement buttons create no text').toEqual([]);
   });
 
   it('find the person at its first place and at rest when the screen opens again (AC7)', () => {

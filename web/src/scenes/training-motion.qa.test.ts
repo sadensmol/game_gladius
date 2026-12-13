@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { BOY, GIRL } from '../assets';
 import type { Character, Gender } from '../character';
+import { nativeHud } from '../qa/school98/native-hud';
 import { type ButtonName, buttonLayout, type RoomName, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -194,8 +195,10 @@ function openRoom(gender: Gender, age: number, size: WindowSize = WIDE, roomName
     add: withFallback({ image, circle, graphics }),
     // the first load of a key wins, as in Phaser
     load: withFallback({ svg: (key: string, url: string) => urls.set(key, urls.get(key) ?? url) }),
-    registry: { get: () => character, has: () => true },
+    registry: { get: (key: string) => key === 'character' ? character : undefined, has: (key: string) => key === 'character' },
   });
+  const hud = nativeHud(scene);
+  Object.assign(scene, { scene: hud.plugin });
   scene.preload();
   scene.create({ room: roomName });
   const firstPersonPicture = images.findIndex(({ url }) => url === STANDING_URL[gender]);
@@ -203,6 +206,7 @@ function openRoom(gender: Gender, age: number, size: WindowSize = WIDE, roomName
   const frame = (ms: number = FRAME_MS): void => {
     now += ms;
     scene.update(now, ms);
+    hud.update();
   };
   const fire = (name: ButtonName, event: 'pointerdown' | 'pointerup'): void => {
     const place = buttonLayout(size.width, size.height)[name];

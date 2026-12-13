@@ -14,6 +14,8 @@ export type Meeting = {
   readonly takeFives: () => readonly number[];
 };
 
+export type MeetingTransport = Meeting & { readonly destroy: () => void };
+
 export function canHighFive({ pose, busy }: Pick<OtherPlayer, 'pose' | 'busy'>): boolean {
   return pose !== 'pushUp' && busy !== true;
 }
@@ -39,16 +41,17 @@ function openSocket(address: string): WebSocket | undefined {
   }
 }
 
-const ALONE: Meeting = {
+const ALONE: MeetingTransport = {
   others: () => [],
   here: () => undefined,
   away: () => undefined,
   giveFive: () => undefined,
   takeFives: () => [],
+  destroy: () => undefined,
 };
 
 // connects at the first here(); without a browser connection it stays alone
-export function serverMeeting(): Meeting {
+export function serverMeeting(): MeetingTransport {
   const address = serverAddress();
   if (address === undefined) {
     return ALONE;
@@ -68,9 +71,13 @@ export function serverMeeting(): Meeting {
   let hasStarted = false;
   let hasWarned = false;
   let retryMs = FIRST_RETRY_MS;
+  let destroyed = false;
+  let turnTimer: ReturnType<typeof setTimeout> | undefined;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let detachSocket: (() => void) | undefined;
 
   const send = (): void => {
-    if (!isTurnOver || newest === undefined || newest === sent || socket?.readyState !== WebSocket.OPEN) {
+    if (destroyed || !isTurnOver || newest === undefined || newest === sent || socket?.readyState !== WebSocket.OPEN) {
       return;
     }
     socket.send(newest);
@@ -82,7 +89,9 @@ export function serverMeeting(): Meeting {
       }
       waitingFive = undefined;
     }
-    setTimeout(() => {
+    turnTimer = setTimeout(() => {
+      if (destroyed) return;
+      turnTimer = undefined;
       isTurnOver = true;
       send();
     }, TURN_MS);
@@ -93,6 +102,7 @@ export function serverMeeting(): Meeting {
     fives = fives.filter((id) => !isBusy && players.some((player) => player.id === id && canHighFive(player)));
   };
   const takeMessage = ({ data }: MessageEvent<unknown>): void => {
+    if (destroyed) return;
     const message = typeof data === 'string' ? readMessage(data) : undefined;
     if (message === undefined || place === undefined || (message.entry ?? 0) !== entry) {
       return;
@@ -105,6 +115,9 @@ export function serverMeeting(): Meeting {
     }
   };
   const retry = (): void => {
+    if (destroyed) return;
+    detachSocket?.();
+    detachSocket = undefined;
     if (!hasWarned) {
       hasWarned = true;
       console.warn('the other players cannot be reached');
@@ -112,27 +125,41 @@ export function serverMeeting(): Meeting {
     socket = undefined;
     sent = undefined;
     meet([]);
-    setTimeout(connect, retryMs);
+    retryTimer = setTimeout(() => {
+      if (destroyed) return;
+      retryTimer = undefined;
+      connect();
+    }, retryMs);
     retryMs = Math.min(2 * retryMs, LONGEST_RETRY_MS);
   };
   const connect = (): void => {
+    if (destroyed) return;
     const opened = openSocket(address);
     socket = opened;
     if (opened === undefined) {
       retry();
       return;
     }
-    opened.addEventListener('open', () => {
-      if (socket === opened) send();
-    });
-    opened.addEventListener('message', (event) => {
-      if (socket === opened) takeMessage(event);
-    });
-    opened.addEventListener('close', () => {
-      if (socket === opened) retry();
-    });
+    const onOpen = (): void => {
+      if (!destroyed && socket === opened) send();
+    };
+    const onMessage = (event: MessageEvent<unknown>): void => {
+      if (!destroyed && socket === opened) takeMessage(event);
+    };
+    const onClose = (): void => {
+      if (!destroyed && socket === opened) retry();
+    };
+    opened.addEventListener('open', onOpen);
+    opened.addEventListener('message', onMessage);
+    opened.addEventListener('close', onClose);
+    detachSocket = () => {
+      opened.removeEventListener('open', onOpen);
+      opened.removeEventListener('message', onMessage);
+      opened.removeEventListener('close', onClose);
+    };
   };
   const tell = (message: PlayerMessage): void => {
+    if (destroyed) return;
     newest = writeMessage(message);
     send();
   };
@@ -140,6 +167,7 @@ export function serverMeeting(): Meeting {
   return {
     others: () => others,
     here: (newPlace, character, busy = false) => {
+      if (destroyed) return;
       isBusy = busy || character.pose === 'pushUp';
       if (isBusy) {
         fives = [];
@@ -159,6 +187,7 @@ export function serverMeeting(): Meeting {
       tell({ ...character, type: 'here', place: newPlace, entry: entry === 0 ? undefined : entry, busy: busy && character.pose !== 'pushUp' ? true : undefined });
     },
     away: () => {
+      if (destroyed) return;
       isBusy = true;
       waitingFive = undefined;
       place = undefined;
@@ -166,6 +195,7 @@ export function serverMeeting(): Meeting {
       tell({ type: 'away' });
     },
     giveFive: (to) => {
+      if (destroyed) return;
       if (!isBusy && place !== undefined && others.some((player) => player.id === to && canHighFive(player)) && socket?.readyState === WebSocket.OPEN) {
         if (newest !== sent) {
           waitingFive = to;
@@ -179,6 +209,25 @@ export function serverMeeting(): Meeting {
       const taken = fives;
       fives = [];
       return taken;
+    },
+    destroy: () => {
+      if (destroyed) return;
+      destroyed = true;
+      if (turnTimer !== undefined) clearTimeout(turnTimer);
+      if (retryTimer !== undefined) clearTimeout(retryTimer);
+      turnTimer = undefined;
+      retryTimer = undefined;
+      detachSocket?.();
+      detachSocket = undefined;
+      const retired = socket;
+      socket = undefined;
+      place = undefined;
+      newest = undefined;
+      sent = undefined;
+      waitingFive = undefined;
+      others = [];
+      fives = [];
+      retired?.close();
     },
   };
 }

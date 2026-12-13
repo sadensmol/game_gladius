@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { BED, BEDSIDE_TABLE, DOOR, ROOM_FLOOR, ROOM_WALLPAPER, TOILET_DOOR } from '../assets';
 import type { Character, Gender } from '../character';
+import { isSchoolGoal, type RecordedText, recordSceneText } from '../qa/school98/legacy-goal';
+import { nativeHud } from '../qa/school98/native-hud';
 import { TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -17,8 +19,7 @@ const WALL_HEIGHT = 420;
 const FLOOR_HEIGHT = 180;
 const FLOOR_LINE = 550;
 const RASTER_SCALE = 2;
-// left, right, up, the character settings and the hands of the bedside table, the bed and the two doors
-const BUTTONS = 8;
+const BUTTONS = 9;
 const BED_SHAPE = 360 / 180;
 const TOLERANCE = 0.5;
 
@@ -65,7 +66,7 @@ type Room = {
   readonly images: readonly ShownImage[];
   readonly svgs: readonly LoadedSvg[];
   readonly otherCalls: readonly string[];
-  readonly texts: () => readonly string[];
+  readonly texts: readonly RecordedText[];
   readonly rectangleTargets: () => number;
   readonly resize: (size: WindowSize) => void;
 };
@@ -105,7 +106,7 @@ function trainingScreen(): Screen {
   let images: ShownImage[] = [];
   let svgs: LoadedSvg[] = [];
   let otherCalls: string[] = [];
-  let texts: { text: string; visible: boolean }[] = [];
+  let texts: RecordedText[] = [];
   let rectangles: { interactive: boolean; visible: boolean }[] = [];
   let listeners: ResizeListener[] = [];
 
@@ -184,19 +185,7 @@ function trainingScreen(): Screen {
             });
             return handle;
           },
-          text: (_x: number, _y: number, words: string) => {
-            otherCalls.push('add.text');
-            const text = { text: words, visible: true };
-            texts.push(text);
-            let fontSize = 16;
-            const handle: object = withFallback({
-              get width() { return text.text.length * fontSize * 0.6; },
-              setText: (words: string) => { text.text = words; return handle; },
-              setFontSize: (size: string | number) => { fontSize = Number.parseFloat(String(size)); return handle; },
-              setVisible: (visible: boolean) => { text.visible = visible; return handle; },
-            });
-            return handle;
-          },
+          text: (_x: number, _y: number, text: string | number) => recordSceneText({ calls: otherCalls, texts, text }),
         }, 'add', otherCalls),
         make: recorder('make', otherCalls),
         load: recorderWith(
@@ -209,13 +198,14 @@ function trainingScreen(): Screen {
         cameras: recorder('cameras', []),
         registry: { get: (key: string) => registry.get(key), has: (key: string) => registry.has(key) },
       });
+      Object.assign(scene, { scene: nativeHud(scene).plugin });
       scene.preload();
       scene.create();
       return {
         images,
         svgs,
         otherCalls,
-        texts: () => texts.filter(({ visible }) => visible).map(({ text }) => text),
+        texts,
         rectangleTargets: () => rectangles.filter(({ visible, interactive }) => visible && interactive).length,
         resize: ({ width, height }) => {
           scale.width = width;
@@ -408,7 +398,8 @@ describe('the training room of the player', () => {
       ).toEqual([]);
       expect(drawn.filter((call) => call === 'add.rectangle'), `${label}: four slots and one contextual-action target`).toHaveLength(5);
       expect(drawn.filter((call) => call === 'add.text'), `${label}: inventory caption and contextual-action label`).toHaveLength(2);
-      expect(room.texts(), `${label}: no extra room text beside the inventory`).toEqual(['ინვენტარი · ცარიელი']);
+      expect(room.texts.filter(({ text, visible }) => visible && !isSchoolGoal(text)).map(({ text }) => text), `${label}: no labels except inventory beside the school HUD`).toEqual(['ინვენტარი · ცარიელი']);
+      expect(room.texts.filter(({ interactive }) => interactive), `${label}: the goal takes no taps`).toEqual([]);
       expect(
         room.otherCalls.filter((call) => /^(add|make)\..*\.setInteractive$/.test(call)),
         `${label}: shapes that react to a tap`,

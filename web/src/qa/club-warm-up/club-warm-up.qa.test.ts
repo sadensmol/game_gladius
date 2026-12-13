@@ -11,9 +11,10 @@ import {
   TRAINER_START,
 } from '../../assets';
 import { CHARACTER_SETUP_SCENE_KEY } from '../../scenes/scene-keys';
+import { TEXTS } from '../../texts';
 import { type ButtonName, buttonLayout } from '../../scenes/training';
 import { EVERY_WINDOW, type FakeGame, FLOOR_TOP, IPAD_LANDSCAPE, IPAD_PORTRAIT, type Point, ROOM_HEIGHT, type Shown, TOLERANCE } from '../club-entrance/fake-game';
-import { comeIn, EVERYBODY, HELLO_KA, inWindow, isTrainingStarted, people, roundsOf, runWarmUp, START_TRAINING, turnBetween } from './warm-up-game';
+import { comeIn, comeInWithSettings, EVERYBODY, HELLO_KA, inWindow, isTrainingStarted, people, roundsOf, runWarmUp, START_TRAINING, turnBetween } from './warm-up-game';
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
@@ -59,7 +60,7 @@ function pushUp(game: FakeGame, times: number): void {
   }
 }
 
-function playerOf(game: FakeGame): Shown {
+function playerOf(game: Pick<FakeGame, 'pictures'>): Shown {
   const [player] = people(game);
   expect(player, 'the character of the player').toBeDefined();
   return player as Shown;
@@ -224,12 +225,10 @@ describe('the start of the training', () => {
 
 describe('the player in the warm-up', () => {
   it('cannot walk or jump before the training starts, and then can; the settings button works (TECH-136 AC7)', () => {
-    const quiet = comeIn();
-    const busy = comeIn();
+    const quiet = comeInWithSettings();
+    const busy = comeInWithSettings();
     const quietPlayer = playerOf(quiet);
     const busyPlayer = playerOf(busy);
-    const start = vi.fn();
-    Object.assign(busy['scene'].scene, { start });
     const buttons: readonly ButtonName[] = ['left', 'up', 'right', 'up'];
     for (let hold = 0; hold < 400 && !isTrainingStarted(quiet); hold += 1) {
       busy.holdButton(buttons[hold % buttons.length] ?? 'left', 300);
@@ -239,11 +238,18 @@ describe('the player in the warm-up', () => {
         expect(way, `the way by the buttons, ${hold * 300} ms after the hello`).toBeLessThanOrEqual(TOLERANCE);
       }
       if (hold === 5) {
+        const before = { x: busyPlayer.x, y: busyPlayer.y, time: busy.clock.totalMs() };
         busy.tap(buttonLayout(busy.window.width, busy.window.height).settings);
+        expect(busy.current(), 'the actual character editor').toBe(CHARACTER_SETUP_SCENE_KEY);
+        busy.run(3_000);
+        expect({ x: busyPlayer.x, y: busyPlayer.y, time: busy.clock.totalMs() }, 'paused in settings').toEqual(before);
+        busy.words(TEXTS.ka.ready);
+        expect(busy.current(), 'back in the same training scene').toBe('training');
       }
     }
     expect(isTrainingStarted(busy), 'the start of the training').toBe(true);
-    expect(start, 'the settings button').toHaveBeenCalledWith(CHARACTER_SETUP_SCENE_KEY, { resumeTraining: false });
+    expect(busy.transitions, 'the settings button').toContain(`launch:${CHARACTER_SETUP_SCENE_KEY}`);
+    expect(busy.launches, 'in-game return mode').toEqual([{ key: CHARACTER_SETUP_SCENE_KEY, data: { resumeTraining: true } }]);
 
     busy.run(1_000);
     const before = middleX(busyPlayer);

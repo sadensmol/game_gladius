@@ -30,6 +30,12 @@ The game speaks Georgian, Russian, Ukrainian or English.
 | Pet name question | რა ჰქვია შენს ცხოველს? | Как зовут питомца? | Як звати улюбленця? | What is your pet's name? |
 | Home stop question | რომელ გაჩერებაზე ცხოვრობ? | На какой остановке живёшь? | На якій зупинці живеш? | Which stop do you live at? |
 | Ready button | მზადაა | Готово | Готово | Done |
+| Game settings | თამაშის პარამეტრები | Настройки игры | Налаштування гри | Game settings |
+| Music | მუსიკა | Музыка | Музика | Music |
+| Sound effects | ხმოვანი ეფექტები | Звуковые эффекты | Звукові ефекти | Sound effects |
+| On | ჩართულია | Вкл. | Увімк. | On |
+| Off | გამორთულია | Выкл. | Вимк. | Off |
+| Back | უკან | Назад | Назад | Back |
 | Clock: Monday | ორშაბათი | Понедельник | Понеділок | Monday |
 | Clock: Tuesday | სამშაბათი | Вторник | Вівторок | Tuesday |
 | Clock: Wednesday | ოთხშაბათი | Среда | Середа | Wednesday |
@@ -115,6 +121,24 @@ Inventory texts use the same four-language rule. Existing restaurant dish names 
 | Towel | პირსახოცი | Полотенце | Рушник | Towel |
 | Full inventory | ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე. | Инвентарь полон. Сначала верни вещь на её место. | Інвентар повний. Спочатку поверни річ на її місце. | Inventory is full. Return an item to its original place first. |
 | Busy item | ჯერ დაასრულე ნივთის გამოყენება. | Сначала закончи использовать вещь. | Спочатку закінчи використовувати річ. | Finish using the current item first. |
+
+## School texts
+
+The goal, arrival result, lesson counter and completion use the chosen language. Movement names and speech reuse the BJJ texts.
+
+| Text | Georgian | Russian | Ukrainian | English |
+|---|---|---|---|---|
+| School name | სკოლა №98 | Школа №98 | Школа №98 | School No. 98 |
+| Arrival goal | მიდი 14:20-მდე | Приходи к 14:20 | Приходь до 14:20 | Arrive by 14:20 |
+| On time | დროულად მოხვედი | Вовремя | Вчасно | On time |
+| Late | დაიგვიანე | С опозданием | Із запізненням | Late arrival |
+| Lessons | გაკვეთილები | Уроки | Уроки | Lessons |
+| Lesson | გაკვეთილი | Урок | Урок | Lesson |
+| Next | შემდეგი გაკვეთილი | Следующий урок | Наступний урок | Next lesson |
+| Complete | ხუთივე გაკვეთილი დასრულებულია | Все пять уроков завершены | Усі п’ять уроків завершено | All five lessons complete |
+| Wait notice | გაკვეთილები იწყება 14:20-ზე. ჯერ მოიცადე. | Уроки начинаются в 14:20. Подожди немного. | Уроки починаються о 14:20. Зачекай трохи. | Lessons start at 14:20. Please wait. |
+
+The Wait notice appears on the global notification plate, below the clock. Missing audio leaves school fully playable.
 
 ## Trainer's greeting
 
