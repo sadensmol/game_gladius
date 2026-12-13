@@ -80,7 +80,8 @@ The combined implementation uses TECH-138's actual sleep/wake lifecycle for both
 The retained scene keeps its live inventory, use progress, cooking and restaurant order, including when a browser save fails.
 The inventory bar stays in viewport coordinates while TECH-139 scrolls the gym's world and carried character.
 Combined settings/scrolling/input verification remains required before acceptance; the current merge is not that proof.
-TECH-140 shared time/reconnect and TECH-142 general belt rendering still await actual integration and combined QA.
+The combined renderer uses TECH-142's actual selected-belt implementation; equipment/inventory proof remains required.
+TECH-140 shared time/reconnect still awaits actual integration and combined QA.
 Inventory and source identities never enter multiplayer presence messages.
 
 ## TECH-144 handoff
