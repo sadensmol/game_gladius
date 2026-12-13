@@ -614,7 +614,7 @@ describe('the button "Готово"', () => {
   });
 
   it("asks for the player's room (AC10)", () => {
-    expect(tapReady(), 'screens opened').toEqual([{ key: TRAINING_KEY, data: PLAYERS_ROOM }]);
+    expect(tapReady(), 'screens opened').toEqual([{ key: TRAINING_KEY, data: { ...PLAYERS_ROOM, inventory: { slots: [undefined, undefined, undefined, undefined] } } }]);
   });
 
   it("opens the player's room after a visit to the hall, with the character right of the bed (AC10)", () => {

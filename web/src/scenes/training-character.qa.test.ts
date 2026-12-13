@@ -67,6 +67,7 @@ type Room = {
   readonly svgs: readonly LoadedSvg[];
   readonly otherCalls: readonly string[];
   readonly texts: readonly RecordedText[];
+  readonly rectangleTargets: () => number;
   readonly resize: (size: WindowSize) => void;
 };
 
@@ -106,6 +107,7 @@ function trainingScreen(): Screen {
   let svgs: LoadedSvg[] = [];
   let otherCalls: string[] = [];
   let texts: RecordedText[] = [];
+  let rectangles: { interactive: boolean; visible: boolean }[] = [];
   let listeners: ResizeListener[] = [];
 
   const scale = {
@@ -165,11 +167,26 @@ function trainingScreen(): Screen {
       svgs = [];
       otherCalls = [];
       texts = [];
+      rectangles = [];
       listeners = [];
       Object.assign(scene, {
         scale,
         events,
-        add: recorderWith({ image: addImage, text: (_x: number, _y: number, text: string | number) => recordSceneText({ calls: otherCalls, texts, text }) }, 'add', otherCalls),
+        add: recorderWith({
+          image: addImage,
+          rectangle: () => {
+            otherCalls.push('add.rectangle');
+            const rectangle = { interactive: false, visible: true };
+            rectangles.push(rectangle);
+            const handle: object = withFallback({
+              setInteractive: () => { rectangle.interactive = true; return handle; },
+              disableInteractive: () => { rectangle.interactive = false; return handle; },
+              setVisible: (visible: boolean) => { rectangle.visible = visible; return handle; },
+            });
+            return handle;
+          },
+          text: (_x: number, _y: number, text: string | number) => recordSceneText({ calls: otherCalls, texts, text }),
+        }, 'add', otherCalls),
         make: recorder('make', otherCalls),
         load: recorderWith(
           { svg: (key: string, url: string, config?: unknown) => svgs.push({ key, url, config }) },
@@ -189,6 +206,7 @@ function trainingScreen(): Screen {
         svgs,
         otherCalls,
         texts,
+        rectangleTargets: () => rectangles.filter(({ visible, interactive }) => visible && interactive).length,
         resize: ({ width, height }) => {
           scale.width = width;
           scale.height = height;
@@ -375,15 +393,18 @@ describe('the training room of the player', () => {
         `${label}: the round buttons`,
       ).toHaveLength(BUTTONS);
       expect(
-        drawn.filter((call) => !['add.circle', 'add.triangle', 'add.graphics', 'add.text'].includes(call)),
-        `${label}: texts or other shapes than the buttons, their icons and the arms and legs of the player`,
+        drawn.filter((call) => !['add.circle', 'add.triangle', 'add.graphics', 'add.text', 'add.rectangle'].includes(call)),
+        `${label}: unexpected text objects or shapes`,
       ).toEqual([]);
-      expect(room.texts.filter(({ text }) => !isSchoolGoal(text)), `${label}: no labels except the school goal`).toEqual([]);
+      expect(drawn.filter((call) => call === 'add.rectangle'), `${label}: four slots and one contextual-action target`).toHaveLength(5);
+      expect(drawn.filter((call) => call === 'add.text'), `${label}: inventory caption and contextual-action label`).toHaveLength(2);
+      expect(room.texts.filter(({ text, visible }) => visible && !isSchoolGoal(text)).map(({ text }) => text), `${label}: no labels except inventory beside the school HUD`).toEqual(['ინვენტარი · ცარიელი']);
       expect(room.texts.filter(({ interactive }) => interactive), `${label}: the goal takes no taps`).toEqual([]);
       expect(
         room.otherCalls.filter((call) => /^(add|make)\..*\.setInteractive$/.test(call)),
         `${label}: shapes that react to a tap`,
       ).toHaveLength(BUTTONS);
+      expect(room.rectangleTargets(), `${label}: four independently selectable slots`).toBe(4);
       expect(
         room.otherCalls.filter((call) => /^scene\.(start|launch|switch|run|restart)/.test(call)),
         `${label}: other screens`,

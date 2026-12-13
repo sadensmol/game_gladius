@@ -46,6 +46,7 @@ export function bjjStage(width: number, height: number, showChoices = false): {
 export type BjjLesson = {
   readonly active: boolean;
   readonly shown: boolean;
+  readonly summaryTop?: number;
   readonly state: BjjPractice;
   readonly begin: () => void;
   readonly passTime: (ms: number) => void;

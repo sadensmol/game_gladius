@@ -91,7 +91,7 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 
 | Furniture | Thing |
 |---|---|
-| fridge | raw pasta, an apple, milk |
+| fridge | raw pasta, an apple, milk, a ready-to-eat cake |
 | kitchen cabinet on the wall | a plate, cookies |
 | kitchen cabinet under the sink | a mug, jam |
 | cabinet under the washbasin | soap, shampoo |
@@ -101,9 +101,11 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
   character carries the thing.
 - The character carries the thing in its hand, on a walk, in a jump and to the other rooms. On the sofa, a
   chair, the toilet or a seat in a train the thing lies on its lap; in the bed and in the bath it does not show.
-- It carries one thing. When it takes another one, the first one is back in its place.
-- Character settings preserve the carried thing and open furniture.
-- The bedside table opens and closes, and it is empty.
+- Four inventory slots retain the things the player takes. Selecting one supplies the carried thing: [inventory.md](inventory.md).
+- Taking another item never returns a possession automatically. Tap its original source hand for an explicit return.
+- The bedside table opens and closes, and holds cookies. Its kimono remains only in the wardrobe.
+- Room transitions preserve slots, selection and unfinished use. Both settings screens retain the same scene and open furniture through sleep/wake.
+- Combined inventory/settings verification remains required; the presence of those hooks alone does not complete acceptance.
 
 ### Cooking
 
@@ -113,17 +115,20 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 - Joining or reconnecting on another calendar preserves the remaining cooking wait, also across rooms and paused settings.
 - The ready pie or pasta stands on the stove with its own hand. Its place is there until the character has eaten it.
   Then the stove cooks again.
-- Food never runs out. Both settings screens preserve the current stove, cooking time, carried item and worn kimono.
+- Food never runs out. The stove follows its current game-clock preparation time across rooms.
+- Both settings screens preserve the current stove, cooking time, carried item and worn kimono.
+- Shared calendar advancement can complete stove preparation during local settings. A source correction rebases its timestamp without changing remaining duration.
 
 ### Eating
 
-- Food is an apple, milk, cookies, jam, a pie and cooked pasta. Raw pasta is no food.
+- Food is an apple, milk, cookies, jam, a pie, fridge cake and cooked pasta. Raw pasta is no food.
 - While the character has food in its hand, a round button with a drawing of that food shows left of the up button, in
   every room and place. A tap on it: the food goes to the mouth, gets smaller for a second and a half, and is gone. It is
   in its furniture again.
 - The button does not show in the bed, in the bath and during push-ups. In the McDonald's it does not show while the menu
   is open or food is on the tray: the hand at the table is there.
 - In the club the button also hides during automatic warm-up and active BJJ practice. It returns when the activity ends or practice closes.
+- Takeaway dishes use this same selected-food path. Unfinished use locks its slot until completion: [inventory.md](inventory.md).
 
 ## Wardrobe
 

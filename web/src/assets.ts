@@ -38,6 +38,7 @@ import boyNoGiUrl from './assets/images/boy-no-gi.svg';
 import boySittingUrl from './assets/images/boy-sitting.svg';
 import boyStubbleUrl from './assets/images/boy-stubble.svg';
 import boyUrl from './assets/images/boy.svg';
+import cakeUrl from './assets/images/cake.svg';
 import cityWallpaperUrl from './assets/images/city-wallpaper.svg';
 import clubDoorOpenUrl from './assets/images/club-door-open.svg';
 import clubDoorUrl from './assets/images/club-door.svg';
@@ -560,6 +561,8 @@ export const PASTA: { readonly key: string; readonly url: string } = { key: 'pas
 export const COOKED_PASTA: { readonly key: string; readonly url: string } = { key: 'cooked-pasta', url: cookedPastaUrl };
 
 export const PIE: { readonly key: string; readonly url: string } = { key: 'pie', url: pieUrl };
+
+export const CAKE: { readonly key: string; readonly url: string } = { key: 'cake', url: cakeUrl };
 
 export const APPLE: { readonly key: string; readonly url: string } = { key: 'apple', url: appleUrl };
 

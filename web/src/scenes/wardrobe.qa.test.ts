@@ -840,7 +840,7 @@ describe('the kimono from the wardrobe', () => {
     only(game, 'the plate in the hand', PLATE);
   });
 
-  it('is back in the wardrobe, in the new color, after the character settings (AC6)', () => {
+  it('starts unworn in a changed color on an explicit fresh bedroom start (AC6)', () => {
     const game = openDressed(TOILET, player());
     expectWears(game, GIRL_GI, BLUE, 'before the settings');
 

@@ -96,6 +96,32 @@ The game speaks Georgian, Russian, Ukrainian or English.
 | Notification: missing name of the pet | დაწერე შენი ცხოველის სახელი. | Напиши, как зовут питомца. | Напиши, як звати улюбленця. | Type your pet's name. |
 | Notification: no kimono | კიმონო არჩეული არ არის. კარადაში თეთრი იქნება. | Кимоно не выбрано. В шкафу будет белое. | Кімоно не вибрано. У шафі буде біле. | No kimono is chosen. A white one will be in the wardrobe. |
 
+## Inventory
+
+Inventory texts use the same four-language rule. Existing restaurant dish names also name takeaway items.
+
+| Text | Georgian | Russian | Ukrainian | English |
+|---|---|---|---|---|
+| Inventory | ინვენტარი | Инвентарь | Інвентар | Inventory |
+| Empty | ცარიელი | Пусто | Порожньо | Empty |
+| Eat | ჭამა | Есть | Їсти | Eat |
+| Take away | თან წაღება | Взять с собой | Взяти з собою | Take away |
+| Plate | თეფში | Тарелка | Тарілка | Plate |
+| Mug | ჭიქა | Кружка | Кухоль | Mug |
+| Raw pasta | უმი მაკარონი | Сырые макароны | Сирі макарони | Raw pasta |
+| Apple | ვაშლი | Яблоко | Яблуко | Apple |
+| Milk | რძე | Молоко | Молоко | Milk |
+| Cookies | ორცხობილა | Печенье | Печиво | Cookies |
+| Jam | მურაბა | Варенье | Варення | Jam |
+| Pie | ღვეზელი | Пирог | Пиріг | Pie |
+| Cake | ნამცხვარი | Торт | Торт | Cake |
+| Cooked pasta | მოხარშული მაკარონი | Варёные макароны | Варені макарони | Cooked pasta |
+| Soap | საპონი | Мыло | Мило | Soap |
+| Shampoo | შამპუნი | Шампунь | Шампунь | Shampoo |
+| Towel | პირსახოცი | Полотенце | Рушник | Towel |
+| Full inventory | ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე. | Инвентарь полон. Сначала верни вещь на её место. | Інвентар повний. Спочатку поверни річ на її місце. | Inventory is full. Return an item to its original place first. |
+| Busy item | ჯერ დაასრულე ნივთის გამოყენება. | Сначала закончи использовать вещь. | Спочатку закінчи використовувати річ. | Finish using the current item first. |
+
 ## School texts
 
 The goal, arrival result, lesson counter and completion use the chosen language. Movement names and speech reuse the BJJ texts.

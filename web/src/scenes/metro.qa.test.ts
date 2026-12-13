@@ -407,7 +407,7 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, dayMs = MO
     shown: visible,
     sign: () =>
       visible()
-        .filter(({ kind, text }) => kind === 'text' && !isSchoolGoal(text))
+        .filter(({ kind, text, y }) => kind === 'text' && !isSchoolGoal(text) && y < scale.height / 2)
         .map(({ text }) => text)
         .join('\n'),
     time: () => {

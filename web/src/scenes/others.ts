@@ -76,8 +76,8 @@ const STARS: readonly (readonly [number, number])[] = [
 const STARS_LINE = 154;
 
 // a new look is another person
-function personKey({ id, gender, age, kimono }: OtherPlayer): string {
-  return [id, gender, age, kimono].join(' ');
+function personKey({ id, gender, age, kimono, belt }: OtherPlayer): string {
+  return [id, gender, age, kimono, belt].join(' ');
 }
 
 function offsetOf({ x }: OtherPlayer, heightShare: number, { width, height, clubView }: StandingPerson): number {
