@@ -72,6 +72,8 @@ import {
   WARDROBE_OPEN,
   WORN_BELT_WHITE,
   WORN_BELT_GREY_WHITE,
+  WORN_BELT_WHITE_SIDE,
+  WORN_BELT_GREY_WHITE_SIDE,
 } from '../assets';
 import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender, GENDERS, homeStopOf, KIMONO_COLORS, PETS } from '../character';
 import { type AgeDetail, characterLook } from '../character-look';
@@ -1082,6 +1084,17 @@ export class TrainingScene extends Phaser.Scene {
       for (const picture of [...Object.values(PERSONS[gender]), ...DETAIL_PICTURES[gender].map(({ asset }) => asset), WORN_BELT_WHITE, WORN_BELT_GREY_WHITE]) {
         loadAt({ key: roomKey(picture), url: picture.url }, { width: PERSON_SIZE, height: PERSON_SIZE });
       }
+    }
+    for (const [front, side] of [[WORN_BELT_WHITE, WORN_BELT_WHITE_SIDE], [WORN_BELT_GREY_WHITE, WORN_BELT_GREY_WHITE_SIDE]] as const) {
+      loadAt({ key: roomKey(side), url: side.url }, { width: PERSON_SIZE, height: PERSON_SIZE });
+      this.events.once('create', () => {
+        const texture = this.textures.get(roomKey(front));
+        if (!texture.has('side')) {
+          const source = new Phaser.Textures.TextureSource(texture, this.textures.get(roomKey(side)).getSourceImage());
+          texture.source.push(source);
+          texture.add('side', texture.source.length - 1, 0, 0, source.width, source.height);
+        }
+      });
     }
     for (const variant of variants) {
       loadAt(bedPictures(variant).blanket, ROOM_BOXES.bed);
@@ -2515,9 +2528,11 @@ export class TrainingScene extends Phaser.Scene {
       const image = this.add.image(0, 0, roomKey(picture)).setOrigin(0);
       return { place, image: tint === undefined ? image : image.setTint(tint) };
     });
+    const belt = character.belt === undefined || character.belt === 'none'
+      ? undefined
+      : this.add.image(0, 0, roomKey(character.belt === 'white' ? WORN_BELT_WHITE : WORN_BELT_GREY_WHITE)).setOrigin(0).setVisible(false);
     const inFront = this.add.graphics();
     let carriedImage: Phaser.GameObjects.Image | undefined;
-    let belt: Phaser.GameObjects.Image | undefined;
     let personDepth = 0;
 
     const show = (personPlace: PersonPlace, motion: PersonMotion, scale: number): void => {
@@ -2572,12 +2587,9 @@ export class TrainingScene extends Phaser.Scene {
           isLying: floorPose !== undefined,
         },
       );
-      if (kimonoOn && character.belt !== undefined && character.belt !== 'none') {
-        belt ??= this.add.image(0, 0, roomKey(character.belt === 'white' ? WORN_BELT_WHITE : WORN_BELT_GREY_WHITE)).setOrigin(0).setDepth(personDepth);
-        belt.setPosition(x, y).setDisplaySize(size, size).setAngle(angle).setFlipX(pose.turn < 0).setVisible(true);
+      if (belt !== undefined) {
+        belt.setFrame(pose.turn === 0 ? '__BASE' : 'side').setPosition(x, y).setDisplaySize(size, size).setAngle(angle).setFlipX(pose.turn < 0).setVisible(kimonoOn);
         cropCovered(belt, rest);
-      } else {
-        belt?.setVisible(false);
       }
       if (carried === undefined) {
         carriedImage?.destroy();
@@ -2597,20 +2609,18 @@ export class TrainingScene extends Phaser.Scene {
         .setDisplaySize(side, side)
         .setVisible(!isCovered(rest) && floorPose === undefined);
     };
-    const drawn = [behind, body, ...layers.map(({ image }) => image), inFront];
+    const drawn = [behind, body, ...layers.map(({ image }) => image), ...(belt === undefined ? [] : [belt]), inFront];
     const setDepth = (depth: number): void => {
       for (const object of drawn) {
         object.setDepth(depth);
       }
       personDepth = depth;
       carriedImage?.setDepth(depth);
-      belt?.setDepth(depth);
     };
     return {
       gait, show, setDepth,
       destroy: () => {
-        for (const object of [behind, body, ...layers.map(({ image }) => image), inFront]) object.destroy();
-        belt?.destroy();
+        for (const object of drawn) object.destroy();
         carriedImage?.destroy();
       },
     };
