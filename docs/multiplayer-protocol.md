@@ -7,6 +7,9 @@ The authoritative schema is `proto/gladius/meet/v1/meet.proto`, package `gladius
 Go types live in `internal/meet/meetv1`; ES types live in `web/src/meet/gen/gladius/meet/v1`.
 `make proto` regenerates both with local pinned tools. `make proto-check` lints and compares generated output.
 It runs FILE breaking checks when PROTO_BASE (default origin/main) contains a schema; initial adoption reports comparison as inapplicable.
+The existing make test entrypoint runs proto-check before frontend tests, without changing the GitHub workflow.
+Only an implicit default in a shallow checkout fetches the fixed origin main branch. Explicit PROTO_BASE inputs never trigger this preparation.
+Every comparison still requires a real resolved commit; missing, empty and noncommit inputs fail, never fall back to HEAD.
 
 ClientFrame tags: version 1, Join 2, SoloClock 3, Here 4, Away 5, GiveFive 6.
 ServerFrame tags: version 1, Session 2, Players 3, TakeFive 4.

@@ -11,6 +11,7 @@ TEST_PID := .test.pid
 
 .PHONY: web-deps web web-test build test lint image run-local run-web test-start test-stop deploy-ci secret-scan proto proto-lint proto-check acceptance
 
+proto_base_default := $(if $(filter undefined,$(origin PROTO_BASE)),yes,no)
 PROTO_BASE ?= origin/main
 
 proto:
@@ -21,6 +22,10 @@ proto-lint:
 
 proto-check: proto-lint
 	@set -eu; \
+	if test "$(proto_base_default)" = yes && test "$(PROTO_BASE)" = origin/main && \
+		test "$$(git rev-parse --is-shallow-repository)" = true; then \
+		git fetch --no-tags --depth=1 origin refs/heads/main:refs/remotes/origin/main; \
+	fi; \
 	base=$$(git rev-parse --verify --end-of-options "$(PROTO_BASE)^{commit}") || \
 		{ printf '%s\n' 'PROTO_BASE must resolve to an existing commit.' >&2; exit 1; }; \
 	mkdir -p .scratch; tmp=$$(mktemp -d .scratch/proto-check.XXXXXX); \
@@ -42,6 +47,7 @@ web: web-deps
 	cd web && npm run build
 
 web-test: web-deps
+	$(MAKE) proto-check
 	cd web && npm run typecheck && npm test
 
 build: web

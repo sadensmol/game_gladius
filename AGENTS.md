@@ -25,6 +25,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 
 ## Platform
 
+- Use existing GitHub permissions and credentials. Never request broader scopes, refresh authorization, switch accounts or create SSH keys for delivery.
 - The game works in Safari on iPad, and its sounds play there on the first tap.
 - Game settings control background music and sound effects independently. Each location has its own fitting sounds. Rules: [docs/audio.md](docs/audio.md).
 - New music and sounds are generated originally or come from compatible free libraries, with source attribution and reuse terms. Rules: [docs/audio.md](docs/audio.md).
