@@ -646,7 +646,6 @@ type PersonPlace = RestPlace & {
   readonly size: number;
   readonly rest: RestPart | undefined;
   readonly floorPose: PersonPose | undefined;
-  readonly practice?: boolean;
   readonly carried: ItemPart | undefined;
   // only while the person eats the thing in its hand
   readonly eating?: { readonly leftShare: number; readonly mouth: Point } | undefined;
@@ -1802,7 +1801,7 @@ export class TrainingScene extends Phaser.Scene {
       if (!isWarmingUp()) {
         person.show(practicePlace === undefined
           ? { ...place, size: box.width, rest, floorPose: pose, carried, eating, kimonoOn }
-          : { ...practicePlace, rest: undefined, floorPose: practicePlace.pose, carried: undefined, kimonoOn, practice: true },
+          : { ...practicePlace, rest: undefined, floorPose: practicePlace.pose, carried: undefined, kimonoOn },
         practicePlace === undefined ? motion : AT_REST, scale);
       }
       placeWarmUp(width, height);
@@ -2393,7 +2392,7 @@ export class TrainingScene extends Phaser.Scene {
     let personDepth = 0;
 
     const show = (personPlace: PersonPlace, motion: PersonMotion, scale: number): void => {
-      const { x, y: floorY, angle, size, rest, floorPose, carried, eating, kimonoOn, practice } = personPlace;
+      const { x, y: floorY, angle, size, rest, floorPose, carried, eating, kimonoOn } = personPlace;
       const pose = floorPose ?? personPose(motion, gait);
       const y = floorY - scale * heightAboveFloor(motion, gait);
       const frameScale = size / PERSON_FRAME;
@@ -2444,9 +2443,10 @@ export class TrainingScene extends Phaser.Scene {
           isLying: floorPose !== undefined,
         },
       );
-      if (practice && kimonoOn && character.belt !== undefined && character.belt !== 'none') {
+      if (kimonoOn && character.belt !== undefined && character.belt !== 'none') {
         belt ??= this.add.image(0, 0, roomKey(character.belt === 'white' ? WORN_BELT_WHITE : WORN_BELT_GREY_WHITE)).setOrigin(0).setDepth(personDepth);
-        belt.setPosition(x, y).setDisplaySize(size, size).setAngle(angle).setVisible(true);
+        belt.setPosition(x, y).setDisplaySize(size, size).setAngle(angle).setFlipX(pose.turn < 0).setVisible(true);
+        cropCovered(belt, rest);
       } else {
         belt?.setVisible(false);
       }

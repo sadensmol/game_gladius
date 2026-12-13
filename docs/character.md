@@ -81,12 +81,14 @@ The room of the training screen follows the gender and the age.
   out beside the door: [rooms.md](rooms.md), *Doors*.
 - Clothes: a white T-shirt and blue trousers for a boy and a girl, at any age and with any kimono
   and belt answer. It wears no kimono and no belt.
-  It can put on the kimono from the wardrobe, also with no belt: [rooms.md](rooms.md), *Wardrobe*.
+  It can put on the kimono from the wardrobe with the selected white or grey-white belt.
+  The explicit "no belt" choice stays beltless: [rooms.md](rooms.md), *Wardrobe*.
 - Height, the details of the age group and the grey hair and beard follow the age, as in *Picture*.
 - Buttons: left and right in the bottom-left corner, up in the bottom-right corner, with arrows
   and no text.
 - Character settings: the button in the top-left corner, with a person and a gear and no text. A tap
   opens the setup screen with the saved answers. Done updates the character and continues the same paused room and activity.
+  The worn kimono uses the updated selected belt; "no belt" removes it without resetting progress.
   The separate gear in the top-right opens game settings: [settings.md](settings.md).
   This also retains the demonstration, answers and unfinished movements of [BJJ practice](bjj-training.md).
 - Left and right: the character walks while the button is held and stays within the room's walls. It turns

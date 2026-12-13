@@ -29,6 +29,7 @@ Held desktop keys also clear on entry and return, so an unobserved release canno
 Valid edits update the character's appearance and movement, the bedroom, the hall pet and wardrobe colors.
 The character keeps its horizontal center and floor anchor. A larger body moves inward only when an edge requires it.
 The selected kimono color updates even while the character wears it. Selecting no kimono uses the existing white wardrobe fallback.
+The worn kimono uses the updated selected belt, with its own color, stripes and rank details. Selecting no belt removes it.
 Removing a pet ends that pet's stroke animation, without changing another activity.
 
 A floor edit does not change the endpoints or elapsed time of an active lift trip.
