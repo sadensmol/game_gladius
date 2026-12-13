@@ -168,6 +168,8 @@ import wardrobeOpenUrl from './assets/images/wardrobe-open.svg';
 import washCabinetOpenUrl from './assets/images/wash-cabinet-open.svg';
 import wornBeltGreyWhiteUrl from './assets/images/worn-belt-grey-white.svg';
 import wornBeltWhiteUrl from './assets/images/worn-belt-white.svg';
+import wornBeltGreyWhiteSideUrl from './assets/images/worn-belt-grey-white-side.svg';
+import wornBeltWhiteSideUrl from './assets/images/worn-belt-white-side.svg';
 import knockUrl from './assets/sounds/knock.wav';
 import bjjWatchKaUrl from './assets/sounds/bjj-watch-ka.wav';
 import bjjWatchRuUrl from './assets/sounds/bjj-watch-ru.wav';
@@ -329,6 +331,10 @@ export const BOY_HOME_CLOTHES: { readonly key: string; readonly url: string } = 
 export const WORN_BELT_WHITE: { readonly key: string; readonly url: string } = { key: 'worn-belt-white', url: wornBeltWhiteUrl };
 
 export const WORN_BELT_GREY_WHITE: { readonly key: string; readonly url: string } = { key: 'worn-belt-grey-white', url: wornBeltGreyWhiteUrl };
+
+export const WORN_BELT_WHITE_SIDE: { readonly key: string; readonly url: string } = { key: 'worn-belt-white-side', url: wornBeltWhiteSideUrl };
+
+export const WORN_BELT_GREY_WHITE_SIDE: { readonly key: string; readonly url: string } = { key: 'worn-belt-grey-white-side', url: wornBeltGreyWhiteSideUrl };
 
 export const PET_CAT: { readonly key: string; readonly url: string } = { key: 'pet-cat', url: petCatUrl };
 
