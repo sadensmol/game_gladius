@@ -39,6 +39,12 @@ export type SchoolTexts = {
 };
 
 export type Texts = {
+  readonly gameSettings: string;
+  readonly music: string;
+  readonly soundEffects: string;
+  readonly on: string;
+  readonly off: string;
+  readonly back: string;
   readonly languageName: string;
   readonly subtitle: string;
   readonly pageTitle: string;
@@ -67,6 +73,12 @@ export type Texts = {
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
   ka: {
+    gameSettings: 'თამაშის პარამეტრები',
+    music: 'მუსიკა',
+    soundEffects: 'ხმოვანი ეფექტები',
+    on: 'ჩართულია',
+    off: 'გამორთულია',
+    back: 'უკან',
     languageName: 'ქართული',
     subtitle: 'BJJ ვარჯიში და სწავლება',
     pageTitle: 'Gladius — BJJ ვარჯიში',
@@ -145,6 +157,12 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   ru: {
+    gameSettings: 'Настройки игры',
+    music: 'Музыка',
+    soundEffects: 'Звуковые эффекты',
+    on: 'Вкл.',
+    off: 'Выкл.',
+    back: 'Назад',
     languageName: 'Русский',
     subtitle: 'Тренировки и обучение BJJ',
     pageTitle: 'Gladius — тренировки BJJ',
@@ -223,6 +241,12 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   uk: {
+    gameSettings: 'Налаштування гри',
+    music: 'Музика',
+    soundEffects: 'Звукові ефекти',
+    on: 'Увімк.',
+    off: 'Вимк.',
+    back: 'Назад',
     languageName: 'Українська',
     subtitle: 'Тренування та навчання BJJ',
     pageTitle: 'Gladius — тренування BJJ',
@@ -301,6 +325,12 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   en: {
+    gameSettings: 'Game settings',
+    music: 'Music',
+    soundEffects: 'Sound effects',
+    on: 'On',
+    off: 'Off',
+    back: 'Back',
     languageName: 'English',
     subtitle: 'BJJ training and teaching',
     pageTitle: 'Gladius — BJJ training',

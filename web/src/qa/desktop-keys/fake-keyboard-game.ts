@@ -1,9 +1,10 @@
 import { expect } from 'vitest';
 
-import { GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE, GIRL_SITTING } from '../../assets';
+import { CLUB_DOOR, CLUB_DOOR_OPEN, GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE, GIRL_SITTING } from '../../assets';
 import { type Character, CHARACTER_REGISTRY_KEY } from '../../character';
 import { CHARACTER_SETUP_SCENE_KEY } from '../../scenes/scene-keys';
 import { buttonLayout, handPlace, type RoomName, TrainingScene } from '../../scenes/training';
+import { nativeHud } from '../school98/native-hud';
 
 export const FRAME_MS = 20;
 
@@ -133,6 +134,9 @@ export class FakeKeyboardGame {
   private readonly urls = new Map<string, string>();
   private objects: Shown[] = [];
   private shutdownListeners: Handler[] = [];
+  private lifecycleListeners = new Map<string, Handler[]>();
+  private active = true;
+  private updateHud = (): void => undefined;
   private passedMs = 0;
   private isRestarting = false;
   private startedScreen: string | undefined;
@@ -148,10 +152,13 @@ export class FakeKeyboardGame {
 
   private open(): void {
     this.objects = [];
+    this.active = true;
+    this.lifecycleListeners = new Map();
     const listen = (event: string, handler: Handler): void => {
       if (event === 'shutdown') {
         this.shutdownListeners.push(handler);
       }
+      this.lifecycleListeners.set(event, [...(this.lifecycleListeners.get(event) ?? []), handler]);
     };
     Object.assign(this.scene, {
       scale: withFallback({ ...WINDOW }),
@@ -173,6 +180,11 @@ export class FakeKeyboardGame {
         start: (key: string) => {
           this.startedScreen = key;
         },
+        sleep: () => {
+          this.active = false;
+          for (const handler of this.lifecycleListeners.get('sleep') ?? []) handler();
+        },
+        launch: (key: string) => { this.startedScreen = key; },
         restart: (next?: RoomData) => {
           this.opened.push(next?.room);
           this.data = next ?? this.data;
@@ -181,6 +193,9 @@ export class FakeKeyboardGame {
       }),
       registry: { get: (key: string) => (key === CHARACTER_REGISTRY_KEY ? this.player : undefined) },
     });
+    const hud = nativeHud(this.scene);
+    Object.assign(this.scene, { scene: hud.plugin });
+    this.updateHud = hud.update;
     this.scene.init(this.data);
     this.scene.preload();
     this.scene.create(this.data);
@@ -216,7 +231,8 @@ export class FakeKeyboardGame {
   run(ms: number): void {
     for (let passed = 0; passed < ms; passed += FRAME_MS) {
       this.passedMs += FRAME_MS;
-      this.scene.update(this.passedMs, FRAME_MS);
+      if (this.active) this.scene.update(this.passedMs, FRAME_MS);
+      this.updateHud();
       this.keyQueue = [];
       if (this.isRestarting) {
         this.isRestarting = false;
@@ -240,11 +256,11 @@ export class FakeKeyboardGame {
     this.tap(buttonLayout(WINDOW.width, WINDOW.height).settings);
     expect(this.startedScreen, 'the screen after a tap on the settings').toBe(CHARACTER_SETUP_SCENE_KEY);
     this.keyQueue = [];
-    this.shutDown();
     inSetup();
     this.keyQueue = [];
-    this.data = { room: 'bedroom' };
-    this.open();
+    this.active = true;
+    for (const handler of this.lifecycleListeners.get('wake') ?? []) handler();
+    this.updateHud();
   }
 
   // how often the character jumps in this time
@@ -334,6 +350,14 @@ export class FakeKeyboardGame {
   }
 
   hand(part: HandName): Point {
+    if (this.room === 'club' && part === 'door') {
+      const doors = this.shown().filter(({ kind, key }) => kind === 'image'
+        && [CLUB_DOOR.url, CLUB_DOOR_OPEN.url].includes(this.urls.get(key) ?? ''));
+      expect(doors, 'one projected club exit').toHaveLength(1);
+      const door = doors[0];
+      if (door === undefined) return expect.fail('the rendered club exit must exist');
+      return { x: door.x + (0.5 - door.originX) * door.displayWidth, y: door.y + (0.5 - door.originY) * door.displayHeight };
+    }
     return handPlace(part, WINDOW.width, WINDOW.height);
   }
 
@@ -383,7 +407,16 @@ export class FakeKeyboardGame {
   }
 
   walkTo(part: HandName): void {
-    this.walkToX(this.hand(part).x);
+    if (this.room === 'club' && part === 'door') {
+      const name = this.hand(part).x < this.middleX() ? 'left' : 'right';
+      const button = buttonLayout(WINDOW.width, WINDOW.height)[name];
+      this.fire(button, ['pointerdown']);
+      for (let passed = 0; passed < LONGEST_WALK_MS && !this.isHandShown(part); passed += FRAME_MS) this.run(FRAME_MS);
+      this.fire(button, ['pointerup', 'pointerout']);
+      this.run(FRAME_MS);
+    } else {
+      this.walkToX(this.hand(part).x);
+    }
     expect(this.isHandShown(part), `${this.room}: the hand of the ${part}`).toBe(true);
   }
 }

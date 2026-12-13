@@ -19,6 +19,11 @@ import bjjFighterBackArmUpUrl from './assets/images/bjj-fighter-back-arm-up.svg'
 import bjjFighterFrontArmUpUrl from './assets/images/bjj-fighter-front-arm-up.svg';
 import bjjFighterUrl from './assets/images/bjj-fighter.svg';
 import bjjCoachBodyUrl from './assets/images/bjj-coach-body.svg';
+import bjjMoveFrameUrl from './assets/images/bjj-move-frame.svg';
+import bjjMoveHipEscapeUrl from './assets/images/bjj-move-hip-escape.svg';
+import bjjMoveStandUpUrl from './assets/images/bjj-move-technical-stand-up.svg';
+import bjjMoveBridgeUrl from './assets/images/bjj-move-bridge.svg';
+import bjjMoveHipSwitchUrl from './assets/images/bjj-move-hip-switch.svg';
 import boyBeardUrl from './assets/images/boy-beard.svg';
 import boyGiMovingFrontUrl from './assets/images/boy-gi-moving-front.svg';
 import boyGiMovingSideUrl from './assets/images/boy-gi-moving-side.svg';
@@ -102,13 +107,18 @@ import mugUrl from './assets/images/mug.svg';
 import passageArchUrl from './assets/images/passage-arch.svg';
 import pastaUrl from './assets/images/pasta.svg';
 import passengerGirlUrl from './assets/images/passenger-girl.svg';
+import passengerGirlWalkingUrl from './assets/images/passenger-girl-walking.svg';
 import passengerGrandmotherUrl from './assets/images/passenger-grandmother.svg';
+import passengerGrandmotherWalkingUrl from './assets/images/passenger-grandmother-walking.svg';
 import passengerManUrl from './assets/images/passenger-man.svg';
+import passengerManWalkingUrl from './assets/images/passenger-man-walking.svg';
 import passengerSchoolboyUrl from './assets/images/passenger-schoolboy.svg';
+import passengerSchoolboyWalkingUrl from './assets/images/passenger-schoolboy-walking.svg';
 import school98Url from './assets/images/school98.svg';
 import school98OpenUrl from './assets/images/school98-open.svg';
 import school98WallpaperUrl from './assets/images/school98-wallpaper.svg';
 import passengerWomanUrl from './assets/images/passenger-woman.svg';
+import passengerWomanWalkingUrl from './assets/images/passenger-woman-walking.svg';
 import petCatSittingUrl from './assets/images/pet-cat-sitting.svg';
 import petCatUrl from './assets/images/pet-cat.svg';
 import petDogSittingUrl from './assets/images/pet-dog-sitting.svg';
@@ -202,6 +212,14 @@ export const LOGO: { readonly key: string; readonly url: string } = { key: 'glad
 export const FIGHTER: { readonly key: string; readonly url: string } = { key: 'bjj-fighter', url: bjjFighterUrl };
 
 export const BJJ_COACH = { key: 'bjj-coach-body', url: bjjCoachBodyUrl };
+
+export const BJJ_MOVE_PICTURES = {
+  frame: { key: 'bjj-move-frame', url: bjjMoveFrameUrl },
+  'hip-escape': { key: 'bjj-move-hip-escape', url: bjjMoveHipEscapeUrl },
+  'technical-stand-up': { key: 'bjj-move-technical-stand-up', url: bjjMoveStandUpUrl },
+  bridge: { key: 'bjj-move-bridge', url: bjjMoveBridgeUrl },
+  'hip-switch': { key: 'bjj-move-hip-switch', url: bjjMoveHipSwitchUrl },
+} as const;
 
 export const BJJ_SPEECH: Readonly<Record<Language, Readonly<Record<'watch' | 'turn' | 'retry' | 'success', Sound>>>> = {
   ka: { watch: { key: 'bjj-watch-ka', url: bjjWatchKaUrl }, turn: { key: 'bjj-turn-ka', url: bjjTurnKaUrl }, retry: { key: 'bjj-retry-ka', url: bjjRetryKaUrl }, success: { key: 'bjj-success-ka', url: bjjSuccessKaUrl } },
@@ -444,6 +462,14 @@ export const PASSENGERS: readonly { readonly key: string; readonly url: string }
   { key: 'passenger-schoolboy', url: passengerSchoolboyUrl },
   { key: 'passenger-girl', url: passengerGirlUrl },
 ];
+
+export const PASSENGER_WALKS = {
+  grandmother: { key: 'passenger-grandmother-walking', url: passengerGrandmotherWalkingUrl },
+  man: { key: 'passenger-man-walking', url: passengerManWalkingUrl },
+  woman: { key: 'passenger-woman-walking', url: passengerWomanWalkingUrl },
+  schoolboy: { key: 'passenger-schoolboy-walking', url: passengerSchoolboyWalkingUrl },
+  girl: { key: 'passenger-girl-walking', url: passengerGirlWalkingUrl },
+} as const;
 
 export const CITY_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'city-wallpaper', url: cityWallpaperUrl };
 
