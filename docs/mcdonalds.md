@@ -30,6 +30,7 @@ buttons, the hand and the carried thing of [rooms.md](rooms.md). The street is i
 - The food costs nothing. Leaving the room keeps the uncollected portions and preparation progress during the current game.
 - Near a served table, Take away transfers its next portion to a free inventory slot. Full refusal leaves it on the tray.
 - The player can eat takeaway in other places through the shared selected-food action: [inventory.md](inventory.md).
-- Both settings screens pause cooking and eating in the retained scene without clearing their progress.
+- Both settings screens pause restaurant preparation and eating in the retained scene without clearing their progress.
+- These use local active real time, not the shared world's calendar or correction counter.
 - Combined settings/inventory continuity remains a required QA check.
 - Every word of the menu and the sign is in [language.md](language.md).

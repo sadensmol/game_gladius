@@ -70,7 +70,7 @@ One game minute remains 1000 game-time units, not 60000 real milliseconds.
 Calendar time controls arrival and opening. Correction-free elapsed duration distinguishes natural midnight from source correction.
 A join, reconnect or other source correction preserves first arrival, earned credits and current answers, even across midnight.
 A correction before 14:20 suspends the current activity without erasing it. It resumes when the common clock reaches opening.
-Shared time may continue during character settings; that does not advance the paused character's answer animation.
+Shared time continues during either settings screen; that does not advance the paused character's answer animation.
 Playing, waiting, replaying, closing and changing settings never change another player's clock or pace.
 
 ## Public place and privacy

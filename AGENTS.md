@@ -15,18 +15,22 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - Every option selected on the setup screen, from a saved previous run or from a default, shows on the pictures from the first moment the screen opens, on the girl and the boy alike. They change together and without a jump. Rules: [docs/character.md](docs/character.md).
 - The current time and the day of the week show at the top of every screen, also of a new one. Rules: [docs/clock.md](docs/clock.md).
 - When something is wrong or not allowed, a notification at the top of the screen explains it, on every screen and in the game language. It never covers the clock. A new place that refuses something shows one too. Rules: [docs/notices.md](docs/notices.md).
-- The game starts on Monday, when the character wakes up at 8:00. While the character sleeps in the bed without the kimono, the clock is seen running fast until 8:00 the next day. In the kimono from the wardrobe it runs only one hour on. Rules: [docs/clock.md](docs/clock.md).
-- Time flows slowly, so the player has time to do things: in the rooms one minute of the game takes three real seconds. Rules: [docs/clock.md](docs/clock.md).
+- The solo game starts on Monday at 8:00. Alone, sleeping without the kimono fast-forwards to 8:00 the next day; kimono rest fast-forwards one hour. With two or more joined games, all connected players use the server clock, also in private apartments; sleep and rest do not accelerate it. Rules: [docs/clock.md](docs/clock.md).
+- At normal speed one game minute takes three real seconds. Shared online time advances on the server and does not pause for one player's settings. Solo intro and character setup still pause local time. Rules: [docs/clock.md](docs/clock.md).
 - Trainings are on Tuesday and Thursday at 10:00 and on Saturday at 17:00. Rules: [docs/clock.md](docs/clock.md).
 - Every character with an age and a gender moves by them, on every screen: an adult walks faster and jumps higher than a child, a grandmother barely walks, a boy jumps higher than a girl, and a girl walks faster than a boy. Rules: [docs/character.md](docs/character.md).
-- Players can be children. The game sends to other players only what their screen must draw: never a name, never a text. There is no chat.
+- Players can be children. Gameplay presence sends only what peer screens need to draw; it sends no names or private text. The requested named online roster is a separate exception owned by TECH-141, not implemented by TECH-140. There is no chat. Rules: [docs/together.md](docs/together.md).
+- TECH-142 owns selected-belt rendering whenever a character wears the kimono, including remote avatars. The shared appearance contract carries the selected belt; an absent remote value never implies a belt. Rules: [docs/multiplayer-appearance.md](docs/multiplayer-appearance.md).
+- Training hydration defaults to three sips per twelve game minutes. TECH-143/144 own inventory and hydration; bottle contents remain per-player state. Shared world time stays independent of each player's paused activity and presentation. Rules: [docs/world-time.md](docs/world-time.md).
 
 ## Platform
 
+- Use existing GitHub permissions and credentials. Never request broader scopes, refresh authorization, switch accounts or create SSH keys for delivery.
 - The game works in Safari on iPad, and its sounds play there on the first tap.
 - Game settings control background music and sound effects independently. Each location has its own fitting sounds. Rules: [docs/audio.md](docs/audio.md).
 - New music and sounds are generated originally or come from compatible free libraries, with source attribution and reuse terms. Rules: [docs/audio.md](docs/audio.md).
 - On a phone or tablet the on-screen keyboard opens only for a text field. A tap on anything else closes it.
+- The browser and server use a validated, versioned binary Protobuf multiplayer contract. Running game membership stays connected independently of public-scene visibility. Rules: [docs/multiplayer-protocol.md](docs/multiplayer-protocol.md).
 - On a desktop the keyboard works too: the left and right arrows walk, the up arrow jumps and space uses the thing with the hand, on every screen with these buttons, also a new one. Keys typed into a text field move nothing. Rules: [docs/character.md](docs/character.md).
 
 ## Flow
@@ -47,7 +51,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - On the streets over Samgori, ginger Bukhanka and black Chernops run; over 300 Aragveli, white Bellops runs; over Liberty Square, brown Tatushka runs. Rules: [docs/metro.md](docs/metro.md).
 - A train comes every 10 minutes of the game clock. The first one goes 8 stops to Station Square; there a passage leads to the second one, which goes 2 stops to Technical University. Trains go both ways. Rules: [docs/metro.md](docs/metro.md).
 - At every stop the train opens its doors: the player can get off, walk around the city there, come back and ride on with the next train. Rules: [docs/metro.md](docs/metro.md).
-- People sit in the metro train. The player can take a free seat with the hand; while the character sits there, time runs faster only in solo play. Seating never accelerates shared time. Rules: [docs/metro.md](docs/metro.md).
+- People sit in the metro train. The player can take a free seat with the hand. Alone, sitting accelerates time and the ride; shared online time and rides do not accelerate because one player sits. Rules: [docs/metro.md](docs/metro.md).
 - At metro stops, new passengers enter through the open train doors and walk to free seats. The carriage gives the player enough room and time to reach a free seat. Rules: [docs/metro.md](docs/metro.md).
 - From the Technical University platform stairs lead up to a street. The way to the jiu-jitsu club goes straight along it, then to the left along another street past a McDonald's. Rules: [docs/metro.md](docs/metro.md).
 - On the second street to the club the character can go into the McDonald's. At the counter the player chooses dishes from a menu and orders them, waits, and the character eats them at the table. Rules: [docs/mcdonalds.md](docs/mcdonalds.md).
@@ -70,6 +74,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - The fridge holds raw pasta and cake. The player takes both through the existing nearby item hands into the four-slot inventory. Rules: [docs/inventory.md](docs/inventory.md).
 - Raw pasta cooks on the existing stove. The player takes the cooked pasta and eats it; fridge cake is ready to eat. Rules: [docs/inventory.md](docs/inventory.md).
 - Two people who play at the same time meet in the metro, on the streets and in the club. They see each other move and can give a high five. Rules: [docs/together.md](docs/together.md).
+- TECH-141 owns the requested online roster with character names and optional rooms, and public meetings in station-qualified house common areas and elevators, streets near metro, trains, platforms, McDonald's and the gym. Apartments remain private per player, even with the same home station and floor. This expansion follows the TECH-140 clock and transport foundation. Rules: [docs/together.md](docs/together.md).
 - In the gym, players and interaction targets use the same world positions on all devices. Scrolling changes only the view. Rules: [docs/together.md](docs/together.md).
 - At Avlabari the character can enter fictional School No. 98, with an after-lunch arrival goal of 14:20 game time and five playable BJJ lessons. Rules: [docs/school.md](docs/school.md).
 - School timing reads the common game clock, including authoritative online time. A school lesson never jumps, speeds up or pauses other players' clocks. Rules: [docs/school.md](docs/school.md).

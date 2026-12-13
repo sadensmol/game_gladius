@@ -71,7 +71,8 @@ Cake adds an allowed item/source pair, not a new save field or version.
 Existing pie, pasta and other source identities remain unchanged; loading does not migrate or refill any slot.
 Cake uses the same selection and unfinished-use fields, including when it occupies a nonzero slot.
 The decoder rejects duplicate or mismatched cake sources independently and retains unrelated valid entries.
-A new launch retains the intro and existing new-game clock convention; this is not a whole-game save.
+A new launch retains the intro. Solo time starts on Monday at 8:00; joining shared play adopts the server calendar.
+The inventory save is independent of that calendar and is not a whole-game save.
 Restaurant orders and obsolete stove timestamps do not restore across a browser reload.
 
 Room transitions carry the complete inventory and current restaurant order explicitly.
@@ -81,8 +82,15 @@ The retained scene keeps its live inventory, use progress, cooking and restauran
 The inventory bar stays in viewport coordinates while TECH-139 scrolls the gym's world and carried character.
 Combined settings/scrolling/input verification remains required before acceptance; the current merge is not that proof.
 The combined renderer uses TECH-142's actual selected-belt implementation; equipment/inventory proof remains required.
-TECH-140 shared time/reconnect still awaits actual integration and combined QA.
-Inventory and source identities never enter multiplayer presence messages.
+The combined implementation uses TECH-140's actual game-wide clock and binary session, including private-room membership and reconnect.
+Its calendar and world duration continue in shared mode while one player opens settings.
+Inventory consumption, restaurant preparation and table eating still advance only through local active real-time updates.
+The stove's three-game-minute deadline follows the common calendar. Actual shared advancement can finish it while local presentation is paused.
+Calendar-source corrections rebase its start timestamp without creating or erasing preparation duration.
+Cooking and arrival data carry their correction origin across queued room transitions; those fields are not inventory-save fields.
+The selected belt uses the reviewed appearance field and refreshes a remote actor when the selection changes.
+Inventory contents, slot selection, source identities and partial use never enter multiplayer presence messages.
+Actual shared-time/private-state and equipment/inventory proof remains required; upstream implementation is no longer missing.
 
 ## TECH-144 handoff
 
@@ -137,5 +145,5 @@ The phone action must check actual metro location and standing eligibility, not 
 It must keep the phone entry when the activity closes and must not trigger movement, doors or lesson answers.
 TECH-148 must add its own activity state and pause/return guards; the callback adapter alone does not implement them.
 This increment adds no phone kind, screen, passenger or seating behaviour.
-Both household consumers still need the real TECH-138 settings and TECH-140 location/time integration when available.
+Both household consumers must reuse the actual retained settings and common clock interfaces and prove their own combined activity behaviour.
 Keep their private possessions and activity state outside multiplayer presence messages.

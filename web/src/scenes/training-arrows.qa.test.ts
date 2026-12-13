@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Character } from '../character';
+import { CHARACTER_REGISTRY_KEY, type Character } from '../character';
 import { nativeHud } from '../qa/school98/native-hud';
 import { type ButtonName, buttonLayout, TrainingScene } from './training';
 
@@ -115,7 +115,7 @@ function openRoom(size: WindowSize) {
     events: withFallback({}),
     add: withFallback({ triangle: addTriangle }),
     load: withFallback({}),
-    registry: { get: (key: string) => key === 'character' ? PLAYER : undefined, has: (key: string) => key === 'character' },
+    registry: { get: (key: string) => key === CHARACTER_REGISTRY_KEY ? PLAYER : undefined, has: (key: string) => key === CHARACTER_REGISTRY_KEY },
   });
   Object.assign(scene, { scene: nativeHud(scene).plugin });
   scene.preload();

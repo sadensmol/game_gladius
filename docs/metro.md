@@ -133,9 +133,11 @@ Each street visit starts their local movement again; they do not follow the play
   described in [together.md](together.md); they have no high-five hands or shared player identities.
 - The hand shows on a free seat when the character is at it. A tap seats the character, in its kimono; the next tap
   makes it stand up where it stood: [rooms.md](rooms.md), *The hand*. A taken seat has no hand.
-- In solo play, while the character sits, the game clock and the ride run four times as fast. Standing restores normal speed.
-  Settings pause the same ride and passengers. Returning restores the seat and its faster speed.
-  Seating never accelerates a shared clock.
+- Alone, while the character sits, the game clock and ride run four times as fast. Standing restores normal speed.
+  Settings retain the seat and pause solo ride time and local passenger updates; returning restores the seated pace.
+- With a shared online clock, seating never accelerates the calendar, ride or tunnel animation. Settings do not pause shared time.
+- A clock-source change keeps the current ride's elapsed progress and the remaining open-door period of a train just left.
+  It does not restart or finish either interval by itself.
 - Boarding passengers and a full carriage do not change the player's carried item, its hand/lap rendering or movement
   controls. Held-item actions keep their own controls; passengers do not intercept taps.
 - The train stops at every station for a sitting character too: *In the train*. The character gets off there only after

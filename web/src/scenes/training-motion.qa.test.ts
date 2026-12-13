@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { BOY, GIRL } from '../assets';
-import type { Character, Gender } from '../character';
+import { CHARACTER_REGISTRY_KEY, type Character, type Gender } from '../character';
 import { nativeHud } from '../qa/school98/native-hud';
 import { type ButtonName, buttonLayout, type RoomName, TrainingScene } from './training';
 
@@ -195,7 +195,7 @@ function openRoom(gender: Gender, age: number, size: WindowSize = WIDE, roomName
     add: withFallback({ image, circle, graphics }),
     // the first load of a key wins, as in Phaser
     load: withFallback({ svg: (key: string, url: string) => urls.set(key, urls.get(key) ?? url) }),
-    registry: { get: (key: string) => key === 'character' ? character : undefined, has: (key: string) => key === 'character' },
+    registry: { get: (key: string) => key === CHARACTER_REGISTRY_KEY ? character : undefined, has: (key: string) => key === CHARACTER_REGISTRY_KEY },
   });
   const hud = nativeHud(scene);
   Object.assign(scene, { scene: hud.plugin });

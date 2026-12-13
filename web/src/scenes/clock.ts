@@ -25,7 +25,7 @@ export class ClockScene extends Phaser.Scene {
   }
 
   create(): void {
-    const clock = new GameClock();
+    const clock: GameClock = this.registry.get(GAME_CLOCK_KEY) ?? new GameClock();
     this.registry.set(GAME_CLOCK_KEY, clock);
     let language = loadLanguage();
     const text = this.add.text(0, 0, '', TEXT_STYLE).setOrigin(0.5, 0);
