@@ -1,4 +1,5 @@
 import type { Belt, Gender, Kimono } from '../character';
+import type { RosterPage } from './meeting';
 
 export type MeetingPose = 'stand' | 'jump' | 'pushUp';
 
@@ -30,6 +31,7 @@ export type SessionState = {
 export type ServerMessage =
   | { readonly type: 'players'; readonly entry?: number; readonly players: readonly OtherPlayer[] }
   | { readonly type: 'five'; readonly entry?: number; readonly from: number }
+  | ({ readonly type: 'roster'; readonly requestId: number } & RosterPage)
   | ({ readonly type: 'session' } & SessionState);
 
 export type PlayerMessage =
@@ -37,6 +39,8 @@ export type PlayerMessage =
   | { readonly type: 'away' }
   | { readonly type: 'five'; readonly to: number }
   | { readonly type: 'join'; readonly soloTimeMs: number }
+  | { readonly type: 'profile'; readonly name: string }
+  | { readonly type: 'roster-request'; readonly requestId: number; readonly afterId?: number }
   | { readonly type: 'solo-clock'; readonly gameTimeMs: number };
 
 export { encodePlayerMessage, decodeServerMessage } from './binary';

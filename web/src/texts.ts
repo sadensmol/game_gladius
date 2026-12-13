@@ -39,6 +39,17 @@ export type SchoolTexts = {
 };
 
 export type Texts = {
+  readonly online: {
+    readonly title: string;
+    readonly previous: string;
+    readonly next: string;
+    readonly refresh: string;
+    readonly close: string;
+    readonly loading: string;
+    readonly unavailable: string;
+    readonly empty: string;
+    readonly player: string;
+  };
   readonly gameSettings: string;
   readonly music: string;
   readonly soundEffects: string;
@@ -73,6 +84,7 @@ export type Texts = {
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
   ka: {
+    online: { title: 'ონლაინ მოთამაშეები', previous: 'წინა', next: 'შემდეგი', refresh: 'განახლება', close: 'დახურვა', loading: 'იტვირთება…', unavailable: 'კავშირი მიუწვდომელია', empty: 'მოთამაშეები არ არიან', player: 'მოთამაშე' },
     gameSettings: 'თამაშის პარამეტრები',
     music: 'მუსიკა',
     soundEffects: 'ხმოვანი ეფექტები',
@@ -157,6 +169,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   ru: {
+    online: { title: 'Игроки онлайн', previous: 'Назад', next: 'Далее', refresh: 'Обновить', close: 'Закрыть', loading: 'Загрузка…', unavailable: 'Нет соединения', empty: 'Игроков нет', player: 'Игрок' },
     gameSettings: 'Настройки игры',
     music: 'Музыка',
     soundEffects: 'Звуковые эффекты',
@@ -241,6 +254,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   uk: {
+    online: { title: 'Гравці онлайн', previous: 'Назад', next: 'Далі', refresh: 'Оновити', close: 'Закрити', loading: 'Завантаження…', unavailable: 'Немає з’єднання', empty: 'Гравців немає', player: 'Гравець' },
     gameSettings: 'Налаштування гри',
     music: 'Музика',
     soundEffects: 'Звукові ефекти',
@@ -325,6 +339,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   en: {
+    online: { title: 'Online players', previous: 'Previous', next: 'Next', refresh: 'Refresh', close: 'Close', loading: 'Loading…', unavailable: 'Connection unavailable', empty: 'No players', player: 'Player' },
     gameSettings: 'Game settings',
     music: 'Music',
     soundEffects: 'Sound effects',

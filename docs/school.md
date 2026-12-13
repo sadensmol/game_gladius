@@ -76,9 +76,11 @@ Playing, waiting, replaying, closing and changing settings never change another 
 ## Public place and privacy
 
 The stable place descriptor is `id: school98`, `type: school`, `access: public`.
-Both entrance routes use that identity. Future school presence can register it without identifying a private apartment.
-This version does not add a school-peer transport or share lesson answers, completion counts, names or text.
-Existing apartment and home-street privacy stays unchanged. School works without a presence connection.
+Both entrance routes use that public peer identity without identifying a private apartment.
+School peers share appearance and movement only; lesson answers, completion counts and text stay local.
+Names appear only in the separate online roster. Active school lessons block high fives.
+Apartments stay private; home streets and station-qualified common house areas now allow public meetings.
+School still works without a presence connection.
 
 All labels, feedback and notices use the four game languages. Existing localized BJJ speech is optional.
 Missing audio never blocks a lesson. School stops only its own lesson speech, not background audio.

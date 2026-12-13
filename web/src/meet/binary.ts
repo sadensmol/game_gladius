@@ -3,6 +3,8 @@ import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import { BELTS, KIMONO_COLORS } from '../character';
 import { ClientFrameSchema, ServerFrameSchema, type Character, type ClientFrame } from './gen/gladius/meet/v1/meet_pb';
 import { validWire } from './validate-wire';
+import { rosterName } from './name';
+import type { RosterPlayer } from './meeting';
 import type { OtherPlayer, PlayerMessage, ServerMessage, SharedAppearance } from './wire';
 
 const POSES = ['stand', 'jump', 'pushUp'] as const;
@@ -30,6 +32,16 @@ function toAppearance(value: Character | undefined): SharedAppearance | undefine
 export function encodePlayerMessage(message: PlayerMessage): Uint8Array {
   let payload: ClientFrame['payload'];
   switch (message.type) {
+    case 'profile': {
+      const name = rosterName(message.name);
+      if (name === undefined) return new Uint8Array();
+      payload = { case: 'profile', value: { $typeName: 'gladius.meet.v1.Profile', name } };
+      break;
+    }
+    case 'roster-request':
+      if (!Number.isSafeInteger(message.requestId) || message.requestId <= 0 || !Number.isSafeInteger(message.afterId ?? 0) || (message.afterId ?? 0) < 0) return new Uint8Array();
+      payload = { case: 'rosterRequest', value: { $typeName: 'gladius.meet.v1.RosterRequest', requestId: BigInt(message.requestId), afterId: BigInt(message.afterId ?? 0) } };
+      break;
     case 'join':
       if (!Number.isFinite(message.soloTimeMs) || message.soloTimeMs < 480_000 || message.soloTimeMs > Number.MAX_SAFE_INTEGER) return new Uint8Array();
       payload = { case: 'join', value: { $typeName: 'gladius.meet.v1.Join', soloTimeMs: message.soloTimeMs } };
@@ -94,7 +106,21 @@ export function decodeServerMessage(bytes: Uint8Array): ServerMessage | undefine
         if (!safe(value.entry) || !safe(value.from, true)) return undefined;
         return { type: 'five', ...(value.entry === 0n ? {} : { entry: Number(value.entry) }), from: Number(value.from) };
       }
-      case 'roster': return undefined;
+      case 'roster': {
+        const value = frame.payload.value;
+        if (!safe(value.requestId, true) || !safe(value.nextAfterId) || value.players.length > 20) return undefined;
+        const players: RosterPlayer[] = [];
+        let previous = 0n;
+        for (const player of value.players) {
+          if (!safe(player.id, true) || player.id <= previous ||
+            (player.name !== undefined && rosterName(player.name) !== player.name)) return undefined;
+          previous = player.id;
+          players.push({ id: Number(player.id), ...(player.name === undefined ? {} : { name: player.name }) });
+        }
+        if (value.nextAfterId !== 0n && (players.length === 0 || value.nextAfterId !== previous)) return undefined;
+        return { type: 'roster', requestId: Number(value.requestId), players,
+          ...(value.nextAfterId === 0n ? {} : { nextAfter: Number(value.nextAfterId) }) };
+      }
       case undefined: return undefined;
     }
   } catch { return undefined; }
