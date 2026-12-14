@@ -69,13 +69,16 @@ describe('public scene publication', () => {
     const game = new FakeGame({ room: 'mcdonalds', from: 'clubStreet', kimonoOn: true });
     game.holdButton('right', 600);
     live(game, 100);
+    const furnitureHands = new Set(otherHands(game));
     meeting.players = [{ ...BOY_PLAYER, x: meeting.sent.at(-1)?.character.x ?? 0 }];
     live(game, 500);
     expect(otherBodies(game)).toHaveLength(1);
     const actor = otherBodies(game)[0];
     if (!actor) return;
     const body = boxOf(actor);
-    const hand = otherHands(game).find(({ x, y }) => x >= body.left && x <= body.left + body.width && y >= body.top && y <= body.top + body.height);
+    const peerHands = otherHands(game).filter((hand) => !furnitureHands.has(hand));
+    expect(peerHands).toHaveLength(1);
+    const hand = peerHands.find(({ x, y }) => x >= body.left && x <= body.left + body.width && y >= body.top && y <= body.top + body.height);
     expect(hand).toBeDefined();
     if (hand) game.tap(hand);
     live(game, 50);

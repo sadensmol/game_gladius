@@ -98,7 +98,7 @@ describe('another player in the same place', () => {
     const game = play('passage', 'stationSquare');
     live(game, SOON_MS);
     const first = meeting.sent.at(-1);
-    expect(first, 'on entry').toEqual({ place: 'passage', character: { ...SHARED, x: expect.any(Number) } });
+    expect(first, 'on entry').toEqual({ place: 'passage', character: { ...SHARED, belt: 'white', x: expect.any(Number) } });
 
     for (const { end, x } of [
       { end: 'right', x: 1 },

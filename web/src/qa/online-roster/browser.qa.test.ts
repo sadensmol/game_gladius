@@ -35,7 +35,7 @@ describe('browser roster boundary', () => {
     socket.receive({ session: SESSION });
     browser.requestRoster();
     const sent = sentFrames(socket.sent);
-    expect(sent.filter((frame) => frame.profile !== undefined)).toEqual([{ profile: { name: 'Nika' } }]);
+    expect(sent.filter((frame) => frame.profile !== undefined)).toEqual([{ version: 1, profile: { name: 'Nika' } }]);
     const requestId = sent.at(-1)?.rosterRequest?.requestId;
     expect(requestId).toBeGreaterThan(0);
     socket.receive({ roster: { requestId, players: PAGE.players, nextAfterId: 1 } });
@@ -109,7 +109,7 @@ describe('browser roster boundary', () => {
     current.open();
     current.receive({ session: SESSION });
     const sent = sentFrames(current.sent);
-    expect(sent.filter((frame) => frame.profile !== undefined)).toEqual([{ profile: { name: 'Nika' } }]);
+    expect(sent.filter((frame) => frame.profile !== undefined)).toEqual([{ version: 1, profile: { name: 'Nika' } }]);
     browser.requestRoster();
     const next = sentFrames(current.sent).filter((frame) => frame.rosterRequest !== undefined).at(-1)?.rosterRequest;
     old.receiveRaw(serverFrame({ roster: { requestId: next?.requestId, players: [{ id: 99, name: 'ghost' }] } }));
