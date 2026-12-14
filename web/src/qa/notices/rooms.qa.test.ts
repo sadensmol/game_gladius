@@ -26,7 +26,7 @@ const RIDE_MS = 90_000;
 const MOVES: readonly ButtonName[] = ['left', 'right', 'up'];
 
 function handOf(game: FakeGame, part: HandName): { readonly x: number; readonly y: number } {
-  return handPlace(part, game.window.width, game.window.height);
+  return game.handAt(part);
 }
 
 function isHandShown(game: FakeGame, part: HandName): boolean {
@@ -87,7 +87,7 @@ function kitchen(kimonoOn: boolean): FakeGame {
 
 function clubStreet(...when: Parameters<typeof clockAt>): FakeGame {
   const game = new FakeGame({ room: 'clubStreet', from: 'universityStreet', kimonoOn: true }, { clock: clockAt(...when) });
-  game.walk('left');
+  game.approach('left');
   return game;
 }
 

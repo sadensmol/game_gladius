@@ -30,6 +30,7 @@ import {
   TRAIN_WALLPAPER,
 } from '../assets';
 import type { Character } from '../character';
+import { approachRendered, portalBox, portalCenter, portalHand, sceneAsset, expectStreetBackdrop } from '../qa/club-entrance/fake-game';
 import { GAME_CLOCK_KEY, GameClock } from '../game-clock';
 import { isSchoolGoal } from '../qa/school98/legacy-goal';
 import { TEXTS } from '../texts';
@@ -94,6 +95,7 @@ type Shown = {
   flipX: boolean;
   depth: number;
   visible: boolean;
+  alpha: number;
   interactive: boolean;
   color: number;
   // the rectangles that a graphics object draws, from its own place
@@ -108,7 +110,7 @@ type Game = {
   readonly window: () => WindowSize;
   readonly run: (ms: number) => void;
   readonly tap: (place: Point) => void;
-  readonly hold: (name: ButtonName, ms: number) => void;
+  readonly hold: (name: ButtonName, ms: number, afterFrame?: () => void) => void;
   readonly resize: (size: WindowSize) => void;
 };
 
@@ -191,6 +193,7 @@ function gameObject(shown: Shown, textures: ReadonlyMap<string, Texture>): objec
       setFlipX: (flipX: boolean) => set({ flipX }),
       setDepth: (depth: number) => set({ depth }),
       setVisible: (visible: boolean) => set({ visible }),
+      setAlpha: (alpha: number) => set({ alpha }),
       setInteractive: () => set({ interactive: true }),
       disableInteractive: () => set({ interactive: false }),
       setText: (text: string | number) => set(wordsSize(String(text), shown.fontSize)),
@@ -237,6 +240,7 @@ function openGame(data: RoomData, size: WindowSize): Game {
       flipX: false,
       depth: 0,
       visible: true,
+      alpha: 1,
       interactive: false,
       color: 0,
       fills: [],
@@ -289,12 +293,13 @@ function openGame(data: RoomData, size: WindowSize): Game {
   scene.preload();
   scene.create(data);
 
-  const visible = (): readonly Shown[] => objects.filter((shown) => shown.visible).sort((a, b) => a.depth - b.depth);
-  const run = (ms: number): void => {
+  const visible = (): readonly Shown[] => objects.filter((shown) => shown.visible && shown.alpha > 0).sort((a, b) => a.depth - b.depth);
+  const run = (ms: number, afterFrame?: () => void): void => {
     for (let passed = 0; passed < ms; passed += FRAME_MS) {
       clock.run(FRAME_MS);
       passedMs += FRAME_MS;
       scene.update(passedMs, FRAME_MS);
+      afterFrame?.();
     }
   };
   const touched = ({ x, y }: Point): Shown | undefined =>
@@ -316,11 +321,11 @@ function openGame(data: RoomData, size: WindowSize): Game {
       fire(target, ['pointerdown']);
       fire(target, ['pointerup', 'pointerout']);
     },
-    hold: (name, ms) => {
+    hold: (name, ms, afterFrame) => {
       const button = touched(buttonLayout(scale.width, scale.height)[name]);
       expect(button, `a button "${name}" to tap`).toBeDefined();
       fire(button, ['pointerdown']);
-      run(ms);
+      run(ms, afterFrame);
       fire(button, ['pointerup', 'pointerout']);
     },
     resize: (next) => {
@@ -406,15 +411,23 @@ function expectOneScale(game: Game, { start, wallpaper, floor }: Place): void {
   const label = nameOf(start, size);
   const scale = scaleOf(size);
   const floorLine = floorLineOf(size);
-  expectPieces(game, wallpaper, { width: ROOM_WIDTH, height: WALL_HEIGHT }, { scale, top: 0 }, label);
+  const background = sceneAsset(start.room, 'wallpaper', wallpaper);
+  expectStreetBackdrop({ room: start.room, size, pictures: game.pictures });
+  if (background.key === 'tbilisi-sky') {
+    const sky = only(game, background, label);
+    expectNear(sky.left, 0, `${label}: sky starts at left`);
+    expectNear(sky.top, 0, `${label}: sky starts at top`);
+    expectNear(sky.width, size.width, `${label}: sky fills width`);
+    expectNear(sky.height, floorLine, `${label}: sky reaches pavement`);
+  } else expectPieces(game, background, { width: ROOM_WIDTH, height: WALL_HEIGHT }, { scale, top: 0 }, label);
   expectPieces(game, floor, { width: ROOM_WIDTH, height: FLOOR_HEIGHT }, { scale, top: floorLine }, label);
-  for (const { top, height } of piecesOf(game, wallpaper).map(boxOf)) {
+  for (const { top, height } of piecesOf(game, background).map(boxOf)) {
     for (const ground of piecesOf(game, floor).map(boxOf)) {
       expect(ground.top, `${label}: no gap between the wall and the floor`).toBeLessThanOrEqual(top + height + 1e-6);
       expect(ground.top + ground.height, `${label}: the floor down to the bottom`).toBeGreaterThanOrEqual(size.height - TOLERANCE);
     }
   }
-  middlePiece(game, wallpaper, label, start.room === 'club');
+  middlePiece(game, background, label, start.room === 'club');
 }
 
 function svgText({ key, url }: Picture): string {
@@ -682,19 +695,67 @@ function expectEmblemOverPads(game: Game, start: RoomData): void {
 
 // the red circle with its white edge, and the corners of the letter
 function expectSignClearOfSettings(game: Game, start: RoomData): void {
-  const size = game.window();
-  const label = nameOf(start, size);
-  const entrance = only(game, METRO_ENTRANCE, label);
-  const scale = entrance.width / 150;
-  const svg = svgText(METRO_ENTRANCE);
+  const part = start.room === 'street' ? 'door' : 'leftDoor';
+  const picture = sceneAsset(start.room, part, METRO_ENTRANCE);
+  const worldStreet = sceneAsset(start.room, 'wallpaper', METRO_WALLPAPER).key === 'tbilisi-sky';
+  const svg = svgText(picture);
+  const source = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg);
+  expect(source, 'the entrance source viewBox').not.toBeNull();
   const discs = [...svg.matchAll(/<circle\b[^>]*>/g)].map(([tag]) => ({ x: numberIn(tag, 'cx'), y: numberIn(tag, 'cy'), radius: numberIn(tag, 'r') }));
-  expect(discs.length, 'circles of the sign').toBeGreaterThan(0);
-  const { settings } = buttonLayout(size.width, size.height);
-  const button = settings.radius + BUTTON_BORDER * scaleOf(size);
-  for (const { x, y, radius } of discs) {
-    const apart = Math.hypot(entrance.left + scale * x - settings.x, entrance.top + scale * y - settings.y);
-    expect(apart, `${label}: from the M to the settings button`).toBeGreaterThanOrEqual(scale * radius + button);
-  }
+  const paths = [...svg.matchAll(/<path\b[^>]*>/g)].flatMap(([tag]) => {
+    const color = /fill="#([\da-f]{6})"/i.exec(tag)?.[1];
+    if (color === undefined) return [];
+    const red = Number.parseInt(color.slice(0, 2), 16);
+    if (red <= 1.3 * Number.parseInt(color.slice(2, 4), 16) || red <= 1.3 * Number.parseInt(color.slice(4, 6), 16)) return [];
+    return pathBoxes(/\sd="([^"]*)"/.exec(tag)?.[1] ?? '');
+  });
+  expect(picture.key === METRO_ENTRANCE.key ? discs.length : paths.length, 'actual shapes of the red M sign').toBeGreaterThan(0);
+  const inspect = (phase: 'initial' | 'during' | 'final'): void => {
+    const size = game.window();
+    const label = `${nameOf(start, size)}: ${phase}`;
+    const entrance = only(game, picture, label);
+    const scale = entrance.width / Number(source?.[1]);
+    expect(scale, `${label}: positive source scale`).toBeGreaterThan(0);
+    expectNear(entrance.height / Number(source?.[2]), scale, `${label}: unstretched entrance`);
+    const { settings } = buttonLayout(size.width, size.height);
+    const button = settings.radius + BUTTON_BORDER * scaleOf(size);
+    let visibleShapes = 0;
+    for (const { x, y, radius } of picture.key === METRO_ENTRANCE.key ? discs : []) {
+      const centerX = entrance.left + scale * x;
+      const centerY = entrance.top + scale * y;
+      const visible = centerX + scale * radius > 0 && centerX - scale * radius < size.width
+        && centerY + scale * radius > 0 && centerY - scale * radius < size.height;
+      if (visible) visibleShapes += 1;
+      if (!worldStreet || visible) {
+        const apart = Math.hypot(centerX - settings.x, centerY - settings.y);
+        expect(apart, `${label}: from the M to the settings button`).toBeGreaterThanOrEqual(scale * radius + button);
+      }
+    }
+    for (const box of picture.key === METRO_ENTRANCE.key ? [] : paths) {
+      const left = entrance.left + box.left * scale;
+      const top = entrance.top + box.top * scale;
+      const visible = left + box.width * scale > 0 && left < size.width && top + box.height * scale > 0 && top < size.height;
+      if (visible) visibleShapes += 1;
+      if (!worldStreet || visible) {
+        const x = Math.min(Math.max(settings.x, left), left + box.width * scale);
+        const y = Math.min(Math.max(settings.y, top), top + box.height * scale);
+        expect(Math.hypot(settings.x - x, settings.y - y), `${label}: from the path-based M to settings`).toBeGreaterThanOrEqual(button);
+      }
+    }
+    if (phase === 'final') expect(visibleShapes, `${label}: actual visible sign geometry`).toBeGreaterThan(0);
+  };
+  inspect('initial');
+  approachRendered({
+    point: () => portalCenter(portalBox(start.room, part, game.shown()) ?? expect.fail('the entrance aperture must render')),
+    personX: () => standingAt(game),
+    near: () => {
+      const box = portalBox(start.room, part, game.shown()) ?? expect.fail('the entrance aperture must render');
+      return portalHand(box, game.shown()) !== undefined;
+    },
+    hold: (direction, ms) => game.hold(direction, ms, () => inspect('during')),
+    window: game.window,
+  });
+  inspect('final');
 }
 
 function signOf(game: Game, label: string): Shown {
