@@ -3,9 +3,10 @@ import type * as Phaser from 'phaser';
 import { CLUB_FLOOR, DOOR, SCHOOL_WALLPAPER } from '../assets';
 import type { BjjSequence } from '../bjj-training';
 import { GAME_CLOCK_KEY, MINUTE_MS } from '../game-clock';
+import type { InventoryEntry } from '../inventory';
 import type { Language } from '../language';
 import { showNotice } from '../notices';
-import { arriveAtSchool, completeSchoolLesson, readSchoolTime, SCHOOL_OPEN_MS, SCHOOL_PLACE, schoolDayAt, type SchoolClock, type SchoolDay } from '../school-day';
+import { arriveAtSchool, completeSchoolLesson, readSchoolTime, SCHOOL_OPEN_MS, SCHOOL_PLACE, schoolDayAt, type SchoolArea, type SchoolClock, type SchoolDay } from '../school-day';
 import { fitTextWidth, TEXTS } from '../texts';
 import { bjjStage, type BjjLesson, type BjjLessonParams, startBjjLesson } from './bjj-training';
 import { clockPlace, clockStripHeight } from './clock-place';
@@ -70,7 +71,27 @@ export function addSchoolGoal(scene: Phaser.Scene, language: Language): { readon
   };
 }
 
-export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStart }: Pick<BjjLessonParams, 'language' | 'player' | 'onStart'>): BjjLesson {
+export type SchoolInteractionTarget = {
+  readonly id: string;
+  readonly box: Box;
+  readonly use: () => void;
+};
+
+export type SchoolVisitParams = Pick<BjjLessonParams, 'language' | 'player' | 'onStart'> & {
+  readonly area?: SchoolArea;
+  readonly near?: (box: Box) => boolean;
+  readonly acquire?: (entry: InventoryEntry) => boolean;
+  readonly itemBusy?: () => boolean;
+  readonly onAreaChange?: (area: SchoolArea) => void;
+};
+
+export type SchoolVisit = BjjLesson & {
+  readonly area: SchoolArea;
+  readonly seat: Box | undefined;
+  readonly targets: () => readonly SchoolInteractionTarget[];
+};
+
+export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStart }: SchoolVisitParams): SchoolVisit {
   const texts = TEXTS[language].school;
   const clock: SchoolClock | undefined = scene.registry.get(GAME_CLOCK_KEY);
   const firstTime = clock === undefined ? MORNING : readSchoolTime(clock);
@@ -185,6 +206,9 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
   scene.registry.set?.(SCHOOL_DAY_KEY, day);
   layOut();
   return {
+    area: 'hall',
+    seat: undefined,
+    targets: () => [],
     get active() { return lesson.active; },
     get shown() { return lesson.shown; },
     get summaryTop() { return label.y - label.displayHeight / 2; },

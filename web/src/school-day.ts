@@ -11,6 +11,23 @@ export type SchoolClock = {
   readonly worldTime?: () => SchoolTime;
 };
 
+export type SchoolLessonIndex = 0 | 1 | 2 | 3 | 4;
+
+export type SchoolArea = 'hall' | 'classroomA' | 'classroomB' | 'cafe';
+
+export type SchoolSlot = {
+  readonly lessonIndex: SchoolLessonIndex;
+  readonly classroom: 'classroomA' | 'classroomB';
+  readonly startsAtMs: number;
+  readonly breakAtMs: number;
+  readonly endsAtMs: number;
+  readonly phase: 'before' | 'lesson' | 'break' | 'after';
+};
+
+export function schoolSlotAt(_time: SchoolTime, _lessonIndex: SchoolLessonIndex): SchoolSlot {
+  return { lessonIndex: 0, classroom: 'classroomA', startsAtMs: 0, breakAtMs: 0, endsAtMs: 0, phase: 'before' };
+}
+
 export type SchoolDay = {
   readonly day: number;
   readonly checkpoint: SchoolTime;

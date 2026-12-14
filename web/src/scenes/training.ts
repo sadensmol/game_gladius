@@ -89,7 +89,7 @@ import { NO_ORDER, type Order, passTime as passOrderTime } from '../mcdonalds-or
 import { type Meeting, MEETING_KEY } from '../meet/meeting';
 import type { MeetingPose, SharedAppearance } from '../meet/wire';
 import { isTrainOpen, type Station, type TrainName, trainRide, trainStations } from '../metro';
-import { SCHOOL_ROOM } from '../school-day';
+import { type SchoolArea, SCHOOL_ROOM } from '../school-day';
 import { hideNotice, type Notice, showNotice } from '../notices';
 import {
   AT_REST,
@@ -235,6 +235,7 @@ type RoomData = {
   readonly order?: Order;
   readonly arrival?: { readonly train: TrainName; readonly boardedAt: Station | undefined; readonly startedMs: number; readonly rebaseMs?: number };
   readonly schoolFrom?: 'street' | 'avlabariStreet';
+  readonly schoolArea?: SchoolArea;
 };
 
 type Button = { readonly circle: Phaser.GameObjects.Arc; readonly icon: Phaser.GameObjects.Triangle | Phaser.GameObjects.Graphics };
