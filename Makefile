@@ -9,7 +9,36 @@ export GLADIUS_BOARD_HOST
 TEST_ADDR ?= 127.0.0.1:8120
 TEST_PID := .test.pid
 
-.PHONY: web-deps web web-test build test lint image run-local run-web test-start test-stop deploy-ci secret-scan
+.PHONY: web-deps web web-test build test lint image run-local run-web test-start test-stop deploy-ci secret-scan proto proto-lint proto-check acceptance
+
+proto_base_default := $(if $(filter undefined,$(origin PROTO_BASE)),yes,no)
+PROTO_BASE ?= origin/main
+
+proto:
+	web/node_modules/.bin/buf generate
+
+proto-lint:
+	web/node_modules/.bin/buf lint
+
+proto-check: proto-lint
+	@set -eu; \
+	if test "$(proto_base_default)" = yes && test "$(PROTO_BASE)" = origin/main && \
+		test "$$(git rev-parse --is-shallow-repository)" = true; then \
+		git fetch --no-tags --depth=1 origin refs/heads/main:refs/remotes/origin/main; \
+	fi; \
+	base=$$(git rev-parse --verify --end-of-options "$(PROTO_BASE)^{commit}") || \
+		{ printf '%s\n' 'PROTO_BASE must resolve to an existing commit.' >&2; exit 1; }; \
+	mkdir -p .scratch; tmp=$$(mktemp -d .scratch/proto-check.XXXXXX); \
+	trap 'rm -rf "$$tmp"' EXIT; \
+	web/node_modules/.bin/buf generate --output "$$tmp"; \
+	diff -u internal/meet/meetv1/meet.pb.go "$$tmp/internal/meet/meetv1/meet.pb.go"; \
+	diff -u web/src/meet/gen/gladius/meet/v1/meet_pb.ts "$$tmp/web/src/meet/gen/gladius/meet/v1/meet_pb.ts"; \
+	if git cat-file -e "$$base:proto/gladius/meet/v1/meet.proto" 2>/dev/null; then \
+		web/node_modules/.bin/buf breaking --against ".git#ref=$$base"; \
+	else printf '%s\n' 'No schema in $(PROTO_BASE): initial Protobuf adoption; breaking comparison not applicable.'; fi
+
+acceptance:
+	npm --prefix web test -- src/qa/shared-time --maxWorkers=4
 
 web-deps:
 	cd web && npm ci
@@ -18,6 +47,7 @@ web: web-deps
 	cd web && npm run build
 
 web-test: web-deps
+	$(MAKE) proto-check
 	cd web && npm run typecheck && npm test
 
 build: web

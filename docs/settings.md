@@ -16,16 +16,24 @@ The existing missing-answer hint explains invalid Done taps. Notices clear when 
 On the first setup, Done starts the bedroom.
 During a game, Done wakes the same room instead of starting another one.
 The character keeps its reached position, carried item, worn clothes and current activity.
+The four inventory slots, selected slot and unfinished item use stay in the retained scene, even if browser saving fails.
 Open furniture, orders, passengers, seats, travel time and partial push-ups remain intact.
 The club warm-up also keeps its elapsed course, classmates and completed runs or rolls across either settings screen.
 The BJJ lesson also retains its demonstration time, answer count and unfinished movement.
-Settings pause the game clock and all activity updates. Returning resumes them without adding time spent in settings.
-A sleeping character keeps the same sleep endpoint. A seated train passenger keeps the faster clock pace.
+The gym keeps its canonical world center and following view. Character edits never convert that center into a viewport-relative offset.
+Classmate gathering and lesson staging keep their elapsed time across both settings screens, including a resize while hidden.
+Settings pause solo clock advancement and local activity/presentation updates. Returning resumes those local updates without adding paused animation time.
+Shared server time and world-calendar schedules continue; settings never pause another player's clock or remove game membership.
+Inventory use and restaurant preparation/table eating remain local paused activities. Their real-time counters do not borrow shared world duration.
+The stove follows shared calendar advancement; calendar-source corrections preserve remaining preparation through timestamp rebasing.
+A sleeping solo character keeps the same sleep endpoint. A seated solo train passenger keeps the faster clock pace.
 The controls release held movement fingers. A jump keeps its elapsed time instead of restarting.
+Held desktop keys also clear on entry and return, so an unobserved release cannot resume a walk.
 
 Valid edits update the character's appearance and movement, the bedroom, the hall pet and wardrobe colors.
 The character keeps its horizontal center and floor anchor. A larger body moves inward only when an edge requires it.
 The selected kimono color updates even while the character wears it. Selecting no kimono uses the existing white wardrobe fallback.
+The worn kimono uses the updated selected belt, with its own color, stripes and rank details. Selecting no belt removes it.
 Removing a pet ends that pet's stroke animation, without changing another activity.
 
 A floor edit does not change the endpoints or elapsed time of an active lift trip.
@@ -35,7 +43,7 @@ Changing the home stop updates the current platform's home exit and future trave
 On the retained home street, its school entrance and local dogs also follow the changed home stop.
 The stove, unfinished food, washing, toilet and bath state also stay in the retained scene.
 
-Before either settings screen opens, multiplayer presence leaves and high fives stop.
+Before either settings screen opens, public multiplayer presence hides and high fives stop; clock membership remains connected.
 Resizing a hidden room updates its layout only. Returning refreshes the character before publishing a new public-place entry.
 
 ## Game settings

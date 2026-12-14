@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 
-import { GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE, GIRL_SITTING } from '../../assets';
+import { CLUB_DOOR, CLUB_DOOR_OPEN, GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE, GIRL_SITTING } from '../../assets';
 import { type Character, CHARACTER_REGISTRY_KEY } from '../../character';
 import { CHARACTER_SETUP_SCENE_KEY } from '../../scenes/scene-keys';
 import { buttonLayout, handPlace, type RoomName, TrainingScene } from '../../scenes/training';
@@ -350,6 +350,14 @@ export class FakeKeyboardGame {
   }
 
   hand(part: HandName): Point {
+    if (this.room === 'club' && part === 'door') {
+      const doors = this.shown().filter(({ kind, key }) => kind === 'image'
+        && [CLUB_DOOR.url, CLUB_DOOR_OPEN.url].includes(this.urls.get(key) ?? ''));
+      expect(doors, 'one projected club exit').toHaveLength(1);
+      const door = doors[0];
+      if (door === undefined) return expect.fail('the rendered club exit must exist');
+      return { x: door.x + (0.5 - door.originX) * door.displayWidth, y: door.y + (0.5 - door.originY) * door.displayHeight };
+    }
     return handPlace(part, WINDOW.width, WINDOW.height);
   }
 
@@ -399,7 +407,16 @@ export class FakeKeyboardGame {
   }
 
   walkTo(part: HandName): void {
-    this.walkToX(this.hand(part).x);
+    if (this.room === 'club' && part === 'door') {
+      const name = this.hand(part).x < this.middleX() ? 'left' : 'right';
+      const button = buttonLayout(WINDOW.width, WINDOW.height)[name];
+      this.fire(button, ['pointerdown']);
+      for (let passed = 0; passed < LONGEST_WALK_MS && !this.isHandShown(part); passed += FRAME_MS) this.run(FRAME_MS);
+      this.fire(button, ['pointerup', 'pointerout']);
+      this.run(FRAME_MS);
+    } else {
+      this.walkToX(this.hand(part).x);
+    }
     expect(this.isHandShown(part), `${this.room}: the hand of the ${part}`).toBe(true);
   }
 }

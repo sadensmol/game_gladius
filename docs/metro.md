@@ -70,7 +70,7 @@ Resizing or rotating keeps the whole landmark visible and preserves the ground l
 School No. 98 stands on Avlabari's first street, before its cathedral street: [school.md](school.md).
 For an Avlabari home, the home street has the same school instead. Its door returns to the original street.
 The school adds no train route or replacement landmark. Its facade uses a book symbol and the digits 98, not words.
-The localized school goal belongs to the game interface, above the movement controls, not to station signs or street scenery.
+The localized school goal belongs to the top game interface, directly below the clock, not to station signs or street scenery.
 
 ## Roaming dogs
 
@@ -146,9 +146,11 @@ Each street visit starts their local movement again; they do not follow the play
   described in [together.md](together.md); they have no high-five hands or shared player identities.
 - The hand shows on a free seat when the character is at it. A tap seats the character, in its kimono; the next tap
   makes it stand up where it stood: [rooms.md](rooms.md), *The hand*. A taken seat has no hand.
-- In solo play, while the character sits, the game clock and the ride run four times as fast. Standing restores normal speed.
-  Settings pause the same ride and passengers. Returning restores the seat and its faster speed.
-  Seating never accelerates a shared clock.
+- Alone, while the character sits, the game clock and ride run four times as fast. Standing restores normal speed.
+  Settings retain the seat and pause solo ride time and local passenger updates; returning restores the seated pace.
+- With a shared online clock, seating never accelerates the calendar, ride or tunnel animation. Settings do not pause shared time.
+- A clock-source change keeps the current ride's elapsed progress and the remaining open-door period of a train just left.
+  It does not restart or finish either interval by itself.
 - Boarding passengers and a full carriage do not change the player's carried item, its hand/lap rendering or movement
   controls. Held-item actions keep their own controls; passengers do not intercept taps.
 - The train stops at every station for a sitting character too: *In the train*. The character gets off there only after
@@ -171,7 +173,9 @@ Each street visit starts their local movement again; they do not follow the play
   It stays whole in every window shape and in every door state. A tap passes through it to the door.
 - The streets have no words apart from the letters on the Gladius emblem.
 - Inside, the club has a light wall with blue pads, the Gladius emblem and blue and yellow mats, over the whole window.
-  The trainer, the fighter of the intro screen, stands on the left.
+  The trainer, the fighter of the intro screen, stands on the left of its training area.
+  The gym extends beyond the first view. Left and right follow the character across its finite floor:
+  [bjj-training.md](bjj-training.md), *Larger gym*. Its exit stays at the actual right wall, not the screen edge.
 - The trainer speaks in a bubble and with a recording: [language.md](language.md). In time he says hello, come to
   training.
 - After the full warm-up and final start phrase, Practice offers an ordered BJJ lesson: [bjj-training.md](bjj-training.md).
@@ -201,10 +205,12 @@ Each street visit starts their local movement again; they do not follow the play
 - After the back rolls the trainer says "Let's start the training!" in a bubble and aloud:
   [language.md](language.md). The classmates stay, and the player can walk, jump and leave again.
   Practice becomes available after that phrase finishes. It starts only when the player asks.
+  The four classmates then gather beside the lesson player's area, leaving the coach clear for demonstrations.
 - A late player does all hundred push-ups alone with the trainer before the hello starts the warm-up.
   Every new visit starts the warm-up again.
 
 ## Place of the clock
 
-The top 15 % of the window has only the wall, ceiling or sky, the two corner settings buttons, and the sign under the clock.
+The top of the window keeps the wall, ceiling or sky behind the clock and school reminder.
+The station sign sits below their reserved strip, clear of both corner settings buttons; notices sit below the sign.
 The sign's words never exceed the clock's font size. The red M on each metro entrance stays clear of the settings button.

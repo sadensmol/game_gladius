@@ -1,4 +1,5 @@
 import { PERSON_SIZE, type WalkLimits } from '../person-motion';
+import { CLUB_WORLD_WIDTH } from './club';
 import { BED_BOX, type Box, DOOR_BOX, ROOM_HEIGHT, roomScale, type Size } from './room-geometry';
 
 // a person stands on this line of the room height, nearer than the furniture
@@ -34,15 +35,25 @@ export function walkLimits(width: number, height: number, heightShare: number): 
   return { min: -drawn.x / scale, max: (width - drawn.x - drawn.width) / scale };
 }
 
-export type StandingPerson = Size & { readonly heightShare: number; readonly offset: number };
+export type StandingPerson = Size & {
+  readonly heightShare: number;
+  readonly offset: number;
+  readonly clubView?: { readonly viewOffset: number };
+};
 
-export function personMiddle({ width, height, heightShare, offset }: StandingPerson): number {
+export function personMiddle({ width, height, heightShare, offset, clubView }: StandingPerson): number {
+  if (clubView !== undefined) {
+    return offset * roomScale(width, height) - clubView.viewOffset;
+  }
   const drawn = drawnPerson(width, height, heightShare);
   return drawn.x + drawn.width / 2 + roomScale(width, height) * offset;
 }
 
 // the share of the way between the walls, 0 at the left one and 1 at the right one
-export function walkedShare({ width, height, heightShare, offset }: StandingPerson): number {
+export function walkedShare({ width, height, heightShare, offset, clubView }: StandingPerson): number {
+  if (clubView !== undefined) {
+    return Math.min(Math.max(offset / CLUB_WORLD_WIDTH, 0), 1);
+  }
   const { min, max } = walkLimits(width, height, heightShare);
   return Math.min(Math.max((offset - min) / (max - min), 0), 1);
 }

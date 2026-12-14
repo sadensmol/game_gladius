@@ -30,6 +30,7 @@ import {
 } from '../assets';
 import type { Character } from '../character';
 import { isSchoolGoal, type RecordedText, recordSceneText } from '../qa/school98/legacy-goal';
+import { inventoryLayout } from './inventory-bar';
 import { type ButtonName, buttonLayout, type HandPart, handPlace, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -537,7 +538,21 @@ function expectHandOnDoor(game: Game, end: End, label: string): void {
   expect(order.indexOf(button), `${where}: the hand in front of every picture`).toBeGreaterThan(order.map(({ kind }) => kind).lastIndexOf('image'));
 
   const { settings } = buttonLayout(width, height);
-  const atTopLeft = order.filter((shown) => shown.kind !== 'image' && !isLimbs(game, shown) && shown.x < width / 2 && shown.y < height / 2);
+  const inventoryBoxes = inventoryLayout(width, height);
+  const inventoryIcons = order.filter((shown) => shown.kind === 'graphics' && shown.depth === 1
+    && inventoryBoxes.some((box) => Math.hypot(shown.x - box.x - box.width / 2, shown.y - box.y - box.height / 2) <= TOLERANCE));
+  const settingsButton = order.find((shown) => shown.kind === 'circle' && shown.interactive
+    && Math.hypot(shown.x - settings.x, shown.y - settings.y) <= TOLERANCE) ?? expect.fail(`${where}: missing settings button`);
+  for (const box of inventoryBoxes) {
+    for (const target of [settingsButton, button]) {
+      const x = Math.max(box.x, Math.min(target.x, box.x + box.width));
+      const y = Math.max(box.y, Math.min(target.y, box.y + box.height));
+      expect(Math.hypot(target.x - x, target.y - y), `${where}: inventory stays clear of the actual settings and door-hand targets`)
+        .toBeGreaterThanOrEqual(target.displayWidth / 2);
+    }
+  }
+  const atTopLeft = order.filter((shown) => shown.kind !== 'image' && !isLimbs(game, shown) && !inventoryIcons.includes(shown)
+    && shown.x < width / 2 && shown.y < height / 2);
   expect(
     atTopLeft.filter((shown) => shown !== button && shown !== drawing && Math.hypot(shown.x - settings.x, shown.y - settings.y) > TOLERANCE),
     `${where}: nothing but the settings button at the top left`,
@@ -637,7 +652,7 @@ describe('the hand button', { timeout: LONG_WALKS_TIMEOUT_MS }, () => {
     expect(order.indexOf(`graphics ${drawing?.x} ${drawing?.y}`), 'the hand in front of its button').toBeGreaterThan(
       order.indexOf(`circle ${button?.x} ${button?.y}`),
     );
-    expect(game.texts().filter(({ text }) => !isSchoolGoal(text)), 'no words on the hand or door; only the school goal labels the room').toEqual([]);
+    expect(game.texts().filter(({ text, visible }) => visible && !isSchoolGoal(text)).map(({ text }) => text), 'no extra hand or door text beside inventory and the school HUD').toEqual(['ინვენტარი · ცარიელი']);
     expect(game.texts().filter(({ interactive }) => interactive), 'the goal takes no taps').toEqual([]);
 
     walk(game, 'left');

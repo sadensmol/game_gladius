@@ -1,14 +1,14 @@
-import { EATING_MS } from '../mcdonalds-order';
-import type { ItemPart } from './storage';
+import { DISHES, EATING_MS } from '../mcdonalds-order';
+import type { InventoryItem } from '../inventory';
 
-const FOODS = ['apple', 'milk', 'cookies', 'jam', 'pie', 'cookedPasta'] as const satisfies readonly ItemPart[];
+const FOODS = ['apple', 'milk', 'cookies', 'jam', 'pie', 'cake', 'cookedPasta', ...DISHES] as const satisfies readonly InventoryItem[];
 
 export type Food = (typeof FOODS)[number];
 
 // what is left just before the food is gone
 const LAST_BITE_SHARE = 0.2;
 
-export function isFood(item: ItemPart): item is Food {
+export function isFood(item: InventoryItem): item is Food {
   return FOODS.some((food) => food === item);
 }
 

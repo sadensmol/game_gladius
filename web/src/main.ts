@@ -3,6 +3,7 @@ import * as Phaser from 'phaser';
 import { allowSoundInSilentMode, wakeAudio } from './audio';
 import { GAME_AUDIO_KEY, GameAudio } from './game-audio';
 import { loadLanguage } from './language';
+import { GAME_CLOCK_KEY, GameClock } from './game-clock';
 import { MEETING_KEY, serverMeeting } from './meet/meeting';
 import { CharacterSetupScene } from './scenes/character-setup';
 import { ClockScene } from './scenes/clock';
@@ -28,7 +29,9 @@ new Phaser.Game({
   scene: [TitleScene, CharacterSetupScene, TrainingScene, GameSettingsScene],
   callbacks: {
     preBoot: (game) => {
-      const meeting = serverMeeting();
+      const clock = new GameClock();
+      game.registry.set(GAME_CLOCK_KEY, clock);
+      const meeting = serverMeeting(clock);
       game.registry.set(MEETING_KEY, meeting);
       game.events.once('destroy', () => meeting.destroy());
       if (game.sound && 'context' in game.sound) {

@@ -54,7 +54,7 @@ it('keeps local newcomers outside peer identity and presence while preserving th
   expect(meeting.sent.length).toBeGreaterThan(0);
   for (const sent of meeting.sent) {
     expect(sent.place).toBe('firstTrain');
-    expect(sent.character).toEqual({ x: expect.any(Number), pose: 'stand', gender: 'girl', age: 30, kimono: 'white' });
+    expect(sent.character).toEqual({ x: expect.any(Number), pose: 'stand', gender: 'girl', age: 30, kimono: 'white', belt: 'white' });
   }
   expect(meeting.given, 'NPCs do not create high-five messages').toEqual([]);
 });

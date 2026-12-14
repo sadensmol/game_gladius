@@ -19,6 +19,11 @@ import bjjFighterBackArmUpUrl from './assets/images/bjj-fighter-back-arm-up.svg'
 import bjjFighterFrontArmUpUrl from './assets/images/bjj-fighter-front-arm-up.svg';
 import bjjFighterUrl from './assets/images/bjj-fighter.svg';
 import bjjCoachBodyUrl from './assets/images/bjj-coach-body.svg';
+import bjjMoveFrameUrl from './assets/images/bjj-move-frame.svg';
+import bjjMoveHipEscapeUrl from './assets/images/bjj-move-hip-escape.svg';
+import bjjMoveStandUpUrl from './assets/images/bjj-move-technical-stand-up.svg';
+import bjjMoveBridgeUrl from './assets/images/bjj-move-bridge.svg';
+import bjjMoveHipSwitchUrl from './assets/images/bjj-move-hip-switch.svg';
 import boyBeardUrl from './assets/images/boy-beard.svg';
 import boyGiMovingFrontUrl from './assets/images/boy-gi-moving-front.svg';
 import boyGiMovingSideUrl from './assets/images/boy-gi-moving-side.svg';
@@ -33,6 +38,7 @@ import boyNoGiUrl from './assets/images/boy-no-gi.svg';
 import boySittingUrl from './assets/images/boy-sitting.svg';
 import boyStubbleUrl from './assets/images/boy-stubble.svg';
 import boyUrl from './assets/images/boy.svg';
+import cakeUrl from './assets/images/cake.svg';
 import citySceneryBackdropUrl from './assets/images/city-scenery-backdrop.svg';
 import cityWallpaperUrl from './assets/images/city-wallpaper.svg';
 import clubDoorOpenUrl from './assets/images/club-door-open.svg';
@@ -164,6 +170,8 @@ import wardrobeOpenUrl from './assets/images/wardrobe-open.svg';
 import washCabinetOpenUrl from './assets/images/wash-cabinet-open.svg';
 import wornBeltGreyWhiteUrl from './assets/images/worn-belt-grey-white.svg';
 import wornBeltWhiteUrl from './assets/images/worn-belt-white.svg';
+import wornBeltGreyWhiteSideUrl from './assets/images/worn-belt-grey-white-side.svg';
+import wornBeltWhiteSideUrl from './assets/images/worn-belt-white-side.svg';
 import knockUrl from './assets/sounds/knock.wav';
 import bjjWatchKaUrl from './assets/sounds/bjj-watch-ka.wav';
 import bjjWatchRuUrl from './assets/sounds/bjj-watch-ru.wav';
@@ -208,6 +216,14 @@ export const LOGO: { readonly key: string; readonly url: string } = { key: 'glad
 export const FIGHTER: { readonly key: string; readonly url: string } = { key: 'bjj-fighter', url: bjjFighterUrl };
 
 export const BJJ_COACH = { key: 'bjj-coach-body', url: bjjCoachBodyUrl };
+
+export const BJJ_MOVE_PICTURES = {
+  frame: { key: 'bjj-move-frame', url: bjjMoveFrameUrl },
+  'hip-escape': { key: 'bjj-move-hip-escape', url: bjjMoveHipEscapeUrl },
+  'technical-stand-up': { key: 'bjj-move-technical-stand-up', url: bjjMoveStandUpUrl },
+  bridge: { key: 'bjj-move-bridge', url: bjjMoveBridgeUrl },
+  'hip-switch': { key: 'bjj-move-hip-switch', url: bjjMoveHipSwitchUrl },
+} as const;
 
 export const BJJ_SPEECH: Readonly<Record<Language, Readonly<Record<'watch' | 'turn' | 'retry' | 'success', Sound>>>> = {
   ka: { watch: { key: 'bjj-watch-ka', url: bjjWatchKaUrl }, turn: { key: 'bjj-turn-ka', url: bjjTurnKaUrl }, retry: { key: 'bjj-retry-ka', url: bjjRetryKaUrl }, success: { key: 'bjj-success-ka', url: bjjSuccessKaUrl } },
@@ -317,6 +333,10 @@ export const BOY_HOME_CLOTHES: { readonly key: string; readonly url: string } = 
 export const WORN_BELT_WHITE: { readonly key: string; readonly url: string } = { key: 'worn-belt-white', url: wornBeltWhiteUrl };
 
 export const WORN_BELT_GREY_WHITE: { readonly key: string; readonly url: string } = { key: 'worn-belt-grey-white', url: wornBeltGreyWhiteUrl };
+
+export const WORN_BELT_WHITE_SIDE: { readonly key: string; readonly url: string } = { key: 'worn-belt-white-side', url: wornBeltWhiteSideUrl };
+
+export const WORN_BELT_GREY_WHITE_SIDE: { readonly key: string; readonly url: string } = { key: 'worn-belt-grey-white-side', url: wornBeltGreyWhiteSideUrl };
 
 export const PET_CAT: { readonly key: string; readonly url: string } = { key: 'pet-cat', url: petCatUrl };
 
@@ -550,6 +570,8 @@ export const PASTA: { readonly key: string; readonly url: string } = { key: 'pas
 export const COOKED_PASTA: { readonly key: string; readonly url: string } = { key: 'cooked-pasta', url: cookedPastaUrl };
 
 export const PIE: { readonly key: string; readonly url: string } = { key: 'pie', url: pieUrl };
+
+export const CAKE: { readonly key: string; readonly url: string } = { key: 'cake', url: cakeUrl };
 
 export const APPLE: { readonly key: string; readonly url: string } = { key: 'apple', url: appleUrl };
 
