@@ -69,13 +69,19 @@ export function startItemUse(inventory: Inventory): Inventory {
 }
 
 export function startHouseholdUse(inventory: Inventory, activity: HouseholdActivity): Inventory {
-  return inventory;
+  if (inventory.using !== undefined || inventory.selected === undefined) return inventory;
+  return inventory.slots[inventory.selected]?.item === (activity === 'dry' ? 'towel' : 'toothbrush')
+    ? { ...inventory, using: { slot: inventory.selected, elapsedMs: 0, kind: activity } }
+    : inventory;
 }
 
 export function advanceItemUse(inventory: Inventory, deltaMs: number): Inventory {
   if (inventory.using === undefined || !Number.isFinite(deltaMs) || deltaMs <= 0) return inventory;
   const elapsedMs = inventory.using.elapsedMs + deltaMs;
-  if (elapsedMs < EATING_MS) return { ...inventory, using: { ...inventory.using, elapsedMs } };
+  if (elapsedMs < (inventory.using.kind === 'dry' ? 2000 : inventory.using.kind === 'brush' ? 3000 : EATING_MS)) {
+    return { ...inventory, using: { ...inventory.using, elapsedMs } };
+  }
+  if (inventory.using.kind !== undefined) return { slots: inventory.slots, ...(inventory.selected === undefined ? {} : { selected: inventory.selected }) };
   const slots: [InventoryEntry | undefined, InventoryEntry | undefined, InventoryEntry | undefined, InventoryEntry | undefined] = [...inventory.slots];
   slots[inventory.using.slot] = undefined;
   return { slots, ...(inventory.selected === undefined ? {} : { selected: inventory.selected }) };

@@ -119,6 +119,9 @@ Inventory texts use the same four-language rule. Existing restaurant dish names 
 | Soap | საპონი | Мыло | Мило | Soap |
 | Shampoo | შამპუნი | Шампунь | Шампунь | Shampoo |
 | Towel | პირსახოცი | Полотенце | Рушник | Towel |
+| Toothbrush | კბილის ჯაგრისი | Зубная щётка | Зубна щітка | Toothbrush |
+| Dry | გამშრალება | Вытереться | Витертися | Dry |
+| Brush teeth | კბილების გახეხვა | Почистить зубы | Почистити зуби | Brush teeth |
 | Full inventory | ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე. | Инвентарь полон. Сначала верни вещь на её место. | Інвентар повний. Спочатку поверни річ на її місце. | Inventory is full. Return an item to its original place first. |
 | Busy item | ჯერ დაასრულე ნივთის გამოყენება. | Сначала закончи использовать вещь. | Спочатку закінчи використовувати річ. | Finish using the current item first. |
 
