@@ -6,14 +6,66 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
+export function inspectionArguments(args, base) {
+  const flags = new Set(['--mode', '--renderer', '--base-url', '--artifacts', '--language', '--sizes']);
+  const values = new Map();
+  for (let index = 0; index < args.length; index += 2) {
+    const flag = args[index], value = args[index + 1];
+    assert(flags.has(flag), 'unknown inspection option');
+    assert(!values.has(flag), 'duplicate inspection option');
+    assert(value && !value.startsWith('--'), 'inspection option requires a value');
+    values.set(flag, value);
+  }
+  const mode = values.get('--mode') ?? 'journey';
+  const renderer = values.get('--renderer') ?? 'webgl';
+  const url = values.get('--base-url') ?? 'http://127.0.0.1:8162';
+  assert(['journey', 'setup', 'matrix', 'drill', 'edges', 'shared'].includes(mode), 'unknown inspection mode');
+  assert(['canvas', 'webgl'].includes(renderer), 'unknown inspection renderer');
+  assert(URL.canParse(url), 'invalid inspection URL');
+  const target = new URL(url);
+  assert(target.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(target.hostname)
+    && !target.username && !target.password && target.pathname === '/' && !target.search && !target.hash, 'inspection requires an HTTP loopback origin');
+  const languages = values.has('--language') ? [values.get('--language')] : ['ka', 'ru', 'uk', 'en'];
+  assert(languages.every(language => ['ka', 'ru', 'uk', 'en'].includes(language)), 'unknown inspection language');
+  const sizes = (values.get('--sizes') ?? '320x568,568x320,390x844,844x390,768x1024,1024x768,1440x900').split(',').map(size => {
+    assert(/^\d+x\d+$/.test(size), 'invalid inspection viewport');
+    const dimensions = size.split('x').map(Number);
+    assert(dimensions.every(dimension => Number.isSafeInteger(dimension) && dimension > 0), 'invalid inspection viewport');
+    return dimensions;
+  });
+  const artifacts = path.resolve(values.get('--artifacts') ?? path.join(base, '.scratch/school-loop/qa-3', mode));
+  return { mode, renderer, url, artifacts, languages, sizes };
+}
+
+export async function until(check, limit = 20_000) {
+  const deadline = Date.now() + limit;
+  while (Date.now() < deadline) {
+    const value = await check();
+    if (value) return value;
+    await delay(60);
+  }
+  assert.fail('the complete requested native state did not arrive before its deadline');
+}
+
+export async function closeInspection({ browser, server, artifacts, evidence, errors }) {
+  try {
+    if (browser) await browser.close();
+  } finally {
+    try {
+      if (server) {
+        if (server.exitCode == null && server.signalCode == null) server.kill('SIGTERM');
+        await until(() => server.exitCode != null || server.signalCode != null, 10_000);
+      }
+    } finally {
+      await writeFile(path.join(artifacts, 'events.json'), JSON.stringify({ evidence, errors }, null, 2));
+    }
+  }
+}
+
+export async function runInspection(args = process.argv.slice(2)) {
 const repo = fileURLToPath(new URL('../../../../', import.meta.url));
 const base = path.dirname(repo);
-const args = process.argv.slice(2);
-const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback;
-const mode = option('--mode', 'journey');
-const renderer = option('--renderer', 'webgl');
-const url = option('--base-url', 'http://127.0.0.1:8162');
-const artifacts = path.resolve(option('--artifacts', path.join(base, '.scratch/school-loop/qa-3', mode)));
+const { mode, renderer, url, artifacts, languages, sizes } = inspectionArguments(args, base);
 const require = createRequire(import.meta.url);
 const { chromium } = require('/home/agent/.npm/_npx/9833c18b2d85bc59/node_modules/playwright');
 const executable = '/home/agent/.cache/ms-playwright/chromium_headless_shell-1259/chrome-headless-shell-linux-arm64/chrome-headless-shell';
@@ -30,15 +82,6 @@ const record = (event, values = {}) => { evidence.push({ event, wall: Date.now()
 let browser, server, current;
 await mkdir(artifacts, { recursive: true });
 
-async function until(check, limit = 20_000) {
-  const deadline = Date.now() + limit;
-  while (Date.now() < deadline) {
-    const value = await check();
-    if (value) return value;
-    await delay(60);
-  }
-  assert.fail('the complete requested native state did not arrive before its deadline');
-}
 async function state(page) {
   return page.evaluate(() => {
     const g = window.qaGame, s = g.scene.getScene('training');
@@ -272,11 +315,11 @@ try {
     }
   } else if (mode === 'matrix') {
     if (page) await page.context().close();
-    for (const language of (args.includes('--language') ? [option('--language')] : ['ka', 'ru', 'uk', 'en'])) {
+    for (const language of languages) {
       const p = await boot(language), t = TEXTS[language];
       p.touchMode = true;
       await fixture(p);
-      for (const [width, height] of option('--sizes', '320x568,568x320,390x844,844x390,768x1024,1024x768,1440x900').split(',').map(size => size.split('x').map(Number))) {
+      for (const [width, height] of sizes) {
         await p.setViewportSize({ width, height });
         await p.waitForFunction(({ width, height }) => window.qaGame.scale.width === width && window.qaGame.scale.height === height, { width, height });
         await capture(p, `${language}-${width}x${height}-hall`);
@@ -408,7 +451,10 @@ try {
   record('failure', { message: error.stack }); process.exitCode = 1;
   if (current && !current.isClosed()) { try { await capture(current, 'failure'); } catch {} }
 } finally {
-  if (browser) await browser.close();
-  if (server) { server.kill('SIGTERM'); await until(() => server.exitCode !== null, 10_000); }
-  await writeFile(path.join(artifacts, 'events.json'), JSON.stringify({ evidence, errors }, null, 2));
+  await closeInspection({ browser, server, artifacts, evidence, errors });
+}
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await runInspection().catch(error => { console.error(error.message); process.exitCode = 1; });
 }
