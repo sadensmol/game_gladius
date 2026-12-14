@@ -23,6 +23,7 @@ export type HydrationTexts = {
   readonly progress: string;
   readonly reminder: string;
   readonly recovering: string;
+  readonly minutes: string;
 };
 
 export type McDonaldsTexts = {
@@ -93,8 +94,8 @@ export type Texts = {
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
   ka: {
-    inventory: { title: 'ინვენტარი', empty: 'ცარიელი', eat: 'ჭამა', drink: '', refill: '', remainingSips: '', items: { plate: 'თეფში', mug: 'ჭიქა', pasta: 'უმი მაკარონი', apple: 'ვაშლი', milk: 'რძე', cookies: 'ორცხობილა', jam: 'მურაბა', pie: 'ღვეზელი', cake: 'ნამცხვარი', cookedPasta: 'მოხარშული მაკარონი', soap: 'საპონი', shampoo: 'შამპუნი', towel: 'პირსახოცი', waterBottle: '' } },
-    hydration: { progress: '', reminder: '', recovering: '' },
+    inventory: { title: 'ინვენტარი', empty: 'ცარიელი', eat: 'ჭამა', drink: 'დალევა', refill: 'შევსება', remainingSips: 'დარჩენილი ყლუპები', items: { plate: 'თეფში', mug: 'ჭიქა', pasta: 'უმი მაკარონი', apple: 'ვაშლი', milk: 'რძე', cookies: 'ორცხობილა', jam: 'მურაბა', pie: 'ღვეზელი', cake: 'ნამცხვარი', cookedPasta: 'მოხარშული მაკარონი', soap: 'საპონი', shampoo: 'შამპუნი', towel: 'პირსახოცი', waterBottle: 'წყლის ბოთლი' } },
+    hydration: { progress: 'წყალი', reminder: 'დალიე სამი ყლუპი ყოველ თორმეტ სავარჯიშო წუთში.', recovering: 'ცუდად ხარ. დაისვენე', minutes: 'წთ' },
     gameSettings: 'თამაშის პარამეტრები',
     music: 'მუსიკა',
     soundEffects: 'ხმოვანი ეფექტები',
@@ -162,6 +163,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     trainerLate: { girl: 'დაიგვიანე! ასი აჯიმანია გააკეთე!', boy: 'დაიგვიანე! ასი აჯიმანია გააკეთე!' },
     trainerStart: 'ვიწყებთ ვარჯიშს!',
     notices: {
+      waterEmpty: 'ბოთლი ცარიელია. შეავსე სამზარეულოს ნიჟარასთან.',
+      dehydrated: 'წყალი არ დალიე და ცუდად ხარ. ვარჯიშის სამ წუთს გამოტოვებ.',
       inventoryFull: 'ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე.',
       inventoryBusy: 'ჯერ დაასრულე ნივთის გამოყენება.',
       closePractice: 'ჯერ დახურე მოძრაობების ვარჯიში.',
@@ -182,8 +185,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   ru: {
-    inventory: { title: 'Инвентарь', empty: 'Пусто', eat: 'Есть', drink: '', refill: '', remainingSips: '', items: { plate: 'Тарелка', mug: 'Кружка', pasta: 'Сырые макароны', apple: 'Яблоко', milk: 'Молоко', cookies: 'Печенье', jam: 'Варенье', pie: 'Пирог', cake: 'Торт', cookedPasta: 'Варёные макароны', soap: 'Мыло', shampoo: 'Шампунь', towel: 'Полотенце', waterBottle: '' } },
-    hydration: { progress: '', reminder: '', recovering: '' },
+    inventory: { title: 'Инвентарь', empty: 'Пусто', eat: 'Есть', drink: 'Пить', refill: 'Наполнить', remainingSips: 'Осталось глотков', items: { plate: 'Тарелка', mug: 'Кружка', pasta: 'Сырые макароны', apple: 'Яблоко', milk: 'Молоко', cookies: 'Печенье', jam: 'Варенье', pie: 'Пирог', cake: 'Торт', cookedPasta: 'Варёные макароны', soap: 'Мыло', shampoo: 'Шампунь', towel: 'Полотенце', waterBottle: 'Бутылка воды' } },
+    hydration: { progress: 'Вода', reminder: 'Пей три глотка каждые двенадцать минут тренировки.', recovering: 'Тебе плохо. Отдохни', minutes: 'мин' },
     gameSettings: 'Настройки игры',
     music: 'Музыка',
     soundEffects: 'Звуковые эффекты',
@@ -251,6 +254,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     trainerLate: { girl: 'Ты опоздала! Отожмись сто раз!', boy: 'Ты опоздал! Отожмись сто раз!' },
     trainerStart: 'Начинаем тренировку!',
     notices: {
+      waterEmpty: 'Бутылка пуста. Наполни её у кухонной раковины.',
+      dehydrated: 'Без воды тебе стало плохо. Пропусти три минуты тренировки и отдохни.',
       inventoryFull: 'Инвентарь полон. Сначала верни вещь на её место.',
       inventoryBusy: 'Сначала закончи использовать вещь.',
       closePractice: 'Сначала закрой упражнение.',
@@ -271,8 +276,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   uk: {
-    inventory: { title: 'Інвентар', empty: 'Порожньо', eat: 'Їсти', drink: '', refill: '', remainingSips: '', items: { plate: 'Тарілка', mug: 'Кухоль', pasta: 'Сирі макарони', apple: 'Яблуко', milk: 'Молоко', cookies: 'Печиво', jam: 'Варення', pie: 'Пиріг', cake: 'Торт', cookedPasta: 'Варені макарони', soap: 'Мило', shampoo: 'Шампунь', towel: 'Рушник', waterBottle: '' } },
-    hydration: { progress: '', reminder: '', recovering: '' },
+    inventory: { title: 'Інвентар', empty: 'Порожньо', eat: 'Їсти', drink: 'Пити', refill: 'Наповнити', remainingSips: 'Залишилося ковтків', items: { plate: 'Тарілка', mug: 'Кухоль', pasta: 'Сирі макарони', apple: 'Яблуко', milk: 'Молоко', cookies: 'Печиво', jam: 'Варення', pie: 'Пиріг', cake: 'Торт', cookedPasta: 'Варені макарони', soap: 'Мило', shampoo: 'Шампунь', towel: 'Рушник', waterBottle: 'Пляшка води' } },
+    hydration: { progress: 'Вода', reminder: 'Пий три ковтки кожні дванадцять хвилин тренування.', recovering: 'Тобі зле. Відпочинь', minutes: 'хв' },
     gameSettings: 'Налаштування гри',
     music: 'Музика',
     soundEffects: 'Звукові ефекти',
@@ -340,6 +345,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     trainerLate: { girl: 'Ти запізнилася! Віджмися сто разів!', boy: 'Ти запізнився! Віджмися сто разів!' },
     trainerStart: 'Починаємо тренування!',
     notices: {
+      waterEmpty: 'Пляшка порожня. Наповни її біля кухонної раковини.',
+      dehydrated: 'Без води тобі стало зле. Пропусти три хвилини тренування та відпочинь.',
       inventoryFull: 'Інвентар повний. Спочатку поверни річ на її місце.',
       inventoryBusy: 'Спочатку закінчи використовувати річ.',
       closePractice: 'Спочатку закрий вправу.',
@@ -360,8 +367,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   en: {
-    inventory: { title: 'Inventory', empty: 'Empty', eat: 'Eat', drink: '', refill: '', remainingSips: '', items: { plate: 'Plate', mug: 'Mug', pasta: 'Raw pasta', apple: 'Apple', milk: 'Milk', cookies: 'Cookies', jam: 'Jam', pie: 'Pie', cake: 'Cake', cookedPasta: 'Cooked pasta', soap: 'Soap', shampoo: 'Shampoo', towel: 'Towel', waterBottle: '' } },
-    hydration: { progress: '', reminder: '', recovering: '' },
+    inventory: { title: 'Inventory', empty: 'Empty', eat: 'Eat', drink: 'Drink', refill: 'Refill', remainingSips: 'Sips left', items: { plate: 'Plate', mug: 'Mug', pasta: 'Raw pasta', apple: 'Apple', milk: 'Milk', cookies: 'Cookies', jam: 'Jam', pie: 'Pie', cake: 'Cake', cookedPasta: 'Cooked pasta', soap: 'Soap', shampoo: 'Shampoo', towel: 'Towel', waterBottle: 'Water bottle' } },
+    hydration: { progress: 'Water', reminder: 'Drink three sips every twelve training minutes.', recovering: 'You feel unwell. Rest', minutes: 'min' },
     gameSettings: 'Game settings',
     music: 'Music',
     soundEffects: 'Sound effects',
@@ -429,6 +436,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     trainerLate: { girl: 'You are late! Do a hundred push-ups!', boy: 'You are late! Do a hundred push-ups!' },
     trainerStart: "Let's start the training!",
     notices: {
+      waterEmpty: 'The bottle is empty. Refill it at the kitchen sink.',
+      dehydrated: 'You feel unwell without water. Rest and miss three training minutes.',
       inventoryFull: 'Inventory is full. Return an item to its original place first.',
       inventoryBusy: 'Finish using the current item first.',
       closePractice: 'Close practice first.',

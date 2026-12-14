@@ -22,6 +22,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - Players can be children. Gameplay presence sends only what peer screens need to draw; it sends no names or private text. The requested named online roster is a separate exception owned by TECH-141, not implemented by TECH-140. There is no chat. Rules: [docs/together.md](docs/together.md).
 - TECH-142 owns selected-belt rendering whenever a character wears the kimono, including remote avatars. The shared appearance contract carries the selected belt; an absent remote value never implies a belt. Rules: [docs/multiplayer-appearance.md](docs/multiplayer-appearance.md).
 - Training hydration defaults to three sips per twelve game minutes. TECH-143/144 own inventory and hydration; bottle contents remain per-player state. Shared world time stays independent of each player's paused activity and presentation. Rules: [docs/world-time.md](docs/world-time.md).
+- The kitchen has a drinking-water bottle that the player can take to BJJ training in the existing private inventory. Its remaining contents persist with the player. Rules: [docs/hydration.md](docs/hydration.md).
+- During BJJ training, missing the required water makes the player unwell and miss part of the training. Rules: [docs/hydration.md](docs/hydration.md).
 
 ## Platform
 

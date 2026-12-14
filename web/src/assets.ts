@@ -105,6 +105,7 @@ import metroStairsUrl from './assets/images/metro-stairs.svg';
 import metroWallpaperUrl from './assets/images/metro-wallpaper.svg';
 import milkUrl from './assets/images/milk.svg';
 import mugUrl from './assets/images/mug.svg';
+import waterBottleUrl from './assets/images/water-bottle.svg';
 import passageArchUrl from './assets/images/passage-arch.svg';
 import pastaUrl from './assets/images/pasta.svg';
 import passengerGirlUrl from './assets/images/passenger-girl.svg';
@@ -402,6 +403,7 @@ export const KITCHEN_BASE_CABINET_OPEN: { readonly key: string; readonly url: st
 export const PLATE: { readonly key: string; readonly url: string } = { key: 'plate', url: plateUrl };
 
 export const MUG: { readonly key: string; readonly url: string } = { key: 'mug', url: mugUrl };
+export const WATER_BOTTLE: { readonly key: string; readonly url: string } = { key: 'water-bottle', url: waterBottleUrl };
 
 export const CORRIDOR_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'corridor-wallpaper', url: corridorWallpaperUrl };
 
