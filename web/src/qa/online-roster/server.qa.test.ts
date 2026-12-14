@@ -72,7 +72,9 @@ describe('named Go roster', () => {
   });
 
   it('reaches all one hundred joined games through bounded ordered pages', async () => {
-    const peers = await Promise.all(Array.from({ length: 100 }, () => fixture.connect()));
+    const reader = await fixture.connect();
+    const survivor = await fixture.connect();
+    const peers = [reader, survivor, ...await Promise.all(Array.from({ length: 98 }, () => fixture.connect()))];
     for (const peer of peers) {
       peer.send({ join: { soloTimeMs: 480_000 } });
       peer.send({ profile: { name: '界'.repeat(20) } });
@@ -80,7 +82,6 @@ describe('named Go roster', () => {
     await expect.poll(() => peers.every((peer) => peer.latestSession()?.mode === 2)).toBe(true);
     for (const peer of peers) peer.send({ rosterRequest: { requestId: 100 } });
     await expect.poll(() => peers.every((peer) => latestRoster(peer.bytes, 100) !== undefined), { timeout: 1_000 }).toBe(true);
-    const reader = peers[0];
     expect(reader).toBeDefined();
     if (!reader) return;
     const ids: number[] = [];
@@ -102,11 +103,18 @@ describe('named Go roster', () => {
     }
     expect(ids).toEqual(Array.from({ length: 100 }, (_, index) => index + 1));
     expect(reader.bytes.every((bytes) => bytes.byteLength <= 4096)).toBe(true);
-    const survivor = peers[1];
     reader.socket.close();
     await expect.poll(() => reader.closeCode).toBeDefined();
-    survivor?.send({ rosterRequest: { requestId: 6 } });
-    await expect.poll(() => latestRoster(survivor?.bytes ?? [], 6)?.players?.[0], { timeout: 1_000 }).toEqual({ id: 2, name: '界'.repeat(20) });
+    let requestId = 6;
+    survivor.send({ rosterRequest: { requestId } });
+    await expect.poll(() => {
+      const first = latestRoster(survivor.bytes, requestId)?.players?.[0];
+      if (first?.id === 1) {
+        requestId += 1;
+        survivor.send({ rosterRequest: { requestId } });
+      }
+      return first;
+    }, { timeout: 1_000 }).toEqual({ id: 2, name: '界'.repeat(20) });
   });
 
   it.each([
