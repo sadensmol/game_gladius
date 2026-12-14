@@ -18,7 +18,7 @@ export function addRoster(scene: Phaser.Scene, { session, close, texts }: Roster
   let rowOffset = 0;
   let after = 0;
   const previous: number[] = [];
-  let changingFrom: string | undefined;
+  let changingPage = false;
   let rowsPerView = 1;
   let active = true;
   const buttons: { readonly hit: Phaser.GameObjects.Rectangle; readonly label: Phaser.GameObjects.Text }[] = [];
@@ -30,19 +30,19 @@ export function addRoster(scene: Phaser.Scene, { session, close, texts }: Roster
     buttons.push({ hit, label });
   };
   const request = (cursor: number): void => {
-    changingFrom = cursor === after ? undefined : JSON.stringify(session?.roster());
+    changingPage = cursor !== after;
     after = cursor;
     rowOffset = 0;
     session?.requestRoster(after);
   };
   button(texts.previous, () => {
-    if (changingFrom !== undefined) return;
+    if (changingPage) return;
     if (rowOffset > 0) rowOffset = Math.max(0, rowOffset - rowsPerView);
     else if (previous.length > 0) request(previous.pop() ?? 0);
     render();
   });
   button(texts.next, () => {
-    if (changingFrom !== undefined) return;
+    if (changingPage) return;
     const page = session?.roster();
     if (page === undefined) return;
     if (rowOffset + rowsPerView < page.players.length) rowOffset += rowsPerView;
@@ -66,12 +66,12 @@ export function addRoster(scene: Phaser.Scene, { session, close, texts }: Roster
     fitTextWidth(status, 20, contentWidth);
     rowsPerView = Math.max(1, Math.min(20, Math.floor((available - 200) / 40)));
     let page = session?.roster();
-    if (changingFrom !== undefined) {
-      if (JSON.stringify(page) !== changingFrom) changingFrom = undefined;
+    if (changingPage) {
+      if (session?.rosterCursor() === after) changingPage = false;
       else page = undefined;
     }
     const connected = session?.session() !== undefined;
-    if (!connected) { page = undefined; changingFrom = undefined; }
+    if (!connected) { page = undefined; changingPage = false; }
     status.setText(!connected ? texts.unavailable : page === undefined ? texts.loading : page.players.length === 0 ? texts.empty : '');
     fitTextWidth(status, 20, contentWidth);
     for (const [index, row] of rows.entries()) {
@@ -90,7 +90,7 @@ export function addRoster(scene: Phaser.Scene, { session, close, texts }: Roster
       control.hit.setPosition(x, y).setDisplaySize(buttonWidth, 48);
       control.label.setPosition(x, y);
       fitTextWidth(control.label, 22, Math.max(1, buttonWidth - 12));
-      const enabled = closeButton || (index === 2 ? connected && changingFrom === undefined : page !== undefined &&
+      const enabled = closeButton || (index === 2 ? connected && !changingPage : page !== undefined &&
         (index === 0 ? rowOffset > 0 || previous.length > 0 : rowOffset + rowsPerView < page.players.length || page.nextAfter !== undefined));
       control.hit.setAlpha(enabled ? 1 : 0.35);
       if (enabled) control.hit.setInteractive(); else control.hit.disableInteractive();

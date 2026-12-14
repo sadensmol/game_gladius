@@ -36,6 +36,7 @@ import {
   trainRide,
   trainStations,
   TRAIN_STOP_MS,
+  TRAIN_OPEN_MS,
   WAY_STATIONS,
   type WayStation,
 } from '../metro';
@@ -200,7 +201,7 @@ export function platformTrains(room: MetroRoomName): readonly PlatformTrain[] {
 export function trainInSight(room: MetroRoomName, dayMs: number, arrival?: MetroArrival): TrainInSight | undefined {
   if (arrival !== undefined && platformTrains(room).some(({ train }) => train === arrival.train)
     && trainRide(arrival.rideMs, arrival.train, arrival.boardedAt).station === PLATFORM_STATIONS[room]
-    && isTrainOpen(arrival.rideMs, arrival.train, arrival.boardedAt)) {
+    && isArrivalOpen(arrival)) {
     return { train: arrival.train, state: 'standing', share: 0 };
   }
   return platformTrains(room)
@@ -211,7 +212,7 @@ export function trainInSight(room: MetroRoomName, dayMs: number, arrival?: Metro
 export function sharedTrainInSight(room: MetroRoomName, totalMs: number, arrival?: MetroArrival): TrainInSight | undefined {
   if (arrival !== undefined && platformTrains(room).some(({ train }) => train === arrival.train) &&
     trainRide(arrival.rideMs, arrival.train, arrival.boardedAt).station === PLATFORM_STATIONS[room] &&
-    isTrainOpen(arrival.rideMs, arrival.train, arrival.boardedAt)) {
+    isArrivalOpen(arrival)) {
     return { train: arrival.train, state: 'standing', share: 0,
       ...(arrival.sharedTrain === undefined ? {} : { sharedTrain: arrival.sharedTrain }) };
   }
@@ -219,7 +220,7 @@ export function sharedTrainInSight(room: MetroRoomName, totalMs: number, arrival
   for (const { train, timetable } of platformTrains(room)) {
     const index = trainStations(train).findIndex((station) => station === PLATFORM_STATIONS[room]);
     if (index < 0) continue;
-    const moment = trainMoment({ ...timetable, stopsAtMs: timetable.stopsAtMs + index * TRAIN_STOP_MS }, totalMs);
+    const moment = trainMoment({ ...timetable, standsMs: TRAIN_OPEN_MS, stopsAtMs: timetable.stopsAtMs + index * TRAIN_STOP_MS }, totalMs);
     if (moment.state === 'away') continue;
     const originMs = Math.floor((totalMs - timetable.stopsAtMs - index * TRAIN_STOP_MS) / (10 * MINUTE_MS)) * 10 * MINUTE_MS + timetable.stopsAtMs;
     if (originMs < 0) continue;
@@ -359,7 +360,13 @@ export type MetroArrival = {
   readonly rideMs: number;
   readonly boardedAt: Station | undefined;
   readonly sharedTrain?: SharedTrain;
+  readonly originStop?: boolean;
 };
+
+export function isArrivalOpen(arrival: MetroArrival): boolean {
+  return (arrival.originStop === true && arrival.rideMs >= 0 && arrival.rideMs < TRAIN_OPEN_MS) ||
+    isTrainOpen(arrival.rideMs, arrival.train, arrival.boardedAt);
+}
 
 export type MetroMoment = {
   // of the game clock since the departure of a train
@@ -371,13 +378,14 @@ export type MetroMoment = {
   readonly arrival?: MetroArrival;
   readonly sharedTimeMs?: number;
   readonly sharedTrain?: SharedTrain;
+  readonly originStop?: boolean;
 };
 
 // undefined where no sign hangs
-export function metroSign(room: MetroRoomName, { rideMs, boardedAt, dayMs, arrival, sharedTimeMs, sharedTrain }: MetroMoment, { stations, train: trainWord }: Texts): string | undefined {
+export function metroSign(room: MetroRoomName, { rideMs, boardedAt, dayMs, arrival, sharedTimeMs, originStop }: MetroMoment, { stations, train: trainWord }: Texts): string | undefined {
   if (isTrain(room)) {
     const { station, next } = trainRide(rideMs, room, boardedAt);
-    return stations[(sharedTrain !== undefined && rideMs >= 0 && rideMs < 2 * MINUTE_MS) || isTrainOpen(rideMs, room, boardedAt) ? station : (next ?? station)];
+    return stations[isArrivalOpen({ train: room, rideMs, boardedAt, originStop }) ? station : (next ?? station)];
   }
   const station = PLATFORM_STATIONS[room];
   if (station === undefined) {
@@ -387,12 +395,12 @@ export function metroSign(room: MetroRoomName, { rideMs, boardedAt, dayMs, arriv
   const [next] =
     arrival !== undefined && dayMs !== undefined && trains.some(({ train }) => train === arrival.train)
       && trainRide(arrival.rideMs, arrival.train, arrival.boardedAt).station === station
-      && isTrainOpen(arrival.rideMs, arrival.train, arrival.boardedAt)
+      && isArrivalOpen(arrival)
       ? [{ train: arrival.train, stopMs: (dayMs - arrival.rideMs % TRAIN_STOP_MS + 24 * 60 * MINUTE_MS) % (24 * 60 * MINUTE_MS) }]
       : dayMs === undefined
         ? []
          : trains.map(({ train, timetable }) => ({ train, stopMs: nextTrainMs(sharedTimeMs === undefined ? timetable : {
-           ...timetable, stopsAtMs: (timetable.stopsAtMs + trainStations(train).indexOf(station) * TRAIN_STOP_MS) % (10 * MINUTE_MS),
+           ...timetable, standsMs: TRAIN_OPEN_MS, stopsAtMs: (timetable.stopsAtMs + trainStations(train).indexOf(station) * TRAIN_STOP_MS) % (10 * MINUTE_MS),
          }, dayMs) })).sort((a, b) => a.stopMs - b.stopMs);
   if (next === undefined) {
     return stations[station];

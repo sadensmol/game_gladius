@@ -28,6 +28,7 @@ export type GameSession = MeetingTransport & {
   readonly setName: (name: string) => void;
   readonly requestRoster: (afterId?: number) => void;
   readonly roster: () => RosterPage | undefined;
+  readonly rosterCursor: () => number | undefined;
 };
 
 export function canHighFive({ pose, busy }: Pick<OtherPlayer, 'pose' | 'busy'>): boolean {
@@ -42,6 +43,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
   let state: SessionState | undefined;
   let name: string | undefined;
   let page: RosterPage | undefined;
+  let acceptedRosterCursor: number | undefined;
   let rosterRequest: { readonly id: number; readonly after: number } | undefined;
   let requestId = 0;
   let rosterTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -104,6 +106,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
     turn = undefined;
     state = undefined;
     page = undefined;
+    acceptedRosterCursor = undefined;
     rosterRequest = undefined;
     clearTimeout(rosterTimeout);
     rosterTimeout = undefined;
@@ -161,6 +164,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
           message.players.some((player) => player.id <= request.after) ||
           (message.nextAfter !== undefined && message.nextAfter <= request.after)) return;
         page = { players: message.players, ...(message.nextAfter === undefined ? {} : { nextAfter: message.nextAfter }) };
+        acceptedRosterCursor = request.after;
         rosterRequest = undefined;
         clearTimeout(rosterTimeout);
         rosterTimeout = undefined;
@@ -219,11 +223,12 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
       requestId += 1;
       rosterRequest = { id: requestId, after: afterId };
       send({ type: 'roster-request', requestId, ...(afterId === 0 ? {} : { afterId }) });
-      rosterTimeout = setTimeout(() => { rosterRequest = undefined; page = undefined; rosterTimeout = undefined; }, 3_000);
+      rosterTimeout = setTimeout(() => { rosterRequest = undefined; page = undefined; acceptedRosterCursor = undefined; rosterTimeout = undefined; }, 3_000);
     },
     roster: (): RosterPage | undefined => page === undefined ? undefined : {
       players: page.players.map((player) => ({ ...player })), ...(page.nextAfter === undefined ? {} : { nextAfter: page.nextAfter }),
     },
+    rosterCursor: () => acceptedRosterCursor,
     others: () => others,
     here: (newPlace, nextCharacter, busy = false) => {
       if (destroyed) return;
