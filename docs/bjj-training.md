@@ -4,6 +4,7 @@ Gladius is exclusively Brazilian jiu-jitsu. Every request uses the BJJ context, 
 Use BJJ techniques and combat rules only. Never add strikes.
 
 School No. 98 reuses this practice with five selected movement sequences: [school.md](school.md).
+Each school drill follows a correct short BJJ question and an explicit Continue; school does not change the club's default practice flow.
 Its calendar gate and five-lesson progress do not change the club's default sequence, greeting, warm-up or late push-ups.
 Each school success credits only its own lesson after the final movement finishes.
 

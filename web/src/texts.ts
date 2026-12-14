@@ -8,6 +8,7 @@ import type { Dish } from './mcdonalds-order';
 import type { Station } from './metro';
 import type { Notice } from './notices';
 import type { SchoolArea } from './school-day';
+import { SCHOOL_LOOP_TEXTS } from './school-texts';
 import type { ItemPart } from './scenes/storage';
 
 export type InventoryTexts = {
@@ -107,14 +108,6 @@ export type Texts = {
   readonly inventory: InventoryTexts;
 };
 
-const EMPTY_SCHOOL_ACTIVITY: SchoolActivityTexts = { title: '', question: '', answers: ['', '', ''], feedback: ['', '', ''] };
-const EMPTY_SCHOOL_LOOP_TEXTS: SchoolLoopTexts = {
-  activities: [EMPTY_SCHOOL_ACTIVITY, EMPTY_SCHOOL_ACTIVITY, EMPTY_SCHOOL_ACTIVITY, EMPTY_SCHOOL_ACTIVITY, EMPTY_SCHOOL_ACTIVITY],
-  areas: { hall: '', classroomA: '', classroomB: '', cafe: '' },
-  timetable: '', break: '', nextAt: '', catchUp: '', teacher: '', continue: '', tryAgain: '', review: '',
-  takeSnack: '', sit: '', getUp: '', washHands: '', wrongClassroom: '',
-};
-
 export const TEXTS: Readonly<Record<Language, Texts>> = {
   ka: {
     inventory: { title: 'ინვენტარი', empty: 'ცარიელი', eat: 'ჭამა', items: { plate: 'თეფში', mug: 'ჭიქა', pasta: 'უმი მაკარონი', apple: 'ვაშლი', milk: 'რძე', cookies: 'ორცხობილა', jam: 'მურაბა', pie: 'ღვეზელი', cake: 'ნამცხვარი', cookedPasta: 'მოხარშული მაკარონი', soap: 'საპონი', shampoo: 'შამპუნი', towel: 'პირსახოცი' } },
@@ -181,7 +174,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       retry: 'სცადე თავიდან, პირველი მოძრაობიდან.', success: 'ყოჩაღ! სამივე სწორად გაიმეორე!',
     },
     trainerHello: 'გამარჯობა! მოდი ვარჯიშზე!',
-    school: { ...EMPTY_SCHOOL_LOOP_TEXTS, name: 'სკოლა №98', arriveBy: 'მიდი 14:20-მდე', onTime: 'დროულად მოხვედი', late: 'დაიგვიანე', lessons: 'გაკვეთილები', lesson: 'გაკვეთილი', next: 'შემდეგი გაკვეთილი', complete: 'ხუთივე გაკვეთილი დასრულებულია', wait: 'გაკვეთილები იწყება 14:20-ზე. ჯერ მოიცადე.' },
+    school: { ...SCHOOL_LOOP_TEXTS.ka, name: 'სკოლა №98', arriveBy: 'მიდი 14:20-მდე', onTime: 'დროულად მოხვედი', late: 'დაიგვიანე', lessons: 'გაკვეთილები', lesson: 'გაკვეთილი', next: 'შემდეგი გაკვეთილი', complete: 'ხუთივე გაკვეთილი დასრულებულია', wait: 'გაკვეთილები იწყება 14:20-ზე. ჯერ მოიცადე.' },
     trainerLate: { girl: 'დაიგვიანე! ასი აჯიმანია გააკეთე!', boy: 'დაიგვიანე! ასი აჯიმანია გააკეთე!' },
     trainerStart: 'ვიწყებთ ვარჯიშს!',
     notices: {
@@ -269,7 +262,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       retry: 'Попробуй снова с первого движения.', success: 'Молодец! Все три движения правильно!',
     },
     trainerHello: 'Привет! Приходи на тренировку!',
-    school: { ...EMPTY_SCHOOL_LOOP_TEXTS, name: 'Школа №98', arriveBy: 'Приходи к 14:20', onTime: 'Вовремя', late: 'С опозданием', lessons: 'Уроки', lesson: 'Урок', next: 'Следующий урок', complete: 'Все пять уроков завершены', wait: 'Уроки начинаются в 14:20. Подожди немного.' },
+    school: { ...SCHOOL_LOOP_TEXTS.ru, name: 'Школа №98', arriveBy: 'Приходи к 14:20', onTime: 'Вовремя', late: 'С опозданием', lessons: 'Уроки', lesson: 'Урок', next: 'Следующий урок', complete: 'Все пять уроков завершены', wait: 'Уроки начинаются в 14:20. Подожди немного.' },
     trainerLate: { girl: 'Ты опоздала! Отожмись сто раз!', boy: 'Ты опоздал! Отожмись сто раз!' },
     trainerStart: 'Начинаем тренировку!',
     notices: {
@@ -357,7 +350,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       retry: 'Спробуй знову з першого руху.', success: 'Молодець! Усі три рухи правильно!',
     },
     trainerHello: 'Привіт! Приходь на тренування!',
-    school: { ...EMPTY_SCHOOL_LOOP_TEXTS, name: 'Школа №98', arriveBy: 'Приходь до 14:20', onTime: 'Вчасно', late: 'Із запізненням', lessons: 'Уроки', lesson: 'Урок', next: 'Наступний урок', complete: 'Усі п’ять уроків завершено', wait: 'Уроки починаються о 14:20. Зачекай трохи.' },
+    school: { ...SCHOOL_LOOP_TEXTS.uk, name: 'Школа №98', arriveBy: 'Приходь до 14:20', onTime: 'Вчасно', late: 'Із запізненням', lessons: 'Уроки', lesson: 'Урок', next: 'Наступний урок', complete: 'Усі п’ять уроків завершено', wait: 'Уроки починаються о 14:20. Зачекай трохи.' },
     trainerLate: { girl: 'Ти запізнилася! Віджмися сто разів!', boy: 'Ти запізнився! Віджмися сто разів!' },
     trainerStart: 'Починаємо тренування!',
     notices: {
@@ -445,7 +438,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       retry: 'Try again from the first move.', success: 'Well done! All three moves are correct!',
     },
     trainerHello: 'Hi! Come to training!',
-    school: { ...EMPTY_SCHOOL_LOOP_TEXTS, name: 'School No. 98', arriveBy: 'Arrive by 14:20', onTime: 'On time', late: 'Late arrival', lessons: 'Lessons', lesson: 'Lesson', next: 'Next lesson', complete: 'All five lessons complete', wait: 'Lessons start at 14:20. Please wait.' },
+    school: { ...SCHOOL_LOOP_TEXTS.en, name: 'School No. 98', arriveBy: 'Arrive by 14:20', onTime: 'On time', late: 'Late arrival', lessons: 'Lessons', lesson: 'Lesson', next: 'Next lesson', complete: 'All five lessons complete', wait: 'Lessons start at 14:20. Please wait.' },
     trainerLate: { girl: 'You are late! Do a hundred push-ups!', boy: 'You are late! Do a hundred push-ups!' },
     trainerStart: "Let's start the training!",
     notices: {

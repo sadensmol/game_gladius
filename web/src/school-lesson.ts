@@ -1,4 +1,4 @@
-import type { BjjMove, BjjPractice, BjjSequence } from './bjj-training';
+import { advanceBjjPractice, chooseBjjMove, startBjjPractice, type BjjMove, type BjjPractice, type BjjSequence } from './bjj-training';
 import type { SchoolLessonIndex, SchoolSlot } from './school-day';
 
 export type SchoolAnswerIndex = 0 | 1 | 2;
@@ -18,34 +18,42 @@ export type SchoolLessonStage =
   | { readonly phase: 'drill'; readonly lessonIndex: SchoolLessonIndex; readonly practice: BjjPractice }
   | { readonly phase: 'complete'; readonly lessonIndex: SchoolLessonIndex };
 
-const EMPTY_STAGE: SchoolLessonStage = { phase: 'idle' };
+const LESSONS: readonly [SchoolLessonDefinition, SchoolLessonDefinition, SchoolLessonDefinition, SchoolLessonDefinition, SchoolLessonDefinition] = [
+  { lessonIndex: 0, classroom: 'classroomA', sequence: ['frame', 'hip-escape', 'technical-stand-up'], answers: ['frame', 'bridge', 'hip-switch'], correctAnswer: 0 },
+  { lessonIndex: 1, classroom: 'classroomB', sequence: ['bridge', 'hip-escape', 'technical-stand-up'], answers: ['frame', 'hip-escape', 'technical-stand-up'], correctAnswer: 1 },
+  { lessonIndex: 2, classroom: 'classroomA', sequence: ['frame', 'bridge', 'hip-switch'], answers: ['bridge', 'hip-escape', 'frame'], correctAnswer: 0 },
+  { lessonIndex: 3, classroom: 'classroomB', sequence: ['hip-switch', 'frame', 'hip-escape'], answers: ['technical-stand-up', 'frame', 'hip-switch'], correctAnswer: 2 },
+  { lessonIndex: 4, classroom: 'classroomA', sequence: ['bridge', 'hip-switch', 'technical-stand-up'], answers: ['hip-switch', 'technical-stand-up', 'bridge'], correctAnswer: 1 },
+];
 
-export function schoolLessonAt(_lessonIndex: SchoolLessonIndex): SchoolLessonDefinition {
-  return {
-    lessonIndex: 0,
-    classroom: 'classroomA',
-    sequence: ['frame', 'frame', 'frame'],
-    answers: ['frame', 'frame', 'frame'],
-    correctAnswer: 0,
-  };
+export function schoolLessonAt(lessonIndex: SchoolLessonIndex): SchoolLessonDefinition {
+  return LESSONS[lessonIndex];
 }
 
-export function startSchoolLesson(_lessonIndex: SchoolLessonIndex): SchoolLessonStage {
-  return EMPTY_STAGE;
+export function startSchoolLesson(lessonIndex: SchoolLessonIndex): SchoolLessonStage {
+  return { phase: 'question', lessonIndex };
 }
 
-export function answerSchoolQuestion(_stage: SchoolLessonStage, _answerIndex: SchoolAnswerIndex): SchoolLessonStage {
-  return EMPTY_STAGE;
+export function answerSchoolQuestion(stage: SchoolLessonStage, answerIndex: SchoolAnswerIndex): SchoolLessonStage {
+  return stage.phase === 'question'
+    ? { phase: 'feedback', lessonIndex: stage.lessonIndex, answerIndex, correct: schoolLessonAt(stage.lessonIndex).correctAnswer === answerIndex }
+    : stage;
 }
 
-export function continueSchoolLesson(_stage: SchoolLessonStage): SchoolLessonStage {
-  return EMPTY_STAGE;
+export function continueSchoolLesson(stage: SchoolLessonStage): SchoolLessonStage {
+  return stage.phase !== 'feedback' ? stage : stage.correct
+    ? { phase: 'drill', lessonIndex: stage.lessonIndex, practice: startBjjPractice() }
+    : startSchoolLesson(stage.lessonIndex);
 }
 
-export function chooseSchoolMove(_stage: SchoolLessonStage, _move: BjjMove): SchoolLessonStage {
-  return EMPTY_STAGE;
+export function chooseSchoolMove(stage: SchoolLessonStage, move: BjjMove): SchoolLessonStage {
+  return stage.phase === 'drill'
+    ? { ...stage, practice: chooseBjjMove(stage.practice, move, schoolLessonAt(stage.lessonIndex).sequence) }
+    : stage;
 }
 
-export function advanceSchoolLesson(_stage: SchoolLessonStage, _deltaMs: number): SchoolLessonStage {
-  return EMPTY_STAGE;
+export function advanceSchoolLesson(stage: SchoolLessonStage, deltaMs: number): SchoolLessonStage {
+  if (stage.phase !== 'drill' || !Number.isFinite(deltaMs) || deltaMs <= 0) return stage;
+  const practice = advanceBjjPractice(stage.practice, deltaMs);
+  return practice.phase === 'complete' ? { phase: 'complete', lessonIndex: stage.lessonIndex } : { ...stage, practice };
 }

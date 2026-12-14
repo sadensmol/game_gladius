@@ -22,6 +22,8 @@ The reminders fit their text width between the two corner settings controls. Pla
 School No. 98 reads this same clock for its 14:20 arrival target and lesson opening: [school.md](school.md).
 School never ticks, jumps, pauses or changes its pace. Its common-time reader also accepts authoritative online snapshots.
 Calendar corrections preserve earned lessons; natural midnight starts a fresh school programme.
+School releases five lessons every 50 game minutes from 14:20. Each slot has 40 teaching minutes and a suggested 10-minute break.
+Finishing early restores free play. Released work stays available until midnight; no school action changes calendar speed or jumps to the next slot.
 
 | Day | Time |
 |---|---|
