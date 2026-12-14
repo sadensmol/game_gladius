@@ -52,9 +52,13 @@ it('keeps local newcomers outside peer identity and presence while preserving th
   expect(game.pictures(MUG), 'NPC occupancy cannot discard a carried item').toHaveLength(1);
   expect(meeting.players).toEqual([{ ...BOY_PLAYER, x: 0.15, busy: true }]);
   expect(meeting.sent.length).toBeGreaterThan(0);
+  const carriage = meeting.sent[0]?.place;
+  expect(carriage).toMatch(/^[A-Za-z0-9-]{1,32}$/);
+  expect(carriage).not.toBe('firstTrain');
+  expect(carriage).not.toMatch(/^(ft|ftb|st|stb)-\d+$/);
   for (const sent of meeting.sent) {
-    expect(sent.place).toBe('firstTrain');
-    expect(sent.character).toEqual({ x: expect.any(Number), pose: 'stand', gender: 'girl', age: 30, kimono: 'white' });
+    expect(sent.place, 'the retained ride keeps one isolated carriage identity').toBe(carriage);
+    expect(sent.character).toEqual({ x: expect.any(Number), pose: 'stand', gender: 'girl', age: 30, kimono: 'white', belt: 'white' });
   }
   expect(meeting.given, 'NPCs do not create high-five messages').toEqual([]);
 });
