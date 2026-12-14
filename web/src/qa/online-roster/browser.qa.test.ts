@@ -131,6 +131,7 @@ describe('browser roster boundary', () => {
     socket.receive({ session: SESSION });
     browser.requestRoster();
     const initial = sentFrames(socket.sent).flatMap((frame) => frame.rosterRequest ?? []).at(-1);
+    expect(initial, 'the live session must send the requested roster frame').toEqual(expect.objectContaining({ requestId: expect.any(Number) }));
     expect(initial?.requestId).toBeGreaterThan(0);
     socket.receive({ roster: { requestId: initial?.requestId, players: PAGE.players, nextAfterId: 1 } });
     expect(browser.roster()).toEqual(PAGE);
