@@ -120,4 +120,49 @@ describe('browser roster boundary', () => {
     expect(browser.roster()).toBeUndefined();
     browser.destroy();
   });
+
+  it('expires a withheld roster request on a live shared socket and accepts only its recovery response', () => {
+    const browser = serverMeeting();
+    browser.start();
+    const socket = FakeSocket.all[0];
+    expect(socket).toBeDefined();
+    if (!socket) return;
+    socket.open();
+    socket.receive({ session: SESSION });
+    browser.requestRoster();
+    const initial = sentFrames(socket.sent).flatMap((frame) => frame.rosterRequest ?? []).at(-1);
+    expect(initial?.requestId).toBeGreaterThan(0);
+    socket.receive({ roster: { requestId: initial?.requestId, players: PAGE.players, nextAfterId: 1 } });
+    expect(browser.roster()).toEqual(PAGE);
+    browser.requestRoster(1);
+    const expired = sentFrames(socket.sent).flatMap((frame) => frame.rosterRequest ?? []).at(-1);
+    expect(expired?.requestId).toBeGreaterThan(initial?.requestId ?? 0);
+    expect(expired?.afterId).toBe(1);
+    let elapsed = 0;
+    for (const [index, duration] of [1_000, 1_000, 900].entries()) {
+      vi.advanceTimersByTime(duration);
+      elapsed += duration;
+      socket.receive({ session: { ...SESSION, sequence: index + 2, gameTimeMs: 480_000 + Math.floor(elapsed / 3) } });
+    }
+    vi.advanceTimersByTime(99);
+    expect(browser.roster()).toEqual(PAGE);
+    vi.advanceTimersByTime(1);
+    expect(browser.roster()).toBeUndefined();
+    expect(browser.session()?.mode).toBe('shared');
+    expect(socket.readyState).toBe(FakeSocket.OPEN);
+    expect(FakeSocket.all).toEqual([socket]);
+    browser.requestRoster(1);
+    const recovery = sentFrames(socket.sent).flatMap((frame) => frame.rosterRequest ?? []).at(-1);
+    expect(recovery?.requestId).toBeGreaterThan(expired?.requestId ?? 0);
+    expect(recovery?.afterId).toBe(1);
+    socket.receive({ roster: { requestId: expired?.requestId, players: [{ id: 2, name: 'Late' }] } });
+    expect(browser.roster()).toBeUndefined();
+    socket.receive({ roster: { requestId: recovery?.requestId, players: [{ id: 2, name: 'Mariam' }] } });
+    expect(browser.roster()).toEqual({ players: [{ id: 2, name: 'Mariam' }] });
+    socket.receive({ roster: { requestId: expired?.requestId, players: [{ id: 2, name: 'Late' }] } });
+    expect(browser.roster()).toEqual({ players: [{ id: 2, name: 'Mariam' }] });
+    expect(socket.readyState).toBe(FakeSocket.OPEN);
+    expect(FakeSocket.all).toEqual([socket]);
+    browser.destroy();
+  });
 });

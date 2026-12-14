@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GameClock } from '../../game-clock';
+import { TRAIN_DOORS_OPEN } from '../../assets';
 import type { Meeting } from '../../meet/meeting';
 import type { RoomName } from '../../scenes/training';
+import { TEXTS } from '../../texts';
 import { boxOf, FakeGame } from '../club-entrance/fake-game';
 import { goThroughTrainDoors, use } from '../metro-stops/moves';
 import { englishDevice, SchoolGame } from '../school98/runtime';
@@ -111,8 +113,9 @@ describe('public scene publication', () => {
   });
 
   it('captures the shared train at boarding and keeps its run across downstream boarding', () => {
+    englishDevice();
     const keys: (string | undefined)[] = [];
-    for (const [station, totalMs] of [['varketili', 480_000], ['samgori', 483_000]] as const) {
+    for (const [station, totalMs] of [['varketili', 480_000], ['samgori', 483_000], ['varketili', 480_750]] as const) {
       const clock = new GameClock();
       clock.applySession({ epoch: EPOCH, sequence: 1, mode: 'shared', gameTimeMs: totalMs });
       const game = new FakeGame({ room: station, from: station === 'varketili' ? 'street' : 'samgoriStreet', kimonoOn: true }, { clock });
@@ -120,8 +123,36 @@ describe('public scene publication', () => {
       live(game, 100);
       keys.push(meeting.sent.at(-1)?.place);
       expect(meeting.sent.at(-1)?.place).toBe('ft-480000');
+      let sequence = 1;
+      const at = (gameTimeMs: number): void => {
+        clock.applySession({ epoch: EPOCH, sequence: ++sequence, mode: 'shared', gameTimeMs });
+        game.run(20);
+      };
+      at(486_500);
+      expect(game.texts()).toContain(TEXTS.en.stations.isani);
+      expect(game.pictures(TRAIN_DOORS_OPEN)).toHaveLength(1);
+      goThroughTrainDoors(game, 'isani');
+      at(486_750);
+      goThroughTrainDoors(game, 'firstTrain');
+      expect(meeting.sent.at(-1)?.place).toBe('ft-480000');
+      expect(game.texts()).toContain(TEXTS.en.stations.isani);
+      at(487_999);
+      expect(game.pictures(TRAIN_DOORS_OPEN)).toHaveLength(1);
+      at(488_000);
+      expect(game.pictures(TRAIN_DOORS_OPEN)).toHaveLength(0);
+      expect(game.texts()).toContain(TEXTS.en.stations.aragveli300);
+      at(489_000);
+      expect(game.pictures(TRAIN_DOORS_OPEN)).toHaveLength(1);
+      goThroughTrainDoors(game, 'aragveli300');
+      at(489_500);
+      goThroughTrainDoors(game, 'firstTrain');
+      expect(meeting.sent.at(-1)?.place).toBe('ft-480000');
+      at(504_000);
+      expect(game.pictures(TRAIN_DOORS_OPEN)).toHaveLength(1);
+      expect(game.texts()).toContain(TEXTS.en.stations.stationSquare);
+      goThroughTrainDoors(game, 'stationSquare');
     }
-    expect(keys).toEqual(['ft-480000', 'ft-480000']);
+    expect(keys).toEqual(['ft-480000', 'ft-480000', 'ft-480000']);
   });
 
   it('isolates retained solo carriages rather than publishing a bare scheduled train', () => {
