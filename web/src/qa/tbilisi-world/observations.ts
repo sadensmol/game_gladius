@@ -1,5 +1,6 @@
 import { expect, vi } from 'vitest';
 
+import { CLUB_DOOR, CLUB_DOOR_OPEN } from '../../assets';
 import type { Station } from '../../metro';
 import { isMetroRoom, metroPictures } from '../../scenes/metro-rooms';
 import { buttonLayout, type RoomName, TrainingScene } from '../../scenes/training';
@@ -13,7 +14,11 @@ export function portal(game: FakeGame, part: Portal, homeStop: Station = 'varket
   if (room !== undefined && isMetroRoom(room)) {
     const asset = metroPictures(room, homeStop).find((picture) => picture.part === part)?.asset;
     expect(asset, `${room}: ${part} has a scene picture`).toBeDefined();
-    if (asset !== undefined) return game.pictures(asset)[0] ?? expect.fail(`${room}: ${part} has no drawn picture`);
+    if (asset !== undefined) {
+      const shown = (asset.key === CLUB_DOOR.key ? [asset, CLUB_DOOR_OPEN] : [asset]).flatMap((picture) => game.pictures(picture));
+      if (asset.key === CLUB_DOOR.key) expect(shown, `${room}: ${part} has exactly one drawn club portal in its current state`).toHaveLength(1);
+      return shown[0] ?? expect.fail(`${room}: ${part} has no drawn picture`);
+    }
   }
   const doors = game.shown().filter(({ kind, interactive }) => kind === 'image' && interactive).sort((a, b) => a.x - b.x);
   return (part === 'leftDoor' ? doors[0] : doors.at(-1)) ?? expect.fail(`${room}: no ${part}`);
