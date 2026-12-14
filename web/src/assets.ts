@@ -39,6 +39,7 @@ import boySittingUrl from './assets/images/boy-sitting.svg';
 import boyStubbleUrl from './assets/images/boy-stubble.svg';
 import boyUrl from './assets/images/boy.svg';
 import cakeUrl from './assets/images/cake.svg';
+import citySceneryBackdropUrl from './assets/images/city-scenery-backdrop.svg';
 import cityWallpaperUrl from './assets/images/city-wallpaper.svg';
 import clubDoorOpenUrl from './assets/images/club-door-open.svg';
 import clubDoorUrl from './assets/images/club-door.svg';
@@ -479,6 +480,8 @@ export const PASSENGER_WALKS = {
 } as const;
 
 export const CITY_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'city-wallpaper', url: cityWallpaperUrl };
+
+export const CITY_SCENERY_BACKDROP: { readonly key: string; readonly url: string } = { key: 'city-scenery-backdrop', url: citySceneryBackdropUrl };
 
 export const STREET_CORNER: { readonly key: string; readonly url: string } = { key: 'street-corner', url: streetCornerUrl };
 

@@ -26,6 +26,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 
 ## Platform
 
+- Run needed browser checks headlessly in the remote run environment; never use a host session for browser testing.
 - Use existing GitHub permissions and credentials. Never request broader scopes, refresh authorization, switch accounts or create SSH keys for delivery.
 - The game works in Safari on iPad, and its sounds play there on the first tap.
 - Game settings control background music and sound effects independently. Each location has its own fitting sounds. Rules: [docs/audio.md](docs/audio.md).
@@ -52,6 +53,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - On the streets over Samgori, ginger Bukhanka and black Chernops run; over 300 Aragveli, white Bellops runs; over Liberty Square, brown Tatushka runs. Rules: [docs/metro.md](docs/metro.md).
 - A train comes every 10 minutes of the game clock. The first one goes 8 stops to Station Square; there a passage leads to the second one, which goes 2 stops to Technical University. Trains go both ways. Rules: [docs/metro.md](docs/metro.md).
 - At every stop the train opens its doors: the player can get off, walk around the city there, come back and ride on with the next train. Rules: [docs/metro.md](docs/metro.md).
+- Street routes keep spatial direction: the way back uses the opposite direction, never another same-direction passage that immediately returns to the same metro station. A genuine square loop needs three or four consistent turns. Preserve existing destinations. Rules: [docs/metro.md](docs/metro.md).
 - People sit in the metro train. The player can take a free seat with the hand. Alone, sitting accelerates time and the ride; shared online time and rides do not accelerate because one player sits. Rules: [docs/metro.md](docs/metro.md).
 - At metro stops, new passengers enter through the open train doors and walk to free seats. The carriage gives the player enough room and time to reach a free seat. Rules: [docs/metro.md](docs/metro.md).
 - From the Technical University platform stairs lead up to a street. The way to the jiu-jitsu club goes straight along it, then to the left along another street past a McDonald's. Rules: [docs/metro.md](docs/metro.md).
@@ -87,6 +89,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - Every screen looks right in every window, big or small: the walls, the floor, the doors and the things of a room have one scale and stand in their place. The door of a metro train never covers a window. Rules: [docs/rooms.md](docs/rooms.md).
 - The game fills the whole browser window, on a white background with black text. The room of the training screen covers the whole window instead.
 - Pictures are flat vector drawings in the style of the title fighter. New characters and animals use the same style.
+- Metro landmarks form coherent flat vector scenery with their surrounding terrain and houses, using consistent scale, perspective and depth. Never paste rectangular landmark pictures over unrelated buildings. Rules: [docs/metro.md](docs/metro.md).
 - The title fighter wears an orange kimono.
 
 ## Language

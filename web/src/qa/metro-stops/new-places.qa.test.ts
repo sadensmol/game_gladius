@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { CITY_WALLPAPER, METRO_FLOOR, METRO_WALLPAPER, STREET_FLOOR, TRAIN_FLOOR, TRAIN_WALLPAPER } from '../../assets';
+import { CITY_SCENERY_BACKDROP, CITY_WALLPAPER, METRO_FLOOR, METRO_WALLPAPER, STREET_FLOOR, TRAIN_FLOOR, TRAIN_WALLPAPER } from '../../assets';
 import { CITY_STATIONS, WAY_STATIONS } from '../../metro';
 import { type RoomName, buttonLayout } from '../../scenes/training';
 import { boxOf, EVERY_WINDOW, FakeGame, FLOOR_TOP, type Picture, ROOM_HEIGHT, TOLERANCE } from '../club-entrance/fake-game';
@@ -22,7 +22,7 @@ const PLACES: readonly Place[] = [
     (station) =>
       [
         { room: `${station}Street`, from: station, wall: CITY_WALLPAPER, floor: STREET_FLOOR },
-        { room: `${station}Sight`, from: `${station}Street`, wall: CITY_WALLPAPER, floor: STREET_FLOOR },
+        { room: `${station}Sight`, from: `${station}Street`, wall: CITY_SCENERY_BACKDROP, floor: STREET_FLOOR },
       ] as const,
   ),
   { room: 'firstTrainBack', from: 'stationSquare', wall: TRAIN_WALLPAPER, floor: TRAIN_FLOOR },

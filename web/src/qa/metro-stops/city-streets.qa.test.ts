@@ -27,7 +27,7 @@ describe('the city over a station on the way', () => {
       goThrough(game, 'left', `${station}Street`);
       goThrough(game, 'right', `${station}Sight`);
       expectPicture(game, SIGHTS[station]);
-      goThrough(game, 'right', `${station}Street`);
+      goThrough(game, 'left', `${station}Street`);
       goThrough(game, 'left', station);
     }
   });
@@ -36,7 +36,7 @@ describe('the city over a station on the way', () => {
     expectEachOnlyInFront([
       { room: 'samgori', from: 'firstTrain', end: 'left', to: 'samgoriStreet' },
       { room: 'samgoriStreet', from: 'samgori', end: 'right', to: 'samgoriSight' },
-      { room: 'samgoriSight', from: 'samgoriStreet', end: 'right', to: 'samgoriStreet' },
+      { room: 'samgoriSight', from: 'samgoriStreet', end: 'left', to: 'samgoriStreet' },
       { room: 'samgoriStreet', from: 'samgoriSight', end: 'left', to: 'samgori' },
     ]);
   });
@@ -48,7 +48,7 @@ describe('the city over Station Square', () => {
     goThrough(game, 'left', 'stationSquareStreet');
     goThrough(game, 'right', 'stationSquareSight');
     expectPicture(game, SIGHTS.stationSquare);
-    goThrough(game, 'right', 'stationSquareStreet');
+    goThrough(game, 'left', 'stationSquareStreet');
     goThrough(game, 'left', 'stationSquare');
     goThrough(game, 'right', 'passage');
     expect(game.opened, 'places on the way').toHaveLength(5);
