@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { CLUB_DOOR, DOOR, DOOR_OPEN, GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE } from '../assets';
 import { type Character, CHARACTER_REGISTRY_KEY } from '../character';
+import { portalBox, portalCenter, portalHand } from '../qa/club-entrance/fake-game';
 import { type ButtonName, buttonLayout, type ButtonPlace, CROSSED_HAND_COLOR, handPlace, type RoomName, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
@@ -81,6 +82,7 @@ class Thing {
   alpha = 1;
   visible = true;
   interactive = false;
+  hitTest: ((point: Point) => boolean) | undefined;
   // of the fill and of the border of a round button
   fillAlpha: number | undefined;
   borderAlpha: number | undefined;
@@ -97,6 +99,7 @@ class Thing {
   ) {}
 
   covers({ x, y }: Point): boolean {
+    if (this.hitTest !== undefined) return this.hitTest({ x, y });
     if (this.kind === 'circle') {
       return Math.hypot(x - this.x, y - this.y) <= this.width / 2;
     }
@@ -120,6 +123,8 @@ function withFallback<T extends object>(handle: T): T {
 }
 
 function phaserObject(thing: Thing, remove: () => void): object {
+  const nativeWidth = thing.width;
+  const nativeHeight = thing.height;
   const set = (changes: Partial<Thing>): object => Object.assign(thing, changes) && self;
   const paint = (color: number, alpha = 1): object => {
     thing.colors.push(color);
@@ -128,12 +133,17 @@ function phaserObject(thing: Thing, remove: () => void): object {
   };
   const self: object = withFallback({
     setPosition: (x = 0, y = x) => set({ x, y }),
+    setX: (x: number) => set({ x }),
+    setY: (y: number) => set({ y }),
     setOrigin: (originX = 0.5, originY = originX) => set({ originX, originY }),
     setDisplaySize: (width: number, height: number) => set({ width, height }),
     setDepth: (depth = 0) => set({ depth }),
     setAlpha: (alpha = 1) => set({ alpha }),
     setVisible: (visible: boolean) => set({ visible }),
-    setInteractive: () => set({ interactive: true }),
+    setInteractive: (area?: object, hit?: (area: object, x: number, y: number) => boolean) => set({ interactive: true,
+      ...(area !== undefined && hit !== undefined ? { hitTest: (point: Point) => hit(area,
+        (point.x - thing.x + thing.originX * thing.width) * nativeWidth / thing.width,
+        (point.y - thing.y + thing.originY * thing.height) * nativeHeight / thing.height) } : {}) }),
     disableInteractive: () => set({ interactive: false }),
     setTexture: (key: string) => set({ key }),
     fillStyle: paint,
@@ -156,8 +166,12 @@ class Game {
   private readonly scene = new TrainingScene();
   private readonly resizeHandlers: Handler[] = [];
   private readonly scale: { width: number; height: number };
+  private readonly room: RoomName;
+  private readonly hands = new Map<HandPart, { readonly circle: Thing; readonly drawing: Thing }>();
 
   constructor({ data = {}, size = IPAD_LANDSCAPE, age = ADULT_AGE }: OpenData) {
+    this.room = data.room ?? 'bedroom';
+    const textures = new Map<string, { readonly width: number; readonly height: number }>();
     const character: Character = { gender: 'girl', name: 'Nika', age, belt: 'white', floor: 2, kimono: 'blue', pet: 'cat', petName: 'Мурка' };
     this.scale = withFallback({
       ...size,
@@ -167,9 +181,9 @@ class Game {
       scale: this.scale,
       events: withFallback({}),
       input: withFallback({}),
-      load: withFallback({}),
+      load: withFallback({ svg: (key: string, _url: string, size: { readonly width: number; readonly height: number }) => textures.set(key, size) }),
       add: withFallback({
-        image: (_x: number, _y: number, key: string) => this.add(new Thing('image', 0, 0, key)),
+        image: (_x: number, _y: number, key: string) => this.add(new Thing('image', textures.get(key)?.width ?? 0, textures.get(key)?.height ?? 0, key)),
         circle: (_x: number, _y: number, radius: number, _color: number, fillAlpha = 1) =>
           this.add(Object.assign(new Thing('circle', 2 * radius, 2 * radius), { fillAlpha })),
         triangle: () => this.add(new Thing('triangle', 0, 0)),
@@ -243,7 +257,12 @@ class Game {
   }
 
   place(part: HandPart): ButtonPlace {
-    return handPlace(part, this.window.width, this.window.height);
+    if (part === 'trainDoor') return handPlace(part, this.window.width, this.window.height);
+    const box = portalBox(this.room, part, this.things.filter(({ kind, visible, alpha }) => kind === 'image' && visible && alpha > 0)
+      .map((thing) => ({ ...thing, displayWidth: thing.width, displayHeight: thing.height })));
+    return box === undefined ? handPlace(part, this.window.width, this.window.height)
+      : { ...(portalHand(box, this.things.map((thing) => ({ ...thing, displayWidth: thing.width, displayHeight: thing.height }))) ?? portalCenter(box)),
+        radius: handPlace(part, this.window.width, this.window.height).radius };
   }
 
   private at(kind: Thing['kind'], { x, y }: Point): Thing | undefined {
@@ -252,9 +271,15 @@ class Game {
 
   // the round button and the drawing of a hand, also while they are hidden
   hand(part: HandPart): { readonly circle: Thing; readonly drawing: Thing } | undefined {
+    const captured = this.hands.get(part);
+    if (captured !== undefined) return captured;
     const circle = this.at('circle', this.place(part));
     const drawing = this.at('graphics', this.place(part));
-    return circle && drawing && { circle, drawing };
+    if (circle !== undefined && drawing !== undefined) {
+      this.hands.set(part, { circle, drawing });
+      return { circle, drawing };
+    }
+    return undefined;
   }
 
   isShown(part: HandPart): boolean {
@@ -268,7 +293,7 @@ class Game {
 
   walkTo(way: Way, part: HandPart): void {
     for (let step = 0; step < 1_000 && !this.isShown(part); step += 1) {
-      this.hold(way, STEP_MS, STEP_MS);
+      this.hold(this.place(part).x < this.personX() ? 'left' : 'right', STEP_MS, STEP_MS);
     }
     expect(this.isShown(part), `the hand on "${part}"`).toBe(true);
   }
@@ -287,8 +312,9 @@ class Game {
 
   // near the bottom of the door, far from the hand in its middle
   tapDoor(part: 'door' | 'leftDoor'): void {
-    const { x, y } = this.place(part);
-    this.tap({ x, y: y + 150 * this.unit });
+    const box = portalBox(this.room, part, this.things.filter(({ kind, visible, alpha }) => kind === 'image' && visible && alpha > 0)
+      .map((thing) => ({ ...thing, displayWidth: thing.width, displayHeight: thing.height }))) ?? expect.fail('the requested door must render');
+    this.tap({ x: box.left + box.width / 2, y: box.top + 0.95 * box.height });
   }
 
   pictures(...pictures: readonly { readonly key: string }[]): readonly Thing[] {

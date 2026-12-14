@@ -28,7 +28,7 @@ const SEAM = 2;
 // the character in front of the club door
 function atClubDoor(clock: GameClock): FakeGame {
   const game = new FakeGame({ room: 'clubStreet', from: 'universityStreet', kimonoOn: true }, { clock });
-  game.walk('left');
+  game.approach('left');
   expect(game.isHandShown('left'), 'the hand on the club door').toBe(true);
   return game;
 }
@@ -248,7 +248,7 @@ describe('the way into the club', () => {
 
   it('opens after the knock without its sound too (TECH-131 AC7)', () => {
     const game = new FakeGame({ room: 'clubStreet', from: 'universityStreet', kimonoOn: true }, { clock: clockAt('tuesday', 11), hasSounds: false });
-    game.walk('left');
+    game.approach('left');
     game.tapHand('left');
     game.run(KNOCK_TIME_MS);
     expect(game.opened, 'rooms opened').toEqual(['club']);
