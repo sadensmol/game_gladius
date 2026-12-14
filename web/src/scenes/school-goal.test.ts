@@ -5,6 +5,7 @@ import { clockPlace, clockStripHeight } from './clock-place';
 import { SchoolGoalScene } from './school-goal';
 import { SCHOOL_GOAL_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
 import { buttonLayout } from './training';
+import { useSchool } from '../qa/school-loop/regression-controls';
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
@@ -61,9 +62,9 @@ describe('school goal scene ownership', () => {
 
   it('follows lesson and settings visibility without changing the shared clock', () => {
     const clock = new ControlledClock();
-    const game = new SchoolGame({ room: 'school98', from: 'avlabariStreet', kimonoOn: true }, clock);
+    const game = new SchoolGame({ room: 'school98', from: 'avlabariStreet', schoolArea: 'classroomA', kimonoOn: true }, clock);
     expect(game.texts()).toContain(GOAL);
-    game.tap(/^Practice$/i);
+    useSchool(game, 'teacher');
     game.run(20);
     expect(game.texts()).not.toContain(GOAL);
     game.tapPoint(buttonLayout(game.scale.width, game.scale.height).settings);
