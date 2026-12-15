@@ -19,7 +19,7 @@ export function inspectionArguments(args, base) {
   const mode = values.get('--mode') ?? 'journey';
   const renderer = values.get('--renderer') ?? 'webgl';
   const url = values.get('--base-url') ?? 'http://127.0.0.1:8162';
-  assert(['journey', 'setup', 'matrix', 'drill', 'edges', 'shared'].includes(mode), 'unknown inspection mode');
+  assert(['journey', 'setup', 'matrix', 'drill', 'edges', 'shared', 'review-inputs', 'review-rotation'].includes(mode), 'unknown inspection mode');
   assert(['canvas', 'webgl'].includes(renderer), 'unknown inspection renderer');
   assert(URL.canParse(url), 'invalid inspection URL');
   const target = new URL(url);
@@ -108,7 +108,7 @@ async function press(page, words) {
   if (page.touchMode) await page.touchscreen.tap(point.x, point.y); else await page.mouse.click(point.x, point.y);
   record('pointer', { words, ...point });
 }
-async function walk(page, target) {
+async function walk(page, target, precision) {
   current = page;
   await page.bringToFront();
   const focus = await page.evaluate(() => ({ x: innerWidth / 2, y: innerHeight * 0.3 }));
@@ -120,10 +120,10 @@ async function walk(page, target) {
   });
   const start = await actor(); assert(start, 'the real player is visible');
   target = Math.max(start.min, Math.min(start.max, target));
-  const tolerance = target === start.min || target === start.max ? 3
-    : await page.evaluate(() => Math.max(8, 35 * Math.min(innerWidth / 800, innerHeight / 600)));
+  const tolerance = precision ?? (target === start.min || target === start.max ? 3
+    : await page.evaluate(() => Math.max(8, 35 * Math.min(innerWidth / 800, innerHeight / 600))));
   record('movement-target', { target, start });
-  for (let correction = 0; correction < 12; correction += 1) {
+  for (let correction = 0; correction < (precision === undefined ? 12 : 48); correction += 1) {
     const before = await actor();
     if (Math.abs(before.x - target) < tolerance) {
       record('movement-reached', { target, actual: before.x, tolerance });
@@ -131,7 +131,12 @@ async function walk(page, target) {
     }
     const direction = before.x < target ? 'ArrowRight' : 'ArrowLeft';
     if (correction > 0 && Math.abs(before.x - target) < 160) {
-      await page.keyboard.press(direction, { delay: 16 });
+      if (precision === undefined) await page.keyboard.press(direction, { delay: 16 });
+      else {
+        await page.keyboard.down(direction);
+        try { await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve))); }
+        finally { await page.keyboard.up(direction); }
+      }
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       continue;
     }
@@ -333,6 +338,87 @@ try {
       }
       await p.context().close();
     }
+  } else if (mode === 'review-inputs' || mode === 'review-rotation') {
+    page.touchMode = true;
+    await page.evaluate(() => {
+      const sample = window.qaGame.scene.getScene('training').add.graphics();
+      const prototype = Object.getPrototypeOf(sample), fillCircle = prototype.fillCircle, clear = prototype.clear;
+      prototype.fillCircle = function (x, y, radius) { (this.qaDrawnCircles ??= []).push({ x, y, radius }); return fillCircle.call(this, x, y, radius); };
+      prototype.clear = function (...args) { this.qaDrawnCircles = []; return clear.apply(this, args); };
+      sample.destroy();
+    });
+    const outcomes = [];
+    const check = (id, passed, details) => { outcomes.push({ id, passed, ...details }); record('review-input-outcome', outcomes.at(-1)); };
+    const hands = () => page.evaluate(() => {
+      const s = window.qaGame.scene.getScene('training');
+      return !s.sys.isActive() || !s.sys.isVisible() ? [] : s.children.list.filter(n => n.visible && n.type === 'Graphics' && n.depth === 2)
+        .flatMap(n => (n.qaDrawnCircles ?? []).map(c => ({ ...c, x: n.x + c.x, y: n.y + c.y })));
+    });
+    const resetCafe = async () => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.waitForFunction(() => window.qaGame.scale.width === 320);
+      await fixture(page, 'cafe');
+    };
+    const frame = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    if (mode === 'review-inputs') {
+    for (const [object, label] of [['seat', 'Sit'], ['sink', 'Wash hands']]) {
+      await resetCafe(); await approach(page, label); await frame();
+      const drawn = await hands();
+      const x = await page.evaluate(label => window.qaGame.scene.getScene('training').children.list.find(n => n.visible && n.type === 'Text' && n.text === label).x, label);
+      const hand = drawn.sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
+      assert(hand, `the product must draw the nearby ${object} hand`);
+      await capture(page, `b3-${object}-before-hand`);
+      await page.touchscreen.tap(hand.x, hand.y); await frame();
+      const after = await state(page);
+      const passed = object === 'seat' ? after.words.includes('Get up') : await page.evaluate(() => window.qaGame.scene.getScene('training').children.list.some(n => n.type === 'Graphics' && n.depth === 0.5 && n.visible));
+      check(`B3-${object}`, passed, { hand, words: after.words });
+      await capture(page, `b3-${object}-after-hand`);
+    }
+    await resetCafe(); await approach(page, 'Sit');
+    const bounds = await page.evaluate(() => {
+      const nodes = window.qaGame.scene.getScene('training').children.list;
+      return Object.fromEntries(['Sit', 'Wash hands'].map(words => {
+        const label = nodes.find(n => n.visible && n.type === 'Text' && n.text === words);
+        const hit = nodes.filter(n => n.visible && n.type === 'Rectangle' && n.input?.enabled && n.x === label.x && n.y === label.y).sort((a, b) => b.depth - a.depth)[0];
+        const b = hit.getBounds(); return [words, { left: b.x, top: b.y, width: b.width, height: b.height }];
+      }));
+    });
+    const a = bounds.Sit, b = bounds['Wash hands'];
+    const gap = Math.max(a.left - b.left - b.width, b.left - a.left - a.width, a.top - b.top - b.height, b.top - a.top - a.height);
+    check('B4-separation', gap >= 8 && [a, b].every(box => box.width >= 44 && box.height >= 44), { bounds, gap });
+    const edge = { x: a.left + a.width - 8, y: a.top + 10 };
+    await page.touchscreen.tap(edge.x, edge.y); await frame();
+    check('B4-dispatch', (await state(page)).words.includes('Get up'), { point: edge, words: (await state(page)).words });
+    await capture(page, 'b4-overlap-edge');
+    }
+    await page.evaluate(() => {
+      const g = window.qaGame;
+      g.registry.set('character', { ...g.registry.get('character'), age: 50 });
+    });
+    for (const hidden of [false, true]) {
+      for (const input of ['pointer', 'Space']) {
+        await resetCafe(); await approach(page, 'Sit'); await frame();
+        const chairHand = (await hands())[0]; assert(chairHand, 'the chair hand must be drawn before sitting');
+        await walk(page, chairHand.x, 0.5);
+        const standing = await page.evaluate(() => { const n = window.qaGame.scene.getScene('training').children.list.find(n => n.visible && /^room-girl(-moving-(front|side))?$/.test(n.texture?.key)); return n.x + (0.5 - n.originX) * n.displayWidth; });
+        assert(Math.abs(standing - chairHand.x) < 0.5, 'native B5 setup must stand at the actual chair center');
+        await press(page, 'Sit'); await until(async () => (await state(page)).words.includes('Get up'));
+        if (hidden) {
+          const gear = await page.evaluate(() => { const n = window.qaGame.scene.getScene('training').children.list.find(n => n.visible && n.type === 'Arc' && n.input?.enabled && n.x > innerWidth * 0.75 && n.y < innerHeight * 0.25); return { x: n.x, y: n.y }; });
+          await page.mouse.click(gear.x, gear.y);
+          await page.waitForFunction(() => window.qaGame.scene.isActive('game-settings'));
+        }
+        await page.setViewportSize({ width: 568, height: 320 });
+        await page.waitForFunction(() => window.qaGame.scale.width === 568);
+        if (hidden) await press(page, 'Back');
+        await frame(); const afterRotationHands = await hands();
+        if (input === 'pointer') await press(page, 'Get up'); else { await page.bringToFront(); await page.keyboard.press('Space'); }
+        await frame(); const after = await state(page);
+        check(`B5-hidden-${hidden}-${input}`, after.words.includes('Sit') && !after.words.includes('Get up'), { adultAge: 50, standing, chairX: chairHand.x, afterRotationHands, words: after.words });
+        await capture(page, `b5-hidden-${hidden}-${input}`);
+      }
+    }
+    assert(outcomes.every(outcome => outcome.passed), `school interaction regressions: ${outcomes.filter(outcome => !outcome.passed).map(outcome => outcome.id).join(', ')}`);
   } else if (mode === 'drill') {
     page.touchMode = true;
     await page.setViewportSize({ width: 320, height: 568 });

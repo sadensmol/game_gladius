@@ -8,7 +8,7 @@ import { buttonLayout, handPlace, TrainingScene } from '../../scenes/training';
 import { TEXTS } from '../../texts';
 import { comeInWithSettings } from '../club-warm-up/warm-up-game';
 import { ControlledClock, englishDevice, SchoolGame } from './runtime';
-import { startSchoolDrill, useSchool } from '../school-loop/regression-controls';
+import { approachSchool, startSchoolDrill, useSchool } from '../school-loop/regression-controls';
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
@@ -119,6 +119,15 @@ describe('school gameplay integration', () => {
     expect(game.texts()).toMatch(/all five|five lessons complete/i);
     expect(game.canTap(/next/i)).toBe(false);
     expect(game.canTap(/^Practice$/i)).toBe(false);
+    approachSchool(game, 'teacher');
+    game.tap(new RegExp(`^${TEXTS.en.school.teacher}$`));
+    game.run(2_000);
+    expect(count(game, 5), 'post-five teacher activation cannot grant a sixth credit').toBe(true);
+    expect(game.texts(), 'post-five teacher activation cannot open another question').not.toMatch(new RegExp(TEXTS.en.school.activities.map(activity => activity.question.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')));
+    expect(game.canTap(/^Close$/i), 'the completed teacher must not engage another question or drill').toBe(false);
+    for (const words of Object.values(TEXTS.en.bjj.moves)) {
+      expect(game.canTap(new RegExp(`^${words}$`)), 'the completed teacher must not enable movement answers').toBe(false);
+    }
   });
 
   it('refuses early practice with a 14:20 notice then opens at the boundary', () => {
