@@ -1177,9 +1177,10 @@ export class TrainingScene extends Phaser.Scene {
     const gameClock = (): GameClock | undefined => this.registry.get(GAME_CLOCK_KEY);
     let hydration = broughtHydration ?? newTrainingHydration();
     let hydrationSample = gameClock()?.worldTime().elapsedMs;
+    let hydrationViewVisible = this.scale.width > 0 && this.scale.height > 0;
     const trainingActivity = (): boolean => room === 'club' && (lesson?.active === true || hydration.phase === 'recovering');
     const synchronizeHydration = (): boolean => {
-      if (room !== 'club' || inSettings || meetingSuspended || this.scale.width <= 0 || this.scale.height <= 0) return false;
+      if (room !== 'club' || inSettings || meetingSuspended || !hydrationViewVisible) return false;
       const now = gameClock()?.worldTime().elapsedMs;
       const elapsed = now === undefined || hydrationSample === undefined ? 0 : Math.max(0, now - hydrationSample);
       hydrationSample = now;
@@ -2478,10 +2479,12 @@ export class TrainingScene extends Phaser.Scene {
       watchDoors();
     };
     this.events.on('wake', onWake);
-    let hydrationViewVisible = this.scale.width > 0 && this.scale.height > 0;
     const onResize = (gameSize: Phaser.Structs.Size): void => {
       const visible = gameSize.width > 0 && gameSize.height > 0;
-      if (visible !== hydrationViewVisible) hydrationSample = gameClock()?.worldTime().elapsedMs;
+      if (visible !== hydrationViewVisible) {
+        if (hydrationViewVisible) synchronizeHydration();
+        hydrationSample = gameClock()?.worldTime().elapsedMs;
+      }
       hydrationViewVisible = visible;
       layOut(gameSize.width, gameSize.height);
     };
