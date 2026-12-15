@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import type { BjjSequence } from '../../bjj-training';
-import { arriveAtSchool, completeSchoolLesson, schoolDayAt, schoolSlotAt } from '../../school-day';
-import { advanceSchoolLesson, answerSchoolQuestion, chooseSchoolMove, continueSchoolLesson, schoolLessonAt, startSchoolLesson, type SchoolLessonStage } from '../../school-lesson';
+import { schoolSlotAt } from '../../school-day';
+import { advanceSchoolLesson, answerSchoolQuestion, chooseSchoolMove, continueSchoolLesson, schoolLessonAt, startSchoolLesson } from '../../school-lesson';
 import { TEXTS } from '../../texts';
+import { visitFixture } from './visit-fixture';
 
 const INDICES = [0, 1, 2, 3, 4] as const;
 const STARTS = [860_000, 910_000, 960_000, 1_010_000, 1_060_000] as const;
@@ -26,6 +27,7 @@ const ANSWERS: readonly BjjSequence[] = [
 ];
 const CORRECT = [0, 1, 0, 2, 1] as const;
 const OPEN = { totalMs: 860_000, elapsedMs: 380_000, mode: 'shared' } as const;
+const PUPIL = { gender: 'boy', name: 'Test pupil', age: 30, belt: 'white', floor: 3, kimono: 'black', pet: 'none' } as const;
 
 describe('school timetable', () => {
   it('releases five alternating classrooms on the common calendar', () => {
@@ -106,37 +108,105 @@ describe('school questions and credit', () => {
   });
 
   it('earns each lesson only after its correct question and final completed movement', () => {
-    let day = arriveAtSchool(schoolDayAt(OPEN), OPEN);
-    for (const index of INDICES) {
-      let stage = continueSchoolLesson(answerSchoolQuestion(startSchoolLesson(index), CORRECT[index]));
-      expect(stage).toEqual({ phase: 'drill', lessonIndex: index, practice: { phase: 'demonstrating', elapsedMs: 0 } });
-      stage = advanceSchoolLesson(stage, 5_400);
-      for (const move of SEQUENCES[index] ?? []) {
-        stage = chooseSchoolMove(stage, move);
-        expect(stage).toMatchObject({ phase: 'drill', lessonIndex: index, practice: { phase: 'moving', elapsedMs: 0 } });
-        stage = advanceSchoolLesson(stage, 1_499);
-        expect(stage.phase).toBe('drill');
-        stage = advanceSchoolLesson(stage, 1);
+    const registry = new Map<string, unknown>();
+    const staleCompletions: { readonly press: () => void; readonly passTime: (ms: number) => void }[] = [];
+    let fixture: ReturnType<typeof visitFixture> | undefined;
+    let clock: ReturnType<typeof visitFixture>['clock'] | undefined;
+    try {
+      for (const index of INDICES) {
+        const time = { ...OPEN, totalMs: STARTS[index], elapsedMs: STARTS[index] - 480_000 };
+        if (clock !== undefined) clock.snapshot = time;
+        fixture = visitFixture({ area: ROOMS[index], player: () => PUPIL }, registry, time);
+        clock ??= fixture.clock;
+        fixture.visit.begin();
+        expect(fixture.visit.active).toBe(true);
+        expect(fixture.visit.state, 'the live question must precede its drill').toEqual({ phase: 'idle' });
+        expect(registry.get('school-day')).toMatchObject({ completed: index });
+
+        const wrong = CORRECT[index] === 0 ? 1 : 0;
+        fixture.click(TEXTS.en.bjj.moves[ANSWERS[index]![wrong]]);
+        fixture.visit.passTime(60_000);
+        expect(fixture.words()).toContain(TEXTS.en.school.activities[index].feedback[wrong]);
+        expect(fixture.visit.state).toEqual({ phase: 'idle' });
+        expect(registry.get('school-day')).toMatchObject({ completed: index });
+        fixture.click(TEXTS.en.school.tryAgain);
+        fixture.click(TEXTS.en.bjj.moves[ANSWERS[index]![CORRECT[index]]]);
+        expect(fixture.visit.state).toEqual({ phase: 'idle' });
+        expect(registry.get('school-day')).toMatchObject({ completed: index });
+        fixture.click(TEXTS.en.school.continue);
+        expect(fixture.visit.state).toEqual({ phase: 'demonstrating', elapsedMs: 0 });
+        fixture.visit.passTime(5_399);
+        expect(fixture.visit.state).toEqual({ phase: 'demonstrating', elapsedMs: 5_399 });
+        expect(registry.get('school-day')).toMatchObject({ completed: index });
+        fixture.visit.passTime(1);
+        expect(fixture.visit.state).toEqual({ phase: 'choosing', correctCount: 0, feedback: 'ready' });
+
+        for (const [step, move] of SEQUENCES[index]!.entries()) {
+          const words = TEXTS.en.bjj.moves[move];
+          const repeatedPress = fixture.captureQueuedPointerDown(words);
+          fixture.click(words);
+          expect(fixture.visit.state).toEqual({ phase: 'moving', move, elapsedMs: 0, correctCount: step + 1 });
+          expect(registry.get('school-day')).toMatchObject({ completed: index });
+          fixture.visit.passTime(1_499);
+          expect(fixture.visit.state).toEqual({ phase: 'moving', move, elapsedMs: 1_499, correctCount: step + 1 });
+          expect(registry.get('school-day')).toMatchObject({ completed: index });
+          fixture.visit.passTime(1);
+          expect(registry.get('school-day')).toMatchObject({ completed: index + (step === 2 ? 1 : 0) });
+          if (step === 2) staleCompletions.push({ press: repeatedPress, passTime: fixture.visit.passTime });
+        }
+        expect(fixture.visit.state).toEqual({ phase: 'complete' });
+        expect(fixture.visit.active).toBe(false);
+        expect(registry.get('school-day')).toMatchObject({ completed: index + 1 });
+        const completed = staleCompletions[index]!;
+        completed.press();
+        completed.passTime(1_500);
+        expect(registry.get('school-day')).toMatchObject({ completed: index + 1 });
+        fixture.visit.destroy();
+        fixture = undefined;
       }
-      expect(stage).toEqual({ phase: 'complete', lessonIndex: index });
-      if (stage.phase === 'complete') day = completeSchoolLesson(day, stage.lessonIndex);
-      expect(day).toMatchObject({ completed: index + 1 });
-      expect(completeSchoolLesson(day, index)).toEqual(day);
-    }
-    expect(day).toMatchObject({ phase: 'complete', completed: 5 });
-    for (const index of INDICES) expect(completeSchoolLesson(day, index)).toEqual(day);
+      expect(registry.get('school-day')).toMatchObject({ phase: 'complete', completed: 5 });
+      for (const completed of staleCompletions) {
+        completed.press();
+        completed.passTime(1_500);
+        expect(registry.get('school-day')).toMatchObject({ phase: 'complete', completed: 5 });
+      }
+    } finally { fixture?.visit.destroy(); }
   });
 
   it('refuses queued answers and moves without replacing the in-flight attempt', () => {
-    const moving: SchoolLessonStage = { phase: 'drill', lessonIndex: 0, practice: { phase: 'moving', move: 'frame', elapsedMs: 400, correctCount: 1 } };
-    for (let tap = 0; tap < 8; tap += 1) {
-      expect(chooseSchoolMove(moving, 'hip-escape')).toEqual(moving);
-      expect(answerSchoolQuestion(moving, 0)).toEqual(moving);
-      expect(continueSchoolLesson(moving)).toEqual(moving);
-    }
-    const wrongMove = chooseSchoolMove({ phase: 'drill', lessonIndex: 0, practice: { phase: 'choosing', correctCount: 2, feedback: 'ready' } }, 'bridge');
-    expect(advanceSchoolLesson(wrongMove, 1_500)).toEqual({
-      phase: 'drill', lessonIndex: 0, practice: { phase: 'choosing', correctCount: 0, feedback: 'retry' },
-    });
+    const fixture = visitFixture({ area: 'classroomA', player: () => PUPIL });
+    try {
+      fixture.visit.begin();
+      expect(fixture.visit.active).toBe(true);
+      expect(fixture.visit.state, 'the live question must precede its drill').toEqual({ phase: 'idle' });
+      const repeatedQuestion = fixture.captureQueuedPointerDown('Frame');
+      fixture.click('Frame');
+      const repeatedContinue = fixture.captureQueuedPointerDown(TEXTS.en.school.continue);
+      fixture.click(TEXTS.en.school.continue);
+      fixture.visit.passTime(5_400);
+      const queuedMove = fixture.captureQueuedPointerDown('Hip escape');
+      fixture.click('Frame');
+      fixture.visit.passTime(400);
+      const moving = { phase: 'moving', move: 'frame', elapsedMs: 400, correctCount: 1 } as const;
+      expect(fixture.visit.state).toEqual(moving);
+      for (let tap = 0; tap < 8; tap += 1) {
+        queuedMove();
+        repeatedQuestion();
+        repeatedContinue();
+        expect(fixture.visit.state).toEqual(moving);
+        expect(fixture.registry.get('school-day')).toMatchObject({ completed: 0 });
+      }
+      fixture.visit.passTime(1_100);
+      expect(fixture.visit.state).toEqual({ phase: 'choosing', correctCount: 1, feedback: 'ready' });
+      fixture.visit.passTime(5_000);
+      expect(fixture.visit.state).toEqual({ phase: 'choosing', correctCount: 1, feedback: 'ready' });
+      fixture.click('Hip escape');
+      fixture.visit.passTime(1_500);
+      expect(fixture.visit.state).toEqual({ phase: 'choosing', correctCount: 2, feedback: 'ready' });
+      fixture.click('Bridge');
+      fixture.visit.passTime(1_500);
+      expect(fixture.visit.state).toEqual({ phase: 'choosing', correctCount: 0, feedback: 'retry' });
+      expect(fixture.registry.get('school-day')).toMatchObject({ completed: 0 });
+    } finally { fixture.visit.destroy(); }
   });
 });
