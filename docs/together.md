@@ -23,6 +23,9 @@ Its playable lessons and progress stay local. This version adds no school-peer t
 - Push-ups share the current repetition's progress, not a repeating remote timer. A pause stays on straight arms until another tap.
   The local hundred-tap penalty, blocked exit, and completion rules do not change.
 - Remote positions catch up within 100 milliseconds of an update, regardless of window shape. Age and sex still control gait animation.
+- On streets, the shared horizontal position is a fraction of the fixed street world, not of the visible window.
+  Each device applies its own view offset after reconstructing that world position. Rotation and scrolling send no camera data.
+  Nearby hands use the same world distance; an offscreen peer has no usable hand. Geometry: [metro-visuals.md](metro-visuals.md).
 - In the club, each shared horizontal position is a fraction of the same 2,400-unit gym, independent of age or window size.
   A center at 1,200 units has position 0.5 on every device. Scrolling and rotation change its view, not that position.
   Local and remote characters, high-five reach, hands and stars use world coordinates before the local view projection.
