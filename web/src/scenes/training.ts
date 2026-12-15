@@ -174,6 +174,7 @@ import {
   TOILET_DOOR_BOX,
   toiletDoorBox,
   WALLPAPER_BOX,
+  wallAndFloorTiles,
   wallpaperAndFloor,
 } from './room-geometry';
 import { CHARACTER_SETUP_SCENE_KEY, GAME_SETTINGS_SCENE_KEY, SCHOOL_GOAL_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
@@ -1218,12 +1219,6 @@ export class TrainingScene extends Phaser.Scene {
     let motion: PersonMotion = { ...AT_REST, offset: room === 'club'
       ? CLUB_TRAINING_X + DOOR_BOX.x - BESIDE_DOOR_GAP - PERSON_SIZE * heightShare * PERSON_DRAWN_SHARE / 2
       : startOffset(this.scale.width, this.scale.height, { heightShare, room, from, homeStop, schoolFrom }) };
-    if (exterior) {
-      const entry = doors.find(({ part, leadsTo }) => from === undefined ? part === 'leftDoor' : leadsTo === from);
-      const box = streetBox(room, entry === undefined || entry.part === 'toiletDoor' ? 'leftDoor' : entry.part);
-      motion = { ...AT_REST, offset: box.x + box.width / 2 + (entry?.part === 'door' ? -1 : 1) * (HAND_REACH + 30 + PERSON_SIZE * heightShare * PERSON_DRAWN_SHARE / 2) };
-      viewOffset = motion.offset * roomScale(this.scale.width, this.scale.height) - this.scale.width / 2;
-    }
     // undefined while the person stands
     let rest: RestPart | undefined;
     // the blanket or the foam, only while the person lies under it
@@ -1299,6 +1294,12 @@ export class TrainingScene extends Phaser.Scene {
       }
       return box;
     };
+    if (exterior) {
+      const entry = doors.find(({ part, leadsTo }) => from === undefined ? part === 'leftDoor' : leadsTo === from);
+      const box = shownDoorBox(entry?.part ?? 'leftDoor', ROOM_WIDTH, ROOM_HEIGHT);
+      motion = { ...AT_REST, offset: box.x + viewOffset + box.width / 2 + (entry?.part === 'door' || entry?.part === 'restaurant' ? -1 : 1) * (box.width / 2 + BESIDE_DOOR_GAP + PERSON_SIZE * heightShare * PERSON_DRAWN_SHARE / 2) };
+      viewOffset = motion.offset * roomScale(this.scale.width, this.scale.height) - this.scale.width / 2;
+    }
     const shownHandPlace = (part: HandName, width: number, height: number): ButtonPlace => {
       if (exterior && part === 'streetApple') {
         const box = handPartBox(part, width, height);
@@ -2119,10 +2120,11 @@ export class TrainingScene extends Phaser.Scene {
       }
       for (const { part, asset, image, place, tiles } of pictures) {
         let box = place(width, height);
+        if (part === 'architecture') image.setVisible(box.height > 0);
         if (exterior && isMetroRoom(room)) {
           box = projectStreet(streetBox(room, part as MetroPart), { width, height, offset: viewOffset });
-          if (part === 'wallpaper') box = { x: 0, y: 0, width, height: height * FLOOR_BOX.y / ROOM_HEIGHT };
-          if (part === 'floor') box = { x: -viewOffset, y: height * FLOOR_BOX.y / ROOM_HEIGHT - 1, width: ROOM_WIDTH * roomScale(width, height), height: height * (1 - FLOOR_BOX.y / ROOM_HEIGHT) + 1 };
+          if (part === 'wallpaper' || part === 'floor') box = { ...wallAndFloorTiles(width, height)[part], x: -viewOffset };
+          if (part === 'wallpaper' && sightStation(room) === undefined) box = { x: 0, y: 0, width, height: height * FLOOR_BOX.y / ROOM_HEIGHT };
         }
         if (room === 'club') {
           if (part === 'wallpaper' || part === 'floor') {
@@ -2131,7 +2133,7 @@ export class TrainingScene extends Phaser.Scene {
             box = clubBox(part, width, height);
           }
         }
-        if ((!exterior || part === 'floor') && room !== 'bedroom' && room !== 'hall' && room !== 'kitchen' && (part === 'wallpaper' || part === 'floor')) {
+        if ((!exterior || part === 'floor' || sightStation(room) !== undefined) && room !== 'bedroom' && room !== 'hall' && room !== 'kitchen' && (part === 'wallpaper' || part === 'floor')) {
           const boxes = sideTiles(box, width);
           image.setVisible(boxes.length > 0).setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
           boxes.slice(1).forEach((tile, index) => {

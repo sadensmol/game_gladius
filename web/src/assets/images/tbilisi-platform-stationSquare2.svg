@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="420" viewBox="0 0 800 420">
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="330" viewBox="0 90 800 330">
 <path d="M0 180Q400 -80 800 180V0H0Z" fill="#e7ded1"/>
 <path d="M0 166Q400 -55 800 166 M0 185Q400 -30 800 185" fill="none" stroke="#c9bbaa" stroke-width="7"/>
 <path d="M80 124H150V136H80Z M650 124H720V136H650Z M255 92H315V104H255Z M485 92H545V104H485Z" fill="#fff5ce"/>

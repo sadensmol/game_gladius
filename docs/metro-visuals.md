@@ -7,6 +7,9 @@ Use a clear red M outside; street artwork has no new words. Existing platform si
 Keep source URLs, reference periods and uncertainty beside each drawing. Never present a historic finish as a 2026 survey.
 The drawings simplify architectural forms. They do not reproduce photographs or the exact designs of copyrighted reliefs.
 Do not use AI recreations or unlabeled photographs as evidence of a particular station.
+Platform architecture uses an 800×330 SVG viewport starting at source y=90, clipping the source's upper strip.
+It keeps its ground baseline and fits uniformly below both the top 15 percent and the current clock/goal HUD.
+This crops actual vector content rather than hiding a full-height image behind the HUD.
 
 ## Street world and geography
 
@@ -31,6 +34,9 @@ Existing room links remain unchanged. No continuous foot route joins two station
 Station Square's first platform reaches the street; its passage reaches the second platform.
 Technical University keeps the separate home stairs and club approach. The club street still runs left from its corner.
 School and restaurant exits return beside their actual exterior portal, clear of immediate reentry reach.
+Exterior arrivals leave ten reference units between the drawn body and the actual aperture edge.
+The restaurant return uses the aperture's left side. School returns retain their original street identity.
+Pavement and landmark-backdrop tiles preserve source aspect and repeat to cover wide or portrait views.
 New shop windows, stalls and cafes are noninteractive scenery. They add no menu, prices or new room.
 Existing sights use the incoming complete scenery and backdrop around their world anchor, without overlapping generic foreground houses.
 The landmark street keeps its own finite world-end walls. Its setting appears once without mirroring or tiling.

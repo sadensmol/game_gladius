@@ -94,7 +94,7 @@ export type MetroSignPlace = { readonly x: number; readonly y: number; readonly 
 // in the 800x600 room
 export const METRO_SIZES: Readonly<Record<MetroPart, Size>> = {
   frontage: { width: 3200, height: 330 },
-  architecture: WALLPAPER_BOX,
+  architecture: { width: 800, height: 330 },
   wallpaper: WALLPAPER_BOX,
   floor: FLOOR_BOX,
   train: { width: 800, height: 310 },
@@ -315,10 +315,13 @@ function emblemBox(width: number, height: number): Box {
 
 export function metroLayout(width: number, height: number, train = false): Readonly<Record<MetroPart, Box>> {
   const benches = inMiddle(METRO_SIZES.benches, width, height);
+  const scale = roomScale(width, height);
+  const floorLine = height * FLOOR_BOX.y / ROOM_HEIGHT;
+  const architectureScale = Math.min(scale, Math.max(0, (floorLine - Math.max(clockStripHeight(width, height), height * 0.15)) / METRO_SIZES.architecture.height));
   return {
     ...wallAndFloorTiles(width, height, train ? roomScale(width, height) : height / ROOM_HEIGHT),
     frontage: inMiddle(METRO_SIZES.frontage, width, height),
-    architecture: { x: (width - roomScale(width, height) * 800) / 2, y: height * FLOOR_BOX.y / ROOM_HEIGHT - roomScale(width, height) * 420, width: roomScale(width, height) * 800, height: roomScale(width, height) * 420 },
+    architecture: { x: (width - architectureScale * METRO_SIZES.architecture.width) / 2, y: floorLine - architectureScale * METRO_SIZES.architecture.height, width: architectureScale * METRO_SIZES.architecture.width, height: architectureScale * METRO_SIZES.architecture.height },
     train: inMiddle(METRO_SIZES.train, width, height),
     trainDoor: trainDoorBox(width, height),
     benches: { ...benches, y: (height * TRAIN_BENCH_FLOOR_LINE) / ROOM_HEIGHT - benches.height },
