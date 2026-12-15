@@ -177,6 +177,7 @@ import {
   TOILET_DOOR_BOX,
   toiletDoorBox,
   WALLPAPER_BOX,
+  wallAndFloorTiles,
   wallpaperAndFloor,
 } from './room-geometry';
 import { CHARACTER_SETUP_SCENE_KEY, GAME_SETTINGS_SCENE_KEY, SCHOOL_GOAL_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
@@ -184,6 +185,7 @@ import { schoolDoorBox, schoolLayout, schoolPictures, SCHOOL_SIZE, SCHOOL_SIZES,
 import { type SchoolGoalData, SchoolGoalScene } from './school-goal';
 import { BUILT_IN, type HolderPart, isBuiltIn, type ItemPart, STORED, STORED_PARTS, type StoredPart } from './storage';
 import { addStreetDogs, STREET_DOGS, STREET_DOG_SIZE } from './street-dogs';
+import { projectStreet, STREET_WIDTH, streetBox, streetContext } from './street-world';
 import { TOILET_SIZES, toiletLayout, type ToiletPart, toiletPictures, type ToiletThing, toiletThingBox } from './toilet';
 import { boardPassengers, isTrainSeat, PASSENGER_SIZE, SEATED_PACE, TRAIN_SEATS, type TrainSeat, trainSeatBox } from './train-seats';
 import { addTrainPassengers, PASSENGER_WALK_SIZE } from './train-passengers';
@@ -276,12 +278,14 @@ type RoomPicture = {
 const RASTER_SCALE = 2;
 // the doors and the emblem are behind the furniture, in front of the wall
 const DEPTHS: Readonly<Record<PicturePart, number>> = {
+  frontage: -3.7,
+  architecture: -3.6,
   wallpaper: -4,
   floor: -4,
   door: -3,
   leftDoor: -3,
   toiletDoor: -3,
-  train: -3,
+  train: -3.3,
   trainDoor: -3,
   restaurant: -3,
   school: -3,
@@ -708,7 +712,8 @@ function placedPictures<Part extends PicturePart>(
 
 function roomPictures(room: RoomName, character: Character | undefined): readonly RoomPicture[] {
   if (isMetroRoom(room)) {
-    return placedPictures(metroPictures(room, homeStopOf(character ?? {})), METRO_SIZES, (width, height) => metroLayout(width, height, isTrain(room)));
+    return placedPictures(metroPictures(room, homeStopOf(character ?? {})), METRO_SIZES, (width, height) => metroLayout(width, height, isTrain(room)))
+      .map((picture) => picture.asset.key.startsWith('tbilisi-entrance-') ? { ...picture, size: { width: 600, height: 330 } } : picture);
   }
   switch (room) {
     case 'bedroom':
@@ -854,7 +859,10 @@ function startOffset(width: number, height: number, { heightShare, room, from, h
   }
   // beside the doors of a train that the character can board again, so a fast tapper does not fall straight back
   if (isTrain(from) && doorsOf(room, homeStop).some(({ part }) => part === 'trainDoor')) {
-    return offsetBesideDoor(width, height, heightShare, 'trainDoor');
+    const scale = roomScale(width, height);
+    const drawn = drawnPerson(width, height, heightShare);
+    const door = metroLayout(width, height).trainDoor;
+    return (door.x - scale * BESIDE_DOOR_GAP - drawn.width - drawn.x) / scale;
   }
   if (isTrain(room) || isTrain(from)) {
     return offsetAtTrain(width, height, heightShare);
@@ -1067,7 +1075,7 @@ export class TrainingScene extends Phaser.Scene {
     const loadAt = ({ key, url }: Picture, { width, height }: Size): void => {
       if (!loaded.has(key)) {
         loaded.add(key);
-        this.load.svg(key, url, { width: RASTER_SCALE * width, height: RASTER_SCALE * height });
+        this.load.svg(key, url, { width: (width > 2000 ? 1 : RASTER_SCALE) * width, height: (width > 2000 ? 1 : RASTER_SCALE) * height });
       }
     };
     for (const { asset, size } of pictures.values()) {
@@ -1162,6 +1170,7 @@ export class TrainingScene extends Phaser.Scene {
         tiles,
       };
     });
+    const streetEnds = sightStation(room) === undefined ? undefined : this.add.graphics().setDepth(DEPTHS.frontage);
     let heightShare = character === undefined ? 1 : characterLook(character.gender, character).heightShare;
     let person = character === undefined ? undefined : this.addPerson(character);
     let homeStop = homeStopOf(character ?? {});
@@ -1212,6 +1221,7 @@ export class TrainingScene extends Phaser.Scene {
     const hands: Hand[] = handParts.map((part) => ({ part, ...this.addHandButton(crossedParts.has(part)) }));
     const language = loadLanguage();
     const held = { left: new Set<Phaser.Input.Pointer>(), right: new Set<Phaser.Input.Pointer>() };
+    const exterior = streetContext(room, homeStop) !== undefined;
     let motion: PersonMotion = { ...AT_REST, offset: room === 'club'
       ? CLUB_TRAINING_X + DOOR_BOX.x - BESIDE_DOOR_GAP - PERSON_SIZE * heightShare * PERSON_DRAWN_SHARE / 2
       : startOffset(this.scale.width, this.scale.height, { heightShare, room, from, homeStop, schoolFrom }) };
@@ -1285,11 +1295,33 @@ export class TrainingScene extends Phaser.Scene {
         ? (CLUB_TRAINING_X + DOOR_BOX.x) * roomScale(width, height) - viewOffset
         : CLUB_TRAINING_X * roomScale(width, height) + box.x - roomLeft(width, height) - viewOffset };
     };
-    const shownHandPlace = (part: HandName, width: number, height: number): ButtonPlace => {
-      if (room !== 'club' || part !== 'door') {
-        return handPlace(part, width, height);
+    const shownDoorBox = (part: DoorPart, width: number, height: number): Box => {
+      if (room === 'club' && part === 'door') return clubBox('door', width, height);
+      if (!exterior || part === 'toiletDoor') return DOOR_PLACES[part](width, height);
+      const box = projectStreet(streetBox(room, part), { width, height, offset: viewOffset });
+      if (part === 'restaurant') return { x: box.x + box.width * 156 / 400, y: box.y + box.height * 178 / 280, width: box.width * 88 / 400, height: box.height * 102 / 280 };
+      if (part === 'school') return { x: box.x + box.width * 158 / 400, y: box.y + box.height * 168 / 280, width: box.width * 84 / 400, height: box.height * 112 / 280 };
+      if (part === 'leftDoor' && room !== 'street' && room !== 'clubStreet' && sightStation(room) === undefined || part === 'door' && room === 'street') {
+        return { x: box.x + box.width * 225 / 600, y: box.y + box.height * 150 / 330, width: box.width * 150 / 600, height: box.height * 180 / 330 };
       }
-      const box = clubBox('door', width, height);
+      return box;
+    };
+    if (exterior) {
+      const entry = doors.find(({ part, leadsTo }) => from === undefined ? part === 'leftDoor' : leadsTo === from);
+      const box = shownDoorBox(entry?.part ?? 'leftDoor', ROOM_WIDTH, ROOM_HEIGHT);
+      motion = { ...AT_REST, offset: box.x + viewOffset + box.width / 2 + (entry?.part === 'door' || entry?.part === 'restaurant' ? -1 : 1) * (box.width / 2 + BESIDE_DOOR_GAP + PERSON_SIZE * heightShare * PERSON_DRAWN_SHARE / 2) };
+      viewOffset = motion.offset * roomScale(this.scale.width, this.scale.height) - this.scale.width / 2;
+    }
+    const shownHandPlace = (part: HandName, width: number, height: number): ButtonPlace => {
+      if (exterior && part === 'streetApple') {
+        const box = handPartBox(part, width, height);
+        const source = streetBox(room, part);
+        return { x: (source.x + source.width / 2) * roomScale(width, height) - viewOffset, y: box.y + box.height / 2, radius: handRadius(width, height) };
+      }
+      if ((!exterior && room !== 'club') || !doors.some((door) => door.part === part)) return handPlace(part, width, height);
+      const door = doors.find((door) => door.part === part);
+      if (door === undefined) return handPlace(part, width, height);
+      const box = shownDoorBox(door.part, width, height);
       return { x: box.x + box.width / 2, y: box.y + box.height / 2, radius: handRadius(width, height) };
     };
 
@@ -1331,12 +1363,17 @@ export class TrainingScene extends Phaser.Scene {
       if ((part === 'counter' || part === 'table') && visit?.isHandShown(part) !== true) {
         return false;
       }
+      if (exterior) {
+        const { x, radius } = shownHandPlace(part, this.scale.width, this.scale.height);
+        return x >= radius && x <= this.scale.width - radius && Math.abs(personMiddle(personSpot()) - x) < HAND_REACH * roomScale(this.scale.width, this.scale.height);
+      }
       if (room === 'club' && part === 'door') {
         return Math.abs(motion.offset - CLUB_TRAINING_X - DOOR_BOX.x - DOOR_BOX.width / 2) < HAND_REACH;
       }
       return isAtHand(part, personSpot());
     };
     const personSpot = (): StandingPerson => ({ width: this.scale.width, height: this.scale.height, heightShare, offset: motion.offset,
+      ...(exterior ? { worldView: { width: STREET_WIDTH, offset: viewOffset } } : {}),
       ...(room === 'club' ? { clubView: { viewOffset } } : {}) });
     // the only way through any door
     const openDoor = (door: RoomDoor | undefined): void => {
@@ -1405,7 +1442,7 @@ export class TrainingScene extends Phaser.Scene {
     const shakeDoor = ({ part }: RoomDoor, ms: number): void => {
       const { width, height } = this.scale;
       const shift = ms < 0 ? roomScale(width, height) * KNOCK_SHAKE * Math.sin((2 * Math.PI * ms) / KNOCK_SHAKE_MS) : 0;
-      imageOf(part)?.setX(DOOR_PLACES[part](width, height).x + shift);
+      imageOf(part)?.setX(shownDoorBox(part, width, height).x + shift);
     };
     // the doors that the clock or the push-ups open and close
     const watchDoors = (): void => {
@@ -1764,12 +1801,18 @@ export class TrainingScene extends Phaser.Scene {
       }
     };
     for (const { part } of hasHands ? doors : []) {
-      imageOf(part)
-        ?.setInteractive()
-        .on('pointerdown', () => {
-          const door = doorOf(part);
-          if (door !== undefined) tapDoor(door);
-        });
+      const image = imageOf(part);
+      if (exterior) {
+        const facade = streetBox(room, part === 'toiletDoor' ? 'leftDoor' : part);
+        const aperture = shownDoorBox(part, 800, 600);
+        image?.setInteractive({ x: (aperture.x + viewOffset - facade.x) * RASTER_SCALE, y: (aperture.y - facade.y) * RASTER_SCALE,
+          width: aperture.width * RASTER_SCALE, height: aperture.height * RASTER_SCALE },
+        (area: Box, x: number, y: number) => x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height);
+      } else image?.setInteractive();
+      image?.on('pointerdown', () => {
+        const door = doorOf(part);
+        if (door !== undefined) tapDoor(door);
+      });
     }
     pushUpButton?.circle.on('pointerdown', doPushUp);
     for (const { name, circle } of buttons) {
@@ -1895,12 +1938,11 @@ export class TrainingScene extends Phaser.Scene {
       const scale = roomScale(width, height);
       // a window with no size has no limits: they would be NaN, and the character would never come back
       if (scale > 0) {
-        motion = keepInside(motion, room === 'club'
-          ? { min: PERSON_SIZE * heightShare * PERSON_DRAWN_SHARE / 2, max: CLUB_WORLD_WIDTH - PERSON_SIZE * heightShare * PERSON_DRAWN_SHARE / 2 }
-          : walkLimits(width, height, heightShare));
+        const halfWidth = PERSON_SIZE * heightShare * PERSON_DRAWN_SHARE / 2;
+        motion = keepInside(motion, exterior || room === 'club' ? { min: halfWidth, max: (exterior ? STREET_WIDTH : CLUB_WORLD_WIDTH) - halfWidth } : walkLimits(width, height, heightShare));
       }
       const box = personBox(width, height, heightShare);
-      const standing = { x: room === 'club' ? scale * motion.offset - viewOffset - box.width / 2 : box.x + scale * motion.offset, y: box.y, angle: 0 };
+      const standing = { x: exterior || room === 'club' ? motion.offset * scale - viewOffset - box.width / 2 : box.x + scale * motion.offset, y: box.y, angle: 0 };
       const depth = pushUps !== undefined && isInPushUp() ? pushUpDepth(pushUps) : undefined;
       const button = pushUpButtonPlace(width, height);
       let lying =
@@ -1948,8 +1990,7 @@ export class TrainingScene extends Phaser.Scene {
         return;
       }
       const { gender, age, kimono, belt } = character;
-      const me: StandingPerson = { width, height, heightShare, offset: motion.offset,
-        ...(room === 'club' ? { clubView: { viewOffset } } : {}) };
+      const me = personSpot();
       const pose: MeetingPose = isInPushUp() ? 'pushUp' : motion.jumpedMs === undefined ? 'stand' : 'jump';
       const pushUpMs = pose === 'pushUp' && pushUps !== undefined ? Math.round(pushUps.movedMs % PUSH_UP_MS) : 0;
       const place = room === 'corridor' ? `corridor-${homeStop}-${character.floor}`
@@ -2087,7 +2128,7 @@ export class TrainingScene extends Phaser.Scene {
         hasOpenTrain = train?.state === 'standing';
         trainDoors.setVisible(gameClock()?.shared() ? train !== undefined : hasOpenTrain)
           .setTexture((hasOpenTrain ? TRAIN_DOORS_OPEN : TRAIN_DOORS).key);
-        const doorBox = trainDoorBox(width, height);
+        const doorBox = metroLayout(width, height).trainDoor;
         trainDoors.setPosition(doorBox.x + (gameClock()?.shared() && train !== undefined ? trainShift(train, width, height) : 0), doorBox.y);
         const box = metroLayout(width, height).train;
         imageOf('train')
@@ -2102,6 +2143,14 @@ export class TrainingScene extends Phaser.Scene {
       }
     };
     const layOut = (width: number, height: number, deltaMs = 0): void => {
+      if (exterior && width > 0 && height > 0) {
+        const scale = roomScale(width, height);
+        const halfWidth = PERSON_SIZE * heightShare * PERSON_DRAWN_SHARE / 2;
+        motion = keepInside(motion, { min: halfWidth, max: STREET_WIDTH - halfWidth });
+        const center = motion.offset * scale - viewOffset;
+        viewOffset += center < width * 0.35 ? center - width * 0.35 : center > width * 0.65 ? center - width * 0.65 : 0;
+        viewOffset = STREET_WIDTH * scale <= width ? (STREET_WIDTH * scale - width) / 2 : Math.max(0, Math.min(STREET_WIDTH * scale - width, viewOffset));
+      }
       if (room === 'club' && width > 0 && height > 0) {
         const scale = roomScale(width, height);
         const focus = isWarmingUp() || lesson?.active;
@@ -2117,6 +2166,12 @@ export class TrainingScene extends Phaser.Scene {
       }
       for (const { part, asset, image, place, tiles } of pictures) {
         let box = place(width, height);
+        if (part === 'architecture') image.setVisible(box.height > 0);
+        if (exterior && isMetroRoom(room)) {
+          box = projectStreet(streetBox(room, part as MetroPart), { width, height, offset: viewOffset });
+          if (part === 'wallpaper' || part === 'floor') box = { ...wallAndFloorTiles(width, height)[part], x: -viewOffset };
+          if (part === 'wallpaper' && sightStation(room) === undefined) box = { x: 0, y: 0, width, height: height * FLOOR_BOX.y / ROOM_HEIGHT };
+        }
         if (room === 'club') {
           if (part === 'wallpaper' || part === 'floor') {
             box = { ...box, x: -viewOffset };
@@ -2124,7 +2179,15 @@ export class TrainingScene extends Phaser.Scene {
             box = clubBox(part, width, height);
           }
         }
-        if (room !== 'bedroom' && room !== 'hall' && room !== 'kitchen' && (part === 'wallpaper' || part === 'floor')) {
+        if (part === 'frontage' && sightStation(room) !== undefined) {
+          const setting = streetBox(room, 'sight');
+          image.setCrop(0, 0, setting.x, METRO_SIZES.frontage.height);
+          const right = tiles[0] ?? this.add.image(0, 0, asset.key).setOrigin(0).setDepth(DEPTHS.frontage);
+          tiles[0] = right;
+          right.setCrop(setting.x + setting.width, 0, STREET_WIDTH - setting.x - setting.width, METRO_SIZES.frontage.height)
+            .setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
+        }
+        if ((!exterior || part === 'floor' || sightStation(room) !== undefined) && room !== 'bedroom' && room !== 'hall' && room !== 'kitchen' && (part === 'wallpaper' || part === 'floor')) {
           const boxes = sideTiles(box, width);
           image.setVisible(boxes.length > 0).setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
           boxes.slice(1).forEach((tile, index) => {
@@ -2137,6 +2200,13 @@ export class TrainingScene extends Phaser.Scene {
           }
         } else {
           image.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
+        }
+      }
+      if (streetEnds !== undefined) {
+        streetEnds.clear().fillStyle(0x89937f);
+        for (const x of [0, STREET_WIDTH - 55]) {
+          const box = projectStreet({ x, y: 285, width: 55, height: 135 }, { width, height, offset: viewOffset });
+          streetEnds.fillRect(box.x, box.y, box.width, box.height);
         }
       }
       passengers?.show(width, height);
@@ -2154,7 +2224,7 @@ export class TrainingScene extends Phaser.Scene {
         const box = handPartBox(hand.part, width, height);
         const side = roomScale(width, height) * size;
         image
-          .setPosition(box.x + place.x * box.width, box.y + place.y * box.height)
+          .setPosition(hand.part === 'streetApple' ? shownHandPlace(hand.part, width, height).x : box.x + place.x * box.width, box.y + place.y * box.height)
           .setDisplaySize(side, side)
           .setVisible(item === 'kimono' ? !kimonoOn : !inventory.slots.some((entry) => entry?.sourceId === sourceOf(item)));
       }
@@ -2230,7 +2300,7 @@ export class TrainingScene extends Phaser.Scene {
 
     this.onFrame = (deltaMs) => {
       rebaseProgress();
-      if (inSettings || meetingSuspended || (room === 'club' && (this.scale.width <= 0 || this.scale.height <= 0))) {
+      if (inSettings || meetingSuspended || ((exterior || room === 'club') && (this.scale.width <= 0 || this.scale.height <= 0))) {
         return;
       }
       if (isTrain(room)) gameClock()?.setPace(pace());
@@ -2275,7 +2345,7 @@ export class TrainingScene extends Phaser.Scene {
         playerSeat: isTrainSeat(rest) ? rest : undefined,
       });
       passengers?.show(this.scale.width, this.scale.height);
-      if (room === 'club') {
+      if (exterior || room === 'club') {
         layOut(this.scale.width, this.scale.height, deltaMs);
       } else {
         placePerson(this.scale.width, this.scale.height);
@@ -2369,7 +2439,7 @@ export class TrainingScene extends Phaser.Scene {
           heightShare = characterLook(updated.gender, updated).heightShare;
           const newBox = personBox(width, height, heightShare);
           const scale = roomScale(width, height);
-          if (scale > 0 && room !== 'club') {
+          if (scale > 0 && room !== 'club' && !exterior) {
             motion = { ...motion, offset: motion.offset + (oldBox.x + oldBox.width / 2 - newBox.x - newBox.width / 2) / scale };
           }
           const fresh = roomPictures(room, updated);
@@ -2388,7 +2458,15 @@ export class TrainingScene extends Phaser.Scene {
             if (old === undefined) {
               const image = this.add.image(0, 0, asset.key).setOrigin(0).setDepth(DEPTHS[part]);
               if (doors.some((door) => door.part === part)) {
-                image.setInteractive().on('pointerdown', () => {
+                const door = doors.find((door) => door.part === part);
+                if (exterior && door !== undefined) {
+                  const facade = streetBox(room, door.part === 'toiletDoor' ? 'leftDoor' : door.part);
+                  const aperture = shownDoorBox(door.part, 800, 600);
+                  image.setInteractive({ x: (aperture.x + viewOffset - facade.x) * RASTER_SCALE, y: (aperture.y - facade.y) * RASTER_SCALE,
+                    width: aperture.width * RASTER_SCALE, height: aperture.height * RASTER_SCALE },
+                  (area: Box, x: number, y: number) => x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height);
+                } else image.setInteractive();
+                image.on('pointerdown', () => {
                   const door = doors.find((door) => door.part === part);
                   if (door !== undefined) tapDoor(door);
                 });
