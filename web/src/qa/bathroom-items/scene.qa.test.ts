@@ -94,8 +94,12 @@ describe('household scene interactions', () => {
     for (let step = 0; step < 300; step += 1) {
       if (game.shown().some((node) => node.kind === 'circle' && node.interactive && Math.hypot(node.x - door.x, node.y - door.y) < 1)) break;
       const body = game.body();
-      game.holdKey(body.x < door.x ? 'ArrowRight' : 'ArrowLeft', 40);
+      game.holdKey(body.x + (0.5 - body.originX) * body.displayWidth < door.x ? 'ArrowRight' : 'ArrowLeft', 40);
     }
+    const approached = game.body();
+    expect(game.shown().some((node) => node.kind === 'circle' && node.interactive && Math.hypot(node.x - door.x, node.y - door.y) < 1),
+      `door reach: door=${door.x}, body=${approached.x}, center=${approached.x + (0.5 - approached.originX) * approached.displayWidth}`)
+      .toBe(true);
     game.text('Dry'); game.run(400);
     for (const route of ['settings', 'gameSettings'] as const) {
       game.button(route);
