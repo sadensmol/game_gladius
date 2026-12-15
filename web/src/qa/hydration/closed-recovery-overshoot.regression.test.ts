@@ -63,7 +63,7 @@ describe('closed-practice recovery eligibility', () => {
 
     advance(11999);
     expect(notices.filter((notice) => notice === 'dehydrated')).toHaveLength(1);
-    expect(game.words()).toContain('Water 2 / 3 · 1 min Sips left: 5');
+    expect(game.words()).toContain('Drink three sips every twelve training minutes. Water 2 / 3 · 1 min · Sips left: 5');
     advance(1);
     expect(notices.filter((notice) => notice === 'dehydrated')).toHaveLength(2);
     expect(game.words()).toContain('You feel unwell. Rest · 3 min Sips left: 5');
