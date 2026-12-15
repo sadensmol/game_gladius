@@ -57,7 +57,7 @@ export class GameClock {
   private session: SessionState | undefined;
   private anchor: { readonly realMs: number; readonly gameMs: number } | undefined;
 
-  applySession(state: SessionState): void {
+  applySession(state: SessionState, joinCalendarMs?: number): void {
     if (!/^[0-9a-f]{32}$/.test(state.epoch) || !Number.isSafeInteger(state.sequence) || state.sequence < 1 ||
       !Number.isFinite(state.gameTimeMs) || state.gameTimeMs < MORNING_MS || state.gameTimeMs > Number.MAX_SAFE_INTEGER ||
       (state.mode !== 'solo' && state.mode !== 'shared') ||
@@ -65,7 +65,7 @@ export class GameClock {
     this.sample();
     const previous = this.session;
     this.session = { ...state };
-    if (previous === undefined && state.mode === 'solo') return;
+    if (previous === undefined && state.mode === 'solo' && state.gameTimeMs === joinCalendarMs) return;
     const continuation = previous?.epoch === state.epoch && previous.mode === 'shared' && state.mode === 'shared';
     const total = continuation ? Math.max(this.passedMs, state.gameTimeMs) : state.gameTimeMs;
     if (continuation) this.elapsed += total - this.passedMs;

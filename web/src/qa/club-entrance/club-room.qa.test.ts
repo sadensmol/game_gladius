@@ -99,7 +99,7 @@ describe('the trainer', () => {
 
   it('tells it after the knock on the closed door (TECH-131 AC8)', () => {
     const game = new FakeGame({ room: 'clubStreet', from: 'universityStreet', kimonoOn: true }, { clock: clockAt('thursday', 12) });
-    game.walk('left');
+    game.approach('left');
     game.tapHand('left');
     game.run(KNOCK_TIME_MS + SPEECH_MS);
 
@@ -255,7 +255,7 @@ describe('a late player', () => {
     game.walk('right');
     game.tapHand('right');
     game.run(DOOR_TIME_MS);
-    game.walk('left');
+    game.approach('left');
     game.tapHand('left');
     game.run(KNOCK_TIME_MS + SPEECH_MS);
     expect(game.counters(), 'after the next knock').toEqual(['0 / 100']);

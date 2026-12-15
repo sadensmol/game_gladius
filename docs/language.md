@@ -9,9 +9,11 @@ The game speaks Georgian, Russian, Ukrainian or English.
 - A tap on a button chooses that language at once: the intro texts, the clock and the browser tab title change, and the choice is saved on this device.
 - After a tap on the fighter, the language buttons do nothing until the next screen opens. The greeting speaks the language that was chosen at the tap.
 - Every screen opens in the saved language. A saved value that is not one of the four languages gives Georgian.
-- A text that is too wide for its place gets a smaller font. The layout does not move.
-  Only a notification keeps its font and takes more lines; its font gets smaller only when one word is too wide:
+- Ordinary labels, including the clock and school reminder, use a smaller font when too wide. The layout does not move.
+- A notification keeps its font and takes more lines; its font gets smaller only when one word is too wide:
   [notices.md](notices.md), *Plate*.
+- BJJ lesson command labels, instructions and movement-card names can wrap inside their reserved areas:
+  [bjj-training.md](bjj-training.md), *Demonstration space*. Command labels can also shrink to fit their button width.
 - The name "GLADIUS", the "Ø" mark, the numbers and the version text are the same in every language.
 
 ## Texts
@@ -96,6 +98,22 @@ The game speaks Georgian, Russian, Ukrainian or English.
 | Notification: missing name of the pet | დაწერე შენი ცხოველის სახელი. | Напиши, как зовут питомца. | Напиши, як звати улюбленця. | Type your pet's name. |
 | Notification: no kimono | კიმონო არჩეული არ არის. კარადაში თეთრი იქნება. | Кимоно не выбрано. В шкафу будет белое. | Кімоно не вибрано. У шафі буде біле. | No kimono is chosen. A white one will be in the wardrobe. |
 
+## Online player list texts
+
+| Text | Georgian | Russian | Ukrainian | English |
+|---|---|---|---|---|
+| Title/button | ონლაინ მოთამაშეები | Игроки онлайн | Гравці онлайн | Online players |
+| Previous | წინა | Назад | Назад | Previous |
+| Next | შემდეგი | Далее | Далі | Next |
+| Refresh | განახლება | Обновить | Оновити | Refresh |
+| Close | დახურვა | Закрыть | Закрити | Close |
+| Loading | იტვირთება… | Загрузка… | Завантаження… | Loading… |
+| Unavailable | კავშირი მიუწვდომელია | Нет соединения | Немає з’єднання | Connection unavailable |
+| Empty | მოთამაშეები არ არიან | Игроков нет | Гравців немає | No players |
+| Unnamed fallback prefix | მოთამაშე | Игрок | Гравець | Player |
+
+The fallback adds the connection ID. Character names stay as entered, with controls replaced by spaces for safe single-line display.
+
 ## Inventory
 
 Inventory texts use the same four-language rule. Existing restaurant dish names also name takeaway items.
@@ -156,6 +174,31 @@ The goal, arrival result, lesson counter and completion use the chosen language.
 | Wait notice | გაკვეთილები იწყება 14:20-ზე. ჯერ მოიცადე. | Уроки начинаются в 14:20. Подожди немного. | Уроки починаються о 14:20. Зачекай трохи. | Lessons start at 14:20. Please wait. |
 
 The Wait notice appears on the global notification plate, below the clock. Missing audio leaves school fully playable.
+
+### School rooms and activities
+
+The complete four-language question, answer and choice-specific explanation catalogue lives in
+[`web/src/school-texts.ts`](../web/src/school-texts.ts). Its five entries follow the order in [school.md](school.md).
+Answer labels exactly reuse each language's BJJ movement names. Every explanation describes the selected movement, not a generic success/failure message.
+
+| Text | Georgian | Russian | Ukrainian | English |
+|---|---|---|---|---|
+| Hall | ჰოლი | Холл | Хол | Hall |
+| Classroom A | საკლასო ოთახი ა | Класс А | Клас А | Classroom A |
+| Classroom B | საკლასო ოთახი ბ | Класс Б | Клас Б | Classroom B |
+| Café | სამზარეულო / კაფე | Кухня / кафе | Кухня / кафе | Kitchen / café |
+| Timetable | განრიგი | Расписание | Розклад | Timetable |
+| Break | შესვენება | Перемена | Перерва | Break |
+| Continue | გაგრძელება | Продолжить | Продовжити | Continue |
+| Retry | ხელახლა ცდა | Попробовать снова | Спробувати знову | Try again |
+| Review | გამეორება | Повторить | Повторити | Review |
+| Snack | აიღე წასახემსებელი | Взять перекус | Взяти перекус | Take a snack |
+| Sit | დაჯდომა | Сесть | Сісти | Sit |
+| Get up | ადგომა | Встать | Встати | Get up |
+| Wash | ხელების დაბანა | Вымыть руки | Вимити руки | Wash hands |
+
+The same catalogue supplies the teacher, next-time, catch-up and wrong-classroom labels in all four languages.
+School explanations remain on screen until Continue or Try again. Text never depends on speech playback or a timed reading deadline.
 
 ## Trainer's greeting
 

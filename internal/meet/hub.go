@@ -18,6 +18,8 @@ const (
 type player struct {
 	id playerID
 	joined bool
+	name string
+	rosters chan rosterRequestMessage
 	sequence uint64
 	sessionChanged chan struct{}
 	// empty while the player is in no place where players meet
@@ -59,7 +61,7 @@ func (h *hub) join() (*player, bool) {
 		return nil, false
 	}
 	h.lastID++
-	p := &player{id: h.lastID, changed: make(chan struct{}, 1), fives: make(chan takeFiveMessage, waitingFives), sessionChanged: make(chan struct{}, 1)}
+	p := &player{id: h.lastID, changed: make(chan struct{}, 1), fives: make(chan takeFiveMessage, waitingFives), sessionChanged: make(chan struct{}, 1), rosters: make(chan rosterRequestMessage, 1)}
 	h.players[p.id] = p
 	return p, true
 }
@@ -85,7 +87,7 @@ func (h *hub) count() int {
 }
 
 func (h *hub) here(p *player, message hereMessage) {
-	if slices.Contains([]string{"bedroom", "toilet", "hall", "kitchen"}, message.Place) {
+	if !publicPlace(message.Place) {
 		h.away(p)
 		return
 	}

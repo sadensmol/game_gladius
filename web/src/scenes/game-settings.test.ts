@@ -82,7 +82,7 @@ describe('game settings controls', () => {
 
     game.buttons[0]?.tap();
     expect(game.apply).toHaveBeenLastCalledWith({ musicEnabled: false, sfxEnabled: true });
-    expect(game.words.map(({ text }) => text)).toEqual(['Game settings', 'Music', 'Off', 'Sound effects', 'On', 'Back']);
+    expect(game.words.map(({ text }) => text)).toEqual(['Game settings', 'Music', 'Off', 'Sound effects', 'On', 'Back', 'Online players']);
     game.buttons[1]?.tap();
     expect(game.apply).toHaveBeenLastCalledWith({ musicEnabled: false, sfxEnabled: false });
     expect(JSON.parse(stored.get('gladius.settings') ?? '{}')).toEqual({ musicEnabled: false, sfxEnabled: false });
@@ -102,7 +102,7 @@ describe('game settings controls', () => {
 
     game.open();
 
-    expect(game.words.map(({ text }) => text)).toEqual(['Game settings', 'Music', 'Off', 'Sound effects', 'On', 'Back']);
+    expect(game.words.map(({ text }) => text)).toEqual(['Game settings', 'Music', 'Off', 'Sound effects', 'On', 'Back', 'Online players']);
     game.buttons[1]?.tap();
     expect(game.apply).toHaveBeenLastCalledWith({ musicEnabled: false, sfxEnabled: false });
   });

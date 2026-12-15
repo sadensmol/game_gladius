@@ -9,6 +9,7 @@ import type { ItemPart } from '../../scenes/storage';
 import { type RoomName, TrainingScene } from '../../scenes/training';
 import { FakeGame } from '../club-entrance/fake-game';
 import { expectPicture, goThrough, jump, MINUTE_MS, pass, tapHand, use } from '../metro-stops/moves';
+import { approachDrawnSource } from '../tbilisi-world/moving-source';
 
 const runtime = vi.hoisted(() => ({ scenes: [] as object[] }));
 vi.mock('phaser', () => ({
@@ -136,11 +137,7 @@ describe('the button of the food in the hand', () => {
       expect(game.pictures(APPLE).filter(({ depth }) => depth !== game.body().depth), `${place.room}: independent source stays available`).toHaveLength(world.length);
       if (place.room === 'street') {
         const source = world[0]; assert(source !== undefined);
-        const point = { x: source.x, y: source.y };
-        for (let step = 0; step < 100 && Math.abs(game.bodyMiddle().x - point.x) > 20; step += 1) {
-          game.holdButton(game.bodyMiddle().x < point.x ? 'right' : 'left', 60, 20);
-        }
-        game.tap(point); game.run(20);
+        game.tap(approachDrawnSource(game, source)); game.run(20);
         expect(game.pictures(APPLE).filter(({ depth }) => depth !== game.body().depth), 'the explicitly acquired street source is no longer duplicated in the world').toHaveLength(0);
         expect(leaveState(game, 'left', 'ground')).toMatchObject({ inventory: { slots: [{ item: 'apple', sourceId: 'street.apple' }, undefined, undefined, undefined], selected: 0 }, carried: 'apple' });
       }

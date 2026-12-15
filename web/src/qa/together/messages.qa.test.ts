@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import protobuf from 'protobufjs';
 
 import samples from '../../meet/wire-samples.json';
 import { type PlayerMessage, decodeServerMessage, encodePlayerMessage } from '../../meet/wire';
@@ -6,6 +7,20 @@ import { encodeServerFixture, decodeClientFixture } from './binary-fixtures';
 
 const RIGHT = { type: 'players', players: [{ id: 7, x: 0.42, pose: 'stand', gender: 'girl', age: 8, kimono: 'black' }] };
 const EIGHTH = 'the eighth player goes';
+const UNKNOWN_CHARACTER_FIELD = 'a field that the game does not know goes';
+const EXTENDED_SERVER = protobuf.parse(`syntax = "proto3";
+  message Character {
+    optional double x = 1;
+    uint32 pose = 2;
+    uint32 gender = 3;
+    uint32 age = 4;
+    string kimono = 5;
+    string name = 20;
+  }
+  message OtherPlayer { uint64 id = 1; Character character = 2; }
+  message Players { uint64 entry = 1; repeated OtherPlayer players = 2; }
+  message ServerFrame { uint32 version = 1; Players players = 3; }
+`).root.lookupType('ServerFrame');
 
 describe('a message from the server', () => {
   it('is read when it is right (TECH-129 together AC24)', () => {
@@ -24,8 +39,17 @@ describe('a message from the server', () => {
   it('loses each wrong player and each unknown field (TECH-129 together AC24)', () => {
     for (const { name, text, message } of samples.fromServer.repaired) {
       if (name !== EIGHTH) {
-        const bytes = encodeServerFixture(text);
-        expect(decodeServerMessage(bytes), name).toEqual(bytes[0] === 0 ? undefined : message);
+        const bytes = name === UNKNOWN_CHARACTER_FIELD
+          ? EXTENDED_SERVER.encode({ version: 1, players: { players: [{ id: 7,
+            character: { x: 0.42, pose: 1, gender: 1, age: 8, kimono: 'black', name: 'Nika' } }] } }).finish()
+          : encodeServerFixture(text);
+        if (name === UNKNOWN_CHARACTER_FIELD) {
+          const extended = EXTENDED_SERVER.toObject(EXTENDED_SERVER.decode(bytes));
+          expect(extended.players.players[0].character.name, 'the received bytes contain the nested private field').toBe('Nika');
+        }
+        const decoded = decodeServerMessage(bytes);
+        expect(decoded, name).toEqual(name === UNKNOWN_CHARACTER_FIELD ? RIGHT : bytes[0] === 0 ? undefined : message);
+        if (name === UNKNOWN_CHARACTER_FIELD) expect(JSON.stringify(decoded)).not.toContain('Nika');
       }
     }
   });

@@ -4,18 +4,22 @@ Two or more people who play at the same time, each on an own device, see each ot
 
 ## Where players meet
 
-- Players meet in the metro, in its trains, on all streets and in the club. They do not meet in the street of the house:
-  two homes can be at two stops. They do not meet inside the house and the McDonald's.
-- Current peers match by place only. Two or more joined games use one server calendar for platform timetables and club entry.
-  Existing train journeys retain their local ride progress. TECH-141 owns qualified train instances and the expanded meeting rules.
+- Players meet in the metro, shared train runs, public streets, house common areas, McDonald's, the club and School No. 98.
+- House landings match the home station and floor. Ground floors and lifts match the station, not an apartment floor.
+  Each station has one public lift cabin identity; cabin movement and trip endpoints remain local.
+- A resident's home street and a visitor's first city street share a place. Technical University's home exit remains separate
+  from its street toward the club. Second streets and the two Station Square platforms remain distinct.
+- Two or more joined games use one server calendar. New online boardings identify a train by line, direction and absolute run origin.
+  Solo and retained journeys preserve their progress; an unscheduled retained carriage cannot claim a scheduled public train.
+- Bedroom, toilet, hall and kitchen stay private even when station and floor match. Unsupported/private place identities show no peers.
 - A place shows at most 7 other characters.
 - Visible peers are reciprocal. In a crowded place the server connects each player to nearby connection IDs in a ring.
   Each has seven peers, or six for one member of an odd-sized crowd. A high five stays within these pairs.
 
 ## What shows
 
-School No. 98 has a stable public school-place identity for future presence: [school.md](school.md).
-Its playable lessons and progress stay local. This version adds no school-peer transport or shared apartment location.
+School No. 98 uses its stable public school-place identity: [school.md](school.md).
+Its playable lessons, answers and progress stay local. Active lessons block high fives; apartments remain private.
 
 - Another character has its own sex, age and kimono color, and always wears the kimono. It stands behind the own
   character. A character that sits in a train stands on the other screens.
@@ -23,6 +27,9 @@ Its playable lessons and progress stay local. This version adds no school-peer t
 - Push-ups share the current repetition's progress, not a repeating remote timer. A pause stays on straight arms until another tap.
   The local hundred-tap penalty, blocked exit, and completion rules do not change.
 - Remote positions catch up within 100 milliseconds of an update, regardless of window shape. Age and sex still control gait animation.
+- On streets, the shared horizontal position is a fraction of the fixed street world, not of the visible window.
+  Each device applies its own view offset after reconstructing that world position. Rotation and scrolling send no camera data.
+  Nearby hands use the same world distance; an offscreen peer has no usable hand. Geometry: [metro-visuals.md](metro-visuals.md).
 - In the club, each shared horizontal position is a fraction of the same 2,400-unit gym, independent of age or window size.
   A center at 1,200 units has position 0.5 on every device. Scrolling and rotation change its view, not that position.
   Local and remote characters, high-five reach, hands and stars use world coordinates before the local view projection.
@@ -61,7 +68,7 @@ Its playable lessons and progress stay local. This version adds no school-peer t
 Players can be children, and anybody can send a message to the server.
 
 - Gameplay presence sends the place, position, movement, sex, age, kimono color and optional selected belt. It sends no name or private text.
-  TECH-141's requested named roster is a separate future exception; there is no chat.
+  Character names travel only through the separate requested roster; there is no chat.
 - The server and the game check each message and drop a wrong one. Right and wrong examples for both:
   `web/src/meet/wire-samples.json` supplies legacy logical scenarios for the migrated binary regressions.
   The live wire is Protobuf binary, with independent acceptance coverage in `web/src/qa/shared-time`.
@@ -83,6 +90,18 @@ Players can be children, and anybody can send a message to the server.
 [multiplayer-appearance.md](multiplayer-appearance.md) defines optional selected-belt transport; TECH-142 supplies and renders that selection.
 [world-time.md](world-time.md) separates common world duration from paused local activities for TECH-143/144.
 
-TECH-141 owns the named roster with optional rooms and meetings in all public places: station-qualified house common areas and elevators,
-home/metro streets, trains/platforms, McDonald's and the gym. That expansion does not ship here.
-Apartments remain private per player even with matching home station and floor.
+## Online players
+
+Game settings offers Online players. Close returns to the two audio switches; Back resumes the retained room.
+The list includes its reader and every joined game, even at home or in settings. An incomplete handshake never appears.
+It shows names only, not rooms, home stations, floors, pet names or lesson data. Duplicate names remain separate connections.
+Older members without a published name use the local translated Player label and their connection ID.
+
+The server orders entries by connection ID in pages of at most twenty. Next and Previous also page the visible rows on small screens.
+Refresh starts again at the first network page; an open list refreshes its current page once a second.
+Membership can change between pages; this is a current list, not a historical snapshot. Refresh starts a new traversal.
+The connection stores only the latest valid name; valid character-settings Done updates it, never an unfinished draft.
+Names use the existing trimmed 1–20 UTF-16-code-unit bound and at most 80 UTF-8 bytes.
+The list draws literal text and replaces control/format characters with spaces for display, without changing the stored name.
+Disconnect clears cached names. Reconnect publishes the active name again; list requests never change time or scene progress.
+Closing the list disposes its polling and display timers. Game destruction disposes transport requests and retries.

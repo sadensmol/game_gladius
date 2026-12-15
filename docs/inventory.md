@@ -59,6 +59,14 @@ Four empty slots accept four portions of a six-dish order. The other two stay on
 Uncollected portions and unfinished preparation survive room visits during the current game.
 Preparation advances in active real time even while the player is outside the restaurant.
 
+## School café
+
+School serves existing apple and milk kinds as source-less portions. These are not objects from the home fridge.
+Each serving uses the current acquisition transaction, selects one free slot, and preserves every full/busy refusal rule.
+The ordinary save decoder already accepts these entries; no field, source identity or migration changes.
+School food can be eaten while walking or seated, outside active questions/drills and the serving tray.
+An unfinished portion refuses a teacher start. School never replicates food, selection or partial use to another player.
+
 ## Device save and lifecycle
 
 The browser stores belongings under `gladius.inventory`, separately from character answers, language and audio settings.

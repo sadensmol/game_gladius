@@ -2,6 +2,8 @@ import { afterEach, assert, describe, expect, it, vi } from 'vitest';
 
 import { openCombinedGame } from '../qa/inventory/combined-game';
 import { inventoryLayout } from './inventory-bar';
+import { approachSchool, startSchoolDrill, useSchool } from '../qa/school-loop/regression-controls';
+import { TEXTS } from '../texts';
 
 vi.mock('phaser', () => ({
   Scene: class {}, Scale: { Events: { RESIZE: 'resize' } }, Scenes: { Events: { SHUTDOWN: 'shutdown' } },
@@ -22,7 +24,7 @@ describe('contextual inventory pointer targets', () => {
     { width: 320, height: 568, command: 'Next lesson' },
   ])('keeps school $command, its summary and Eat separate at $width by $height through rotation', ({ width, height, command }) => {
     const game = openCombinedGame({
-      room: 'school98', from: 'avlabariStreet', kimonoOn: true,
+      room: 'school98', from: 'avlabariStreet', schoolArea: 'classroomA', kimonoOn: true,
       inventory: { slots: [APPLE, CAKE, PLATE, undefined], selected: 0 },
     });
     for (const [key, value] of Object.entries(game.device)) vi.stubGlobal(key, value);
@@ -30,7 +32,7 @@ describe('contextual inventory pointer targets', () => {
     game.clock().run(380 * 3_000);
     game.run(20);
     if (command === 'Next lesson') {
-      game.text('Practice');
+      startSchoolDrill(game);
       for (const move of ['Frame', 'Hip escape', 'Technical stand-up']) {
         game.until(() => {
           const label = game.shown().find((node) => node.kind === 'text' && node.text === 'Frame');
@@ -39,21 +41,27 @@ describe('contextual inventory pointer targets', () => {
         });
         game.text(move);
       }
-      game.until(() => game.words().includes('Next lesson'));
+      game.until(() => game.words().some((words) => /1\s*\/\s*5/.test(words)));
+      useSchool(game, 'hall');
+      game.clock().run(50 * 3_000);
+      useSchool(game, 'classroomB');
     }
+    approachSchool(game, 'teacher');
     for (const size of [{ width, height }, { width: height, height: width }, { width, height }]) {
       game.resize(size);
       const eatLabel = game.shown().find((node) => node.kind === 'text' && node.text === 'Eat');
-      const commandLabel = game.shown().find((node) => node.kind === 'text' && node.text === command);
-      const summary = game.shown().find((node) => node.kind === 'text' && node.text.startsWith('School No. 98') && node.text.includes('\n'));
+      const commandLabel = game.shown().find((node) => node.kind === 'text' && node.text === TEXTS.en.school.teacher);
+      const summary = game.shown().find((node) => node.kind === 'text' && node.text.includes(TEXTS.en.school.nextAt) && node.text.includes('\n'));
       assert(eatLabel !== undefined && commandLabel !== undefined && summary !== undefined);
       const eat = game.shown().find((node) => node.kind === 'rectangle' && node.interactive && node.x === eatLabel.x && node.y === eatLabel.y);
       const lesson = game.shown().find((node) => node.kind === 'rectangle' && node.interactive && node.x === commandLabel.x && node.y === commandLabel.y);
       assert(eat !== undefined && lesson !== undefined);
-      expect.soft(Math.abs(eat.y - lesson.y), `${size.width}x${size.height}: full lesson and food targets`)
-        .toBeGreaterThan((eat.displayHeight + lesson.displayHeight) / 2);
-      expect.soft(eat.y + eat.displayHeight / 2, `${size.width}x${size.height}: actual school summary stays clear`)
-        .toBeLessThanOrEqual(summary.y - summary.originY * summary.displayHeight - 8);
+      expect.soft(Math.abs(eat.x - lesson.x) >= (eat.displayWidth + lesson.displayWidth) / 2 + 8
+        || Math.abs(eat.y - lesson.y) >= (eat.displayHeight + lesson.displayHeight) / 2 + 8,
+      `${size.width}x${size.height}: full lesson and food targets keep an eight-pixel gap`).toBe(true);
+      expect.soft(Math.abs(eat.x - summary.x) >= (eat.displayWidth + summary.displayWidth) / 2 + 8
+        || Math.abs(eat.y - summary.y) >= (eat.displayHeight + summary.displayHeight) / 2 + 8,
+      `${size.width}x${size.height}: actual school summary stays eight pixels clear`).toBe(true);
       expect.soft(eat.y - eat.displayHeight / 2).toBeGreaterThanOrEqual(0);
       expect.soft(eat.y + eat.displayHeight / 2).toBeLessThanOrEqual(size.height);
       expect(eat.displayHeight).toBeGreaterThanOrEqual(44);
@@ -65,10 +73,14 @@ describe('contextual inventory pointer targets', () => {
     game.run(1500);
     const cakeSlot = inventoryLayout(width, height)[1];
     assert(cakeSlot !== undefined);
-    game.tap({ x: cakeSlot.x + cakeSlot.width / 2, y: cakeSlot.y + cakeSlot.height / 2 });
+    const displayedCakeSlot = game.shown().find((node) => node.kind === 'rectangle' && node.interactive
+      && node.x === cakeSlot.x + cakeSlot.width / 2 && node.displayWidth === cakeSlot.width && node.displayHeight === cakeSlot.height);
+    assert(displayedCakeSlot !== undefined, 'select the actual school-projected second slot');
+    game.tap(displayedCakeSlot);
     expect(game.words()).toContain('Eat');
-    game.text(command);
-    expect(game.controlsUsed.at(-1)).toBe(command);
+    approachSchool(game, 'teacher');
+    game.text(TEXTS.en.school.teacher);
+    expect(game.controlsUsed.at(-1)).toBe(TEXTS.en.school.teacher);
     game.run(20);
     expect(game.words()).not.toContain('Eat');
     expect(game.checkpoint()).toEqual({ slots: [null, CAKE, PLATE, null], selected: 1 });
