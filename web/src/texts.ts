@@ -129,13 +129,15 @@ export type Texts = {
   readonly trainerStart: string;
   readonly notices: Readonly<Record<Notice, string>>;
   readonly inventory: InventoryTexts;
+  readonly phone: { readonly title: string; readonly use: string; readonly next: string };
   readonly hydration: HydrationTexts;
 };
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
   ka: {
+    phone: { title: 'ტელეფონი', use: 'ტელეფონის გამოყენება', next: 'შემდეგი' },
     online: { title: 'ონლაინ მოთამაშეები', previous: 'წინა', next: 'შემდეგი', refresh: 'განახლება', close: 'დახურვა', loading: 'იტვირთება…', unavailable: 'კავშირი მიუწვდომელია', empty: 'მოთამაშეები არ არიან', player: 'მოთამაშე' },
-    inventory: { title: 'ინვენტარი', empty: 'ცარიელი', eat: 'ჭამა', dry: 'გამშრალება', brush: 'კბილების გახეხვა', drink: 'დალევა', refill: 'შევსება', remainingSips: 'დარჩენილი ყლუპები', items: { plate: 'თეფში', mug: 'ჭიქა', pasta: 'უმი მაკარონი', apple: 'ვაშლი', milk: 'რძე', cookies: 'ორცხობილა', jam: 'მურაბა', pie: 'ღვეზელი', cake: 'ნამცხვარი', cookedPasta: 'მოხარშული მაკარონი', soap: 'საპონი', shampoo: 'შამპუნი', towel: 'პირსახოცი', toothbrush: 'კბილის ჯაგრისი', waterBottle: 'წყლის ბოთლი' } },
+    inventory: { title: 'ინვენტარი', empty: 'ცარიელი', eat: 'ჭამა', dry: 'გამშრალება', brush: 'კბილების გახეხვა', drink: 'დალევა', refill: 'შევსება', remainingSips: 'დარჩენილი ყლუპები', items: { plate: 'თეფში', mug: 'ჭიქა', pasta: 'უმი მაკარონი', apple: 'ვაშლი', milk: 'რძე', cookies: 'ორცხობილა', jam: 'მურაბა', pie: 'ღვეზელი', cake: 'ნამცხვარი', cookedPasta: 'მოხარშული მაკარონი', soap: 'საპონი', shampoo: 'შამპუნი', towel: 'პირსახოცი', toothbrush: 'კბილის ჯაგრისი', waterBottle: 'წყლის ბოთლი', phone: 'ტელეფონი' } },
     hydration: { progress: 'წყალი', reminder: 'დალიე სამი ყლუპი ყოველ თორმეტ სავარჯიშო წუთში.', recovering: 'ცუდად ხარ. დაისვენე', minutes: 'წთ' },
     gameSettings: 'თამაშის პარამეტრები',
     music: 'მუსიკა',
@@ -209,6 +211,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       inventoryFull: 'ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე.',
       inventoryBusy: 'ჯერ დაასრულე ნივთის გამოყენება.',
       closePractice: 'ჯერ დახურე მოძრაობების ვარჯიში.',
+      closePhone: 'ჯერ ტელეფონი დახურე.',
       schoolWait: 'გაკვეთილები იწყება 14:20-ზე. ჯერ მოიცადე.',
       finishWarmUp: 'ჯერ გახურება დაასრულე!',
       putOnKimono: 'ჯერ კიმონო ჩაიცვი! ის საპირფარეშოს კარადაშია.',
@@ -226,8 +229,9 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   ru: {
+    phone: { title: 'Телефон', use: 'Открыть телефон', next: 'Далее' },
     online: { title: 'Игроки онлайн', previous: 'Назад', next: 'Далее', refresh: 'Обновить', close: 'Закрыть', loading: 'Загрузка…', unavailable: 'Нет соединения', empty: 'Игроков нет', player: 'Игрок' },
-    inventory: { title: 'Инвентарь', empty: 'Пусто', eat: 'Есть', dry: 'Вытереться', brush: 'Почистить зубы', drink: 'Пить', refill: 'Наполнить', remainingSips: 'Осталось глотков', items: { plate: 'Тарелка', mug: 'Кружка', pasta: 'Сырые макароны', apple: 'Яблоко', milk: 'Молоко', cookies: 'Печенье', jam: 'Варенье', pie: 'Пирог', cake: 'Торт', cookedPasta: 'Варёные макароны', soap: 'Мыло', shampoo: 'Шампунь', towel: 'Полотенце', toothbrush: 'Зубная щётка', waterBottle: 'Бутылка воды' } },
+    inventory: { title: 'Инвентарь', empty: 'Пусто', eat: 'Есть', dry: 'Вытереться', brush: 'Почистить зубы', drink: 'Пить', refill: 'Наполнить', remainingSips: 'Осталось глотков', items: { plate: 'Тарелка', mug: 'Кружка', pasta: 'Сырые макароны', apple: 'Яблоко', milk: 'Молоко', cookies: 'Печенье', jam: 'Варенье', pie: 'Пирог', cake: 'Торт', cookedPasta: 'Варёные макароны', soap: 'Мыло', shampoo: 'Шампунь', towel: 'Полотенце', toothbrush: 'Зубная щётка', waterBottle: 'Бутылка воды', phone: 'Телефон' } },
     hydration: { progress: 'Вода', reminder: 'Пей три глотка каждые двенадцать минут тренировки.', recovering: 'Тебе плохо. Отдохни', minutes: 'мин' },
     gameSettings: 'Настройки игры',
     music: 'Музыка',
@@ -301,6 +305,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       inventoryFull: 'Инвентарь полон. Сначала верни вещь на её место.',
       inventoryBusy: 'Сначала закончи использовать вещь.',
       closePractice: 'Сначала закрой упражнение.',
+      closePhone: 'Сначала закрой телефон.',
       schoolWait: 'Уроки начинаются в 14:20. Подожди немного.',
       finishWarmUp: 'Сначала закончи разминку!',
       putOnKimono: 'Сначала надень кимоно! Оно в шкафу в туалете.',
@@ -318,8 +323,9 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   uk: {
+    phone: { title: 'Телефон', use: 'Відкрити телефон', next: 'Далі' },
     online: { title: 'Гравці онлайн', previous: 'Назад', next: 'Далі', refresh: 'Оновити', close: 'Закрити', loading: 'Завантаження…', unavailable: 'Немає з’єднання', empty: 'Гравців немає', player: 'Гравець' },
-    inventory: { title: 'Інвентар', empty: 'Порожньо', eat: 'Їсти', dry: 'Витертися', brush: 'Почистити зуби', drink: 'Пити', refill: 'Наповнити', remainingSips: 'Залишилося ковтків', items: { plate: 'Тарілка', mug: 'Кухоль', pasta: 'Сирі макарони', apple: 'Яблуко', milk: 'Молоко', cookies: 'Печиво', jam: 'Варення', pie: 'Пиріг', cake: 'Торт', cookedPasta: 'Варені макарони', soap: 'Мило', shampoo: 'Шампунь', towel: 'Рушник', toothbrush: 'Зубна щітка', waterBottle: 'Пляшка води' } },
+    inventory: { title: 'Інвентар', empty: 'Порожньо', eat: 'Їсти', dry: 'Витертися', brush: 'Почистити зуби', drink: 'Пити', refill: 'Наповнити', remainingSips: 'Залишилося ковтків', items: { plate: 'Тарілка', mug: 'Кухоль', pasta: 'Сирі макарони', apple: 'Яблуко', milk: 'Молоко', cookies: 'Печиво', jam: 'Варення', pie: 'Пиріг', cake: 'Торт', cookedPasta: 'Варені макарони', soap: 'Мило', shampoo: 'Шампунь', towel: 'Рушник', toothbrush: 'Зубна щітка', waterBottle: 'Пляшка води', phone: 'Телефон' } },
     hydration: { progress: 'Вода', reminder: 'Пий три ковтки кожні дванадцять хвилин тренування.', recovering: 'Тобі зле. Відпочинь', minutes: 'хв' },
     gameSettings: 'Налаштування гри',
     music: 'Музика',
@@ -393,6 +399,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       inventoryFull: 'Інвентар повний. Спочатку поверни річ на її місце.',
       inventoryBusy: 'Спочатку закінчи використовувати річ.',
       closePractice: 'Спочатку закрий вправу.',
+      closePhone: 'Спочатку закрий телефон.',
       schoolWait: 'Уроки починаються о 14:20. Зачекай трохи.',
       finishWarmUp: 'Спочатку закінчи розминку!',
       putOnKimono: 'Спочатку одягни кімоно! Воно в шафі в туалеті.',
@@ -410,8 +417,9 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   en: {
+    phone: { title: 'Phone', use: 'Use phone', next: 'Next' },
     online: { title: 'Online players', previous: 'Previous', next: 'Next', refresh: 'Refresh', close: 'Close', loading: 'Loading…', unavailable: 'Connection unavailable', empty: 'No players', player: 'Player' },
-    inventory: { title: 'Inventory', empty: 'Empty', eat: 'Eat', dry: 'Dry', brush: 'Brush teeth', drink: 'Drink', refill: 'Refill', remainingSips: 'Sips left', items: { plate: 'Plate', mug: 'Mug', pasta: 'Raw pasta', apple: 'Apple', milk: 'Milk', cookies: 'Cookies', jam: 'Jam', pie: 'Pie', cake: 'Cake', cookedPasta: 'Cooked pasta', soap: 'Soap', shampoo: 'Shampoo', towel: 'Towel', toothbrush: 'Toothbrush', waterBottle: 'Water bottle' } },
+    inventory: { title: 'Inventory', empty: 'Empty', eat: 'Eat', dry: 'Dry', brush: 'Brush teeth', drink: 'Drink', refill: 'Refill', remainingSips: 'Sips left', items: { plate: 'Plate', mug: 'Mug', pasta: 'Raw pasta', apple: 'Apple', milk: 'Milk', cookies: 'Cookies', jam: 'Jam', pie: 'Pie', cake: 'Cake', cookedPasta: 'Cooked pasta', soap: 'Soap', shampoo: 'Shampoo', towel: 'Towel', toothbrush: 'Toothbrush', waterBottle: 'Water bottle', phone: 'Phone' } },
     hydration: { progress: 'Water', reminder: 'Drink three sips every twelve training minutes.', recovering: 'You feel unwell. Rest', minutes: 'min' },
     gameSettings: 'Game settings',
     music: 'Music',
@@ -485,6 +493,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       inventoryFull: 'Inventory is full. Return an item to its original place first.',
       inventoryBusy: 'Finish using the current item first.',
       closePractice: 'Close practice first.',
+      closePhone: 'Close the phone first.',
       schoolWait: 'Lessons start at 14:20. Please wait.',
       finishWarmUp: 'Finish the warm-up first!',
       putOnKimono: 'Put on the kimono first! It is in the wardrobe in the toilet room.',

@@ -104,7 +104,8 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
   chair, the toilet or a seat in a train the thing lies on its lap; in the bed and in the bath it does not show.
 - Four inventory slots retain the things the player takes. Selecting one supplies the carried thing: [inventory.md](inventory.md).
 - Taking another item never returns a possession automatically. Tap its original source hand for an explicit return.
-- The bedside table opens and closes, and holds cookies. Its kimono remains only in the wardrobe.
+- The bedside table opens and closes, and holds cookies and a small phone with separate nearby hands.
+  The phone uses the same inventory and original-source return: [phone.md](phone.md). The kimono remains only in the wardrobe.
 - Room transitions preserve slots, selection and unfinished use. Both settings screens retain the same scene and open furniture through sleep/wake.
 - Combined inventory/settings verification remains required; the presence of those hooks alone does not complete acceptance.
 
