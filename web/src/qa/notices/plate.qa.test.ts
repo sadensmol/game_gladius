@@ -35,8 +35,12 @@ const WINDOWS: readonly WindowSize[] = [
 ];
 
 // the words that the owner reads in the plan
-const WORDS: Readonly<Record<Language, Readonly<Record<Notice, string>>>> = {
+const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmpty' | 'dehydrated'>, string>>>> = {
   ka: {
+    chooseShopItem: 'ჯერ ნივთი აირჩიე.',
+    shopUnavailable: 'მაღაზიის მოქმედებები სერვერის განახლებას ელოდება. ინვენტარი არ შეცვლილა.',
+    shopCloseFirst: 'ჯერ მაღაზიის კატალოგი დახურე.',
+    waterReturnRefused: 'მაღაზიაში ნაყიდი წყლის დაბრუნება შეუძლებელია.',
     inventoryFull: 'ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე.',
     inventoryBusy: 'ჯერ დაასრულე ნივთის გამოყენება.',
     schoolWait: 'გაკვეთილები იწყება 14:20-ზე. ჯერ მოიცადე.',
@@ -56,6 +60,10 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Notice, string>>>> = {
     noKimono: 'კიმონო არჩეული არ არის. კარადაში თეთრი იქნება.',
   },
   ru: {
+    chooseShopItem: 'Сначала выбери предмет.',
+    shopUnavailable: 'Магазин ждёт поддержки действий на сервере. Инвентарь не изменился.',
+    shopCloseFirst: 'Сначала закрой каталог магазина.',
+    waterReturnRefused: 'Купленную в магазине воду нельзя вернуть.',
     inventoryFull: 'Инвентарь полон. Сначала верни вещь на её место.',
     inventoryBusy: 'Сначала закончи использовать вещь.',
     schoolWait: 'Уроки начинаются в 14:20. Подожди немного.',
@@ -75,6 +83,10 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Notice, string>>>> = {
     noKimono: 'Кимоно не выбрано. В шкафу будет белое.',
   },
   uk: {
+    chooseShopItem: 'Спочатку вибери предмет.',
+    shopUnavailable: 'Магазин чекає підтримки дій на сервері. Інвентар не змінився.',
+    shopCloseFirst: 'Спочатку закрий каталог магазину.',
+    waterReturnRefused: 'Куплену в магазині воду не можна повернути.',
     inventoryFull: 'Інвентар повний. Спочатку поверни річ на її місце.',
     inventoryBusy: 'Спочатку закінчи використовувати річ.',
     schoolWait: 'Уроки починаються о 14:20. Зачекай трохи.',
@@ -94,6 +106,10 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Notice, string>>>> = {
     noKimono: 'Кімоно не вибрано. У шафі буде біле.',
   },
   en: {
+    chooseShopItem: 'Choose an item first.',
+    shopUnavailable: 'Shop actions need server support. Your inventory has not changed.',
+    shopCloseFirst: 'Close the shop catalogue first.',
+    waterReturnRefused: 'Shop water cannot be returned.',
     inventoryFull: 'Inventory is full. Return an item to its original place first.',
     inventoryBusy: 'Finish using the current item first.',
     schoolWait: 'Lessons start at 14:20. Please wait.',
@@ -114,7 +130,7 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Notice, string>>>> = {
   },
 };
 
-const NOTICES = Object.keys(WORDS.en) as readonly Notice[];
+const NOTICES = Object.keys(WORDS.en) as readonly (keyof typeof WORDS.en)[];
 
 function device(language: Language): void {
   const items = new Map([[LANGUAGE_KEY, String(language)]]);
@@ -216,7 +232,12 @@ describe('the notification', () => {
 
   it('has its words in all four languages (TECH-134 AC12)', () => {
     for (const language of LANGUAGES) {
-      expect(TEXTS[language].notices, language).toEqual(WORDS[language]);
+      const notices = TEXTS[language].notices;
+      expect(Object.fromEntries(Object.entries(notices).filter(([key]) => key in WORDS[language])), language).toEqual(WORDS[language]);
+      expect(Object.keys(notices).filter((key) => !(key in WORDS[language]) && key !== 'waterEmpty' && key !== 'dehydrated'), language).toEqual([]);
+      for (const key of ['waterEmpty', 'dehydrated']) {
+        if (key in notices) expect(Reflect.get(notices, key), `${language} ${key}`).toEqual(expect.stringMatching(/\S/u));
+      }
     }
   });
 

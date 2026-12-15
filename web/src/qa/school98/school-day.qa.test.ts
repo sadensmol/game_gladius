@@ -75,8 +75,13 @@ describe('school day contract', () => {
 
   it('supplies every school label in all four game languages', () => {
     const scripts = { ka: /[ა-ჰ]/u, ru: /[А-Яа-яЁё]/u, uk: /[А-Яа-яІіЇїЄєҐґ]/u, en: /[A-Za-z]/u };
+    const leaves = (value: unknown): unknown[] => value !== null && typeof value === 'object'
+      ? Object.values(value).flatMap(leaves) : [value];
     for (const language of ['ka', 'ru', 'uk', 'en'] as const) {
-      for (const words of Object.values(TEXTS[language].school)) expect(words).toMatch(scripts[language]);
+      for (const words of leaves(TEXTS[language].school)) {
+        expect(typeof words).toBe('string');
+        if (typeof words === 'string') expect(words).toMatch(scripts[language]);
+      }
       expect(TEXTS[language].school.name).toContain('98');
     }
   });

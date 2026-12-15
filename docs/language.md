@@ -98,6 +98,22 @@ The game speaks Georgian, Russian, Ukrainian or English.
 | Notification: missing name of the pet | დაწერე შენი ცხოველის სახელი. | Напиши, как зовут питомца. | Напиши, як звати улюбленця. | Type your pet's name. |
 | Notification: no kimono | კიმონო არჩეული არ არის. კარადაში თეთრი იქნება. | Кимоно не выбрано. В шкафу будет белое. | Кімоно не вибрано. У шафі буде біле. | No kimono is chosen. A white one will be in the wardrobe. |
 
+## Online player list texts
+
+| Text | Georgian | Russian | Ukrainian | English |
+|---|---|---|---|---|
+| Title/button | ონლაინ მოთამაშეები | Игроки онлайн | Гравці онлайн | Online players |
+| Previous | წინა | Назад | Назад | Previous |
+| Next | შემდეგი | Далее | Далі | Next |
+| Refresh | განახლება | Обновить | Оновити | Refresh |
+| Close | დახურვა | Закрыть | Закрити | Close |
+| Loading | იტვირთება… | Загрузка… | Завантаження… | Loading… |
+| Unavailable | კავშირი მიუწვდომელია | Нет соединения | Немає з’єднання | Connection unavailable |
+| Empty | მოთამაშეები არ არიან | Игроков нет | Гравців немає | No players |
+| Unnamed fallback prefix | მოთამაშე | Игрок | Гравець | Player |
+
+The fallback adds the connection ID. Character names stay as entered, with controls replaced by spaces for safe single-line display.
+
 ## Inventory
 
 Inventory texts use the same four-language rule. Existing restaurant dish names also name takeaway items.
@@ -121,8 +137,28 @@ Inventory texts use the same four-language rule. Existing restaurant dish names 
 | Soap | საპონი | Мыло | Мило | Soap |
 | Shampoo | შამპუნი | Шампунь | Шампунь | Shampoo |
 | Towel | პირსახოცი | Полотенце | Рушник | Towel |
+| Toothbrush | კბილის ჯაგრისი | Зубная щётка | Зубна щітка | Toothbrush |
+| Dry | გამშრალება | Вытереться | Витертися | Dry |
+| Brush teeth | კბილების გახეხვა | Почистить зубы | Почистити зуби | Brush teeth |
 | Full inventory | ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე. | Инвентарь полон. Сначала верни вещь на её место. | Інвентар повний. Спочатку поверни річ на її місце. | Inventory is full. Return an item to its original place first. |
 | Busy item | ჯერ დაასრულე ნივთის გამოყენება. | Сначала закончи использовать вещь. | Спочатку закінчи використовувати річ. | Finish using the current item first. |
+
+## Water and hydration texts
+
+Water uses text-only status and notifications in the chosen language; it adds no coach recording.
+
+| Text | Georgian | Russian | Ukrainian | English |
+|---|---|---|---|---|
+| Water bottle | წყლის ბოთლი | Бутылка воды | Пляшка води | Water bottle |
+| Drink | დალევა | Пить | Пити | Drink |
+| Refill | შევსება | Наполнить | Наповнити | Refill |
+| Sips left | დარჩენილი ყლუპები | Осталось глотков | Залишилося ковтків | Sips left |
+| Progress | წყალი | Вода | Вода | Water |
+| Reminder | დალიე სამი ყლუპი ყოველ თორმეტ სავარჯიშო წუთში. | Пей три глотка каждые двенадцать минут тренировки. | Пий три ковтки кожні дванадцять хвилин тренування. | Drink three sips every twelve training minutes. |
+| Recovering | ცუდად ხარ. დაისვენე | Тебе плохо. Отдохни | Тобі зле. Відпочинь | You feel unwell. Rest |
+| Minutes | წთ | мин | хв | min |
+| Empty refusal | ბოთლი ცარიელია. შეავსე სამზარეულოს ნიჟარასთან. | Бутылка пуста. Наполни её у кухонной раковины. | Пляшка порожня. Наповни її біля кухонної раковини. | The bottle is empty. Refill it at the kitchen sink. |
+| Illness | წყალი არ დალიე და ცუდად ხარ. ვარჯიშის სამ წუთს გამოტოვებ. | Без воды тебе стало плохо. Пропусти три минуты тренировки и отдохни. | Без води тобі стало зле. Пропусти три хвилини тренування та відпочинь. | You feel unwell without water. Rest and miss three training minutes. |
 
 ## School texts
 
@@ -160,6 +196,31 @@ Shop names and buttons follow the same four-language rule. Water is a catalogue 
 | Water return notice | მაღაზიაში ნაყიდი წყლის დაბრუნება შეუძლებელია. | Купленную в магазине воду нельзя вернуть. | Куплену в магазині воду не можна повернути. | Shop water cannot be returned. |
 
 The apple, cookies and soap captions reuse the inventory wording.
+
+## School rooms and activities
+
+The complete four-language question, answer and choice-specific explanation catalogue lives in
+[`web/src/school-texts.ts`](../web/src/school-texts.ts). Its five entries follow the order in [school.md](school.md).
+Answer labels exactly reuse each language's BJJ movement names. Every explanation describes the selected movement, not a generic success/failure message.
+
+| Text | Georgian | Russian | Ukrainian | English |
+|---|---|---|---|---|
+| Hall | ჰოლი | Холл | Хол | Hall |
+| Classroom A | საკლასო ოთახი ა | Класс А | Клас А | Classroom A |
+| Classroom B | საკლასო ოთახი ბ | Класс Б | Клас Б | Classroom B |
+| Café | სამზარეულო / კაფე | Кухня / кафе | Кухня / кафе | Kitchen / café |
+| Timetable | განრიგი | Расписание | Розклад | Timetable |
+| Break | შესვენება | Перемена | Перерва | Break |
+| Continue | გაგრძელება | Продолжить | Продовжити | Continue |
+| Retry | ხელახლა ცდა | Попробовать снова | Спробувати знову | Try again |
+| Review | გამეორება | Повторить | Повторити | Review |
+| Snack | აიღე წასახემსებელი | Взять перекус | Взяти перекус | Take a snack |
+| Sit | დაჯდომა | Сесть | Сісти | Sit |
+| Get up | ადგომა | Встать | Встати | Get up |
+| Wash | ხელების დაბანა | Вымыть руки | Вимити руки | Wash hands |
+
+The same catalogue supplies the teacher, next-time, catch-up and wrong-classroom labels in all four languages.
+School explanations remain on screen until Continue or Try again. Text never depends on speech playback or a timed reading deadline.
 
 ## Trainer's greeting
 

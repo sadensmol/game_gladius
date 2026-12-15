@@ -1,4 +1,5 @@
 import { GameClock } from '../game-clock';
+import { rosterName } from './name';
 import { decodeServerMessage, encodePlayerMessage, type OtherPlayer, type PlayerMessage, type ServerMessage, type SessionState, type SharedCharacter } from './wire';
 
 export const MEETING_KEY = 'meeting';
@@ -13,10 +14,21 @@ export type Meeting = {
 
 export type MeetingTransport = Meeting & { readonly destroy: () => void };
 
+export type RosterPlayer = { readonly id: number; readonly name?: string };
+
+export type RosterPage = {
+  readonly players: readonly RosterPlayer[];
+  readonly nextAfter?: number;
+};
+
 export type GameSession = MeetingTransport & {
   readonly start: () => void;
   readonly stop: () => void;
   readonly session: () => SessionState | undefined;
+  readonly setName: (name: string) => void;
+  readonly requestRoster: (afterId?: number) => void;
+  readonly roster: () => RosterPage | undefined;
+  readonly rosterCursor: () => number | undefined;
 };
 
 export function canHighFive({ pose, busy }: Pick<OtherPlayer, 'pose' | 'busy'>): boolean {
@@ -29,6 +41,12 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
   let destroyed = false;
   let detachSocket: (() => void) | undefined;
   let state: SessionState | undefined;
+  let name: string | undefined;
+  let page: RosterPage | undefined;
+  let acceptedRosterCursor: number | undefined;
+  let rosterRequest: { readonly id: number; readonly after: number } | undefined;
+  let requestId = 0;
+  let rosterTimeout: ReturnType<typeof setTimeout> | undefined;
   let pendingPeers: Extract<ServerMessage, { readonly type: 'players' }> | undefined;
   let others: readonly OtherPlayer[] = [];
   let fives: readonly number[] = [];
@@ -87,6 +105,11 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
     silence = undefined;
     turn = undefined;
     state = undefined;
+    page = undefined;
+    acceptedRosterCursor = undefined;
+    rosterRequest = undefined;
+    clearTimeout(rosterTimeout);
+    rosterTimeout = undefined;
     pendingPeers = undefined;
     sent = undefined;
     waitingFive = undefined;
@@ -111,6 +134,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
       if (destroyed || socket !== opened || !running) return;
       joinCalendarMs = clock.totalMs();
       send({ type: 'join', soloTimeMs: joinCalendarMs });
+      if (name !== undefined) send({ type: 'profile', name });
       if (place !== undefined) tell();
       pulse = setInterval(() => {
         if (state?.mode === 'solo') send({ type: 'solo-clock', gameTimeMs: clock.totalMs() });
@@ -134,6 +158,18 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
       }
       if (state === undefined) {
         if (message.type === 'players' && place !== undefined && (message.entry ?? 0) === entry) pendingPeers = message;
+        return;
+      }
+      if (message.type === 'roster') {
+        const request = rosterRequest;
+        if (request === undefined || message.requestId !== request.id ||
+          message.players.some((player) => player.id <= request.after) ||
+          (message.nextAfter !== undefined && message.nextAfter <= request.after)) return;
+        page = { players: message.players, ...(message.nextAfter === undefined ? {} : { nextAfter: message.nextAfter }) };
+        acceptedRosterCursor = request.after;
+        rosterRequest = undefined;
+        clearTimeout(rosterTimeout);
+        rosterTimeout = undefined;
         return;
       }
       if (place === undefined || (message.entry ?? 0) !== entry) return;
@@ -176,6 +212,25 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
       newest = undefined;
     },
     session: () => state === undefined ? undefined : { ...state },
+    setName: (value: string): void => {
+      if (destroyed) return;
+      const accepted = rosterName(value);
+      if (accepted === undefined || accepted === name) return;
+      name = accepted;
+      if (running) send({ type: 'profile', name });
+    },
+    requestRoster: (afterId = 0): void => {
+      if (destroyed || !running || state === undefined || socket?.readyState !== WebSocket.OPEN || rosterRequest !== undefined ||
+        !Number.isSafeInteger(afterId) || afterId < 0 || requestId === Number.MAX_SAFE_INTEGER) return;
+      requestId += 1;
+      rosterRequest = { id: requestId, after: afterId };
+      send({ type: 'roster-request', requestId, ...(afterId === 0 ? {} : { afterId }) });
+      rosterTimeout = setTimeout(() => { rosterRequest = undefined; page = undefined; acceptedRosterCursor = undefined; rosterTimeout = undefined; }, 3_000);
+    },
+    roster: (): RosterPage | undefined => page === undefined ? undefined : {
+      players: page.players.map((player) => ({ ...player })), ...(page.nextAfter === undefined ? {} : { nextAfter: page.nextAfter }),
+    },
+    rosterCursor: () => acceptedRosterCursor,
     others: () => others,
     here: (newPlace, nextCharacter, busy = false) => {
       if (destroyed) return;

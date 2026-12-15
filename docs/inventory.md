@@ -27,7 +27,7 @@ The selected food offers Eat and the existing food-picture button.
 Eating takes 1.5 active real seconds. Repeated taps cannot restart it or eat another slot.
 While it runs, pickup, return and selection cannot replace that portion. A notice explains the refusal.
 The character can eat food in other rooms, subject to the existing activity restrictions in [rooms.md](rooms.md).
-Raw pasta, soap, shampoo, towel, plate and mug have no eating action.
+Raw pasta, soap, shampoo, towel, toothbrush, plate and mug have no eating action.
 
 The stove cooks selected raw pasta only. Pasta in an unselected slot stays there.
 Cooking removes that one raw portion and leaves all other slots unchanged.
@@ -47,7 +47,7 @@ The selected cake finishes once; it does not clear or restart a pending stove di
 Take raw pasta from its fridge hand, select it, use the stove, and take the ready pasta after three game minutes.
 The cooked portion uses `kitchen.stove.cookedPasta`. Eating it leaves an owned cake and every unrelated slot unchanged.
 A full inventory leaves ready pasta on the stove. Cake needs no cooking and is not a new stove recipe.
-The catalogue now has thirteen household item kinds and the six restaurant dishes.
+The catalogue has fifteen household item kinds, including the reusable toothbrush and finite water bottle, and the six restaurant dishes.
 
 ## Restaurant
 
@@ -58,6 +58,14 @@ All six dishes use the same carry and food-use path outside the restaurant.
 Four empty slots accept four portions of a six-dish order. The other two stay on the tray.
 Uncollected portions and unfinished preparation survive room visits during the current game.
 Preparation advances in active real time even while the player is outside the restaurant.
+
+## School café
+
+School serves existing apple and milk kinds as source-less portions. These are not objects from the home fridge.
+Each serving uses the current acquisition transaction, selects one free slot, and preserves every full/busy refusal rule.
+The ordinary save decoder already accepts these entries; no field, source identity or migration changes.
+School food can be eaten while walking or seated, outside active questions/drills and the serving tray.
+An unfinished portion refuses a teacher start. School never replicates food, selection or partial use to another player.
 
 ## Device save and lifecycle
 
@@ -92,32 +100,49 @@ The selected belt uses the reviewed appearance field and refreshes a remote acto
 Inventory contents, slot selection, source identities and partial use never enter multiplayer presence messages.
 Actual shared-time/private-state and equipment/inventory proof remains required; upstream implementation is no longer missing.
 
-## TECH-144 handoff
+## Water bottle
 
-TECH-144 owns the kitchen drinking-water bottle and remaining-water state.
-It must extend the typed entry, source validation and saved format with the actual bottle's remaining amount.
-A sip updates that same entry. It must not consume the whole bottle or replace it with a new full bottle.
-Full refusal and room/settings changes must keep the remaining amount unchanged.
+The fridge bottle is `waterBottle` from `kitchen.fridge.waterBottle`, with twelve sips on its first pickup.
+Its typed entry retains integer `remainingSips`. Drink changes that entry by one sip without removing the bottle.
+Empty bottles remain owned; partial and empty contents survive room/settings changes and valid device saves.
+Missing or malformed saved contents default to zero. They never create a full bottle on loading.
+Returned non-full kitchen contents use optional `storedWaterSips`; unrelated inventory operations preserve that field.
+A held bottle takes precedence over stale returned-source data. The writer omits zero held contents and full returned contents.
+Only explicit Refill at the kitchen sink restores twelve sips. Returning and retaking preserve the amount.
 
-The inventory bar accepts a contextual action independently of slot visibility.
-Its action callback is separate from movement buttons and lesson-answer handlers.
-The food adapter supplies Eat only when existing food rules allow it.
-TECH-144 must supply an accessible drink action during lessons without enabling blocked lesson answers or movement.
-Combined routing and viewport checks remain part of TECH-139 integration; a food-only gate does not prove lesson drinking.
+The inventory bar routes contextual actions independently of slot visibility and lesson answers.
+Practice can drink from an unselected bottle while retaining the selected item.
+The food adapter keeps its original Eat restrictions. Water is not food and never uses whole-portion consumption.
+Hydration follows the existing correction-free world duration, not food-animation time.
+Intervals, eligible activity, recovery and source-extension constraints: [hydration.md](hydration.md).
 
-The accepted hydration default is three sips every twelve game minutes.
-TECH-144 owns reminders, drinking during training and temporary illness/missed-training consequences.
-It must use the actual game clock, including the incoming shared-time contract, not the food-animation timer.
-This inventory foundation contains no bottle identifier, sip counter, hydration schedule or penalty.
+## Household activities
 
-## TECH-147 household activity handoff
+The towel remains `towel` from `toilet.wardrobe.towel`. The toothbrush is `toothbrush` from `toilet.washCabinet.toothbrush`.
+Both use normal acquisition, selection, explicit source return and device saving. Full refusal leaves the source and every possession unchanged.
+The selected towel offers Dry for two active seconds; the selected toothbrush offers Brush teeth for three.
+Completion clears only unfinished use. It keeps the same item, slot, selection and source identity.
+Neither reusable item is food. Food-only `startItemUse` does not start household use.
 
-The existing towel is `towel` from `toilet.wardrobe.towel`.
-TECH-147 reuses its normal acquisition, selection, explicit source return and device-save path.
-Drying must keep the same towel entry. Do not consume it and take a replacement to simulate completion.
-TECH-147 owns drying, teeth brushing, eligibility, animation and any saved activity state.
-It must add its toothbrush kind, picture, source and localized action to the actual catalogue and decoder.
-This cake increment adds no toothbrush or household activity.
+`startHouseholdUse(inventory, 'dry' | 'brush')` starts only the matching selected item, with no active use.
+The existing use lock prevents pickup, return, selection, eating or a repeated action from replacing or restarting that item.
+It also refuses drinking or refilling until household use finishes. Household completion preserves held bottle contents and any returned-source water amount.
+`advanceItemUse` advances either activity using eligible local frame time, not calendar or shared-world duration.
+Room changes retain progress; settings retain the actual live scene even when browser writes fail.
+Valid device saves retain progress through the actual initial Done path, without offline advancement or a whole-game save.
+
+Household use starts during ordinary standing or walking play, anywhere the item is carried. Walking, jumping and travel remain available.
+Seated or covered rest, washing, menus or served-table meals, push-ups, warm-up, active lessons, settings and opening a door pause it.
+The school café chair, serving tray and sink follow the same restrictions. Internal school-door transitions also retain and pause household progress.
+Club hydration recovery also pauses household use without consuming its item or crediting the missed frame to its local timer.
+The normal carried pose replaces the household pose during those restrictions. Resume keeps the remaining active time.
+The existing localized refusal notices explain busy inventory and restricted activities. Both action labels exist in all four languages.
+
+Saved `using` optionally adds `kind: 'dry' | 'brush'`; untagged records remain food-only.
+For example, invented progress for an existing towel identity is `{"slot":2,"elapsedMs":400,"kind":"dry"}`.
+Validation requires a matching selected item and finite nonnegative progress below its activity duration.
+An unknown tag, a household tag on food, invalid progress or a mismatched slot drops only the invalid use.
+Duplicate or mismatched toothbrush sources do not discard unrelated valid entries. Loading never writes a repaired record.
 
 The real action interface is `ContextualItemAction`, with a localized `label` and a `use` callback.
 The inventory bar accepts it through `show(inventory, { slotsVisible, action })` independently of visible slot controls.
@@ -127,11 +152,10 @@ Near the street find, the action moves beside its visible hand, or above it when
 The hand stays enabled and independently reachable; selecting or using food never disables the source globally.
 Contextual actions draw above world hands but below lesson controls. Their visibility and activity gates still apply.
 The adapter's `targets()` reports its currently visible hit areas so peer-hand placement follows the same geometry.
-That adapter routes a callback; it does not supply a generic household reducer, non-consuming lock or activity persistence.
-The existing `startItemUse` accepts food only, and `advanceItemUse` removes its portion on completion.
-Do not mark towel or toothbrush as food to obtain those transitions.
-The consumer must coordinate actual activity state and guards with inventory selection, source ownership and the existing use lock.
-It must preserve the same entry across successful non-consuming use and actual settings pause/return.
+That adapter routes a callback; the household consumer owns eligibility, animation and non-consuming completion.
+Household actions reuse its viewport target and move above nearby world hands when needed.
+Food completion still removes only its portion. Household completion never removes its entry.
+Household items, source identities, selection and activity progress remain outside multiplayer presence messages.
 
 ## TECH-148 phone handoff
 

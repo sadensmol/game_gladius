@@ -27,6 +27,8 @@ Classmate gathering and lesson staging keep their elapsed time across both setti
 Settings pause solo clock advancement and local activity/presentation updates. Returning resumes those local updates without adding paused animation time.
 Shared server time and world-calendar schedules continue; settings never pause another player's clock or remove game membership.
 Inventory use and restaurant preparation/table eating remain local paused activities. Their real-time counters do not borrow shared world duration.
+Club hydration checkpoints the actual world duration before settings and adopts a fresh sample on return.
+Shared time spent in settings cannot advance that player's hydration interval or recovery. Bottle contents and earned sips remain intact: [hydration.md](hydration.md).
 The stove follows shared calendar advancement; calendar-source corrections preserve remaining preparation through timestamp rebasing.
 A sleeping solo character keeps the same sleep endpoint. A seated solo train passenger keeps the faster clock pace.
 The controls release held movement fingers. A jump keeps its elapsed time instead of restarting.
@@ -44,6 +46,9 @@ No settings visit clears training counters or sends the player home.
 Changing the home stop updates the current platform's home exit and future travel without moving the character to another place.
 On the retained home street, its school entrance and local dogs also follow the changed home stop.
 The stove, unfinished food, washing, toilet and bath state also stay in the retained scene.
+Drying and teeth brushing retain the same selected item and active-time progress through both settings screens.
+They resume without counting hidden time, even when a character edit rebuilds the actor or device saving fails.
+Shared calendar advancement and corrections never complete these private household activities.
 
 Before either settings screen opens, public multiplayer presence hides and high fives stop; clock membership remains connected.
 Resizing a hidden room updates its layout only. Returning refreshes the character before publishing a new public-place entry.
@@ -60,3 +65,13 @@ The browser stores audio choices under `gladius.settings`, separately from chara
 Missing or invalid fields use their own enabled default.
 If storage fails, switches still control the current game and retain their choices during later settings visits.
 Reloading starts a new game at the intro and Monday 8:00; settings do not add a whole-game save.
+
+## Online players
+
+Below the two audio switches, Online players opens a names-only list of joined games, including private/settings members.
+Previous and Next page the visible rows and the twenty-entry network pages. Refresh returns to the first page.
+Close returns to audio settings; Back then wakes the same training room. The clock stays visible throughout.
+Names display as literal single-line text; control/format characters become spaces, and unnamed older members use a localized fallback.
+All controls and connection/loading/empty feedback use the chosen game language. No roster action opens a text input or keyboard.
+The open list refreshes once a second and removes cached names on disconnect. Closing it cancels its owned timers.
+The list never alters clock membership, pauses another player's calendar or resets retained local activity.

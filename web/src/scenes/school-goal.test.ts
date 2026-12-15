@@ -5,6 +5,7 @@ import { clockPlace, clockStripHeight } from './clock-place';
 import { SchoolGoalScene } from './school-goal';
 import { SCHOOL_GOAL_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
 import { buttonLayout } from './training';
+import { useSchool } from '../qa/school-loop/regression-controls';
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
@@ -49,10 +50,12 @@ describe('school goal scene ownership', () => {
     for (let visit = 0; visit < 3; visit += 1) {
       const previous = game.shown().find(({ text }) => text === GOAL);
       game.use('school');
+      expect(game.data.room, 'real entry precedes old HUD shutdown').toBe('school98');
       expect(previous?.visible).toBe(false);
       expect(game.scene.scene.get(SCHOOL_GOAL_SCENE_KEY)).toBe(hud);
       expect(game.shown().filter(({ text }) => text === GOAL)).toHaveLength(1);
       game.use('leftDoor');
+      expect(game.data.room, 'the return journey completed').toBe('avlabariStreet');
       expect(game.scene.scene.get(SCHOOL_GOAL_SCENE_KEY)).toBe(hud);
       expect(game.shown().filter(({ text }) => text === GOAL)).toHaveLength(1);
     }
@@ -61,9 +64,9 @@ describe('school goal scene ownership', () => {
 
   it('follows lesson and settings visibility without changing the shared clock', () => {
     const clock = new ControlledClock();
-    const game = new SchoolGame({ room: 'school98', from: 'avlabariStreet', kimonoOn: true }, clock);
+    const game = new SchoolGame({ room: 'school98', from: 'avlabariStreet', schoolArea: 'classroomA', kimonoOn: true }, clock);
     expect(game.texts()).toContain(GOAL);
-    game.tap(/^Practice$/i);
+    useSchool(game, 'teacher');
     game.run(20);
     expect(game.texts()).not.toContain(GOAL);
     game.tapPoint(buttonLayout(game.scale.width, game.scale.height).settings);

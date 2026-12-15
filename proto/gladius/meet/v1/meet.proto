@@ -12,6 +12,8 @@ message ClientFrame {
     Here here = 4;
     Away away = 5;
     GiveFive five = 6;
+    Profile profile = 24;
+    RosterRequest roster_request = 25;
   }
 }
 
@@ -21,6 +23,7 @@ message ServerFrame {
     Session session = 2;
     Players players = 3;
     TakeFive five = 4;
+    Roster roster = 24;
   }
 }
 
@@ -75,6 +78,26 @@ message GiveFive {
 message TakeFive {
   uint64 entry = 1;
   uint64 from = 2;
+}
+
+message Profile {
+  string name = 1;
+}
+
+message RosterRequest {
+  uint64 request_id = 1;
+  uint64 after_id = 2;
+}
+
+message RosterPlayer {
+  uint64 id = 1;
+  optional string name = 2;
+}
+
+message Roster {
+  uint64 request_id = 1;
+  repeated RosterPlayer players = 2;
+  uint64 next_after_id = 3;
 }
 
 enum ClockMode {

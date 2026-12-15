@@ -9,13 +9,15 @@ The facade uses grocery pictures, not new street words.
 
 The facade uses a 460×280 reference drawing.
 Its actual doorway is the local box `(155,100,150,180)`, not the whole facade.
-On the current 800×600 reference street the facade starts at `(170,140)`.
-Its aperture starts at `(325,240)` and the nearby hand centers on `(400,330)`.
+The current 3200-unit street places the facade at `(1970,140,460,280)`.
+Its world aperture is `(2125,240,150,180)` and the hand centers on `(2200,330)`.
+The street projection moves the drawing, doorway hit area and hand together as the view follows the character.
 Reach is strictly less than 75 reference units horizontally.
 A distant doorway tap explains Come closer. Taps elsewhere on the facade do not enter.
 
 The closed and open drawings share the same doorway geometry.
-Arrival back outside places the character to its right, outside the doorway's reach.
+Arrival back outside places the drawn body ten reference units to the right of the aperture.
+It uses the street's existing body bounds and beside-door rule, not a separate shop gap.
 The shop keeps the original street-room identity through both settings screens.
 A home-stop edit follows the existing home-street rules; it does not create a shop at another station.
 If that edit removes the facade, the return uses its former doorway only as an arrival anchor.
@@ -26,9 +28,8 @@ Its interaction point is `(660,375)`. The left exit returns to the stored street
 The character retains its usual age, gender, clothes, belt, carried item and movement rules.
 Clock and school reminder space stays clear above the room and catalogue.
 
-Future projected streets use separate reference boxes: facade `(1970,140,460,280)` and aperture `(2125,240,150,180)`.
-Those constants do not install or imitate a projected street implementation.
-Actual merged street projection must transform the facade and aperture together, retaining its original routes and world positions.
+The house remains at world center 400, the outdoor apple at 800 and the metro entrance at 1200.
+The shop adds no width-ratio conversion or replacement route. Body clearance and device behavior still need admitted verification.
 
 ## Catalogue presentation
 

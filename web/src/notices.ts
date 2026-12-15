@@ -3,6 +3,8 @@ export type Notice =
   | 'shopUnavailable'
   | 'shopCloseFirst'
   | 'waterReturnRefused'
+  | 'waterEmpty'
+  | 'dehydrated'
   | 'inventoryFull'
   | 'inventoryBusy'
   | 'schoolWait'

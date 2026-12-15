@@ -2,6 +2,9 @@ import { afterEach, assert, describe, expect, it, vi } from 'vitest';
 
 import { openCombinedGame } from '../qa/inventory/combined-game';
 import { inventoryLayout } from './inventory-bar';
+import { handPlace } from './training';
+import { approachSchool, startSchoolDrill, useSchool } from '../qa/school-loop/regression-controls';
+import { TEXTS } from '../texts';
 
 vi.mock('phaser', () => ({
   Scene: class {}, Scale: { Events: { RESIZE: 'resize' } }, Scenes: { Events: { SHUTDOWN: 'shutdown' } },
@@ -16,13 +19,42 @@ afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); vi.unstubAllGlobals(
 
 describe('contextual inventory pointer targets', () => {
   it.each([
+    { kind: 'dry', item: 'towel', sourceId: 'toilet.wardrobe.towel', action: 'Dry', remainingMs: 1600 },
+    { kind: 'brush', item: 'toothbrush', sourceId: 'toilet.washCabinet.toothbrush', action: 'Brush teeth', remainingMs: 2600 },
+  ] as const)('retains $kind through settings and a door reached by the actual character center', ({ kind, item, sourceId, action, remainingMs }) => {
+    const entry = { item, sourceId };
+    const game = openCombinedGame({ room: 'toilet', from: 'bedroom', inventory: { slots: [entry, PLATE, undefined, undefined], selected: 0 } });
+    for (const [key, value] of Object.entries(game.device)) vi.stubGlobal(key, value);
+    game.start();
+    const door = handPlace('leftDoor', game.window.width, game.window.height);
+    for (let step = 0; step < 300; step += 1) {
+      if (game.shown().some((node) => node.kind === 'circle' && node.interactive && Math.hypot(node.x - door.x, node.y - door.y) < 1)) break;
+      const actor = game.body();
+      game.holdKey(actor.x + (0.5 - actor.originX) * actor.displayWidth < door.x ? 'ArrowRight' : 'ArrowLeft', 40);
+    }
+    expect(game.shown().some((node) => node.kind === 'circle' && node.interactive && Math.hypot(node.x - door.x, node.y - door.y) < 1)).toBe(true);
+    game.text(action); game.run(400);
+    for (const settings of ['settings', 'gameSettings'] as const) {
+      game.button(settings); game.run(4000);
+      expect(game.checkpoint()).toMatchObject({ using: { slot: 0, elapsedMs: 400, kind } });
+      game.text(settings === 'settings' ? 'Done' : 'Back');
+    }
+    game.tap(door); game.until(() => game.room() === 'bedroom');
+    expect(game.transitions.at(-1)?.data?.inventory).toEqual({ slots: [entry, PLATE, undefined, undefined], selected: 0, using: { slot: 0, elapsedMs: 400, kind } });
+    game.run(remainingMs - 1);
+    expect(game.checkpoint()).toMatchObject({ using: { slot: 0, elapsedMs: remainingMs + 399, kind } });
+    game.run(1);
+    expect(game.checkpoint()).toEqual({ slots: [entry, PLATE, null, null], selected: 0 });
+  });
+
+  it.each([
     { width: 390, height: 844, command: 'Practice' },
     { width: 320, height: 568, command: 'Practice' },
     { width: 390, height: 844, command: 'Next lesson' },
     { width: 320, height: 568, command: 'Next lesson' },
   ])('keeps school $command, its summary and Eat separate at $width by $height through rotation', ({ width, height, command }) => {
     const game = openCombinedGame({
-      room: 'school98', from: 'avlabariStreet', kimonoOn: true,
+      room: 'school98', from: 'avlabariStreet', schoolArea: 'classroomA', kimonoOn: true,
       inventory: { slots: [APPLE, CAKE, PLATE, undefined], selected: 0 },
     });
     for (const [key, value] of Object.entries(game.device)) vi.stubGlobal(key, value);
@@ -30,7 +62,7 @@ describe('contextual inventory pointer targets', () => {
     game.clock().run(380 * 3_000);
     game.run(20);
     if (command === 'Next lesson') {
-      game.text('Practice');
+      startSchoolDrill(game);
       for (const move of ['Frame', 'Hip escape', 'Technical stand-up']) {
         game.until(() => {
           const label = game.shown().find((node) => node.kind === 'text' && node.text === 'Frame');
@@ -39,13 +71,17 @@ describe('contextual inventory pointer targets', () => {
         });
         game.text(move);
       }
-      game.until(() => game.words().includes('Next lesson'));
+      game.until(() => game.words().some((words) => /1\s*\/\s*5/.test(words)));
+      useSchool(game, 'hall');
+      game.clock().run(50 * 3_000);
+      useSchool(game, 'classroomB');
     }
+    approachSchool(game, 'teacher');
     for (const size of [{ width, height }, { width: height, height: width }, { width, height }]) {
       game.resize(size);
       const eatLabel = game.shown().find((node) => node.kind === 'text' && node.text === 'Eat');
-      const commandLabel = game.shown().find((node) => node.kind === 'text' && node.text === command);
-      const summary = game.shown().find((node) => node.kind === 'text' && node.text.startsWith('School No. 98') && node.text.includes('\n'));
+      const commandLabel = game.shown().find((node) => node.kind === 'text' && node.text === TEXTS.en.school.teacher);
+      const summary = game.shown().find((node) => node.kind === 'text' && node.text.includes(TEXTS.en.school.nextAt) && node.text.includes('\n'));
       assert(eatLabel !== undefined && commandLabel !== undefined && summary !== undefined);
       const eat = game.shown().find((node) => node.kind === 'rectangle' && node.interactive && node.x === eatLabel.x && node.y === eatLabel.y);
       const lesson = game.shown().find((node) => node.kind === 'rectangle' && node.interactive && node.x === commandLabel.x && node.y === commandLabel.y);
@@ -67,10 +103,14 @@ describe('contextual inventory pointer targets', () => {
     game.run(1500);
     const cakeSlot = inventoryLayout(width, height)[1];
     assert(cakeSlot !== undefined);
-    game.tap({ x: cakeSlot.x + cakeSlot.width / 2, y: cakeSlot.y + cakeSlot.height / 2 });
+    const displayedCakeSlot = game.shown().find((node) => node.kind === 'rectangle' && node.interactive
+      && node.x === cakeSlot.x + cakeSlot.width / 2 && node.displayWidth === cakeSlot.width && node.displayHeight === cakeSlot.height);
+    assert(displayedCakeSlot !== undefined, 'select the actual school-projected second slot');
+    game.tap(displayedCakeSlot);
     expect(game.words()).toContain('Eat');
-    game.text(command);
-    expect(game.controlsUsed.at(-1)).toBe(command);
+    approachSchool(game, 'teacher');
+    game.text(TEXTS.en.school.teacher);
+    expect(game.controlsUsed.at(-1)).toBe(TEXTS.en.school.teacher);
     game.run(20);
     expect(game.words()).not.toContain('Eat');
     expect(game.checkpoint()).toEqual({ slots: [null, CAKE, PLATE, null], selected: 1 });
