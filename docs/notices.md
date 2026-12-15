@@ -19,6 +19,7 @@ Each one answers a tap that the game refuses. The words are in [language.md](lan
 |---|---|
 | take an item or takeaway into four occupied inventory slots | inventory is full; return an item to its original place |
 | take, select, return or cook while an inventory portion is in use | finish using the current item |
+| a world action or inventory selection while the phone viewer is open | close the phone first |
 | the door out of the flat, without the kimono | put on the kimono |
 | the club door, on a day without training | no training today |
 | the door out of the club, during the push-ups | do the push-ups |

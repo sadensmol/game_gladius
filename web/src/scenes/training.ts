@@ -77,6 +77,7 @@ import { ADULT_AGE, type Character, CHARACTER_REGISTRY_KEY, type Gender, GENDERS
 import { type AgeDetail, characterLook } from '../character-look';
 import { DETAIL_PICTURES } from '../character-pictures';
 import { clubDoorState, PUSH_UPS } from '../club';
+import { BJJ_CHOICES, type BjjMove } from '../bjj-training';
 import { GAME_CLOCK_KEY, type GameClock, MINUTE_MS } from '../game-clock';
 import { advanceItemUse, emptyInventory, type Inventory, type InventoryEntry, type InventoryItem, returnItem, selectInventorySlot, startItemUse, takeItem } from '../inventory';
 import { saveInventory } from '../inventory-memory';
@@ -150,6 +151,7 @@ import {
   TUNNEL_LIGHT,
 } from './metro-rooms';
 import { addOthers } from './others';
+import { addPhone, type PhoneView } from './phone';
 import { carriedPoint, drawLimbs, type Point } from './person-limbs';
 import { drawnPerson, HAND_REACH, PERSON_DRAWN_SHARE, personBox, personMiddle, type StandingPerson, walkedShare, walkLimits } from './person-place';
 import { pushUpPlace, pushUpPose } from './person-push-up';
@@ -1160,6 +1162,8 @@ export class TrainingScene extends Phaser.Scene {
     // only until a late player has done all of them
     let pushUps: PushUps | undefined = room === 'club' && late ? NO_PUSH_UPS : undefined;
     let lesson: BjjLesson | undefined;
+    let phoneMove: BjjMove | undefined;
+    let phone: PhoneView | undefined;
     let meetingSuspended = false;
     let greetingMs: number | undefined;
     let greetingVoice: Phaser.Sound.BaseSound | undefined;
@@ -1231,6 +1235,7 @@ export class TrainingScene extends Phaser.Scene {
     }) : undefined;
     const bar = character === undefined ? undefined : addInventoryBar(this, TEXTS[language], (slot) => {
       if (meetingSuspended || opened !== undefined) return;
+      if (phoneMove !== undefined) { showNotice('closePhone'); return; }
       if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
       changeInventory(selectInventorySlot(inventory, slot));
       layOut(this.scale.width, this.scale.height);
@@ -1271,7 +1276,7 @@ export class TrainingScene extends Phaser.Scene {
 
     // from the first push-up to the end of the last one
     const isInPushUp = (): boolean => pushUps !== undefined && pushUps.done > 0;
-    const isBusy = (): boolean => meetingSuspended || isInPushUp() || isWarmingUp() || lesson?.active === true;
+    const isBusy = (): boolean => meetingSuspended || phoneMove !== undefined || isInPushUp() || isWarmingUp() || lesson?.active === true;
     const jump = (): boolean => {
       if (rest !== undefined || isBusy()) return false;
       motion = startJump(motion);
@@ -1292,6 +1297,7 @@ export class TrainingScene extends Phaser.Scene {
             jump,
           });
     const isHandShown = (part: HandName): boolean => {
+      if (phoneMove !== undefined) return false;
       if (rest !== undefined) {
         return part === rest;
       }
@@ -1316,6 +1322,7 @@ export class TrainingScene extends Phaser.Scene {
       ...(room === 'club' ? { clubView: { viewOffset } } : {}) });
     // the only way through any door
     const openDoor = (door: RoomDoor | undefined): void => {
+      if (phoneMove !== undefined) { showNotice('closePhone'); return; }
       if (opened !== undefined || door === undefined) {
         return;
       }
@@ -1334,6 +1341,7 @@ export class TrainingScene extends Phaser.Scene {
     };
     // a tap on the picture of a door, from anywhere in the room
     const tapDoor = (door: RoomDoor): void => {
+      if (phoneMove !== undefined) { showNotice('closePhone'); return; }
       if (opened !== undefined) {
         return;
       }
@@ -1347,7 +1355,9 @@ export class TrainingScene extends Phaser.Scene {
     };
     // for each button and key that moves the character
     const explainBlockedMove = (): void => {
-      if (rest !== undefined) {
+      if (phoneMove !== undefined) {
+        showNotice('closePhone');
+      } else if (rest !== undefined) {
         showNotice('getUp');
       } else if (isInPushUp()) {
         showNotice('doPushUps');
@@ -1453,6 +1463,7 @@ export class TrainingScene extends Phaser.Scene {
     // of the clock, and of the lights behind the windows of a train
     const pace = (): number => (isTrainSeat(rest) && !gameClock()?.shared() ? SEATED_PACE : 1);
     const toggleRest = (part: RestPart): void => {
+      if (phoneMove !== undefined) { showNotice('closePhone'); return; }
       if (rest === undefined && isTrainSeat(part) && passengers?.occupied(part)) return;
       rest = rest === undefined ? part : undefined;
       if (rest === 'bed' && kimonoOn) {
@@ -1498,6 +1509,7 @@ export class TrainingScene extends Phaser.Scene {
     };
     const toggleItem = (item: ItemPart): void => {
       if (meetingSuspended || opened !== undefined) return;
+      if (phoneMove !== undefined) { showNotice('closePhone'); return; }
       if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
       const sourceId = sourceOf(item);
       if (inventory.slots.some((entry) => entry?.sourceId === sourceId)) changeInventory(returnItem(inventory, sourceId));
@@ -1521,9 +1533,38 @@ export class TrainingScene extends Phaser.Scene {
     };
     // what a tap on the button would eat
     const foodToEat = (): Food | undefined => {
-      if (inSettings || meetingSuspended) return undefined;
+      if (inSettings || meetingSuspended || phoneMove !== undefined) return undefined;
       const isButtonFree = pushUps === undefined && !isWarmingUp() && !lesson?.active && (visit === undefined || visit.isFoodButtonFree());
       return carried !== undefined && isFood(carried) && eatenMs === undefined && isButtonFree && !isCovered(rest) ? carried : undefined;
+    };
+    const canUsePhone = (): boolean => isTrain(room) && carried === 'phone' && rest === undefined && motion.jumpedMs === undefined
+      && !inSettings && !isBusy() && opened === undefined && inventory.using === undefined;
+    const openPhone = (): void => {
+      if (!canUsePhone()) return;
+      held.left.clear();
+      held.right.clear();
+      this.heldKeys.clear();
+      motion = { ...AT_REST, offset: motion.offset };
+      phoneMove = 'frame';
+      phone ??= addPhone(this, TEXTS[language], {
+        next: () => {
+          if (inSettings || meetingSuspended || phoneMove === undefined) return;
+          phoneMove = BJJ_CHOICES[(BJJ_CHOICES.indexOf(phoneMove) + 1) % BJJ_CHOICES.length];
+          layOut(this.scale.width, this.scale.height);
+        },
+        close: () => {
+          if (inSettings || meetingSuspended || phoneMove === undefined) return;
+          phoneMove = undefined;
+          held.left.clear();
+          held.right.clear();
+          this.heldKeys.clear();
+          motion = { ...AT_REST, offset: motion.offset };
+          hideNotice();
+          layOut(this.scale.width, this.scale.height);
+        },
+        blocked: () => { if (!inSettings && !meetingSuspended && phoneMove !== undefined) showNotice('closePhone'); },
+      });
+      layOut(this.scale.width, this.scale.height);
     };
     const eat = (deltaMs: number): void => {
       if (eatenMs === undefined) {
@@ -1666,6 +1707,7 @@ export class TrainingScene extends Phaser.Scene {
       soap: () => toggleItem('soap'),
       shampoo: () => toggleItem('shampoo'),
       towel: () => toggleItem('towel'),
+      phone: () => toggleItem('phone'),
       pet: strokePet,
       wardrobe: () => toggleHolder('wardrobe'),
       kimono: toggleKimono,
@@ -1711,6 +1753,7 @@ export class TrainingScene extends Phaser.Scene {
       if (areKeysOff()) {
         return;
       }
+      if (phoneMove !== undefined) { showNotice('closePhone'); return; }
       if (key === 'up') {
         explainBlockedMove();
         jump();
@@ -1955,10 +1998,11 @@ export class TrainingScene extends Phaser.Scene {
       bar?.show(inventory, {
         slotsVisible: !meetingSuspended && !lesson?.active && (meal.order.step !== 'choosing'),
         actionX, actionY,
-        ...(food === undefined ? {} : { action: { label: TEXTS[language].inventory.eat, use: () => {
+        ...(canUsePhone() ? { action: { label: TEXTS[language].phone.use, use: openPhone } } : food === undefined ? {} : { action: { label: TEXTS[language].inventory.eat, use: () => {
           if (foodToEat() !== undefined) changeInventory(startItemUse(inventory));
         } } }),
       });
+      phone?.show(inSettings || meetingSuspended ? undefined : phoneMove);
     };
     const placePet = (width: number, height: number): void => {
       const scale = roomScale(width, height);
@@ -2155,7 +2199,7 @@ export class TrainingScene extends Phaser.Scene {
     }
     if (character !== undefined) {
       if (!this.scene.get(SCHOOL_GOAL_SCENE_KEY)) this.scene.add(SCHOOL_GOAL_SCENE_KEY, SchoolGoalScene, false);
-      this.scene.launch(SCHOOL_GOAL_SCENE_KEY, { language, isOrdinary: () => !lesson?.active && !meetingSuspended } satisfies SchoolGoalData);
+      this.scene.launch(SCHOOL_GOAL_SCENE_KEY, { language, isOrdinary: () => !lesson?.active && phoneMove === undefined && !meetingSuspended } satisfies SchoolGoalData);
     }
     layOut(this.scale.width, this.scale.height);
     watchDoors();
@@ -2378,6 +2422,7 @@ export class TrainingScene extends Phaser.Scene {
       gameClock()?.setPaused(false);
       meeting?.away();
       lesson?.destroy();
+      phone?.destroy();
       this.scene.stop(SCHOOL_GOAL_SCENE_KEY);
       hideNotice();
       if (rest === 'bed') {
@@ -2614,7 +2659,7 @@ export class TrainingScene extends Phaser.Scene {
   private addOpenHolder(part: HolderPart, character: Character | undefined): OpenHolder {
     return {
       picture: isBuiltIn(part) ? this.add.image(0, 0, BUILT_IN[part].openPicture.key).setOrigin(0).setDepth(DEPTHS.furniture) : undefined,
-      items: part === 'bedsideTable' ? [this.addStoredItem('cookies', character, 'bedsideCookies')]
+      items: part === 'bedsideTable' ? [this.addStoredItem('cookies', character, 'bedsideCookies'), this.addStoredItem('phone', character)]
         : STORED_PARTS.filter((item) => STORED[item].holder === part).map((item) => this.addStoredItem(item, character)),
     };
   }

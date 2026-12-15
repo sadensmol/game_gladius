@@ -126,6 +126,7 @@ import petDogSittingUrl from './assets/images/pet-dog-sitting.svg';
 import petDogUrl from './assets/images/pet-dog.svg';
 import petRabbitUrl from './assets/images/pet-rabbit.svg';
 import pieUrl from './assets/images/pie.svg';
+import phoneUrl from './assets/images/phone.svg';
 import plateUrl from './assets/images/plate.svg';
 import roomFloorUrl from './assets/images/room-floor.svg';
 import roomWallpaperBlueUrl from './assets/images/room-wallpaper-blue.svg';
@@ -342,6 +343,8 @@ export const BELT_WHITE: { readonly key: string; readonly url: string } = { key:
 export const BELT_GREY_WHITE: { readonly key: string; readonly url: string } = { key: 'belt-grey-white', url: beltGreyWhiteUrl };
 
 export const KIMONO: { readonly key: string; readonly url: string } = { key: 'kimono', url: kimonoUrl };
+
+export const PHONE: { readonly key: string; readonly url: string } = { key: 'phone', url: phoneUrl };
 
 export const ROOM_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'room-wallpaper', url: roomWallpaperUrl };
 

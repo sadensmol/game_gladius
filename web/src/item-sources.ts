@@ -7,6 +7,7 @@ export const ITEM_SOURCES: Readonly<Record<ItemPart, string>> = {
   cookies: 'kitchen.wallCabinet.cookies', jam: 'kitchen.baseCabinet.jam',
   pie: 'kitchen.stove.pie', cookedPasta: 'kitchen.stove.cookedPasta',
   soap: 'toilet.washCabinet.soap', shampoo: 'toilet.washCabinet.shampoo', towel: 'toilet.wardrobe.towel',
+  phone: 'bedroom.bedsideTable.phone',
 };
 
 export function matchesItemSource(item: ItemPart, sourceId: string): boolean {

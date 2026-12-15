@@ -17,6 +17,8 @@ On the first setup, Done starts the bedroom.
 During a game, Done wakes the same room instead of starting another one.
 The character keeps its reached position, carried item, worn clothes and current activity.
 The four inventory slots, selected slot and unfinished item use stay in the retained scene, even if browser saving fails.
+An open [phone viewer](phone.md) also retains its current picture and standing train position through either settings screen.
+Returning refreshes the character before restoring phone activity; hidden resizes do not enable viewer callbacks.
 Open furniture, orders, passengers, seats, travel time and partial push-ups remain intact.
 The club warm-up also keeps its elapsed course, classmates and completed runs or rolls across either settings screen.
 The BJJ lesson also retains its demonstration time, answer count and unfinished movement.

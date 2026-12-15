@@ -3,6 +3,7 @@ export type Notice =
   | 'inventoryBusy'
   | 'schoolWait'
   | 'closePractice'
+  | 'closePhone'
   | 'finishWarmUp'
   | 'putOnKimono'
   | 'noTraining'

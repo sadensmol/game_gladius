@@ -10,7 +10,7 @@ Tapping an empty slot clears the hand without removing any belongings.
 Open furniture and approach its item hand to take an object.
 The fridge, both kitchen cabinets, washbasin cabinet, wardrobe towel and cooked stove dishes use the same inventory.
 The fridge holds raw pasta, apple, milk and ready-to-eat cake, each with its own source hand.
-The bedside table holds cookies. An apple lies on the home street.
+The bedside table holds cookies and a small phone, each with its own hand. An apple lies on the home street.
 These sources are separate from the kitchen cookies and fridge apple.
 The kimono and belt remain equipment, not inventory entries.
 
@@ -47,7 +47,7 @@ The selected cake finishes once; it does not clear or restart a pending stove di
 Take raw pasta from its fridge hand, select it, use the stove, and take the ready pasta after three game minutes.
 The cooked portion uses `kitchen.stove.cookedPasta`. Eating it leaves an owned cake and every unrelated slot unchanged.
 A full inventory leaves ready pasta on the stove. Cake needs no cooking and is not a new stove recipe.
-The catalogue now has thirteen household item kinds and the six restaurant dishes.
+The catalogue has fourteen household item kinds, including the phone, and the six restaurant dishes.
 
 ## Restaurant
 
@@ -133,17 +133,15 @@ Do not mark towel or toothbrush as food to obtain those transitions.
 The consumer must coordinate actual activity state and guards with inventory selection, source ownership and the existing use lock.
 It must preserve the same entry across successful non-consuming use and actual settings pause/return.
 
-## TECH-148 phone handoff
+## Bedside phone
 
-TECH-148 owns a small bedside phone, its item/source, localized presentation and phone activity/UI.
-It uses the same acquisition, selection, explicit source return, save validation and contextual-action interface.
-The current `addOpenHolder` implementation special-cases the bedside table to cookies only.
-TECH-148 must extend that real branch while keeping the cookies and their source hand.
-Setting only a metadata holder to the bedside table does not render a phone today.
-
-The phone action must check actual metro location and standing eligibility, not the food-only availability gate.
-It must keep the phone entry when the activity closes and must not trigger movement, doors or lesson answers.
-TECH-148 must add its own activity state and pause/return guards; the callback adapter alone does not implement them.
-This increment adds no phone kind, screen, passenger or seating behaviour.
-Both household consumers must reuse the actual retained settings and common clock interfaces and prove their own combined activity behaviour.
-Keep their private possessions and activity state outside multiplayer presence messages.
+The phone uses kind `phone` and source `bedroom.bedsideTable.phone`.
+The actual bedside-table branch creates both phone and cookies with independent source hands.
+The phone follows normal acquisition, selection, explicit return and save validation.
+It is not food and never enters the consuming food-use timer.
+Its selected contextual action opens only while grounded and standing in an actual train room.
+Closing its local picture viewer leaves the same phone entry and selection intact.
+Both settings routes retain the same viewer and picture, even if device saving fails.
+The phone adds an allowed kind/source pair, not another inventory field or save version.
+Private belongings and activity details stay outside multiplayer messages; only the existing busy flag changes.
+Full phone rules and human verification: [phone.md](phone.md).

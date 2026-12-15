@@ -119,8 +119,15 @@ Inventory texts use the same four-language rule. Existing restaurant dish names 
 | Soap | საპონი | Мыло | Мило | Soap |
 | Shampoo | შამპუნი | Шампунь | Шампунь | Shampoo |
 | Towel | პირსახოცი | Полотенце | Рушник | Towel |
+| Phone / viewer title | ტელეფონი | Телефон | Телефон | Phone |
+| Use phone | ტელეფონის გამოყენება | Открыть телефон | Відкрити телефон | Use phone |
+| Phone: Next | შემდეგი | Далее | Далі | Next |
+| Close phone first | ჯერ ტელეფონი დახურე. | Сначала закрой телефон. | Спочатку закрий телефон. | Close the phone first. |
 | Full inventory | ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე. | Инвентарь полон. Сначала верни вещь на её место. | Інвентар повний. Спочатку поверни річ на її місце. | Inventory is full. Return an item to its original place first. |
 | Busy item | ჯერ დაასრულე ნივთის გამოყენება. | Сначала закончи использовать вещь. | Спочатку закінчи використовувати річ. | Finish using the current item first. |
+
+The phone viewer reuses the BJJ Close label and all five movement names above.
+Its picture browsing does not start a school or club lesson: [phone.md](phone.md).
 
 ## School texts
 
