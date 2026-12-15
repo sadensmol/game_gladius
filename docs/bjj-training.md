@@ -4,6 +4,7 @@ Gladius is exclusively Brazilian jiu-jitsu. Every request uses the BJJ context, 
 Use BJJ techniques and combat rules only. Never add strikes.
 
 School No. 98 reuses this practice with five selected movement sequences: [school.md](school.md).
+Each school drill follows a correct short BJJ question and an explicit Continue; school does not change the club's default practice flow.
 Its calendar gate and five-lesson progress do not change the club's default sequence, greeting, warm-up or late push-ups.
 Each school success credits only its own lesson after the final movement finishes.
 
@@ -38,7 +39,9 @@ Their age and gender control their walking gait. Practice and replay keep these 
 On Practice, the group moves into its demonstration places beside the player, away from the coach's moving limbs.
 The lesson shows separate blue and yellow mat areas for the coach and the students.
 
-The five picture-and-name cards stay together at the bottom. Narrow screens use two rows in the same order.
+The five picture-and-name cards stay together at the bottom, in the same order.
+Narrow screens use two rows only when enough height remains for the header and actors.
+Short landscape screens use one compact row, leaving the actors visible and Replay and Close separate from the cards.
 Lesson buttons have separate touch targets of at least 44 by 44 browser pixels.
 Replay and Close stay below the clock, between reserved areas for the two corner settings controls.
 Their visible buttons and touch targets stay separate, including in school lessons and after rotation.
@@ -56,7 +59,7 @@ The view frames the warm-up group during preparation and the coach and students 
 The clock, settings, movement controls and lesson tray do not scroll with the floor.
 Desktop arrows use that same walking and following view. Space selects the nearest visible projected hand,
 including a reachable online peer, without bypassing the activity's refusal rules.
-Practice stays above the ordinary school-goal HUD, not on top of it.
+Practice stays clear of the ordinary school-goal HUD at the top of the window.
 Close and success restore ordinary drawing and following at the character's retained world position.
 Rotation changes the view, not the character's distance from the gym door.
 A zero-sized window suspends movement and activity time until the window becomes visible again.
@@ -77,7 +80,17 @@ The correct order is Frame, Hip escape, Technical stand-up.
 The lesson shows progress through three answers. Success follows the third completed correct movement, not its initial tap.
 A wrong movement finishes, gives retry feedback and resets the answer to Frame.
 Taps during a demonstration or an unfinished movement do not queue answers.
-There is no score, penalty or saved lesson record.
+There is no score or saved lesson record. Club hydration can interrupt participation: [hydration.md](hydration.md).
+
+## Water and missed training
+
+The club requires three sips per twelve eligible game minutes of active practice.
+Drink remains separate from Watch again, Close and the movement choices, even with inventory slots hidden.
+The header shows water contents, sip credit and remaining time; an unmet ten-minute count shows a reminder.
+Missing the deadline makes the character sit out for three game minutes with paused lesson poses, answers and owned speech.
+Rest keeps the unfinished lesson and cannot grant success. Close, replay, settings and room visits do not reset hydration.
+Both settings screens and zero-sized views exclude their paused duration without changing shared time.
+School lessons keep their separate timetable and do not acquire mandatory hydration breaks.
 
 ## Replay, settings and exit
 

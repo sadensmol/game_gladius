@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BjjSequence } from '../../bjj-training';
 import { onNotice } from '../../notices';
 import { SCHOOL_PLACE } from '../../school-day';
-import { schoolDoorBox } from '../../scenes/school';
-import { buttonLayout, handPlace } from '../../scenes/training';
+import { portalBox } from '../club-entrance/fake-game';
+import { buttonLayout, TrainingScene } from '../../scenes/training';
 import { TEXTS } from '../../texts';
 import { comeInWithSettings } from '../club-warm-up/warm-up-game';
 import { ControlledClock, englishDevice, SchoolGame } from './runtime';
+import { approachSchool, startSchoolDrill, useSchool } from '../school-loop/regression-controls';
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
@@ -27,7 +28,7 @@ const refusals: string[] = [];
 onNotice((notice) => { if (notice !== undefined) refusals.push(TEXTS.en.notices[notice]); });
 
 function inSchool(clock = new ControlledClock()): SchoolGame {
-  return new SchoolGame({ room: 'school98', from: 'avlabariStreet', kimonoOn: true }, clock);
+  return new SchoolGame({ room: 'school98', from: 'avlabariStreet', schoolArea: 'classroomA', kimonoOn: true }, clock);
 }
 
 function count(game: SchoolGame, completed: number): boolean {
@@ -52,7 +53,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 describe('school gameplay integration', () => {
   it('enters from the visitor street and exits to the same street', () => {
     const game = new SchoolGame({ room: 'avlabariStreet', from: 'avlabari', kimonoOn: true, carried: 'mug' });
-    const door = schoolDoorBox(game.scale.width, game.scale.height);
+    const door = portalBox(game.data.room, 'school', game.shown())!;
     expect(door.width, 'the school has a usable door aperture').toBeGreaterThan(0);
     game.use('school');
     expect(game.data.room).toBe('school98');
@@ -62,11 +63,12 @@ describe('school gameplay integration', () => {
 
   it('refuses a distant visitor door tap with come closer instead of entering', () => {
     const game = new SchoolGame({ room: 'avlabariStreet', from: 'avlabari', kimonoOn: true });
-    const door = schoolDoorBox(game.scale.width, game.scale.height);
-    const x = door.x + door.width / 2;
+    game.retreat('school');
+    const door = portalBox(game.data.room, 'school', game.shown())!;
+    const x = door.left + door.width / 2;
     const button = buttonLayout(game.scale.width, game.scale.height)[x < game.scale.width / 2 ? 'right' : 'left'];
     game.tapPoint(button);
-    game.tapPoint({ x, y: door.y + door.height * 0.8 });
+    game.tapPoint({ x, y: door.top + door.height * 0.8 });
     expect(refusals).toContain(TEXTS.en.notices.comeCloser);
     expect(game.opened).toEqual([]);
   });
@@ -82,13 +84,15 @@ describe('school gameplay integration', () => {
 
   it('refuses a distant home-school tap and opens only once after repeated near taps', () => {
     const game = new SchoolGame({ room: 'street', from: 'ground', kimonoOn: true }, undefined, { homeStop: 'avlabari' });
-    const door = schoolDoorBox(game.scale.width, game.scale.height);
-    game.tapPoint({ x: door.x + door.width / 2, y: door.y + door.height * 0.8 });
+    game.retreat('school');
+    const door = portalBox(game.data.room, 'school', game.shown(), 'avlabari')!;
+    game.tapPoint({ x: door.left + door.width / 2, y: door.top + door.height * 0.8 });
     expect(refusals).toContain(TEXTS.en.notices.comeCloser);
     game.walkTo('school');
-    for (let tap = 0; tap < 4; tap += 1) game.tapPoint(handPlace('school', game.scale.width, game.scale.height));
+    for (let tap = 0; tap < 4; tap += 1) game.tapPoint(game.handAt('school'));
     game.run(1_000);
     expect(game.opened).toEqual(['school98']);
+    expect(game.data.room).toBe('school98');
   });
 
   it('shows the arrival goal during ordinary home gameplay', () => {
@@ -105,32 +109,46 @@ describe('school gameplay integration', () => {
 
   it('plays five real sequential lessons without audio and offers no sixth', () => {
     const game = inSchool();
-    game.tap(/^Practice$/i);
+    startSchoolDrill(game);
     for (const [index, sequence] of SEQUENCES.entries()) {
       finish(game, sequence, index);
-      if (index < 4) game.tap(/next/i);
+      if (index < 4) {
+        useSchool(game, 'hall');
+        game.clock.snapshot = { totalMs: 910_000 + index * 50_000, elapsedMs: 430_000 + index * 50_000, mode: 'shared' };
+        useSchool(game, index % 2 === 0 ? 'classroomB' : 'classroomA');
+        startSchoolDrill(game, index + 1);
+      }
     }
     expect(game.texts()).toMatch(/all five|five lessons complete/i);
     expect(game.canTap(/next/i)).toBe(false);
     expect(game.canTap(/^Practice$/i)).toBe(false);
+    approachSchool(game, 'teacher');
+    game.tap(new RegExp(`^${TEXTS.en.school.teacher}$`));
+    game.run(2_000);
+    expect(count(game, 5), 'post-five teacher activation cannot grant a sixth credit').toBe(true);
+    expect(game.texts(), 'post-five teacher activation cannot open another question').not.toMatch(new RegExp(TEXTS.en.school.activities.map(activity => activity.question.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')));
+    expect(game.canTap(/^Close$/i), 'the completed teacher must not engage another question or drill').toBe(false);
+    for (const words of Object.values(TEXTS.en.bjj.moves)) {
+      expect(game.canTap(new RegExp(`^${words}$`)), 'the completed teacher must not enable movement answers').toBe(false);
+    }
   });
 
   it('refuses early practice with a 14:20 notice then opens at the boundary', () => {
     const clock = new ControlledClock();
     clock.snapshot = { totalMs: 859_999, elapsedMs: 379_999, mode: 'shared' };
     const game = inSchool(clock);
-    game.tap(/^Practice$/i);
+    useSchool(game, 'teacher');
     expect(refusals.join('\n')).toContain('14:20');
     expect(count(game, 0)).toBe(true);
     clock.snapshot = { totalMs: 860_000, elapsedMs: 380_000, mode: 'shared' };
     game.run(20);
-    game.tap(/^Practice$/i);
+    startSchoolDrill(game);
     game.until(() => game.canTap(/^Frame$/i));
   });
 
   it('rejects wrong answers and rapid taps then credits only the final animation', () => {
     const game = inSchool();
-    game.tap(/^Practice$/i);
+    startSchoolDrill(game);
     game.until(() => game.canTap(/^Frame$/i));
     game.tap(/^Bridge$/i);
     game.until(() => game.texts().includes(TEXTS.en.bjj.retry) && game.canTap(/^Frame$/i));
@@ -150,12 +168,14 @@ describe('school gameplay integration', () => {
 
   it('preserves daily credit and first arrival when leaving and returning', () => {
     const game = inSchool();
-    game.tap(/^Practice$/i);
+    startSchoolDrill(game);
     finish(game, ['frame', 'hip-escape', 'technical-stand-up'], 0);
+    useSchool(game, 'hall');
     game.use('leftDoor');
     expect(game.data.room).toBe('avlabariStreet');
     game.clock.snapshot = { totalMs: 900_000, elapsedMs: 420_000, mode: 'shared' };
     game.use('school');
+    expect(game.data.room).toBe('school98');
     expect(count(game, 1)).toBe(true);
     expect(game.texts()).toMatch(/on time/i);
   });
@@ -164,21 +184,24 @@ describe('school gameplay integration', () => {
     const clock = new ControlledClock();
     clock.snapshot = { totalMs: 1_439_999, elapsedMs: 959_999, mode: 'shared' };
     const game = inSchool(clock);
-    game.tap(/^Practice$/i);
+    startSchoolDrill(game);
     game.until(() => game.canTap(/^Frame$/i));
     game.tap(/^Frame$/i);
     clock.snapshot = { totalMs: 1_440_000, elapsedMs: 960_000, mode: 'shared' };
     game.run(8_000);
     expect(count(game, 0)).toBe(true);
-    game.tap(/^Practice$/i);
+    useSchool(game, 'teacher');
     expect(refusals.join('\n')).toContain('14:20');
   });
 
   it('pauses accepted answers for settings and resumes with completed lessons intact', () => {
     const game = inSchool();
-    game.tap(/^Practice$/i);
+    startSchoolDrill(game);
     finish(game, ['frame', 'hip-escape', 'technical-stand-up'], 0);
-    game.tap(/next/i);
+    useSchool(game, 'hall');
+    game.clock.snapshot = { totalMs: 910_000, elapsedMs: 430_000, mode: 'shared' };
+    useSchool(game, 'classroomB');
+    startSchoolDrill(game, 1);
     game.until(() => game.canTap(/^Frame$/i));
     game.tap(/^Bridge$/i);
     game.until(() => game.canTap(/^Frame$/i) && /1\s*\/\s*3/.test(game.texts()));
@@ -192,10 +215,19 @@ describe('school gameplay integration', () => {
     game.until(() => game.canTap(/^Frame$/i) && /2\s*\/\s*3/.test(game.texts()));
 
     // Exercise both real settings screens too, retaining completed school credit and the visitor exit.
-    const real = comeInWithSettings('en', {
-      roomData: { room: 'school98', from: 'avlabariStreet', carried: 'mug' },
-      player: { homeStop: 'avlabari' }, allowTravel: true,
+    let registry: TrainingScene['registry'] | undefined;
+    const create = TrainingScene.prototype.create;
+    const observe = vi.spyOn(TrainingScene.prototype, 'create').mockImplementation(function (this: TrainingScene, data) {
+      registry = this.registry;
+      create.call(this, data);
     });
+    let real: ReturnType<typeof comeInWithSettings>;
+    try {
+      real = comeInWithSettings('en', {
+        roomData: { room: 'school98', from: 'avlabariStreet', schoolArea: 'classroomA', carried: 'mug' },
+        player: { homeStop: 'avlabari' }, allowTravel: true,
+      });
+    } finally { observe.mockRestore(); }
     real.clock.run(320 * 3_000);
     real.run(40);
     const ready = (words: string): boolean => {
@@ -207,17 +239,21 @@ describe('school gameplay integration', () => {
       for (let ms = 0; ms < 15_000 && !reached(); ms += 40) real.run(40);
       expect(reached(), real.texts().join(' | ')).toBe(true);
     };
-    real.words('Practice');
+    startSchoolDrill(real);
     for (const words of ['Frame', 'Hip escape', 'Technical stand-up']) {
       untilReal(() => ready('Frame'));
       real.words(words);
     }
-    untilReal(() => ready(TEXTS.en.school.next));
+    untilReal(() => /1\s*\/\s*5/.test(real.texts().join('\n')) && ready(TEXTS.en.school.teacher));
     expect(real.texts().join('\n')).toMatch(/1\s*\/\s*5/);
-    real.words(TEXTS.en.school.next);
+    useSchool(real, 'hall');
+    real.clock.run(50 * 3_000);
+    useSchool(real, 'classroomB');
+    startSchoolDrill(real, 1);
     untilReal(() => ready('Frame'));
     real.words('Bridge');
     untilReal(() => ready('Frame') && /1\s*\/\s*3/.test(real.texts().join('\n')));
+    const roomTransitions = real.transitions.length;
     for (const entry of ['gameSettings', 'settings'] as const) {
       const time = real.clock.totalMs();
       real.button(entry);
@@ -229,13 +265,16 @@ describe('school gameplay integration', () => {
       }
       real.words(entry === 'settings' ? 'Done' : 'Back');
       expect(real.room()).toBe('school98');
-      expect(real.texts().join('\n')).toMatch(/1\s*\/\s*5/);
+      expect(real.texts().join('\n')).toMatch(/Lesson 2\s*\/\s*5/);
+      expect(registry?.get('school-day')).toMatchObject({ completed: 1 });
       expect(real.texts().join('\n')).toMatch(/1\s*\/\s*3/);
       expect(ready('Hip escape')).toBe(true);
     }
-    expect(real.transitions.filter((event) => event.startsWith('restart:'))).toEqual([]);
+    expect(real.transitions.slice(roomTransitions).filter((event) => event.startsWith('restart:'))).toEqual([]);
     real.words('Close');
     real.run(40);
+    expect(real.texts().join('\n')).toMatch(/1\s*\/\s*5/);
+    useSchool(real, 'hall');
     real.useHand('leftDoor');
     for (let ms = 0; ms < 1_000 && real.room() === 'school98'; ms += 40) real.run(40);
     expect(real.room(), 'the completed door animation uses the original visitor exit despite home-stop edits').toBe('avlabariStreet');
@@ -243,7 +282,7 @@ describe('school gameplay integration', () => {
 
   it('does not complete an in-flight answer while settings pauses the school', () => {
     const game = inSchool();
-    game.tap(/^Practice$/i);
+    startSchoolDrill(game);
     game.until(() => game.canTap(/^Frame$/i));
     game.tap(/^Frame$/i);
     game.tapPoint(buttonLayout(game.scale.width, game.scale.height).settings);
@@ -261,13 +300,13 @@ describe('school gameplay integration', () => {
     clock.snapshot = { totalMs: 861_000, elapsedMs: 379_000, mode: 'shared' };
     const game = inSchool(clock);
     expect(game.texts()).toMatch(/late/i);
-    game.tap(/^Practice$/i);
+    startSchoolDrill(game);
     game.until(() => game.canTap(/^Frame$/i));
   });
 
   it('suspends answers on a backwards authoritative correction and resumes without losing them', () => {
     const game = inSchool();
-    game.tap(/^Practice$/i);
+    startSchoolDrill(game);
     game.until(() => game.canTap(/^Frame$/i));
     game.tap(/^Frame$/i);
     game.until(() => game.canTap(/^Frame$/i) && /1\s*\/\s*3/.test(game.texts()));
@@ -285,17 +324,20 @@ describe('school gameplay integration', () => {
     const clock = new ControlledClock();
     const other = inSchool(clock);
     const game = inSchool(clock);
-    game.tap(/^Practice$/i);
+    startSchoolDrill(game);
     game.tap(/watch again/i);
     finish(game, ['frame', 'hip-escape', 'technical-stand-up'], 0);
-    game.tap(/next/i);
+    useSchool(game, 'hall');
+    clock.snapshot = { totalMs: 910_000, elapsedMs: 430_000, mode: 'shared' };
+    useSchool(game, 'classroomB');
+    startSchoolDrill(game, 1);
     game.tapPoint(buttonLayout(game.scale.width, game.scale.height).settings);
     game.run(10_000);
     game.resume();
     game.tap(/^Close$/i);
     other.run(100);
     expect(count(other, 0)).toBe(true);
-    expect(clock.snapshot).toEqual({ totalMs: 860_000, elapsedMs: 380_000, mode: 'shared' });
+    expect(clock.snapshot).toEqual({ totalMs: 910_000, elapsedMs: 430_000, mode: 'shared' });
     expect(clock.legacy).toBe(860_000);
     expect(clock.writes).toEqual([]);
   });
@@ -305,7 +347,7 @@ describe('school gameplay integration', () => {
     clock.snapshot = { totalMs: 859_000, elapsedMs: 379_000, mode: 'shared' };
     const other = inSchool(clock);
     const game = inSchool(clock);
-    game.tap(/^Practice$/i);
+    useSchool(game, 'teacher');
     expect(refusals.join('\n')).toContain('14:20');
     game.run(10_000);
     other.run(100);
@@ -318,10 +360,18 @@ describe('school gameplay integration', () => {
     expect(SCHOOL_PLACE).toEqual({ id: 'school98', type: 'school', access: 'public' });
     const here = vi.fn();
     const meeting = { here, others: () => [], away: vi.fn(), giveFive: vi.fn(), takeFives: () => [] };
-    for (const room of ['bedroom', 'hall', 'kitchen', 'toilet', 'corridor', 'lift', 'street'] as const) {
+    for (const room of ['bedroom', 'hall', 'kitchen', 'toilet'] as const) {
       const game = new SchoolGame({ room, from: 'corridor', kimonoOn: true }, undefined, { homeStop: 'avlabari' }, meeting);
       game.run(100);
     }
     expect(here.mock.calls).toEqual([]);
+    for (const [room, place] of [
+      ['corridor', 'corridor-avlabari-3'], ['lift', 'lift-avlabari'], ['street', 'avlabariStreet'],
+    ] as const) {
+      here.mockClear();
+      const game = new SchoolGame({ room, from: 'corridor', kimonoOn: true }, undefined, { homeStop: 'avlabari' }, meeting);
+      game.run(100);
+      expect(here.mock.calls.at(-1)?.[0], `${room}: the public place beside the private apartment`).toBe(place);
+    }
   });
 });

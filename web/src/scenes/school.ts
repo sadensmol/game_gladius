@@ -1,28 +1,27 @@
 import type * as Phaser from 'phaser';
 
-import { CLUB_FLOOR, DOOR, SCHOOL_WALLPAPER } from '../assets';
-import type { BjjSequence } from '../bjj-training';
-import { GAME_CLOCK_KEY, MINUTE_MS } from '../game-clock';
+import { BJJ_MOVE_PICTURES, CLUB_FLOOR, DOOR, SCHOOL_WALLPAPER } from '../assets';
+import { clockTime, timeText, GAME_CLOCK_KEY, MINUTE_MS } from '../game-clock';
+import type { InventoryEntry } from '../inventory';
 import type { Language } from '../language';
 import { showNotice } from '../notices';
-import { arriveAtSchool, completeSchoolLesson, readSchoolTime, SCHOOL_OPEN_MS, SCHOOL_PLACE, schoolDayAt, type SchoolClock, type SchoolDay } from '../school-day';
+import { arriveAtSchool, completeSchoolLesson, readSchoolTime, SCHOOL_OPEN_MS, schoolDayAt, schoolSlotAt, type SchoolArea, type SchoolClock, type SchoolLessonIndex } from '../school-day';
+import { answerSchoolQuestion, continueSchoolLesson, schoolLessonAt, startSchoolLesson, type SchoolAnswerIndex, type SchoolLessonStage } from '../school-lesson';
 import { fitTextWidth, TEXTS } from '../texts';
-import { bjjStage, type BjjLesson, type BjjLessonParams, startBjjLesson } from './bjj-training';
-import { clockPlace } from './clock-place';
+import { type BjjLesson, type BjjLessonParams, startBjjLesson } from './bjj-training';
+import { clockPlace, clockStripHeight } from './clock-place';
+import { pushUpButtonPlace } from './club';
+import { bjjActorPlace, addBjjCoach } from './bjj-movement';
+import { characterLook } from '../character-look';
+import { schoolRoomBoxes, addSchoolEnvironment, type SchoolObject } from './school-environment';
 import { type Box, DOOR_BOX, FLOOR_BOX, leftDoorBox, ROOM_HEIGHT, roomScale, WALLPAPER_BOX, wallAndFloorTiles } from './room-geometry';
 
 const SCHOOL_DAY_KEY = 'school-day';
 const DAY_MS = 1_440 * MINUTE_MS;
 const MORNING = { totalMs: 8 * 60 * MINUTE_MS, elapsedMs: 0, mode: 'solo' } as const;
 const TEXT_STYLE = { fontFamily: 'sans-serif', color: '#172334', backgroundColor: 'rgba(255,255,255,0.9)', align: 'center', padding: { x: 6, y: 4 } };
-
-const SEQUENCES: readonly BjjSequence[] = [
-  ['frame', 'hip-escape', 'technical-stand-up'],
-  ['bridge', 'hip-escape', 'technical-stand-up'],
-  ['frame', 'bridge', 'hip-switch'],
-  ['hip-switch', 'frame', 'hip-escape'],
-  ['bridge', 'hip-switch', 'technical-stand-up'],
-];
+const HAND_TARGET_SIZE = 44;
+const CAFE_ACTION_GAP = 8;
 
 export const SCHOOL_SIZE = { width: 400, height: 280 };
 export const SCHOOL_SIZES = { wallpaper: WALLPAPER_BOX, floor: FLOOR_BOX, leftDoor: DOOR_BOX };
@@ -48,127 +47,360 @@ export function schoolLayout(width: number, height: number): Readonly<Record<key
 
 export function addSchoolGoal(scene: Phaser.Scene, language: Language): { readonly show: (visible: boolean) => void; readonly destroy: () => void } {
   const texts = TEXTS[language].school;
-  const label = scene.add.text(0, 0, '', TEXT_STYLE).setOrigin(0.5).setDepth(1);
+  const label = scene.add.text(0, 0, `${texts.name} · ${texts.arriveBy}`, TEXT_STYLE).setOrigin(0.5).setDepth(1);
+  let laidOut = '';
   return {
     show: (visible) => {
       const { width, height } = scene.scale;
-      const scale = roomScale(width, height);
-      label.setText(`${texts.name} · ${texts.arriveBy}`).setVisible(visible && scale > 0).setPosition(width / 2, height - 140 * scale)
-        .setFontSize(`${Math.min(18 * scale, clockPlace(width, height).fontSize)}px`).setWordWrapWidth(Math.max(1, width - 32 * scale));
+      label.setVisible(visible && width > 0 && height > 0);
+      if (width <= 0 || height <= 0) {
+        laidOut = '';
+        return;
+      }
+      const size = `${width}x${height}`;
+      if (size === laidOut) return;
+      laidOut = size;
+      const fontSize = Math.min(Math.max(18 * roomScale(width, height), 12), 18);
+      label.setPosition(width / 2, clockStripHeight(width, height) - 4 - 1.25 * fontSize / 2);
+      fitTextWidth(label, fontSize, clockPlace(width, height).maxWidth);
     },
     destroy: () => label.destroy(),
   };
 }
 
-export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStart }: Pick<BjjLessonParams, 'language' | 'player' | 'onStart'>): BjjLesson {
+export type SchoolInteractionTarget = {
+  readonly id: string;
+  readonly box: Box;
+  readonly use: () => void;
+};
+
+export type SchoolVisitParams = Pick<BjjLessonParams, 'language' | 'player' | 'onStart'> & {
+  readonly area?: SchoolArea;
+  readonly near?: (box: Box) => boolean;
+  readonly acquire?: (entry: InventoryEntry) => boolean;
+  readonly itemBusy?: () => boolean;
+  readonly onAreaChange?: (area: SchoolArea) => void;
+};
+
+export type SchoolVisit = BjjLesson & {
+  readonly area: SchoolArea;
+  readonly seat: Box | undefined;
+  readonly targets: () => readonly SchoolInteractionTarget[];
+};
+
+export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStart, area = 'hall', near, acquire, itemBusy, onAreaChange }: SchoolVisitParams): SchoolVisit {
   const texts = TEXTS[language].school;
   const clock: SchoolClock | undefined = scene.registry.get(GAME_CLOCK_KEY);
-  const firstTime = clock === undefined ? MORNING : readSchoolTime(clock);
-  let day = arriveAtSchool(schoolDayAt(firstTime, scene.registry.get(SCHOOL_DAY_KEY)), firstTime);
-  let index: 0 | 1 | 2 | 3 | 4 = day.phase === 'attending' ? day.completed : 0;
-  let credited = day.phase === 'complete';
-  let generation = 0;
-  let settingsPaused = false;
+  let time = clock === undefined ? MORNING : readSchoolTime(clock);
+  let day = arriveAtSchool(schoolDayAt(time, scene.registry.get(SCHOOL_DAY_KEY)), time);
+  let stage: SchoolLessonStage = { phase: 'idle' };
+  let drill: BjjLesson | undefined;
+  let paused = false;
   let suspended = false;
-  let lesson: BjjLesson;
-  const label = scene.add.text(0, 0, '', TEXT_STYLE).setOrigin(0.5).setDepth(2).setData('place', SCHOOL_PLACE);
-  const next = scene.add.rectangle(0, 0, 1, 1, 0xffffff).setStrokeStyle(2, 0x172334).setDepth(3).setVisible(false);
-  const nextLabel = scene.add.text(0, 0, texts.next, TEXT_STYLE).setOrigin(0.5).setDepth(4).setVisible(false);
-
-  const synchronize = (): boolean => {
-    const time = clock === undefined ? MORNING : readSchoolTime(clock);
+  let retired = false;
+  let generation = 0;
+  let revision = false;
+  let seated = false;
+  let serving = false;
+  let leaving = false;
+  let washMs: number | undefined;
+  let refusal: { readonly text: string; readonly ms: number } | undefined;
+  let laidOut = '';
+  const environment = addSchoolEnvironment(scene, area);
+  const questionCoach = addBjjCoach(scene, -0.5);
+  const status = scene.add.text(0, 0, '', TEXT_STYLE).setOrigin(0.5, 0).setDepth(2);
+  const board = scene.add.text(0, 0, '', TEXT_STYLE).setOrigin(0.5, 0).setDepth(-1.5);
+  const prompt = scene.add.text(0, 0, '', { ...TEXT_STYLE, fontSize: '14px' }).setOrigin(0.5, 0).setDepth(4);
+  const handDrawing = scene.add.graphics().setDepth(2);
+  const command = (words: string, use: () => void) => {
+    const hit = scene.add.rectangle(0, 0, 1, 1, 0xfffdf4).setStrokeStyle(2, 0x557f99).setDepth(3).setVisible(false);
+    const label = scene.add.text(0, 0, words, { fontFamily: 'sans-serif', color: '#172334', align: 'center', fontSize: '14px' }).setOrigin(0.5).setDepth(4).setVisible(false);
+    hit.on('pointerdown', use);
+    return { hit, label, use };
+  };
+  const place = (button: ReturnType<typeof command>, box: Box, visible: boolean, enabled = visible): void => {
+    button.hit.setPosition(box.x + box.width / 2, box.y + box.height / 2).setSize(box.width, box.height).setDisplaySize(box.width, box.height).setVisible(visible);
+    button.label.setPosition(box.x + box.width / 2, box.y + box.height / 2).setWordWrapWidth(Math.max(1, box.width - 12), true).setVisible(visible);
+    if (enabled && visible) button.hit.setInteractive(); else button.hit.disableInteractive();
+  };
+  const active = (): boolean => stage.phase === 'question' || stage.phase === 'feedback' || (stage.phase === 'drill' && drill?.active === true);
+  const synchronize = (): void => {
+    if (retired) return;
+    time = clock === undefined ? MORNING : readSchoolTime(clock);
     const updated = schoolDayAt(time, day);
     day = arriveAtSchool(updated, time);
-    scene.registry.set?.(SCHOOL_DAY_KEY, day);
     if (updated.phase === 'travelling') {
       generation += 1;
-      index = 0;
-      credited = false;
-      lesson.destroy();
-      lesson = makeLesson();
+      stage = { phase: 'idle' };
+      drill?.destroy(); drill = undefined;
+      revision = false;
     }
-    const open = time.totalMs % DAY_MS >= SCHOOL_OPEN_MS;
-    const mustSuspend = settingsPaused || (!open && lesson.active);
-    if (mustSuspend !== suspended) {
-      suspended = mustSuspend;
-      if (suspended) { lesson.pause(); lesson.layOut(); }
-      else lesson.resume();
+    scene.registry.set?.(SCHOOL_DAY_KEY, day);
+    const blocked = paused || time.totalMs % DAY_MS < SCHOOL_OPEN_MS;
+    if (blocked !== suspended) {
+      suspended = blocked;
+      if (suspended) drill?.pause(); else drill?.resume();
     }
-    return open;
   };
-  const makeLesson = (): BjjLesson => {
-    const token = generation;
-    const lessonIndex = index;
-    return startBjjLesson(scene, {
-      language, player, onStart,
-      ready: () => !credited && day.phase === 'attending',
-      sequence: SEQUENCES[lessonIndex],
-      lessonLabel: () => `${texts.lessons} ${day.phase === 'travelling' ? 0 : day.completed} / 5 · ${texts.lesson} ${lessonIndex + 1} / 5`,
-      beforeStart: () => {
-        const open = synchronize();
-        if (token !== generation) {
-          if (open) lesson.begin();
-          else showNotice('schoolWait');
-          return false;
-        }
-        if (open) return true;
-        showNotice('schoolWait');
-        return false;
-      },
-      onComplete: () => {
-        synchronize();
-        if (token !== generation) return;
-        day = completeSchoolLesson(day, lessonIndex);
-        credited = true;
-        scene.registry.set?.(SCHOOL_DAY_KEY, day);
-      },
-    });
+  const ready = (): boolean => !retired && !paused && !leaving && scene.scale.width > 0 && scene.scale.height > 0;
+  const guard = (id: SchoolObject): boolean => {
+    synchronize();
+    if (!ready()) return false;
+    if (seated && id !== 'seat') { showNotice('getUp'); return false; }
+    if (active()) { showNotice('closePractice'); return false; }
+    if (!seated && !near?.(schoolRoomBoxes(scene.scale.width, scene.scale.height)[id])) { showNotice('comeCloser'); return false; }
+    return true;
+  };
+  const beginAt = (lessonIndex: SchoolLessonIndex, review: boolean): void => {
+    synchronize();
+    if (!ready() || active()) return;
+    if (itemBusy?.()) { showNotice('inventoryBusy'); return; }
+    if (seated) { showNotice('getUp'); return; }
+    if (time.totalMs % DAY_MS < SCHOOL_OPEN_MS) { showNotice('schoolWait'); return; }
+    if (area !== schoolLessonAt(lessonIndex).classroom) {
+      refusal = { text: `${texts.wrongClassroom}\n${texts.areas[schoolLessonAt(lessonIndex).classroom]} · ${timeText(clockTime(schoolSlotAt(time, lessonIndex).startsAtMs))}`, ms: 0 };
+      layOut(); return;
+    }
+    if (!near?.(schoolRoomBoxes(scene.scale.width, scene.scale.height).teacher)) { showNotice('comeCloser'); return; }
+    if (schoolSlotAt(time, lessonIndex).phase === 'before') {
+      refusal = { text: `${texts.nextAt} ${timeText(clockTime(schoolSlotAt(time, lessonIndex).startsAtMs))} · ${texts.areas[area]}`, ms: 0 };
+      layOut(); return;
+    }
+    revision = review;
+    serving = false;
+    generation += 1;
+    drill?.destroy(); drill = undefined;
+    stage = startSchoolLesson(lessonIndex);
+    onStart();
+    layOut();
+  };
+  const begin = (): void => {
+    synchronize();
+    if (day.phase === 'attending') beginAt(day.completed, false);
+  };
+  const close = command(TEXTS[language].bjj.close, () => {
+    if (!ready()) return;
+    generation += 1;
+    stage = { phase: 'idle' }; serving = false;
+    drill?.destroy(); drill = undefined;
+    layOut();
+  });
+  const advance = command(texts.continue, () => {
+    synchronize();
+    if (!ready() || suspended || stage.phase !== 'feedback') return;
+    stage = continueSchoolLesson(stage);
+    if (stage.phase === 'drill') {
+      const index = stage.lessonIndex;
+      const token = generation;
+      drill = startBjjLesson(scene, {
+        language, player, onStart: () => undefined, ready: () => stage.phase === 'drill', sequence: schoolLessonAt(index).sequence,
+        lessonLabel: () => `${texts.lesson} ${index + 1} / 5`,
+        onComplete: () => {
+          synchronize();
+          if (token !== generation || stage.phase !== 'drill') return;
+          stage = { phase: 'complete', lessonIndex: index };
+          if (!revision) day = completeSchoolLesson(day, index);
+          scene.registry.set?.(SCHOOL_DAY_KEY, day);
+        },
+      });
+      drill.begin();
+    }
+    layOut();
+  });
+  const choices = ([0, 1, 2] as const).map((index) => ({
+    ...command('', () => {
+      synchronize();
+      if (!ready() || suspended || stage.phase !== 'question') return;
+      stage = answerSchoolQuestion(stage, index);
+      layOut();
+    }),
+    picture: scene.add.image(0, 0, BJJ_MOVE_PICTURES.frame.key).setDepth(4).setVisible(false),
+  }));
+  const go = (destination: SchoolArea, id: SchoolObject): void => {
+    if (!guard(id)) return;
+    serving = false;
+    leaving = true;
+    onAreaChange?.(destination);
+    layOut();
+  };
+  const objects: readonly { readonly id: SchoolObject; readonly button: ReturnType<typeof command> }[] = area === 'hall'
+    ? (['classroomA', 'classroomB', 'cafe'] as const).map((id) => ({ id, button: command(texts.areas[id], () => go(id, id)) }))
+    : [
+      { id: 'hall', button: command(texts.areas.hall, () => go('hall', 'hall')) },
+      ...(area === 'cafe' ? [
+        { id: 'counter' as const, button: command(texts.takeSnack, () => { if (guard('counter')) { serving = true; layOut(); } }) },
+        { id: 'seat' as const, button: command(texts.sit, () => { if (guard('seat')) { seated = !seated; serving = false; layOut(); } }) },
+        { id: 'sink' as const, button: command(texts.washHands, () => { if (guard('sink') && washMs === undefined) { washMs = 0; layOut(); } }) },
+      ] : [{ id: 'teacher' as const, button: command(texts.teacher, begin) }]),
+    ];
+  const snacks = (['apple', 'milk'] as const).map((item) => command(TEXTS[language].inventory.items[item], () => {
+    if (!serving || !guard('counter')) return;
+    if (itemBusy?.()) { showNotice('inventoryBusy'); return; }
+    if (acquire?.({ item })) serving = false;
+    layOut();
+  }));
+  const review = command(texts.review, () => {
+    const completed = day.phase === 'travelling' ? 0 : day.completed;
+    const previous = ([4, 3, 2, 1, 0] as const).find((index) => index < completed && schoolLessonAt(index).classroom === area);
+    if (previous !== undefined) beginAt(previous, true);
+  });
+  const worldHits = objects.map(({ id, button }) => ({
+    id, button, hit: scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.001).setDepth(-0.9).on('pointerdown', button.use),
+    handHit: scene.add.rectangle(0, 0, HAND_TARGET_SIZE, HAND_TARGET_SIZE, 0xffffff, 0.001).setDepth(2).on('pointerdown', button.use),
+  }));
+  const targets = (): readonly SchoolInteractionTarget[] => {
+    if (!ready() || active() || serving) return [];
+    const boxes = schoolRoomBoxes(scene.scale.width, scene.scale.height);
+    return objects.filter(({ id }) => seated ? id === 'seat' : near?.(boxes[id])).map(({ id, button }) => ({
+      id, box: boxes[id], use: button.use,
+    }));
   };
   const layOut = (): void => {
     const { width, height } = scene.scale;
-    const scale = roomScale(width, height);
-    const { commandY } = bjjStage(width, height);
+    const visible = !retired && width > 0 && height > 0;
+    const top = Math.max(clockStripHeight(width, height) + 8, height < 420 ? 70 : 0);
+    const boxes = schoolRoomBoxes(width, height);
     const completed = day.phase === 'travelling' ? 0 : day.completed;
-    const arrival = day.phase === 'travelling' ? '' : texts[day.arrival];
-    label.setText(day.phase === 'complete'
-      ? `${texts.name} · ${texts.complete}`
-      : `${texts.name} · ${arrival}\n${texts.lessons} ${completed} / 5 · ${texts.lesson} ${index + 1} / 5`)
-      .setPosition(width / 2, commandY - 56).setVisible(scale > 0 && !lesson.active);
-    if (scale > 0) fitTextWidth(label, Math.min(20, 18 * scale), Math.max(1, width - 24 * scale));
-    const showNext = credited && day.phase === 'attending' && scale > 0;
-    next.setPosition(width / 2, commandY).setDisplaySize(Math.min(300, width * 0.5), 44).setVisible(showNext);
-    nextLabel.setPosition(width / 2, commandY).setVisible(showNext);
-    if (showNext && !settingsPaused) next.setInteractive();
-    else next.disableInteractive();
-    if (scale > 0) fitTextWidth(nextLabel, 18, Math.min(280, width * 0.5 - 16));
-    lesson.layOut();
+    const next = schoolSlotAt(time, day.phase === 'attending' ? day.completed : 4);
+    const currentSlot = ([4, 3, 2, 1, 0] as const).map((index) => schoolSlotAt(time, index)).find((slot) => slot.phase !== 'before');
+    const question = stage.phase === 'question' || stage.phase === 'feedback';
+    const normal = visible && !active();
+    const wanted = JSON.stringify([width, height, stage.phase, stage.phase === 'feedback' ? stage.answerIndex : '', 'lessonIndex' in stage ? stage.lessonIndex : '',
+      day.day, day.phase, completed, Math.floor(time.totalMs / MINUTE_MS), paused, suspended, seated, serving, leaving, washMs !== undefined, refusal?.text,
+      objects.map(({ id }) => near?.(boxes[id]) === true)]);
+    if (wanted === laidOut) { if (washMs !== undefined) environment.show(normal, washMs); return; }
+    laidOut = wanted;
+    environment.show(normal, washMs);
+    const compact = width < 600 || height < 420;
+    const arrival = day.phase === 'travelling' ? texts.arriveBy : texts[day.arrival];
+    status.setText(refusal?.text ?? (day.phase === 'complete' ? texts.complete : `${compact ? arrival : `${texts.areas[area]} · ${arrival} · ${currentSlot?.phase === 'break' ? texts.break : texts.lessons}`} ${completed} / 5\n${time.totalMs % DAY_MS >= SCHOOL_OPEN_MS + 250 * MINUTE_MS ? texts.catchUp : `${texts.nextAt} ${timeText(clockTime(next.startsAtMs))} · ${compact ? texts.areas[next.classroom].split(' ').at(-1) : texts.areas[next.classroom]}`}`))
+      .setBackgroundColor(refusal === undefined ? 'rgba(255,255,255,0.9)' : '#fff1a8')
+      .setPosition(height < 420 ? width * 0.27 : width / 2, top).setFontSize(14).setWordWrapWidth(Math.max(1, height < 420 ? width * 0.44 : width - 24), true).setVisible(normal && !serving);
+    board.setText(`${texts.timetable}${width < 600 || height < 420 ? ' · ' : '\n'}${([0, 1, 2, 3, 4] as const).map((index) => {
+      const slot = schoolSlotAt(time, index);
+      return width < 600 || height < 420 ? `${timeText(clockTime(slot.startsAtMs))} ${texts.areas[slot.classroom].split(' ').at(-1)}`
+        : `${index < completed ? '✓' : index + 1} · ${timeText(clockTime(slot.startsAtMs))} · ${texts.areas[slot.classroom]}`;
+    }).join(width < 600 || height < 420 ? ' · ' : '\n')}`)
+      .setPosition(width / 2, top + (height < 420 ? 72 : width < 600 ? 126 : 50)).setFontSize(14).setWordWrapWidth(Math.max(1, width < 600 || height < 420 ? width - 24 : width - 130), true).setVisible(normal && area === 'hall');
+    handDrawing.clear().setVisible(normal && !paused);
+    for (const { id, hit } of worldHits) {
+      const box = boxes[id];
+      hit.setPosition(box.x + box.width / 2, box.y + box.height / 2).setSize(Math.max(44, box.width), Math.max(44, box.height)).setDisplaySize(Math.max(44, box.width), Math.max(44, box.height)).setVisible(normal && !serving);
+      if (normal && !serving && ready()) hit.setInteractive(); else hit.disableInteractive();
+    }
+    for (const { id, button, handHit } of worldHits) {
+      const box = boxes[id];
+      const objectLabelY = height < 420 ? height * 0.7 - 24 : id === 'hall' ? box.y + box.height * 0.75 : box.y + box.height / 2;
+      let labelY = objectLabelY;
+      let labelWidth = Math.max(72, Math.min(150, box.width + 20));
+      const labelHeight = height < 420 ? 44 : width < 600 ? 64 : 52;
+      const y = objectLabelY - (height < 420 ? labelHeight / 2 + 16 : 48);
+      if (area === 'cafe' && width < 600 && height >= 420 && (id === 'counter' || id === 'sink')) {
+        if (id === 'counter') {
+          labelY = y + HAND_TARGET_SIZE / 2 + CAFE_ACTION_GAP + labelHeight / 2;
+          labelWidth = Math.max(44, Math.min(labelWidth, 2 * (boxes.seat.x + boxes.seat.width / 2
+            - Math.max(72, Math.min(150, boxes.seat.width + 20)) / 2 - CAFE_ACTION_GAP - (box.x + box.width / 2))));
+        } else {
+          labelY = y - HAND_TARGET_SIZE / 2 - CAFE_ACTION_GAP - labelHeight / 2;
+          labelWidth = Math.max(44, Math.min(labelWidth, width - 8 - (boxes.seat.x + boxes.seat.width / 2 + HAND_TARGET_SIZE / 2 + CAFE_ACTION_GAP)));
+        }
+      }
+      if (id === 'seat') button.label.setText(seated ? texts.getUp : texts.sit);
+      const hallShift = area === 'hall' ? Math.min(0, width - 8 - boxes.cafe.x - boxes.cafe.width / 2 - Math.max(72, Math.min(150, boxes.cafe.width + 20)) / 2) : 0;
+      const labelX = Math.max(8, Math.min(width - 8 - labelWidth, box.x + box.width / 2 - labelWidth / 2 + hallShift));
+      if (area === 'cafe' && id === 'seat') {
+        const food = pushUpButtonPlace(width, height);
+        if (Math.hypot(food.x - Math.max(labelX, Math.min(food.x, labelX + labelWidth)),
+          food.y - Math.max(labelY - labelHeight / 2, Math.min(food.y, labelY + labelHeight / 2))) < food.radius + CAFE_ACTION_GAP) {
+          labelY = y - HAND_TARGET_SIZE / 2 - CAFE_ACTION_GAP - labelHeight / 2;
+        }
+      }
+      place(button, { x: labelX, y: labelY - labelHeight / 2, width: labelWidth, height: labelHeight }, normal && !serving, ready());
+      button.label.setWordWrapWidth(labelWidth - 4, true);
+      const x = box.x + box.width / 2;
+      const showHand = normal && !serving && ready() && (seated ? id === 'seat' : near?.(box) === true);
+      handHit.setPosition(x, y).setVisible(showHand);
+      if (showHand) handHit.setInteractive(); else handHit.disableInteractive();
+      if (showHand) {
+        handDrawing.fillStyle(0xffffff, 0.55).fillCircle(x, y, 15).lineStyle(2, 0x172334, 0.55).strokeCircle(x, y, 15)
+          .strokeRoundedRect(x - 5, y - 4, 10, 13, 3).lineBetween(x - 4, y - 4, x - 4, y - 10).lineBetween(x, y - 4, x, y - 11).lineBetween(x + 4, y - 4, x + 4, y - 8);
+      }
+    }
+    const showReview = normal && !serving && !suspended && refusal === undefined && completed > 0 && area !== 'hall' && area !== 'cafe' && near?.(boxes.teacher) === true;
+    place(review, { x: (height < 420 ? width * 0.27 : width / 2) - 70,
+      y: height < 420 ? top + 50 : width < 600 ? top + 132 : top + 52, width: 140, height: 44 }, showReview, ready());
+    const commandWidth = Math.min(160, width - 140);
+    place(close, { x: width / 2 - commandWidth / 2, y: serving ? height - 60 : top, width: commandWidth, height: 44 }, visible && (question || serving), ready());
+    place(advance, { x: width / 2 - 90, y: height - 60, width: 180, height: 48 }, visible && stage.phase === 'feedback', ready() && !suspended);
+    if (stage.phase === 'feedback') advance.label.setText(stage.correct ? texts.continue : texts.tryAgain);
+    const shortQuestion = height < 420 && stage.phase === 'question';
+    prompt.setText(stage.phase === 'question' ? `${texts.lesson} ${stage.lessonIndex + 1} / 5\n${texts.activities[stage.lessonIndex].question}` : stage.phase === 'feedback' ? `${texts.lesson} ${stage.lessonIndex + 1} / 5\n${texts.activities[stage.lessonIndex].feedback[stage.answerIndex]}` : '')
+      .setPosition(shortQuestion ? width * 0.25 : width / 2, top + 52).setWordWrapWidth(Math.max(1, shortQuestion ? width * 0.48 - 16 : width - 24), true).setVisible(visible && question);
+    const cardHeight = Math.min(132, Math.max(96, height * 0.22));
+    choices.forEach((choice, index) => {
+      const shown = visible && stage.phase === 'question';
+      const cardWidth = shortQuestion ? width * 0.49 - 8 : (width - 32) / 3;
+      const x = shortQuestion ? width * 0.51 : 8 + index * (cardWidth + 8);
+      const y = shortQuestion ? height - 180 + index * 60 : height - cardHeight - 8;
+      place(choice, { x, y, width: cardWidth, height: shortQuestion ? 52 : cardHeight }, shown, ready() && !suspended);
+      if (stage.phase === 'question') {
+        const move = schoolLessonAt(stage.lessonIndex).answers[index as SchoolAnswerIndex];
+        choice.label.setText(TEXTS[language].bjj.moves[move]);
+        choice.label.setPosition(shortQuestion ? x + 64 + (cardWidth - 64) / 2 : x + cardWidth / 2, shortQuestion ? y + 26 : height - 35);
+        choice.label.setWordWrapWidth(Math.max(1, cardWidth - (shortQuestion ? 76 : 12)), true);
+        choice.picture.setTexture(BJJ_MOVE_PICTURES[move].key);
+      }
+      const pictureWidth = shortQuestion ? 60 : Math.min(132, cardWidth - 8, (cardHeight - 54) * 240 / 140);
+      choice.picture.setVisible(shown).setPosition(shortQuestion ? x + 34 : x + cardWidth / 2, shortQuestion ? y + 26 : height - cardHeight - 4 + pictureWidth * 140 / 240 / 2).setDisplaySize(Math.max(1, pictureWidth), Math.max(1, pictureWidth * 140 / 240));
+    });
+    snacks.forEach((button, index) => place(button, { x: width / 2 - 154 + index * 158, y: height - 160, width: 150, height: 52 }, visible && serving, ready()));
+    const qFloor = shortQuestion ? height - 8 : height - (stage.phase === 'question' ? cardHeight + 20 : 82);
+    const size = Math.max(1, Math.min(width * (shortQuestion ? 0.24 : 0.42), (qFloor - prompt.y - prompt.displayHeight - 12) / 0.9));
+    questionCoach.show(bjjActorPlace({ move: 'frame', progress: 0 }, { middleX: width * (shortQuestion ? 0.13 : 0.28), floorY: qFloor, size }), visible && question);
+    drill?.layOut();
   };
-  lesson = makeLesson();
-  next.on('pointerdown', () => {
-    if (settingsPaused || !credited) return;
-    if (!synchronize()) { showNotice('schoolWait'); return; }
-    if (day.phase !== 'attending') return;
-    index = day.completed;
-    generation += 1;
-    credited = false;
-    lesson.destroy();
-    lesson = makeLesson();
-    lesson.begin();
-    layOut();
-  });
-  scene.registry.set?.(SCHOOL_DAY_KEY, day);
-  layOut();
+  synchronize(); layOut();
   return {
-    get active() { return lesson.active; },
-    get shown() { return lesson.shown; },
-    get summaryTop() { return label.y - label.displayHeight / 2; },
-    get state() { return lesson.state; },
-    begin: () => { lesson.begin(); layOut(); },
-    passTime: (ms) => { synchronize(); lesson.passTime(ms); layOut(); },
+    area,
+    get seat() { return seated ? schoolRoomBoxes(scene.scale.width, scene.scale.height).seat : undefined; },
+    targets,
+    get active() { return active(); },
+    get shown() { return active() || serving; },
+    get summaryTop() { return status.y; },
+    get itemActionPlace() {
+      const { width, height } = scene.scale;
+      return height < 420 ? { x: width - 88, y: Math.max(clockStripHeight(width, height) + 8, 70) + 40 }
+        : width < 600 ? { x: width / 2, y: clockStripHeight(width, height) + 214 } : { x: width / 2, y: height - 144 };
+    },
+    get state() { return drill?.state ?? { phase: 'idle' }; },
+    begin,
+    passTime: (ms) => {
+      synchronize();
+      if (!ready() || !Number.isFinite(ms) || ms < 0) return;
+      if (refusal !== undefined) { refusal = { ...refusal, ms: refusal.ms + Math.max(0, ms) }; if (refusal.ms >= 5_000) refusal = undefined; }
+      if (washMs !== undefined && Number.isFinite(ms) && ms > 0) { washMs += ms; if (washMs >= 2_000) washMs = undefined; }
+      if (!suspended && stage.phase === 'drill') drill?.passTime(ms);
+      if (stage.phase === 'drill' && drill?.state.phase === 'idle') { stage = { phase: 'idle' }; drill.destroy(); drill = undefined; }
+      layOut();
+    },
     layOut: () => { synchronize(); layOut(); },
-    playerPlace: () => lesson.playerPlace(),
-    pause: () => { settingsPaused = true; suspended = true; lesson.pause(); lesson.layOut(); next.disableInteractive(); },
-    resume: () => { settingsPaused = false; synchronize(); layOut(); },
-    destroy: () => { generation += 1; lesson.destroy(); label.destroy(); next.destroy(); nextLabel.destroy(); },
+    playerPlace: () => {
+      if (drill?.active) return drill.playerPlace();
+      if (stage.phase !== 'question' && stage.phase !== 'feedback') return undefined;
+      const { width, height } = scene.scale;
+      const shortQuestion = height < 420 && stage.phase === 'question';
+      const floorY = shortQuestion ? height - 8 : height - (stage.phase === 'question' ? Math.min(132, Math.max(96, height * 0.22)) + 20 : 82);
+      const size = Math.max(1, Math.min(width * (shortQuestion ? 0.24 : 0.42), (floorY - prompt.y - prompt.displayHeight - 12) / 0.9));
+      const character = player();
+      return bjjActorPlace({ move: 'frame', progress: 0 }, { middleX: width * (shortQuestion ? 0.36 : 0.68), floorY, size: size * 0.85 * characterLook(character.gender, character).heightShare });
+    },
+    pause: () => { paused = true; suspended = true; drill?.pause(); layOut(); },
+    resume: () => { paused = false; synchronize(); layOut(); },
+    destroy: () => {
+      retired = true; generation += 1; drill?.destroy(); environment.destroy(); questionCoach.destroy(); status.destroy(); board.destroy(); prompt.destroy(); handDrawing.destroy();
+      for (const button of [close, advance, review, ...choices, ...snacks, ...objects.map(({ button }) => button)]) { button.hit.destroy(); button.label.destroy(); }
+      choices.forEach(({ picture }) => picture.destroy());
+      worldHits.forEach(({ hit, handHit }) => { hit.destroy(); handHit.destroy(); });
+    },
   };
 }

@@ -39,6 +39,7 @@ import boySittingUrl from './assets/images/boy-sitting.svg';
 import boyStubbleUrl from './assets/images/boy-stubble.svg';
 import boyUrl from './assets/images/boy.svg';
 import cakeUrl from './assets/images/cake.svg';
+import citySceneryBackdropUrl from './assets/images/city-scenery-backdrop.svg';
 import cityWallpaperUrl from './assets/images/city-wallpaper.svg';
 import clubDoorOpenUrl from './assets/images/club-door-open.svg';
 import clubDoorUrl from './assets/images/club-door.svg';
@@ -105,6 +106,7 @@ import metroStairsUrl from './assets/images/metro-stairs.svg';
 import metroWallpaperUrl from './assets/images/metro-wallpaper.svg';
 import milkUrl from './assets/images/milk.svg';
 import mugUrl from './assets/images/mug.svg';
+import waterBottleUrl from './assets/images/water-bottle.svg';
 import passageArchUrl from './assets/images/passage-arch.svg';
 import pastaUrl from './assets/images/pasta.svg';
 import passengerGirlUrl from './assets/images/passenger-girl.svg';
@@ -170,6 +172,8 @@ import wardrobeOpenUrl from './assets/images/wardrobe-open.svg';
 import washCabinetOpenUrl from './assets/images/wash-cabinet-open.svg';
 import wornBeltGreyWhiteUrl from './assets/images/worn-belt-grey-white.svg';
 import wornBeltWhiteUrl from './assets/images/worn-belt-white.svg';
+import wornBeltGreyWhiteSideUrl from './assets/images/worn-belt-grey-white-side.svg';
+import wornBeltWhiteSideUrl from './assets/images/worn-belt-white-side.svg';
 import knockUrl from './assets/sounds/knock.wav';
 import bjjWatchKaUrl from './assets/sounds/bjj-watch-ka.wav';
 import bjjWatchRuUrl from './assets/sounds/bjj-watch-ru.wav';
@@ -332,6 +336,10 @@ export const WORN_BELT_WHITE: { readonly key: string; readonly url: string } = {
 
 export const WORN_BELT_GREY_WHITE: { readonly key: string; readonly url: string } = { key: 'worn-belt-grey-white', url: wornBeltGreyWhiteUrl };
 
+export const WORN_BELT_WHITE_SIDE: { readonly key: string; readonly url: string } = { key: 'worn-belt-white-side', url: wornBeltWhiteSideUrl };
+
+export const WORN_BELT_GREY_WHITE_SIDE: { readonly key: string; readonly url: string } = { key: 'worn-belt-grey-white-side', url: wornBeltGreyWhiteSideUrl };
+
 export const PET_CAT: { readonly key: string; readonly url: string } = { key: 'pet-cat', url: petCatUrl };
 
 export const PET_DOG: { readonly key: string; readonly url: string } = { key: 'pet-dog', url: petDogUrl };
@@ -405,6 +413,7 @@ export const KITCHEN_BASE_CABINET_OPEN: { readonly key: string; readonly url: st
 export const PLATE: { readonly key: string; readonly url: string } = { key: 'plate', url: plateUrl };
 
 export const MUG: { readonly key: string; readonly url: string } = { key: 'mug', url: mugUrl };
+export const WATER_BOTTLE: { readonly key: string; readonly url: string } = { key: 'water-bottle', url: waterBottleUrl };
 
 export const CORRIDOR_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'corridor-wallpaper', url: corridorWallpaperUrl };
 
@@ -476,6 +485,8 @@ export const PASSENGER_WALKS = {
 } as const;
 
 export const CITY_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'city-wallpaper', url: cityWallpaperUrl };
+
+export const CITY_SCENERY_BACKDROP: { readonly key: string; readonly url: string } = { key: 'city-scenery-backdrop', url: citySceneryBackdropUrl };
 
 export const STREET_CORNER: { readonly key: string; readonly url: string } = { key: 'street-corner', url: streetCornerUrl };
 

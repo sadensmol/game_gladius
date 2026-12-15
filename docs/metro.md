@@ -18,7 +18,7 @@ The character wears the kimono in all these places, because the door out of the 
 | Varketili | the stairs up, to its first street | – | the first train |
 | station on the way, for example Samgori | the stairs up, to its first street | – | the train of its line, on and back |
 | first street over a station | the metro entrance, to its platform | the corner, to its second street | – |
-| second street over a station | – | the corner, to its first street | – |
+| second street over a station | the corner, to its first street | – | – |
 | Station Square, first platform | the stairs up, to its first street | the passage | the first train back |
 | passage | to the first platform | to the second platform | – |
 | Station Square, second platform | to the passage | – | the second train |
@@ -38,8 +38,27 @@ The character wears the kimono in all these places, because the door out of the 
 
 ## The city
 
+Every exterior street has a fixed 3200-unit world. The player can walk left and right beyond the opening view.
+The view follows the player and stops at both world ends. Stone walls mark these ends; they do not lead to another station.
+The clock, notices, school goal and controls stay on the screen. Doors and their hands move with the street.
+Rotation preserves the character's world position, including after a zero-sized window.
+Reference periods, station architecture and designed frontage: [metro-visuals.md](metro-visuals.md).
+
 The second street over a station has a sight of that part of the city in the middle. No way on foot leads from one
 station to another one.
+
+Walk right through the first street's corner to reach the landmark. Turn left to return through that same corner,
+then left again to reach the original platform. The landmark street's right end has no return passage.
+An arriving character stands beside the matching passage, outside its hand's reach. Repeated taps cannot cause a bounce.
+These two streets are an out-and-back route, not a square loop. A genuine square loop needs three or four consistent turns.
+The intentional turn from Technical University toward the club stays unchanged.
+
+Each landmark belongs to a complete flat vector setting with nearby houses, terrain, paths and vegetation.
+Small, subdued distant houses and converging paths establish depth. Landmark bases stand on their forecourts or park ground,
+which join the street pavement. Never paste rectangular landmark pictures over unrelated buildings.
+The setting scales uniformly and appears once, without mirroring or tiling its landmark. A matching sky backdrop fills
+wide margins and tall windows. The complete setting stays behind passages, dogs and characters; the top HUD strip stays clear.
+Resizing or rotating keeps the whole landmark visible and preserves the ground line and passage access.
 
 | Station | Sight |
 |---|---|
@@ -57,7 +76,7 @@ station to another one.
 School No. 98 stands on Avlabari's first street, before its cathedral street: [school.md](school.md).
 For an Avlabari home, the home street has the same school instead. Its door returns to the original street.
 The school adds no train route or replacement landmark. Its facade uses a book symbol and the digits 98, not words.
-The localized school goal belongs to the game interface, above the movement controls, not to station signs or street scenery.
+The localized school goal belongs to the top game interface, directly below the clock, not to station signs or street scenery.
 
 ## Roaming dogs
 
@@ -143,6 +162,18 @@ Free seats do not block phone use. Full rules: [phone.md](phone.md).
 - With a shared online clock, seating never accelerates the calendar, ride or tunnel animation. Settings do not pause shared time.
 - A clock-source change keeps the current ride's elapsed progress and the remaining open-door period of a train just left.
   It does not restart or finish either interval by itself.
+
+### Shared online train runs
+
+For new shared-clock boardings, forward run origins follow full ten-minute boundaries and reverse origins follow five minutes later.
+Downstream platforms offset these times by three game minutes per preceding stop. The run keeps one line/direction/origin identity.
+The game captures that identity at the boarding tap, before the door transition. A downstream boarding can join the same carriage.
+The train view uses the run's current route progress, not elapsed time since the particular rider tapped.
+Retained arrivals carry the identity so stepping off and back on does not invent a different carriage.
+Solo boardings keep the original timetable, durations and seating acceleration. Promotion/reconnect never resets an existing ride.
+An unscheduled retained ride uses an ephemeral local carriage identity, not a scheduled public run. Subsequent shared boardings use the schedule.
+Source corrections preserve remaining progress and detach a corrected retained ride from an unrelated scheduled run.
+This is TECH-141's autonomous implementation choice for public meetings, not a new owner instruction about solo travel.
 - Boarding passengers and a full carriage do not change the player's carried item, its hand/lap rendering or movement
   controls. Held-item actions keep their own controls; passengers do not intercept taps.
 - The train stops at every station for a sitting character too: *In the train*. The character gets off there only after
@@ -203,5 +234,6 @@ Free seats do not block phone use. Full rules: [phone.md](phone.md).
 
 ## Place of the clock
 
-The top 15 % of the window has only the wall, ceiling or sky, the two corner settings buttons, and the sign under the clock.
+The top of the window keeps the wall, ceiling or sky behind the clock and school reminder.
+The station sign sits below their reserved strip, clear of both corner settings buttons; notices sit below the sign.
 The sign's words never exceed the clock's font size. The red M on each metro entrance stays clear of the settings button.

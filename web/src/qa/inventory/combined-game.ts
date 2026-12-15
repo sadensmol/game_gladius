@@ -198,7 +198,7 @@ export function openCombinedGame(data: Data) {
     },
     run, tap, key, body, button, transitions, lifecycle, controlsUsed,
     clock: (): GameClock => { const clock = registry.get(GAME_CLOCK_KEY); assert(clock instanceof GameClock); return clock; },
-    room: () => room, current: () => current, shown: () => shown(), window: scale,
+    room: () => room, current: () => current, shown, window: scale,
     character: () => registry.get(CHARACTER_REGISTRY_KEY),
     words: () => shown().filter((node) => node.kind === 'text').map((node) => node.text.replace(/\s+/g, ' ').trim()),
     pictures: (key: string) => shown(TRAINING_SCENE_KEY).filter((node) => node.kind === 'image' && node.key === key),

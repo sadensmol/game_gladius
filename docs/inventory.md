@@ -47,7 +47,7 @@ The selected cake finishes once; it does not clear or restart a pending stove di
 Take raw pasta from its fridge hand, select it, use the stove, and take the ready pasta after three game minutes.
 The cooked portion uses `kitchen.stove.cookedPasta`. Eating it leaves an owned cake and every unrelated slot unchanged.
 A full inventory leaves ready pasta on the stove. Cake needs no cooking and is not a new stove recipe.
-The catalogue has fourteen household item kinds, including the phone, and the six restaurant dishes.
+The catalogue has fifteen household item kinds, including the phone and water bottle, and the six restaurant dishes.
 
 ## Restaurant
 
@@ -58,6 +58,14 @@ All six dishes use the same carry and food-use path outside the restaurant.
 Four empty slots accept four portions of a six-dish order. The other two stay on the tray.
 Uncollected portions and unfinished preparation survive room visits during the current game.
 Preparation advances in active real time even while the player is outside the restaurant.
+
+## School café
+
+School serves existing apple and milk kinds as source-less portions. These are not objects from the home fridge.
+Each serving uses the current acquisition transaction, selects one free slot, and preserves every full/busy refusal rule.
+The ordinary save decoder already accepts these entries; no field, source identity or migration changes.
+School food can be eaten while walking or seated, outside active questions/drills and the serving tray.
+An unfinished portion refuses a teacher start. School never replicates food, selection or partial use to another player.
 
 ## Device save and lifecycle
 
@@ -92,23 +100,21 @@ The selected belt uses the reviewed appearance field and refreshes a remote acto
 Inventory contents, slot selection, source identities and partial use never enter multiplayer presence messages.
 Actual shared-time/private-state and equipment/inventory proof remains required; upstream implementation is no longer missing.
 
-## TECH-144 handoff
+## Water bottle
 
-TECH-144 owns the kitchen drinking-water bottle and remaining-water state.
-It must extend the typed entry, source validation and saved format with the actual bottle's remaining amount.
-A sip updates that same entry. It must not consume the whole bottle or replace it with a new full bottle.
-Full refusal and room/settings changes must keep the remaining amount unchanged.
+The fridge bottle is `waterBottle` from `kitchen.fridge.waterBottle`, with twelve sips on its first pickup.
+Its typed entry retains integer `remainingSips`. Drink changes that entry by one sip without removing the bottle.
+Empty bottles remain owned; partial and empty contents survive room/settings changes and valid device saves.
+Missing or malformed saved contents default to zero. They never create a full bottle on loading.
+Returned non-full kitchen contents use optional `storedWaterSips`; unrelated inventory operations preserve that field.
+A held bottle takes precedence over stale returned-source data. The writer omits zero held contents and full returned contents.
+Only explicit Refill at the kitchen sink restores twelve sips. Returning and retaking preserve the amount.
 
-The inventory bar accepts a contextual action independently of slot visibility.
-Its action callback is separate from movement buttons and lesson-answer handlers.
-The food adapter supplies Eat only when existing food rules allow it.
-TECH-144 must supply an accessible drink action during lessons without enabling blocked lesson answers or movement.
-Combined routing and viewport checks remain part of TECH-139 integration; a food-only gate does not prove lesson drinking.
-
-The accepted hydration default is three sips every twelve game minutes.
-TECH-144 owns reminders, drinking during training and temporary illness/missed-training consequences.
-It must use the actual game clock, including the incoming shared-time contract, not the food-animation timer.
-This inventory foundation contains no bottle identifier, sip counter, hydration schedule or penalty.
+The inventory bar routes contextual actions independently of slot visibility and lesson answers.
+Practice can drink from an unselected bottle while retaining the selected item.
+The food adapter keeps its original Eat restrictions. Water is not food and never uses whole-portion consumption.
+Hydration follows the existing correction-free world duration, not food-animation time.
+Intervals, eligible activity, recovery and source-extension constraints: [hydration.md](hydration.md).
 
 ## TECH-147 household activity handoff
 

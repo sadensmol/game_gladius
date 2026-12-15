@@ -1,4 +1,6 @@
 export type Notice =
+  | 'waterEmpty'
+  | 'dehydrated'
   | 'inventoryFull'
   | 'inventoryBusy'
   | 'schoolWait'

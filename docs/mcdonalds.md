@@ -14,7 +14,7 @@ buttons, the hand and the carried thing of [rooms.md](rooms.md). The street is i
 - Walls and floor: cream stripes with yellow arches over red panels, and light tiles, over the whole window.
 - Furniture: a red counter with a worker in the middle of the window, and a table with a tray at the right end. The
   table and its food are in front of the character.
-- The top 15 % of the window has only the wall, the settings button, and the sign under the clock.
+- The top has the wall behind the clock and school reminder, with the settings button clear and the sign below their strip.
 
 ## Order
 
@@ -34,3 +34,4 @@ buttons, the hand and the carried thing of [rooms.md](rooms.md). The street is i
 - These use local active real time, not the shared world's calendar or correction counter.
 - Combined settings/inventory continuity remains a required QA check.
 - Every word of the menu and the sign is in [language.md](language.md).
+- The menu fits below the reserved clock and school reminder strip, including after rotation.

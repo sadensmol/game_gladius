@@ -7,20 +7,22 @@ import { type Food, isFood } from './eating';
 import { drawFoodIcon } from './food-icons';
 import type { ItemPart } from './storage';
 import type { ButtonPlace } from './button-place';
+import { clockStripHeight } from './clock-place';
 
 export function inventoryLayout(width: number, height: number): readonly Box[] {
   if (width <= 0 || height <= 0) return [];
   const side = Math.max(44, Math.min(56, width / 10));
   return [0, 1, 2, 3].map((slot) => ({
     x: width / 2 - (4 * side + 18) / 2 + slot * (side + 6),
-    y: height - (width < 600 ? 132 : 64), width: side, height: side,
+    y: width < 600 ? Math.min(height - 132, Math.max(clockStripHeight(width, height), height * 0.15) + 80) : height - 64,
+    width: side, height: side,
   }));
 }
 
 export type ContextualItemAction = { readonly label: string; readonly use: () => void };
 
 export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot: InventorySlot) => void): {
-  readonly show: (inventory: Inventory, view: { readonly slotsVisible: boolean; readonly raiseBy?: number; readonly actionX?: number; readonly actionY?: number; readonly action?: ContextualItemAction }) => void;
+  readonly show: (inventory: Inventory, view: { readonly slotsVisible: boolean; readonly raiseBy?: number; readonly actionX?: number; readonly actionY?: number; readonly actionWidth?: number; readonly action?: ContextualItemAction }) => void;
   readonly targets: () => readonly ButtonPlace[];
 } {
   const slots = ([0, 1, 2, 3] as const).map((slot) => ({
@@ -59,13 +61,13 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
       const dish = DISHES.find((kind) => kind === entry?.item);
       const name = entry === undefined ? texts.inventory.empty : dish === undefined ? texts.inventory.items[entry.item as ItemPart] : texts.mcdonalds.dishes[dish];
       const top = boxes[0]?.y ?? height;
-      caption.setText(`${texts.inventory.title} · ${name}`).setPosition(width / 2, top - 5).setVisible(view.slotsVisible);
+      caption.setText(`${texts.inventory.title} · ${name}${entry?.item === 'waterBottle' ? ` · ${texts.inventory.remainingSips}: ${entry.remainingSips}` : ''}`).setPosition(width / 2, top - 5).setVisible(view.slotsVisible);
       fitTextWidth(caption, 16, Math.min(280, width - 16));
       action = view.action;
       const actionVisible = action !== undefined && width > 0 && height > 0;
-      actionHit.setVisible(actionVisible).setPosition(view.actionX ?? width / 2, view.actionY ?? top - 48).setSize(Math.min(160, width - 16), 44).setStrokeStyle(2, 0x000000);
+      actionHit.setVisible(actionVisible).setPosition(view.actionX ?? width / 2, view.actionY ?? top - 48).setSize(Math.min(view.actionWidth ?? 160, width - 16), 44).setStrokeStyle(2, 0x000000);
       actionText.setVisible(actionVisible).setText(action?.label ?? '').setPosition(view.actionX ?? width / 2, view.actionY ?? top - 48);
-      fitTextWidth(actionText, 18, Math.min(144, width - 32));
+      fitTextWidth(actionText, 18, Math.min((view.actionWidth ?? 160) - 16, width - 32));
       if (actionVisible) actionHit.setInteractive(); else actionHit.disableInteractive();
     },
     targets: () => [...slots.map(({ hit }) => hit), actionHit].filter((hit) => hit.visible).map((hit) => ({
@@ -84,5 +86,6 @@ function drawObject(icon: Phaser.GameObjects.Graphics, item: Exclude<InventoryIt
     case 'shampoo': icon.fillStyle(0x70c89c).fillRoundedRect(-17, -22, 34, 48, 8).fillStyle(0x244666).fillRect(-12, -29, 24, 8); break;
     case 'towel': icon.fillStyle(0xf4dda3).fillRect(-25, -25, 50, 50).strokeRect(-25, -25, 50, 50).lineBetween(-25, 15, 25, 15); break;
     case 'phone': icon.fillStyle(0x243c53).fillRoundedRect(-17, -28, 34, 56, 7).fillStyle(0xa9dced).fillRect(-13, -20, 26, 36).fillStyle(0xdceaf0).fillCircle(0, 23, 3); break;
+    case 'waterBottle': icon.fillStyle(0xc5eafa).fillRoundedRect(-16, -18, 32, 44, 8).strokeRoundedRect(-16, -18, 32, 44, 8).fillStyle(0x267fc1).fillRect(-11, -28, 22, 10).fillRect(-16, 4, 32, 18).fillStyle(0xffffff).fillRect(-16, -2, 32, 12); break;
   }
 }

@@ -68,7 +68,7 @@ const STATIONS: Readonly<Record<TrainName, Stations>> = {
 
 export const TRAIN_STOP_MS = 3 * MINUTE_MS;
 // of these three minutes the train stands at the station
-const OPEN_MS = 2 * MINUTE_MS;
+export const TRAIN_OPEN_MS = 2 * MINUTE_MS;
 
 const TRAIN_PERIOD_MS = 10 * MINUTE_MS;
 export const FULL_TENS: Timetable = { stopsAtMs: 0, standsMs: 4 * MINUTE_MS };
@@ -89,7 +89,7 @@ export function trainRide(ms: number, train: TrainName, boardedAt?: Station): Tr
 
 // not at the station where the player boards
 export function isTrainOpen(ms: number, train: TrainName, boardedAt?: Station): boolean {
-  return trainRide(ms, train, boardedAt).arrived || (ms >= TRAIN_STOP_MS && ms % TRAIN_STOP_MS < OPEN_MS);
+  return trainRide(ms, train, boardedAt).arrived || (ms >= TRAIN_STOP_MS && ms % TRAIN_STOP_MS < TRAIN_OPEN_MS);
 }
 
 function sinceStop({ stopsAtMs }: Timetable, dayMs: number): number {

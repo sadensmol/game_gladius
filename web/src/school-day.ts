@@ -11,6 +11,28 @@ export type SchoolClock = {
   readonly worldTime?: () => SchoolTime;
 };
 
+export type SchoolLessonIndex = 0 | 1 | 2 | 3 | 4;
+
+export type SchoolArea = 'hall' | 'classroomA' | 'classroomB' | 'cafe';
+
+export type SchoolSlot = {
+  readonly lessonIndex: SchoolLessonIndex;
+  readonly classroom: 'classroomA' | 'classroomB';
+  readonly startsAtMs: number;
+  readonly breakAtMs: number;
+  readonly endsAtMs: number;
+  readonly phase: 'before' | 'lesson' | 'break' | 'after';
+};
+
+export function schoolSlotAt(time: SchoolTime, lessonIndex: SchoolLessonIndex): SchoolSlot {
+  const startsAtMs = Math.floor(time.totalMs / DAY_MS) * DAY_MS + SCHOOL_OPEN_MS + lessonIndex * 50 * MINUTE_MS;
+  return {
+    lessonIndex, classroom: lessonIndex % 2 === 0 ? 'classroomA' : 'classroomB', startsAtMs,
+    breakAtMs: startsAtMs + 40 * MINUTE_MS, endsAtMs: startsAtMs + 50 * MINUTE_MS,
+    phase: time.totalMs < startsAtMs ? 'before' : time.totalMs < startsAtMs + 40 * MINUTE_MS ? 'lesson' : time.totalMs < startsAtMs + 50 * MINUTE_MS ? 'break' : 'after',
+  };
+}
+
 export type SchoolDay = {
   readonly day: number;
   readonly checkpoint: SchoolTime;

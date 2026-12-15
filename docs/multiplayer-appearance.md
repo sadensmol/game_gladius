@@ -37,7 +37,7 @@ Transport implementation must project only known selected values.
 The server rejects unknown numeric client belt values; the browser drops an unknown optional server belt value without guessing a selection.
 Missing or unspecified belt maps to an absent application value.
 Do not infer belt from kimono color, age or gender, and do not reuse these numbers for another meaning.
-Keep tags 20–39 on the envelopes and Here free for the separate TECH-141 handoff.
+TECH-141 uses envelope tags 24/25 for its separate roster. Other unused envelope tags 20–39 and Here extension tags remain available.
 
 Before: an invented presence example using current character values:
 

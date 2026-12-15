@@ -5,8 +5,9 @@ corridor, the lift cabin or the ground floor. Outside the house it shows the pla
 The first setup opens the player's room. Later settings return to the same room and activity: [settings.md](settings.md).
 Its walls, furniture and character are in [character.md](character.md), *Room*.
 
-The school is another room of this screen: [school.md](school.md). Its left door returns to its original Avlabari street.
-An active school lesson uses the existing Close-before-exit and paused-settings rules.
+The school is another room of this screen: [school.md](school.md). Its hall exit returns to its original Avlabari street.
+Two classrooms and a kitchen/café connect through the hall, using nearby doors and small hands.
+An active school question or drill uses Close-before-exit and paused-settings rules. A café seat uses Get up before walking or leaving.
 
 ## Scale
 
@@ -91,7 +92,7 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 
 | Furniture | Thing |
 |---|---|
-| fridge | raw pasta, an apple, milk, a ready-to-eat cake |
+| fridge | raw pasta, an apple, milk, a ready-to-eat cake, drinking-water bottle |
 | kitchen cabinet on the wall | a plate, cookies |
 | kitchen cabinet under the sink | a mug, jam |
 | cabinet under the washbasin | soap, shampoo |
@@ -121,6 +122,10 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 - Shared calendar advancement can complete stove preparation during local settings. A source correction rebases its timestamp without changing remaining duration.
 
 ### Eating
+
+Drinking water uses its own contextual action, including during club practice: [hydration.md](hydration.md).
+At the kitchen sink, a selected partial or empty bottle offers explicit Refill while the player stands free of other use.
+The normal sink hand still washes hands and never refills water automatically.
 
 - Food is an apple, milk, cookies, jam, a pie, fridge cake and cooked pasta. Raw pasta is no food.
 - While the character has food in its hand, a round button with a drawing of that food shows left of the up button, in
@@ -184,5 +189,5 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 
 ## Place of the clock
 
-In the toilet room, the corridor, the cabin and the ground floor the top 15 % of the window has only the wall and
-the two settings buttons at opposite corners. The middle stays clear for the game clock.
+In the toilet room, corridor, lift cabin and ground floor, reserve the shared [clock and school reminder strip](clock.md).
+Keep only the wall behind its two HUD rows, with both settings buttons clear at opposite corners.
