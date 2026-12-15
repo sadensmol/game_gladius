@@ -107,7 +107,7 @@ Its typed entry retains integer `remainingSips`. Drink changes that entry by one
 Empty bottles remain owned; partial and empty contents survive room/settings changes and valid device saves.
 Missing or malformed saved contents default to zero. They never create a full bottle on loading.
 Returned non-full kitchen contents use optional `storedWaterSips`; unrelated inventory operations preserve that field.
-A held bottle takes precedence over stale returned-source data. The writer omits zero held contents and full returned contents.
+A held kitchen bottle takes precedence over stale kitchen returned-source data. The writer omits zero held contents and full returned contents.
 Only explicit Refill at the kitchen sink restores twelve sips. Returning and retaking preserve the amount.
 
 The inventory bar routes contextual actions independently of slot visibility and lesson answers.
@@ -115,6 +115,17 @@ Practice can drink from an unselected bottle while retaining the selected item.
 The food adapter keeps its original Eat restrictions. Water is not food and never uses whole-portion consumption.
 Hydration follows the existing correction-free world duration, not food-animation time.
 Intervals, eligible activity, recovery and source-extension constraints: [hydration.md](hydration.md).
+
+### Shop sources
+
+The exact additive pairs are `waterBottle/varketiliShop.water`, `apple/varketiliShop.apple`, `cookies/varketiliShop.cookies` and `soap/varketiliShop.soap`.
+Household and outdoor source identities stay unchanged. Source-less bottles and mismatched or duplicate sources remain invalid.
+Loading preserves each valid slot, selection and unfinished food/dry/brush use independently; it never writes repairs.
+Shop bottles keep their canonical remaining amount. They never borrow, overwrite or consume kitchen `storedWaterSips`.
+The existing acquisition operation keeps complete entries, fills the first hole and selects it after busy/duplicate/full guards.
+Ordinary source returns remove only the exact owned source, even when another slot is selected; unfinished use refuses changes.
+Every shop-water return leaves the complete inventory unchanged. There is no full-bottle exception or shop water cache.
+These are canonical state operations, not connected purchase authority. The shop catalogue still cannot buy or return goods: [shop.md](shop.md).
 
 ## Household activities
 

@@ -50,13 +50,31 @@ Resize and rotation keep the visible labels and hit areas together; very small u
 The current binary session has no approved shop action or authoritative shop-location command.
 This presentation therefore reports purchases and returns as unavailable and never changes inventory for either button.
 A water Return always explains that shop water cannot be returned, even when selected only in the catalogue.
-That message does not prove recognition or return processing for an actual owned bottle.
+That message does not prove authoritative return processing for an actual owned bottle.
 
 If the running scene has a multiplayer session object, entry, exit and movement in the shop remain unavailable.
 This includes session join, retry and disconnected-session recovery; it cannot become a local-success fallback.
 Existing routes outside the shop, settings and clock membership remain unchanged.
 Isolated solo scenes without a multiplayer session can show the room, doorway and catalogue presentation.
 They still cannot buy or return goods.
+
+## Canonical inventory sources
+
+The canonical validator and saved-entry decoder recognize these exact item/source pairs:
+
+| Item | Source |
+|---|---|
+| `waterBottle` | `varketiliShop.water` |
+| `apple` | `varketiliShop.apple` |
+| `cookies` | `varketiliShop.cookies` |
+| `soap` | `varketiliShop.soap` |
+
+They remain distinct from household sources. A shop bottle retains `remainingSips` from zero to twelve and its original source.
+Missing or invalid saved amounts become zero, not twelve. Loading never repairs storage or rewrites the source to the kitchen.
+Saving retains complete canonical entries, slot positions, selection, unfinished food/dry/brush use and the independent kitchen cache.
+Existing acquisition guards refuse busy, duplicate and full requests without changing possessions or refilling a bottle.
+Ordinary returns target the exact owned source. The canonical reducer refuses every shop-water return unchanged at every amount.
+Source recognition and pure inventory operations do not enable connected shop transactions or authorize a saved purchase.
 
 ## Required purchase integration
 
@@ -69,7 +87,7 @@ Register the shop through the actual server validator and browser publication co
 Use the actual canonical `waterBottle` and `remainingSips` implementation, not a second bottle model.
 The additive shop source is `varketiliShop.water`; `storedWaterSips` remains kitchen-only.
 Every shop-water return must refuse until a genuine source-preserving return contract exists, including a full bottle.
-Generic authority, canonical hydration and shared-place registration are not implemented by this presentation.
+Canonical hydration and the additive source/decoder are present. Actual managed authority, hydration-provider and public-shop bindings remain required.
 
 ## Original assets and audio
 

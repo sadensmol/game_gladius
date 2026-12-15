@@ -20,7 +20,6 @@ export function loadInventory(): Inventory {
       const stored = (Object.keys(STORED) as (keyof typeof STORED)[]).find((key) => key !== 'kimono' && key === item);
       const dish = DISHES.find((key) => key === item);
       if ((stored === undefined && dish === undefined) || stored === 'kimono') return undefined;
-      if (stored === 'waterBottle' && sourceId !== 'kitchen.fridge.waterBottle') return undefined;
       if (sourceId !== undefined) {
         if (typeof sourceId !== 'string' || seen.has(sourceId)) return undefined;
         if (stored === undefined || !matchesItemSource(stored, sourceId)) return undefined;
@@ -29,8 +28,9 @@ export function loadInventory(): Inventory {
       const kind = stored ?? dish;
       if (kind === undefined) return undefined;
       if (kind === 'waterBottle') {
+        if (sourceId !== 'kitchen.fridge.waterBottle' && sourceId !== 'varketiliShop.water') return undefined;
         const remainingSips: unknown = Reflect.get(entry, 'remainingSips');
-        return { item: kind, sourceId: 'kitchen.fridge.waterBottle', remainingSips: typeof remainingSips === 'number' && Number.isInteger(remainingSips) && remainingSips >= 0 && remainingSips <= WATER_BOTTLE_SIPS ? remainingSips : 0 };
+        return { item: kind, sourceId, remainingSips: typeof remainingSips === 'number' && Number.isInteger(remainingSips) && remainingSips >= 0 && remainingSips <= WATER_BOTTLE_SIPS ? remainingSips : 0 };
       }
       return { item: kind, ...(typeof sourceId === 'string' ? { sourceId } : {}) };
     };

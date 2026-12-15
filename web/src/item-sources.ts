@@ -12,5 +12,11 @@ export const ITEM_SOURCES: Readonly<Record<ItemPart, string>> = {
 };
 
 export function matchesItemSource(item: ItemPart, sourceId: string): boolean {
-  return ITEM_SOURCES[item] === sourceId || (item === 'cookies' && sourceId === 'bedroom.bedsideTable.cookies') || (item === 'apple' && sourceId === 'street.apple');
+  return ITEM_SOURCES[item] === sourceId
+    || (item === 'cookies' && sourceId === 'bedroom.bedsideTable.cookies')
+    || (item === 'apple' && sourceId === 'street.apple')
+    || (item === 'waterBottle' && sourceId === 'varketiliShop.water')
+    || (item === 'apple' && sourceId === 'varketiliShop.apple')
+    || (item === 'cookies' && sourceId === 'varketiliShop.cookies')
+    || (item === 'soap' && sourceId === 'varketiliShop.soap');
 }
