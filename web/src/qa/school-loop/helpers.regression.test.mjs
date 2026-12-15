@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { contactSheetArguments, writeContactSheets } from './contact-sheet.mjs';
 import { closeInspection, inspectionArguments, runInspection, until } from './headless.mjs';
-import { cafeGeometryProblems } from './cafe-inspection.mjs';
+import { cafeGeometryProblems, completeCafeFood } from './cafe-inspection.mjs';
 
 const roots = [];
 const SIZES = [[320, 568], [568, 320], [390, 844], [844, 390], [768, 1024], [1024, 768], [1440, 900]];
@@ -178,4 +178,32 @@ it('refuses native cafe evidence with clipped text, undersized or overlapping ta
     'label/target mismatch: seat', 'drawn hand/target mismatch: seat', 'touch size/viewport: sink',
     'touch size/viewport: seat', 'competing targets: seat/sink', 'inventory/HUD/settings/control overlap: seat',
   ]));
+});
+
+it('finishes a positively observed circle-started apple without pressing the now absent Eat control again', async () => {
+  const texts = { inventory: { eat: 'Eat', title: 'Inventory', empty: 'Empty' } };
+  const empty = { words: ['Inventory · Empty'], inventory: { selected: 0 } };
+  const press = vi.fn(() => { throw new Error('Eat must not be requested twice'); });
+  const wait = vi.fn(async predicate => {
+    expect(predicate({ words: ['Inventory · Empty'], inventory: { slots: [{ item: 'apple' }] } })).toBe(false);
+    expect(predicate({ ...empty, inventory: { using: { slot: 0 } } })).toBe(false);
+    expect(predicate({ ...empty, words: ['Inventory · Apple'] })).toBe(false);
+    expect(predicate(empty)).toBe(true); return empty;
+  });
+  await expect(completeCafeFood({ started: true, press, wait, texts })).resolves.toBe(empty);
+  expect(press).not.toHaveBeenCalled(); expect(wait).toHaveBeenCalledOnce();
+});
+
+it('starts the ordinary Eat path once and observes positive active use before the complete Empty state', async () => {
+  const texts = { inventory: { eat: 'Eat', title: 'Inventory', empty: 'Empty' } }, order = [];
+  const using = { words: ['Inventory · Apple'], inventory: { slots: [{ item: 'apple' }], using: { slot: 0 } } };
+  const empty = { words: ['Inventory · Empty'], inventory: {} };
+  const press = vi.fn(async words => { expect(words).toBe('Eat'); order.push('press'); });
+  const wait = vi.fn().mockImplementationOnce(async predicate => {
+    order.push('using'); expect(predicate(empty)).toBe(false); expect(predicate(using)).toBe(true); return using;
+  }).mockImplementationOnce(async predicate => {
+    order.push('empty'); expect(predicate(using)).toBe(false); expect(predicate(empty)).toBe(true); return empty;
+  });
+  await expect(completeCafeFood({ started: false, press, wait, texts })).resolves.toBe(empty);
+  expect(press).toHaveBeenCalledOnce(); expect(order).toEqual(['press', 'using', 'empty']);
 });

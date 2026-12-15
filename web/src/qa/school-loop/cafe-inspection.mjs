@@ -43,7 +43,16 @@ export function cafeGeometryProblems(s) {
   return [...new Set(issues)];
 }
 
-export async function inspectCafeMatrix({ languages, sizes, texts, boot, fixture, approach, press, capture, until, record }) {
+export async function completeCafeFood({ started, press, wait, texts }) {
+  if (!started) {
+    await press(texts.inventory.eat);
+    await wait(s => s.inventory?.using?.slot === 0 && s.inventory?.slots?.some(entry => entry?.item === 'apple'));
+  }
+  return wait(s => s.words.includes(`${texts.inventory.title} · ${texts.inventory.empty}`)
+    && !s.inventory?.slots?.some(entry => entry?.item === 'apple') && s.inventory?.using === undefined);
+}
+
+export async function inspectCafeMatrix({ languages, sizes, texts, boot, fixture, approach, press, capture, until, record, seatedFood = false }) {
   const outcomes = [];
   for (const language of languages) {
     const page = await boot(language), t = texts[language]; page.touchMode = true;
@@ -56,6 +65,7 @@ export async function inspectCafeMatrix({ languages, sizes, texts, boot, fixture
     const wait = predicate => until(async () => { const s = await snap(); return predicate(s) && s; }, 6000);
     for (const [width, height] of sizes) {
       const name = `${language}-${width}x${height}`, problems = [];
+      let foodStarted = false;
       const observe = async phase => {
         const s = await snap(); const issues = cafeGeometryProblems(s);
         problems.push(...issues.map(issue => `${phase}: ${issue}`)); record('cafe-geometry', { name, phase, issues, snapshot: s });
@@ -92,7 +102,7 @@ export async function inspectCafeMatrix({ languages, sizes, texts, boot, fixture
         const seat = next.hands.find(h => h.id === 'seat'); await page.touchscreen.tap(seat.x, seat.y); await wait(s => s.words.includes(t.school.getUp));
         record('cafe-settings', { name, path: left ? 'character' : 'game', hiddenPoint, hiddenHandAndSpaceRefused: true, occupiedSeatResumed: true, spaceGetUp: true });
       }
-      await press(page, t.school.getUp); await wait(s => s.words.includes(t.school.sit));
+      if (!seatedFood) { await press(page, t.school.getUp); await wait(s => s.words.includes(t.school.sit)); }
       if (width === 1024 && height === 768) {
         const food = await page.evaluate(() => {
           const n = window.qaGame.scene.getScene('training').children.list.find(n => n.visible && n.input?.enabled && n.type === 'Arc' && n.x > innerWidth * 0.6 && n.x < innerWidth * 0.9 && n.y > innerHeight * 0.7);
@@ -102,13 +112,16 @@ export async function inspectCafeMatrix({ languages, sizes, texts, boot, fixture
         const point = { x: food.x - food.radius * 0.28, y: food.y - food.radius * 0.83 };
         const frame = await page.evaluate(() => window.qaGame.loop.frame);
         await page.touchscreen.tap(point.x, point.y); await until(() => page.evaluate(frame => window.qaGame.loop.frame > frame + 2, frame));
-        const after = await snap(), passed = after.inventory?.using !== undefined && !after.words.includes(t.school.getUp);
-        record('cafe-food-circle-dispatch', { name, food, point, passed, words: after.words, inventory: after.inventory });
+        const after = await snap(), passed = after.inventory?.using !== undefined && after.words.includes(t.school.getUp) === seatedFood;
+        foodStarted = passed;
+        record('cafe-food-circle-dispatch', { name, seated: seatedFood, food, point, passed, words: after.words, inventory: after.inventory });
         if (!passed) problems.push('food-circle point toggles the chair instead of starting food use');
         await capture(page, `${name}-food-circle-dispatch`);
-        if (after.words.includes(t.school.getUp)) { await press(page, t.school.getUp); await wait(s => s.words.includes(t.school.sit)); }
+        if (!passed && after.words.includes(t.school.getUp)) { await press(page, t.school.getUp); await wait(s => s.words.includes(t.school.sit)); }
       }
-      await press(page, t.inventory.eat); await wait(s => s.words.includes(`${t.inventory.title} · ${t.inventory.empty}`) && !s.inventory?.slots?.some(entry => entry?.item === 'apple'));
+      const finishedFood = await completeCafeFood({ started: foodStarted, press: words => press(page, words), wait, texts: t });
+      record('cafe-food-finished', { name, alreadyStartedByCircle: foodStarted, words: finishedFood.words, inventory: finishedFood.inventory });
+      if (seatedFood) { await press(page, t.school.getUp); await wait(s => s.words.includes(t.school.sit)); }
       await approach(page, t.school.washHands); const sinkState = await wait(s => s.hands.some(h => h.id === 'sink'));
       const sink = sinkState.hands.find(h => h.id === 'sink'); await page.touchscreen.tap(sink.x, sink.y); await wait(s => s.water);
       await observe('washing');

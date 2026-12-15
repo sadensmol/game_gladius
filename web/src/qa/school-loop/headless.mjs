@@ -20,7 +20,7 @@ export function inspectionArguments(args, base) {
   const mode = values.get('--mode') ?? 'journey';
   const renderer = values.get('--renderer') ?? 'webgl';
   const url = values.get('--base-url') ?? 'http://127.0.0.1:8162';
-  assert(['journey', 'setup', 'matrix', 'drill', 'edges', 'shared', 'review-inputs', 'review-rotation', 'cafe-matrix'].includes(mode), 'unknown inspection mode');
+  assert(['journey', 'setup', 'matrix', 'drill', 'edges', 'shared', 'review-inputs', 'review-rotation', 'cafe-matrix', 'cafe-seated-food'].includes(mode), 'unknown inspection mode');
   assert(['canvas', 'webgl'].includes(renderer), 'unknown inspection renderer');
   assert(URL.canParse(url), 'invalid inspection URL');
   const target = new URL(url);
@@ -278,10 +278,10 @@ try {
     args: ['--no-sandbox', '--disable-dev-shm-usage', ...(renderer === 'canvas' ? ['--disable-webgl'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])],
     env: { ...process.env, LD_LIBRARY_PATH: path.join(base, '.scratch/school-loop/sysroot/usr/lib/aarch64-linux-gnu'), FONTCONFIG_FILE: path.join(base, '.scratch/school-loop/fonts.conf') } });
   record('browser', { version: browser.version(), executable, mode });
-  const page = ['matrix', 'cafe-matrix'].includes(mode) ? undefined : await boot();
+  const page = ['matrix', 'cafe-matrix', 'cafe-seated-food'].includes(mode) ? undefined : await boot();
   if (page) record('renderer', { type: await page.evaluate(() => window.qaGame.renderer.type) });
-  if (mode === 'cafe-matrix') {
-    await inspectCafeMatrix({ languages, sizes, texts: TEXTS, boot, fixture, approach, press, capture, until, record });
+  if (mode === 'cafe-matrix' || mode === 'cafe-seated-food') {
+    await inspectCafeMatrix({ languages, sizes, texts: TEXTS, boot, fixture, approach, press, capture, until, record, seatedFood: mode === 'cafe-seated-food' });
   } else if (mode === 'journey' || mode === 'setup') {
     const toilet = await page.evaluate(() => { const n = window.qaGame.scene.getScene('training').children.list.find(n => n.texture?.key === 'toilet-door'); const b = n.getBounds(); return { x: b.centerX, y: b.centerY }; });
     await walk(page, toilet.x); await page.mouse.click(toilet.x, toilet.y);
