@@ -17,6 +17,7 @@ import {
   SHAMPOO,
   SOAP,
   TOWEL,
+  TOOTHBRUSH,
   WASH_CABINET_OPEN,
   WATER_BOTTLE,
 } from '../assets';
@@ -44,9 +45,10 @@ export type ItemPart =
   | 'cookedPasta'
   | 'soap'
   | 'shampoo'
-  | 'waterBottle'
   | 'towel'
-  | 'phone';
+  | 'waterBottle'
+  | 'phone'
+  | 'toothbrush';
 
 // a thing that the character puts on
 export type ClothesPart = 'kimono';
@@ -84,10 +86,11 @@ export const STORED: Readonly<Record<StoredPart, Stored>> = {
   kimono: { picture: KIMONO, size: 120, holder: 'wardrobe', place: { x: 0.5, y: 0.33 } },
   towel: { picture: TOWEL, size: 60, holder: 'wardrobe', place: { x: 0.3, y: 0.48 } },
   phone: { picture: PHONE, size: 40, holder: 'bedsideTable', place: { x: 0.35, y: 0.77 } },
+  toothbrush: { picture: TOOTHBRUSH, size: 44, holder: 'washCabinet', place: { x: 0.12, y: 0.9 } },
   waterBottle: { picture: WATER_BOTTLE, size: 44, holder: 'fridge', place: { x: 0.5, y: 0.34 } },
 };
 
-export const STORED_PARTS: readonly StoredPart[] = ['plate', 'cookies', 'mug', 'jam', 'pasta', 'apple', 'milk', 'cake', 'waterBottle', 'soap', 'shampoo', 'kimono', 'towel', 'phone'];
+export const STORED_PARTS: readonly StoredPart[] = ['plate', 'cookies', 'mug', 'jam', 'pasta', 'apple', 'milk', 'cake', 'waterBottle', 'soap', 'shampoo', 'kimono', 'towel', 'toothbrush', 'phone'];
 
 export const BUILT_IN: Readonly<Record<BuiltInPart, { readonly size: Size; readonly openPicture: Picture }>> = {
   wallCabinet: { size: { width: 204, height: 92 }, openPicture: KITCHEN_WALL_CABINET_OPEN },

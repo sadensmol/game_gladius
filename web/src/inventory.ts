@@ -7,6 +7,8 @@ export type InventoryItem = ItemPart | Dish;
 
 export type InventorySlot = 0 | 1 | 2 | 3;
 
+export type HouseholdActivity = 'dry' | 'brush';
+
 export const WATER_BOTTLE_SIPS = 12;
 
 export type WaterBottleEntry = {
@@ -28,7 +30,7 @@ export type Inventory = {
     InventoryEntry | undefined,
   ];
   readonly selected?: InventorySlot;
-  readonly using?: { readonly slot: InventorySlot; readonly elapsedMs: number };
+  readonly using?: { readonly slot: InventorySlot; readonly elapsedMs: number; readonly kind?: HouseholdActivity };
   readonly storedWaterSips?: number;
 };
 
@@ -112,12 +114,22 @@ export function startItemUse(inventory: Inventory): Inventory {
     : inventory;
 }
 
+export function startHouseholdUse(inventory: Inventory, activity: HouseholdActivity): Inventory {
+  if (inventory.using !== undefined || inventory.selected === undefined) return inventory;
+  return inventory.slots[inventory.selected]?.item === (activity === 'dry' ? 'towel' : 'toothbrush')
+    ? { ...inventory, using: { slot: inventory.selected, elapsedMs: 0, kind: activity } }
+    : inventory;
+}
+
 export function advanceItemUse(inventory: Inventory, deltaMs: number): Inventory {
   if (inventory.using === undefined || !Number.isFinite(deltaMs) || deltaMs <= 0) return inventory;
   const elapsedMs = inventory.using.elapsedMs + deltaMs;
-  if (elapsedMs < EATING_MS) return { ...inventory, using: { ...inventory.using, elapsedMs } };
+  if (elapsedMs < (inventory.using.kind === 'dry' ? 2000 : inventory.using.kind === 'brush' ? 3000 : EATING_MS)) {
+    return { ...inventory, using: { ...inventory.using, elapsedMs } };
+  }
+  const { using: _using, ...retained } = inventory;
+  if (inventory.using.kind !== undefined) return retained;
   const slots: [InventoryEntry | undefined, InventoryEntry | undefined, InventoryEntry | undefined, InventoryEntry | undefined] = [...inventory.slots];
   slots[inventory.using.slot] = undefined;
-  const { using: _using, ...retained } = inventory;
   return { ...retained, slots };
 }

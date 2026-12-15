@@ -86,6 +86,10 @@ function drawObject(icon: Phaser.GameObjects.Graphics, item: Exclude<InventoryIt
     case 'shampoo': icon.fillStyle(0x70c89c).fillRoundedRect(-17, -22, 34, 48, 8).fillStyle(0x244666).fillRect(-12, -29, 24, 8); break;
     case 'towel': icon.fillStyle(0xf4dda3).fillRect(-25, -25, 50, 50).strokeRect(-25, -25, 50, 50).lineBetween(-25, 15, 25, 15); break;
     case 'phone': icon.fillStyle(0x243c53).fillRoundedRect(-17, -28, 34, 56, 7).fillStyle(0xa9dced).fillRect(-13, -20, 26, 36).fillStyle(0xdceaf0).fillCircle(0, 23, 3); break;
+    case 'toothbrush':
+      icon.fillStyle(0x58bfcb).fillRoundedRect(-28, 0, 56, 10, 5).strokeRoundedRect(-28, 0, 56, 10, 5);
+      for (const x of [-23, -17, -11, -5]) icon.lineStyle(4, 0x244666).lineBetween(x, 0, x, -14).lineStyle(2, 0xffffff).lineBetween(x, -2, x, -13);
+      break;
     case 'waterBottle': icon.fillStyle(0xc5eafa).fillRoundedRect(-16, -18, 32, 44, 8).strokeRoundedRect(-16, -18, 32, 44, 8).fillStyle(0x267fc1).fillRect(-11, -28, 22, 10).fillRect(-16, 4, 32, 18).fillStyle(0xffffff).fillRect(-16, -2, 32, 12); break;
   }
 }

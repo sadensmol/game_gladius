@@ -46,6 +46,9 @@ No settings visit clears training counters or sends the player home.
 Changing the home stop updates the current platform's home exit and future travel without moving the character to another place.
 On the retained home street, its school entrance and local dogs also follow the changed home stop.
 The stove, unfinished food, washing, toilet and bath state also stay in the retained scene.
+Drying and teeth brushing retain the same selected item and active-time progress through both settings screens.
+They resume without counting hidden time, even when a character edit rebuilds the actor or device saving fails.
+Shared calendar advancement and corrections never complete these private household activities.
 
 Before either settings screen opens, public multiplayer presence hides and high fives stop; clock membership remains connected.
 Resizing a hidden room updates its layout only. Returning refreshes the character before publishing a new public-place entry.

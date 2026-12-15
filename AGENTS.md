@@ -79,6 +79,9 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - A small phone lies in the player's bedside table. The player carries it in the four-slot inventory and can use it while standing in a metro train. Rules: [docs/phone.md](docs/phone.md).
 - The fridge holds raw pasta and cake. The player takes both through the existing nearby item hands into the four-slot inventory. Rules: [docs/inventory.md](docs/inventory.md).
 - Raw pasta cooks on the existing stove. The player takes the cooked pasta and eats it; fridge cake is ready to eat. Rules: [docs/inventory.md](docs/inventory.md).
+- The player can take the bathroom towel, dry themselves with it and put it back through the nearby item interactions. Rules: [docs/rooms.md](docs/rooms.md).
+- Bathroom storage holds a toothbrush that the player can take, use to brush their teeth and put back. Rules: [docs/rooms.md](docs/rooms.md).
+- TECH-148 owns the small phone in the bedroom bedside table, for use while standing in the metro without a seat. Rules: [docs/inventory.md](docs/inventory.md).
 - Two people who play at the same time meet in the metro, on the streets and in the club. They see each other move and can give a high five. Rules: [docs/together.md](docs/together.md).
 - During a running game, game settings offers a named list of joined players, including players in private apartments and settings. Players meet in station-qualified house common areas and lifts, home/metro streets, trains, platforms, McDonald's and the gym. House landings also match the floor. Apartments stay private per player, even with the same home station and floor. Rules: [docs/together.md](docs/together.md).
 - In the gym, players and interaction targets use the same world positions on all devices. Scrolling changes only the view. Rules: [docs/together.md](docs/together.md).

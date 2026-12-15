@@ -2,6 +2,7 @@ import { afterEach, assert, describe, expect, it, vi } from 'vitest';
 
 import { openCombinedGame } from '../qa/inventory/combined-game';
 import { inventoryLayout } from './inventory-bar';
+import { handPlace } from './training';
 import { approachSchool, startSchoolDrill, useSchool } from '../qa/school-loop/regression-controls';
 import { TEXTS } from '../texts';
 
@@ -17,6 +18,35 @@ const CAKE = { item: 'cake', sourceId: 'kitchen.fridge.cake' } as const;
 afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 describe('contextual inventory pointer targets', () => {
+  it.each([
+    { kind: 'dry', item: 'towel', sourceId: 'toilet.wardrobe.towel', action: 'Dry', remainingMs: 1600 },
+    { kind: 'brush', item: 'toothbrush', sourceId: 'toilet.washCabinet.toothbrush', action: 'Brush teeth', remainingMs: 2600 },
+  ] as const)('retains $kind through settings and a door reached by the actual character center', ({ kind, item, sourceId, action, remainingMs }) => {
+    const entry = { item, sourceId };
+    const game = openCombinedGame({ room: 'toilet', from: 'bedroom', inventory: { slots: [entry, PLATE, undefined, undefined], selected: 0 } });
+    for (const [key, value] of Object.entries(game.device)) vi.stubGlobal(key, value);
+    game.start();
+    const door = handPlace('leftDoor', game.window.width, game.window.height);
+    for (let step = 0; step < 300; step += 1) {
+      if (game.shown().some((node) => node.kind === 'circle' && node.interactive && Math.hypot(node.x - door.x, node.y - door.y) < 1)) break;
+      const actor = game.body();
+      game.holdKey(actor.x + (0.5 - actor.originX) * actor.displayWidth < door.x ? 'ArrowRight' : 'ArrowLeft', 40);
+    }
+    expect(game.shown().some((node) => node.kind === 'circle' && node.interactive && Math.hypot(node.x - door.x, node.y - door.y) < 1)).toBe(true);
+    game.text(action); game.run(400);
+    for (const settings of ['settings', 'gameSettings'] as const) {
+      game.button(settings); game.run(4000);
+      expect(game.checkpoint()).toMatchObject({ using: { slot: 0, elapsedMs: 400, kind } });
+      game.text(settings === 'settings' ? 'Done' : 'Back');
+    }
+    game.tap(door); game.until(() => game.room() === 'bedroom');
+    expect(game.transitions.at(-1)?.data?.inventory).toEqual({ slots: [entry, PLATE, undefined, undefined], selected: 0, using: { slot: 0, elapsedMs: 400, kind } });
+    game.run(remainingMs - 1);
+    expect(game.checkpoint()).toMatchObject({ using: { slot: 0, elapsedMs: remainingMs + 399, kind } });
+    game.run(1);
+    expect(game.checkpoint()).toEqual({ slots: [entry, PLATE, null, null], selected: 0 });
+  });
+
   it.each([
     { width: 390, height: 844, command: 'Practice' },
     { width: 320, height: 568, command: 'Practice' },

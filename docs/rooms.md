@@ -95,7 +95,7 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 | fridge | raw pasta, an apple, milk, a ready-to-eat cake, drinking-water bottle |
 | kitchen cabinet on the wall | a plate, cookies |
 | kitchen cabinet under the sink | a mug, jam |
-| cabinet under the washbasin | soap, shampoo |
+| cabinet under the washbasin | soap, shampoo, toothbrush |
 | wardrobe, beside the kimono | a towel |
 
 - The thing shows only in open furniture, with its own hand on it. The hand stays on its place while the
@@ -135,6 +135,19 @@ The normal sink hand still washes hands and never refills water automatically.
   is open or food is on the tray: the hand at the table is there.
 - In the club the button also hides during automatic warm-up and active BJJ practice. It returns when the activity ends or practice closes.
 - Takeaway dishes use this same selected-food path. Unfinished use locks its slot until completion: [inventory.md](inventory.md).
+
+### Drying and brushing
+
+- The existing wardrobe towel offers Dry when selected. It moves across the face and upper body for two active seconds.
+- The toothbrush in the open washbasin cabinet has its own nearby pickup and explicit return hand. When selected, it offers Brush teeth.
+- Brushing moves the toothbrush at the mouth for three active seconds. Its picture and inventory icon show a turquoise handle and white bristles.
+- Both actions keep the same selected item and source ownership. Neither item is food, shrinks with use or needs a replacement.
+- The player can walk, jump and change rooms during household use. The item follows the character's position, facing and room scale.
+- Seated or covered rest, hand washing, menus and table meals, push-ups, warm-up, active lessons, settings and opening a door pause household use.
+- The activity resumes its remaining active time afterward. The ordinary hand or lap pose shows while another activity pauses it.
+- Return either item through its original nearby source hand after use. A busy item notice explains refused pickup, selection or return during unfinished use.
+- No washing prerequisite, wetness meter, toothpaste, hygiene score or health effect applies. Use is available in ordinary play in any room.
+- The washbasin cabinet's opening hand sits at its upper-left edge, clear of the toothbrush hand below it and soap and shampoo to its right.
 
 ## Wardrobe
 
