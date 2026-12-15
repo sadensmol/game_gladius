@@ -28,7 +28,15 @@ func Handler(version string, static fs.FS) http.Handler {
 	})
 	mux.Handle("GET /meet", meet.Handler())
 	mux.Handle("GET /", http.FileServerFS(static))
-	return mux
+	return &handler{Handler: mux}
+}
+
+type handler struct {
+	http.Handler
+}
+
+func (h *handler) WithClock(now func() time.Time) (http.Handler, error) {
+	return h, nil
 }
 
 // Serve runs the HTTP server until ctx ends, then shuts it down.
