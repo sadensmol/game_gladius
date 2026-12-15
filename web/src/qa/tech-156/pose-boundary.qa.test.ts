@@ -1,9 +1,10 @@
-import { afterEach, assert, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { canHighFive, serverMeeting } from '../../meet/meeting';
+import { canHighFive } from '../../meet/meeting';
 import { decodeServerMessage, encodePlayerMessage } from '../../meet/wire';
-import { FakeSocket, openPage } from '../shared-time/fake-socket';
-import { CHARACTER, CLIENT, EPOCH, frame, malformedSeatFrame, read, SERVER } from './pose-codec';
+import { CHARACTER, CLIENT, frame, read, SERVER } from './pose-codec';
+import { call, client, PUBLIC_PEER, ready } from './authority-client';
+import { badPublicSeat } from './authority-codec';
 
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -25,29 +26,25 @@ describe('seated binary boundary', () => {
 
   it('preserves the accepted browser snapshot after inconsistent and malformed seated updates', () => {
     vi.useFakeTimers();
-    openPage();
-    const meeting = serverMeeting();
-    meeting.here('firstTrain', { x: 0.25, pose: 'stand', gender: 'girl', age: 8, kimono: 'black' });
-    const socket = FakeSocket.all[0];
-    assert(socket !== undefined);
-    socket.open();
-    socket.receive({ session: { epoch: EPOCH, sequence: 1, mode: 2, gameTimeMs: 480_000 } });
-    socket.receiveRaw(frame(SERVER, { players: { players: [{ id: 7, character: CHARACTER }] } }));
-    const accepted = [{ id: 7, x: 0.25, pose: 'stand', gender: 'girl', age: 8, kimono: 'black', belt: 'white' }];
-    expect(meeting.others()).toEqual(accepted);
+    const { session: meeting, socket } = client();
     try {
+      ready(socket);
+      expect(call(meeting, 'authority')).toMatchObject({ kind: 'ready', generation: 1 });
+      socket.receive({ players: { generation: 1, sequence: 1, players: [PUBLIC_PEER] } });
+      const accepted = [{ id: 7, x: 0.25, pose: 'stand', gender: 'girl', age: 30, kimono: 'black', belt: 'white' }];
+      expect(meeting.others()).toEqual(accepted);
+      let sequence = 2;
       for (const character of [
-        { ...CHARACTER, pose: 4 }, { ...CHARACTER, pose: 4, seat: 0 },
-        { ...CHARACTER, pose: 4, seat: 99 }, { ...CHARACTER, pose: 4, seat: 1, pushUpMs: 1 },
-        { ...CHARACTER, x: 0.9, seat: 1 }, { ...CHARACTER, pose: 99, seat: 1 },
+        { ...PUBLIC_PEER.character, pose: 4 }, { ...PUBLIC_PEER.character, pose: 4, seat: 0 },
+        { ...PUBLIC_PEER.character, pose: 4, seat: 99 }, { ...PUBLIC_PEER.character, pose: 4, seat: 1, pushUpMs: 1 },
+        { ...PUBLIC_PEER.character, x: 0.9, seat: 1 }, { ...PUBLIC_PEER.character, pose: 99, seat: 1 },
       ]) {
-        socket.receiveRaw(frame(SERVER, { players: { players: [{ id: 7, character: CHARACTER }] } }));
-        socket.receiveRaw(frame(SERVER, { players: { players: [{ id: 7, character }] } }));
+        socket.receive({ players: { generation: 1, sequence: sequence++, players: [PUBLIC_PEER] } });
+        socket.receive({ players: { generation: 1, sequence: sequence++, players: [{ id: 7, character }] } });
         expect.soft(meeting.others(), JSON.stringify(character)).toEqual(accepted);
       }
       for (const extra of [[72, 1, 72, 1], [74, 1, 1]]) {
-        socket.receiveRaw(frame(SERVER, { players: { players: [{ id: 7, character: CHARACTER }] } }));
-        socket.receiveRaw(malformedSeatFrame('server', extra));
+        socket.raw(badPublicSeat(sequence++, extra));
         expect.soft(meeting.others(), `seat bytes ${extra.join(',')}`).toEqual(accepted);
       }
     } finally { meeting.destroy(); }
