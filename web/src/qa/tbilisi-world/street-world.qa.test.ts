@@ -15,7 +15,7 @@ describe('the fixed street world', () => {
   it('reveals both sides of every exterior and stops at finite body-safe ends', () => {
     for (const room of STREETS) {
       const game = new FakeGame({ room, kimonoOn: true }, { size: { width: 800, height: 600 } });
-      const anchor = portal(game, 'door');
+      const anchor = portal(game, room.endsWith('Sight') ? 'leftDoor' : 'door');
       const start = anchor.x;
       game.holdButton('right', 12_000, 100);
       expect(anchor.x, `${room}: scenery follows real travel beyond the opening view`).toBeLessThan(start - 400);

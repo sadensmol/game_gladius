@@ -22,16 +22,18 @@ Zero-sized windows suspend exterior movement and publication. Restoring a window
 | House or club door | 400 | Left destination; retained room identity. |
 | Metro entrance | 1200 | Interior of the world, with walkable street on both sides. |
 | McDonald's | 1600 | Between the club and the corner, using its existing door and ordering flow. |
-| City sight | 1700 | In a clear gap between frontage blocks, on the existing ground baseline. |
+| City sight | 1700 | One complete 800×420 setting, with its own houses and terrain, on the ground baseline. |
 | Avlabari school | 2200 | Reserved frontage gap, on both home and visitor streets. |
-| Street corner | 2800 | First street continues right; second street returns through its right corner. |
+| First-street corner | 2800 | Continue right to the landmark street. |
+| Landmark-street corner | 400 | Turn left to return to the first street, then left again toward the platform. |
 
 Existing room links remain unchanged. No continuous foot route joins two stations.
 Station Square's first platform reaches the street; its passage reaches the second platform.
 Technical University keeps the separate home stairs and club approach. The club street still runs left from its corner.
 School and restaurant exits return beside their actual exterior portal, clear of immediate reentry reach.
 New shop windows, stalls and cafes are noninteractive scenery. They add no menu, prices or new room.
-Existing sights occupy the gap around their world anchor, not a foreground rectangle over houses.
+Existing sights use the incoming complete scenery and backdrop around their world anchor, without overlapping generic foreground houses.
+The landmark street keeps its own finite world-end walls. Its setting appears once without mirroring or tiling.
 Street dogs retain their local visible-street roaming and never become network peers.
 
 ## Evidence labels

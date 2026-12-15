@@ -9,9 +9,11 @@ The game speaks Georgian, Russian, Ukrainian or English.
 - A tap on a button chooses that language at once: the intro texts, the clock and the browser tab title change, and the choice is saved on this device.
 - After a tap on the fighter, the language buttons do nothing until the next screen opens. The greeting speaks the language that was chosen at the tap.
 - Every screen opens in the saved language. A saved value that is not one of the four languages gives Georgian.
-- A text that is too wide for its place gets a smaller font. The layout does not move.
-  Only a notification keeps its font and takes more lines; its font gets smaller only when one word is too wide:
+- Ordinary labels, including the clock and school reminder, use a smaller font when too wide. The layout does not move.
+- A notification keeps its font and takes more lines; its font gets smaller only when one word is too wide:
   [notices.md](notices.md), *Plate*.
+- BJJ lesson command labels, instructions and movement-card names can wrap inside their reserved areas:
+  [bjj-training.md](bjj-training.md), *Demonstration space*. Command labels can also shrink to fit their button width.
 - The name "GLADIUS", the "Ø" mark, the numbers and the version text are the same in every language.
 
 ## Texts
@@ -30,6 +32,12 @@ The game speaks Georgian, Russian, Ukrainian or English.
 | Pet name question | რა ჰქვია შენს ცხოველს? | Как зовут питомца? | Як звати улюбленця? | What is your pet's name? |
 | Home stop question | რომელ გაჩერებაზე ცხოვრობ? | На какой остановке живёшь? | На якій зупинці живеш? | Which stop do you live at? |
 | Ready button | მზადაა | Готово | Готово | Done |
+| Game settings | თამაშის პარამეტრები | Настройки игры | Налаштування гри | Game settings |
+| Music | მუსიკა | Музыка | Музика | Music |
+| Sound effects | ხმოვანი ეფექტები | Звуковые эффекты | Звукові ефекти | Sound effects |
+| On | ჩართულია | Вкл. | Увімк. | On |
+| Off | გამორთულია | Выкл. | Вимк. | Off |
+| Back | უკან | Назад | Назад | Back |
 | Clock: Monday | ორშაბათი | Понедельник | Понеділок | Monday |
 | Clock: Tuesday | სამშაბათი | Вторник | Вівторок | Tuesday |
 | Clock: Wednesday | ოთხშაბათი | Среда | Середа | Wednesday |
@@ -89,6 +97,32 @@ The game speaks Georgian, Russian, Ukrainian or English.
 | Notification: missing pet | აირჩიე ცხოველი ან Ø. | Выбери животное или Ø. | Вибери тварину або Ø. | Choose a pet or Ø. |
 | Notification: missing name of the pet | დაწერე შენი ცხოველის სახელი. | Напиши, как зовут питомца. | Напиши, як звати улюбленця. | Type your pet's name. |
 | Notification: no kimono | კიმონო არჩეული არ არის. კარადაში თეთრი იქნება. | Кимоно не выбрано. В шкафу будет белое. | Кімоно не вибрано. У шафі буде біле. | No kimono is chosen. A white one will be in the wardrobe. |
+
+## Inventory
+
+Inventory texts use the same four-language rule. Existing restaurant dish names also name takeaway items.
+
+| Text | Georgian | Russian | Ukrainian | English |
+|---|---|---|---|---|
+| Inventory | ინვენტარი | Инвентарь | Інвентар | Inventory |
+| Empty | ცარიელი | Пусто | Порожньо | Empty |
+| Eat | ჭამა | Есть | Їсти | Eat |
+| Take away | თან წაღება | Взять с собой | Взяти з собою | Take away |
+| Plate | თეფში | Тарелка | Тарілка | Plate |
+| Mug | ჭიქა | Кружка | Кухоль | Mug |
+| Raw pasta | უმი მაკარონი | Сырые макароны | Сирі макарони | Raw pasta |
+| Apple | ვაშლი | Яблоко | Яблуко | Apple |
+| Milk | რძე | Молоко | Молоко | Milk |
+| Cookies | ორცხობილა | Печенье | Печиво | Cookies |
+| Jam | მურაბა | Варенье | Варення | Jam |
+| Pie | ღვეზელი | Пирог | Пиріг | Pie |
+| Cake | ნამცხვარი | Торт | Торт | Cake |
+| Cooked pasta | მოხარშული მაკარონი | Варёные макароны | Варені макарони | Cooked pasta |
+| Soap | საპონი | Мыло | Мило | Soap |
+| Shampoo | შამპუნი | Шампунь | Шампунь | Shampoo |
+| Towel | პირსახოცი | Полотенце | Рушник | Towel |
+| Full inventory | ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე. | Инвентарь полон. Сначала верни вещь на её место. | Інвентар повний. Спочатку поверни річ на її місце. | Inventory is full. Return an item to its original place first. |
+| Busy item | ჯერ დაასრულე ნივთის გამოყენება. | Сначала закончи использовать вещь. | Спочатку закінчи використовувати річ. | Finish using the current item first. |
 
 ## School texts
 

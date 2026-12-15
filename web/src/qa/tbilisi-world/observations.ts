@@ -3,6 +3,7 @@ import { expect, vi } from 'vitest';
 import { CLUB_DOOR, CLUB_DOOR_OPEN } from '../../assets';
 import type { Station } from '../../metro';
 import { isMetroRoom, metroPictures } from '../../scenes/metro-rooms';
+import { SCHOOL_GOAL_SCENE_KEY } from '../../scenes/scene-keys';
 import { buttonLayout, type RoomName, TrainingScene } from '../../scenes/training';
 import { boxOf, type FakeGame, type Shown } from '../club-entrance/fake-game';
 
@@ -61,7 +62,14 @@ export function inputsIn(): { readonly key: (code: string, type: 'keydown' | 'ke
   vi.spyOn(TrainingScene.prototype, 'create').mockImplementation(function (this: TrainingScene, data) {
     Object.assign(this.input, { keyboard: emitter });
     Object.assign(this, { game: { events: emitter } });
-    Object.assign(this.scene, { start: (key: string) => starts.push(key) });
+    const launch = this.scene.launch.bind(this.scene);
+    Object.assign(this.scene, {
+      start: (key: string) => starts.push(key),
+      launch: (key: string, data?: object) => {
+        if (key !== SCHOOL_GOAL_SCENE_KEY) starts.push(key);
+        return launch(key, data);
+      },
+    });
     this.init(data);
     create.call(this, data);
   });

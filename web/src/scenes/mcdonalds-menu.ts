@@ -2,6 +2,7 @@ import type * as Phaser from 'phaser';
 
 import { type Dish, DISHES } from '../mcdonalds-order';
 import { fitTextWidth, type McDonaldsTexts } from '../texts';
+import { clockStripHeight } from './clock-place';
 import { DISH_PICTURES } from './mcdonalds-dishes';
 import { type Box, roomScale } from './room-geometry';
 
@@ -48,9 +49,9 @@ const TEXT_STYLE = { fontFamily: 'sans-serif', color: '#000000' };
 
 // in window pixels
 export function menuLayout(width: number, height: number): MenuLayout {
-  const scale = roomScale(width, height);
+  const scale = Math.min(roomScale(width, height), Math.max(0, height - clockStripHeight(width, height)) / BOARD.height);
   const left = (width - scale * BOARD.width) / 2;
-  const top = (height - scale * BOARD.height) / 2;
+  const top = Math.max(clockStripHeight(width, height), (height - scale * BOARD.height) / 2);
   const place = (box: Box): Box => ({ x: left + scale * box.x, y: top + scale * box.y, width: scale * box.width, height: scale * box.height });
   const dishBox = (dish: Dish): Box => {
     const index = DISHES.indexOf(dish);
@@ -103,8 +104,8 @@ export function addMenu(scene: Phaser.Scene, texts: McDonaldsTexts, uses: MenuUs
   };
 
   const show = (chosen: readonly Dish[], width: number, height: number): void => {
-    const scale = roomScale(width, height);
     const layout = menuLayout(width, height);
+    const scale = layout.board.width / BOARD.width;
     fill(backdrop, { x: 0, y: 0, width, height });
     fill(board, layout.board);
     for (const { dish, box, picture, name } of cards) {

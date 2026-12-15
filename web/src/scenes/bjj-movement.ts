@@ -3,7 +3,7 @@ import type * as Phaser from 'phaser';
 import { BJJ_COACH } from '../assets';
 import type { BjjMove } from '../bjj-training';
 import { PERSON_FRAME, type PersonPose, radians } from '../person-motion';
-import { drawLimbs, FOREARM, HAND_RADIUS, MIDDLE_X, SHOULDER_Y, UPPER_ARM } from './person-limbs';
+import { drawLimbs, turnedOutline } from './person-limbs';
 
 type Angles = readonly [number, number, number, number];
 type Frame = { readonly angle: number; readonly shift: number; readonly arms: Angles; readonly legs: Angles };
@@ -11,20 +11,25 @@ type Frame = { readonly angle: number; readonly shift: number; readonly arms: An
 const STAND: Frame = { angle: 0, shift: 0, arms: [15, -15, 10, 15], legs: [0, 0, 0, 0] };
 const FRAMES: Readonly<Record<BjjMove, readonly Frame[]>> = {
   frame: [STAND,
-    { angle: 0, shift: 0, arms: [55, -120, 15, 75], legs: [8, -8, -8, 8] },
-    { angle: -4, shift: 0, arms: [70, -125, 45, -80], legs: [8, -8, -8, 8] }, STAND],
+    { angle: -6, shift: -8, arms: [65, -150, 35, -145], legs: [15, -12, -12, 12] },
+    { angle: -10, shift: -12, arms: [45, -165, 65, -155], legs: [22, -20, -18, 15] },
+    { angle: -6, shift: -8, arms: [65, -150, 35, -145], legs: [15, -12, -12, 12] }, STAND],
   'hip-escape': [STAND,
-    { angle: -85, shift: 15, arms: [55, -120, 65, -130], legs: [65, -90, 35, -65] },
-    { angle: -110, shift: -45, arms: [70, -110, 65, -100], legs: [25, -110, 65, 10] }, STAND],
+    { angle: -82, shift: 24, arms: [70, -130, 50, -140], legs: [-95, -15, -70, 35] },
+    { angle: -94, shift: -50, arms: [55, -145, 70, -125], legs: [-45, -60, -100, 20] },
+    { angle: -82, shift: -65, arms: [70, -130, 50, -140], legs: [-95, -15, -70, 35] }, STAND],
   'technical-stand-up': [STAND,
-    { angle: -25, shift: 0, arms: [-35, -35, 60, -90], legs: [85, 85, 75, 25] },
-    { angle: 35, shift: -10, arms: [0, 0, 65, -95], legs: [-110, -40, 60, -90] }, STAND],
+    { angle: -20, shift: 0, arms: [-45, -20, 70, -110], legs: [80, -25, 75, 75] },
+    { angle: 18, shift: 12, arms: [-25, -15, 65, -125], legs: [-80, -55, 50, -45] },
+    { angle: 8, shift: 20, arms: [15, -60, 65, -135], legs: [-35, -20, 20, -15] }, STAND],
   bridge: [STAND,
-    { angle: -90, shift: 0, arms: [5, 20, 10, 30], legs: [75, -100, 70, -100] },
-    { angle: -110, shift: 0, arms: [0, 20, 5, 20], legs: [-60, -65, -60, -65] }, STAND],
+    { angle: -88, shift: 0, arms: [5, -60, 10, -45], legs: [-85, -10, -80, -5] },
+    { angle: -105, shift: 5, arms: [5, -70, 10, -55], legs: [-75, -35, -70, -30] },
+    { angle: -88, shift: 0, arms: [5, -60, 10, -45], legs: [-85, -10, -80, -5] }, STAND],
   'hip-switch': [STAND,
-    { angle: 15, shift: -12, arms: [-20, 5, 40, -70], legs: [85, -70, -60, 65] },
-    { angle: -15, shift: 12, arms: [40, -70, -20, 5], legs: [-60, 65, 85, -70] }, STAND],
+    { angle: -12, shift: -18, arms: [-35, -10, 30, 10], legs: [90, -60, -75, 65] },
+    { angle: 0, shift: 0, arms: [-20, 0, 20, 0], legs: [70, -75, -70, 75] },
+    { angle: 12, shift: 18, arms: [30, 10, -35, -10], legs: [-75, 65, 90, -60] }, STAND],
 };
 
 export type BjjAction = { readonly move: BjjMove; readonly progress: number };
@@ -37,8 +42,8 @@ export type BjjActorPlace = {
 };
 
 export function bjjMovement({ move, progress }: BjjAction): Frame {
-  const position = Math.min(1, Math.max(0, progress)) * 3;
-  const index = Math.min(2, Math.floor(position));
+  const position = Math.min(1, Math.max(0, progress)) * (FRAMES[move].length - 1);
+  const index = Math.min(FRAMES[move].length - 2, Math.floor(position));
   const from = FRAMES[move][index] ?? STAND;
   const to = FRAMES[move][index + 1] ?? STAND;
   const share = (1 - Math.cos(Math.PI * (position - index))) / 2;
@@ -72,25 +77,14 @@ export function bjjActorPlace(action: BjjAction, { middleX, floorY, size }: BjjP
   const pose = toPose(frame);
   const turn = radians(frame.angle);
   const unit = size / PERSON_FRAME;
-  const points = [{ x: 165, y: 55 }, { x: 235, y: 55 }, { x: 150, y: 270 }, { x: 250, y: 270 }];
-  for (const [limbs, y, lengths, radius] of [
-    [pose.arms, SHOULDER_Y, [UPPER_ARM, FOREARM], HAND_RADIUS],
-    [pose.legs, 250, [58, 58], 18],
-  ] as const) {
-    for (const limb of [limbs.left, limbs.right]) {
-      const joint = { x: MIDDLE_X + lengths[0] * Math.sin(radians(limb.upper)), y: y + lengths[0] * Math.cos(radians(limb.upper)) };
-      const end = { x: joint.x + lengths[1] * Math.sin(radians(limb.lower)), y: joint.y + lengths[1] * Math.cos(radians(limb.lower)) };
-      for (const point of [joint, end]) {
-        points.push({ x: point.x - radius, y: point.y - radius }, { x: point.x + radius, y: point.y + radius });
-      }
-    }
-  }
-  const rotated = points.map(({ x, y }) => ({ x: x * Math.cos(turn) - y * Math.sin(turn), y: x * Math.sin(turn) + y * Math.cos(turn) }));
-  const left = Math.min(...rotated.map(({ x }) => x));
-  const right = Math.max(...rotated.map(({ x }) => x));
+  const rotated = turnedOutline(pose).map(({ x, y, radius }) => ({
+    x: x * Math.cos(turn) - y * Math.sin(turn), y: x * Math.sin(turn) + y * Math.cos(turn), radius,
+  }));
+  const left = Math.min(...rotated.map(({ x, radius }) => x - radius));
+  const right = Math.max(...rotated.map(({ x, radius }) => x + radius));
   return {
     x: middleX - unit * (left + right) / 2 + unit * frame.shift,
-    y: floorY - unit * Math.max(...rotated.map(({ y }) => y)),
+    y: floorY - unit * Math.max(...rotated.map(({ y, radius }) => y + radius)),
     size, angle: frame.angle, pose,
   };
 }

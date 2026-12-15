@@ -1,10 +1,15 @@
 # School No. 98
 
 School No. 98 is a fictional BJJ teaching place in Avlabari. Its location and routine do not describe a real child's school.
-The ordinary game shows its name and the arrival goal, 14:20, above the movement controls.
+The ordinary game shows its name and the arrival goal, 14:20, directly below the top clock.
 Its dedicated HUD scene owns that label, independently of room drawings, floor numbers and metro signs.
+The clock reserves a second top row for it. Place signs and notices stay below both rows.
+The reminder stays static after arrival and after all five lessons; lesson feedback uses its separate display.
 The same HUD runs in every ordinary room. Active practice and character settings hide it until ordinary play resumes.
 Room shutdown stops its display; the next room relaunches the registered HUD. Rotation resizes its own label.
+Practice and Next lesson stay clear of this top reminder, with separate touch targets at least 44 pixels high.
+During a lesson, its number and completed-lesson count appear in the practice header instead of covering the picture-and-name choices.
+Between lessons, the school's arrival and completed-lesson summary stays above its action button.
 The intro remains the first screen. School adds no character field or saved attendance history.
 
 ## Route and appearance
@@ -51,7 +56,8 @@ After the fifth success, the school announces completion and offers no sixth les
 
 - Close restores walking and the exit. It does not credit an unfinished attempt.
 - Leaving discards the unfinished attempt. Returning keeps completed lessons and first arrival for that day.
-- Character settings pause an active lesson, its speech and its input. Done resumes the same attempt with the changed appearance.
+- Both settings screens pause an active lesson, its speech and its input. Done or Back resumes the same attempt.
+  Character settings apply the changed appearance without resetting the lesson or its original exit street.
 - Rotation preserves answers and demonstration position. A zero-sized window suspends practice animations.
 - Natural midnight clears the daily programme and cancels stale answer callbacks. An inside character starts a new arrival record.
 - The new day's lessons wait for 14:20 again. A fresh launch starts with no school credits.
@@ -66,7 +72,7 @@ One game minute remains 1000 game-time units, not 60000 real milliseconds.
 Calendar time controls arrival and opening. Correction-free elapsed duration distinguishes natural midnight from source correction.
 A join, reconnect or other source correction preserves first arrival, earned credits and current answers, even across midnight.
 A correction before 14:20 suspends the current activity without erasing it. It resumes when the common clock reaches opening.
-Shared time may continue during character settings; that does not advance the paused character's answer animation.
+Shared time continues during either settings screen; that does not advance the paused character's answer animation.
 Playing, waiting, replaying, closing and changing settings never change another player's clock or pace.
 
 ## Public place and privacy

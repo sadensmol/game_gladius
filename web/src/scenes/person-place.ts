@@ -1,4 +1,5 @@
 import { PERSON_SIZE, type WalkLimits } from '../person-motion';
+import { CLUB_WORLD_WIDTH } from './club';
 import { BED_BOX, type Box, DOOR_BOX, ROOM_HEIGHT, roomScale, type Size } from './room-geometry';
 import type { WorldView } from './street-world';
 
@@ -35,17 +36,30 @@ export function walkLimits(width: number, height: number, heightShare: number): 
   return { min: -drawn.x / scale, max: (width - drawn.x - drawn.width) / scale };
 }
 
-export type StandingPerson = Size & { readonly heightShare: number; readonly offset: number; readonly worldView?: WorldView };
+export type StandingPerson = Size & {
+  readonly heightShare: number;
+  readonly offset: number;
+  readonly worldView?: WorldView;
+  readonly clubView?: { readonly viewOffset: number };
+};
 
-export function personMiddle({ width, height, heightShare, offset, worldView }: StandingPerson): number {
-  if (worldView !== undefined) return offset * roomScale(width, height) - worldView.offset;
+export function worldViewOf({ worldView, clubView }: StandingPerson): WorldView | undefined {
+  return worldView ?? (clubView === undefined ? undefined : { width: CLUB_WORLD_WIDTH, offset: clubView.viewOffset });
+}
+
+export function personMiddle(person: StandingPerson): number {
+  const { width, height, heightShare, offset } = person;
+  const view = worldViewOf(person);
+  if (view !== undefined) return offset * roomScale(width, height) - view.offset;
   const drawn = drawnPerson(width, height, heightShare);
   return drawn.x + drawn.width / 2 + roomScale(width, height) * offset;
 }
 
 // the share of the way between the walls, 0 at the left one and 1 at the right one
-export function walkedShare({ width, height, heightShare, offset, worldView }: StandingPerson): number {
-  if (worldView !== undefined) return Math.min(Math.max(offset / worldView.width, 0), 1);
+export function walkedShare(person: StandingPerson): number {
+  const { width, height, heightShare, offset } = person;
+  const view = worldViewOf(person);
+  if (view !== undefined) return Math.min(Math.max(offset / view.width, 0), 1);
   const { min, max } = walkLimits(width, height, heightShare);
   return Math.min(Math.max((offset - min) / (max - min), 0), 1);
 }

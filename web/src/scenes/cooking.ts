@@ -8,6 +8,7 @@ export type Cooking = {
   readonly dish: Dish;
   // of GameClock.totalMs()
   readonly startedMs: number;
+  readonly rebaseMs?: number;
 };
 
 export const COOKING_MS = 3 * MINUTE_MS;

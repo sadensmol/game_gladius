@@ -2,7 +2,7 @@
 
 The training screen shows one room at a time: the player's room, the toilet room, the hall, the kitchen, the
 corridor, the lift cabin or the ground floor. Outside the house it shows the places of [metro.md](metro.md).
-"Готово" opens the player's room, except when settings return to an ongoing [BJJ lesson](bjj-training.md).
+The first setup opens the player's room. Later settings return to the same room and activity: [settings.md](settings.md).
 Its walls, furniture and character are in [character.md](character.md), *Room*.
 
 The school is another room of this screen: [school.md](school.md). Its left door returns to its original Avlabari street.
@@ -17,6 +17,8 @@ An active school lesson uses the existing Close-before-exit and paused-settings 
 - In a tall window the kitchen cabinet, toilet mirror, shelf and towel stay on the wall, not over the floor.
   Their furniture ends as far below the wall as in a 4:3 window. The wardrobe keeps its place on the floor.
 - The club emblem hangs on the light wall above the blue pads, also in a tall window.
+- The club has a wider, finite floor. Its view follows ordinary walking, but its controls stay fixed to the window:
+  [bjj-training.md](bjj-training.md), *Larger gym*. The club door and its hand follow their world position together.
 
 ## Doors
 
@@ -60,19 +62,21 @@ A round button with a hand and no text. It lies right on the thing that it uses.
   the hand. At two hands, both show.
 - On a desktop one press of space uses it. Of two hands, space uses the one nearest to the character; at the same place,
   the thing in the open furniture.
+- In the scrolling gym, Space compares the projected on-screen hands with the player's projected world center.
+  It cannot select an offscreen hand. The same blocked-action rules still apply.
 - On a door that the character cannot enter, a red line crosses the hand out: *Doors*.
 
 | Thing | Tap | Next tap |
 |---|---|---|
 | door, also of the toilet, the lift and the McDonald's | opens, and leads to its room; a crossed-out hand opens nothing, and a notification says why | – |
-| bed | the character lies in it, with its head on the pillow and the blanket over it, and sleeps until 8:00 the next day, or rests one hour in the kimono: [clock.md](clock.md), *Bed* | the character stands where it stood before |
+| bed | the character lies under the blanket; solo sleep fast-forwards until 8:00 next day, or rests one hour in the kimono; shared time stays normal: [clock.md](clock.md), *Bed* | the character stands where it stood before |
 | bedside table | opens, and stays open until the player leaves the room | closes |
 | fridge, kitchen cabinet on the wall or under the sink, cabinet under the washbasin | opens, and stays open until the player leaves the room | closes |
 | wardrobe | opens, and stays open until the player leaves the room | closes |
 | thing in open furniture | the character takes it | goes back to its place |
 | kimono in the open wardrobe | the character puts it on | goes back to its place |
 | sofa | the character sits on its left seat, beside the pet | the character stands where it stood before |
-| free seat in a train | the character sits on it, and the time runs faster: [metro.md](metro.md), *Seats* | the character stands where it stood before |
+| free seat in a train | the character sits on it; time accelerates only alone: [metro.md](metro.md), *Seats* | the character stands where it stood before |
 | chair | the character sits on it, behind the table | the character stands where it stood before |
 | stove | cooks: *Cooking* | nothing while it cooks; a ready dish has its own hand, and the character takes it |
 | sink, washbasin | water runs and foam rises for two seconds | washes again |
@@ -87,7 +91,7 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 
 | Furniture | Thing |
 |---|---|
-| fridge | raw pasta, an apple, milk |
+| fridge | raw pasta, an apple, milk, a ready-to-eat cake |
 | kitchen cabinet on the wall | a plate, cookies |
 | kitchen cabinet under the sink | a mug, jam |
 | cabinet under the washbasin | soap, shampoo |
@@ -97,39 +101,46 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
   character carries the thing.
 - The character carries the thing in its hand, on a walk, in a jump and to the other rooms. On the sofa, a
   chair, the toilet or a seat in a train the thing lies on its lap; in the bed and in the bath it does not show.
-- It carries one thing. When it takes another one, the first one is back in its place.
-- When character settings return home, every carried thing is back in its place.
-  The [lesson settings return](bjj-training.md) preserves the carried thing instead.
-- The bedside table opens and closes, and it is empty.
+- Four inventory slots retain the things the player takes. Selecting one supplies the carried thing: [inventory.md](inventory.md).
+- Taking another item never returns a possession automatically. Tap its original source hand for an explicit return.
+- The bedside table opens and closes, and holds cookies. Its kimono remains only in the wardrobe.
+- Room transitions preserve slots, selection and unfinished use. Both settings screens retain the same scene and open furniture through sleep/wake.
+- Combined inventory/settings verification remains required; the presence of those hooks alone does not complete acceptance.
 
 ### Cooking
 
 - A tap on the stove with raw pasta in the hand cooks pasta: the raw pasta goes into the pot. Any other tap bakes a pie.
 - It takes three minutes of the game clock, also while the character is in another room. A number over the stove
-  counts the minutes down. While it cooks, a tap on the stove changes nothing.
+   counts the minutes down. While it cooks, a tap on the stove changes nothing.
+- Joining or reconnecting on another calendar preserves the remaining cooking wait, also across rooms and paused settings.
 - The ready pie or pasta stands on the stove with its own hand. Its place is there until the character has eaten it.
   Then the stove cooks again.
-- Food never runs out. Settings that return home reset the stove.
-  Settings opened during a BJJ lesson preserve the current scene and its cooking state, like its carried item and worn kimono.
+- Food never runs out. The stove follows its current game-clock preparation time across rooms.
+- Both settings screens preserve the current stove, cooking time, carried item and worn kimono.
+- Shared calendar advancement can complete stove preparation during local settings. A source correction rebases its timestamp without changing remaining duration.
 
 ### Eating
 
-- Food is an apple, milk, cookies, jam, a pie and cooked pasta. Raw pasta is no food.
+- Food is an apple, milk, cookies, jam, a pie, fridge cake and cooked pasta. Raw pasta is no food.
 - While the character has food in its hand, a round button with a drawing of that food shows left of the up button, in
   every room and place. A tap on it: the food goes to the mouth, gets smaller for a second and a half, and is gone. It is
   in its furniture again.
 - The button does not show in the bed, in the bath and during push-ups. In the McDonald's it does not show while the menu
   is open or food is on the tray: the hand at the table is there.
 - In the club the button also hides during automatic warm-up and active BJJ practice. It returns when the activity ends or practice closes.
+- Takeaway dishes use this same selected-food path. Unfinished use locks its slot until completion: [inventory.md](inventory.md).
 
 ## Wardrobe
 
 - It stands in the toilet room, at the right end. The kimono that the player chose hangs in it, white for
   "no kimono". It is the only kimono of the flat, and the character never carries it in its hand.
-- The character wears the kimono in place of the T-shirt and the trousers, with no belt. Its hand stays on its
-  place in the open wardrobe.
-- The kimono stays on in every room. When character settings return home, it is back in the wardrobe.
-  The [lesson settings return](bjj-training.md) preserves the worn kimono instead.
+- The character wears the kimono in place of the T-shirt and the trousers, with the selected white or grey-white belt.
+  "No belt" stays beltless. The kimono's hand stays in its place in the open wardrobe.
+- The belt keeps its own color, stripe and black rank details, without the kimono's tint.
+  It follows the character's position, size, facing and rotation in every gameplay scene and animation.
+  A blanket or bath foam covers the belt with the body. Getting up restores it; returning the kimono removes it.
+- The kimono stays on in every room and through character settings. Its color follows a valid character edit.
+  Its belt follows the updated belt choice: [settings.md](settings.md).
 - The character can carry a thing while it wears the kimono.
 - A towel lies on a shelf under the kimono. The character takes it like any other thing: *Things to take*.
 
@@ -172,5 +183,5 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 
 ## Place of the clock
 
-In the toilet room, the corridor, the cabin and the ground floor the top 15 % of the window has only the wall and
-the settings button. It is the place of the game clock.
+In the toilet room, corridor, lift cabin and ground floor, reserve the shared [clock and school reminder strip](clock.md).
+Keep only the wall behind its two HUD rows, with both settings buttons clear at opposite corners.

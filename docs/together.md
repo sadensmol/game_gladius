@@ -6,8 +6,8 @@ Two or more people who play at the same time, each on an own device, see each ot
 
 - Players meet in the metro, in its trains, on all streets and in the club. They do not meet in the street of the house:
   two homes can be at two stops. They do not meet inside the house and the McDonald's.
-- Players meet by the place only. Each player keeps the own game clock, trains and club door. In the same train two
-  players see each other at any station of their rides.
+- Current peers match by place only. Two or more joined games use one server calendar for platform timetables and club entry.
+  Existing train journeys retain their local ride progress. TECH-141 owns qualified train instances and the expanded meeting rules.
 - A place shows at most 7 other characters.
 - Visible peers are reciprocal. In a crowded place the server connects each player to nearby connection IDs in a ring.
   Each has seven peers, or six for one member of an odd-sized crowd. A high five stays within these pairs.
@@ -26,6 +26,10 @@ Its playable lessons and progress stay local. This version adds no school-peer t
 - On streets, the shared horizontal position is a fraction of the fixed street world, not of the visible window.
   Each device applies its own view offset after reconstructing that world position. Rotation and scrolling send no camera data.
   Nearby hands use the same world distance; an offscreen peer has no usable hand. Geometry: [metro-visuals.md](metro-visuals.md).
+- In the club, each shared horizontal position is a fraction of the same 2,400-unit gym, independent of age or window size.
+  A center at 1,200 units has position 0.5 on every device. Scrolling and rotation change its view, not that position.
+  Local and remote characters, high-five reach, hands and stars use world coordinates before the local view projection.
+  Push-up floor limits also use the gym walls, not the current viewport edges.
 - A character that goes away is gone at once.
 - Each place entry has a connection-local number. The first is zero and omits the field; every later entry increases it.
   Snapshots and high fives carry the recipient's entry number. The game rejects previous entries, even after a rapid return.
@@ -38,6 +42,7 @@ Its playable lessons and progress stay local. This version adds no school-peer t
 - A tap on the hand gives a high five. On both screens both characters jump, with stars between them. More taps within
   a second change nothing.
 - The recipient receives its current peer snapshot before the high-five event. Both follow the same entry and visibility checks.
+- The hand targets an on-screen peer within the same world-space reach. Stars stay at the celebration's world position while the view moves.
 - Both participants must be free to jump. Sitting, push-ups, automatic warm-up, active practice, and paused settings block high fives.
   An idle player sees no hand on a busy peer. Stale requests and events cannot make a busy participant celebrate.
   Finishing the activity or closing practice restores eligibility. Settings restore it only after explicit resume and character refresh.
@@ -45,16 +50,23 @@ Its playable lessons and progress stay local. This version adds no school-peer t
 ## Without a connection
 
 - The game works alone, with no message. The other characters go away, and the game tries again by itself: after 1, 2,
-  4 and up to 30 seconds.
+   4 and up to 30 seconds.
+- Game membership begins at the first training-room entry, even at home. Hiding in a private room or settings does not disconnect it.
+- A disconnect clears peers immediately and returns to solo time. Three seconds without a shared clock update does the same.
+- Reconnect adopts the server calendar without resetting activity progress: [clock.md](clock.md), *Clock-source transitions*.
+- Settings departure sends away but keeps the live transport reconnectable.
+- Game destruction permanently disposes its transport: it cancels batching/retry timers, detaches socket handlers and closes the socket.
+  Already queued callbacks cannot send or reconnect after disposal.
 
 ## Safety
 
 Players can be children, and anybody can send a message to the server.
 
-- The game sends only the place, the position, the movement, the sex, the age and the kimono color. It never sends a
-  name or a text. There is no chat.
+- Gameplay presence sends the place, position, movement, sex, age, kimono color and optional selected belt. It sends no name or private text.
+  TECH-141's requested named roster is a separate future exception; there is no chat.
 - The server and the game check each message and drop a wrong one. Right and wrong examples for both:
-  `web/src/meet/wire-samples.json`.
+  `web/src/meet/wire-samples.json` supplies legacy logical scenarios for the migrated binary regressions.
+  The live wire is Protobuf binary, with independent acceptance coverage in `web/src/qa/shared-time`.
 - The optional `entry` field is protocol metadata, not another character attribute. It is a whole number from zero to 9007199254740991.
   The server echoes it only to its owner. It never shares the sender's entry number with peers.
 - `pushUpMs` shares movement only: a whole number from zero to 600 milliseconds in the current repetition.
@@ -65,4 +77,14 @@ Players can be children, and anybody can send a message to the server.
   No warm-up stage, lesson answer, activity name, or private character field travels. Presence batching and connection limits stay unchanged.
   A high five waits behind any pending presence update, so the server sees restored eligibility before the action.
 - The server passes a message only to players in the same place. It takes 100 players, 20 messages a second from each
-  one, and only pages of the game. It stores nothing, and its log only counts the players.
+  one on average with a 100-message/five-second burst limit, and only pages of the game. It keeps only in-memory session state, and its log only counts players.
+
+## Dependent handoffs
+
+[multiplayer-protocol.md](multiplayer-protocol.md) defines membership, shared time, message limits and extension rules.
+[multiplayer-appearance.md](multiplayer-appearance.md) defines optional selected-belt transport; TECH-142 supplies and renders that selection.
+[world-time.md](world-time.md) separates common world duration from paused local activities for TECH-143/144.
+
+TECH-141 owns the named roster with optional rooms and meetings in all public places: station-qualified house common areas and elevators,
+home/metro streets, trains/platforms, McDonald's and the gym. That expansion does not ship here.
+Apartments remain private per player even with matching home station and floor.

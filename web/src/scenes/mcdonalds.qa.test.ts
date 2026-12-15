@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nativeHud } from '../qa/school98/native-hud';
+import { portalBox, portalCenter, portalHand, retreatRendered } from '../qa/club-entrance/fake-game';
 
 import {
   DISH_APPLE_PIE,
@@ -107,6 +109,8 @@ type Shown = {
   depth: number;
   visible: boolean;
   interactive: boolean;
+  alpha: number;
+  hitTest?: (point: Point) => boolean;
   // the width of a black border, 0 without one
   frame: number;
   readonly lineColors: number[];
@@ -187,7 +191,12 @@ function gameObject(shown: Shown, textures: ReadonlyMap<string, Texture>): objec
       setScale: (x: number, y = x) => set({ displayWidth: x * ownWidth, displayHeight: y * ownHeight }),
       setDepth: (depth: number) => set({ depth }),
       setVisible: (visible: boolean) => set({ visible }),
-      setInteractive: () => set({ interactive: true }),
+      setAlpha: (alpha: number) => set({ alpha }),
+      setInteractive: (area?: object, hit?: (area: object, x: number, y: number) => boolean) => set({ interactive: true,
+        ...(area !== undefined && hit !== undefined ? { hitTest: (point: Point) => {
+          const box = boxOf(shown);
+          return hit(area, (point.x - box.x) * ownWidth / box.width, (point.y - box.y) * ownHeight / box.height);
+        } } : {}) }),
       disableInteractive: () => set({ interactive: false }),
       removeInteractive: () => set({ interactive: false }),
       // with no width the border goes away
@@ -210,6 +219,7 @@ function gameObject(shown: Shown, textures: ReadonlyMap<string, Texture>): objec
 // the training screen as Phaser runs it: a restart takes effect after the frame
 function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE): Game {
   const scene = new TrainingScene();
+  let updateHud = (): void => undefined;
   const textures = new Map<string, Texture>();
   const opened: (RoomName | undefined)[] = [];
   const starts: string[] = [];
@@ -236,6 +246,7 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE): Game {
       depth: 0,
       visible: true,
       interactive: false,
+      alpha: 1,
       frame: 0,
       lineColors: [],
       listeners: [],
@@ -291,6 +302,7 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE): Game {
       input: withFallback({}),
       scene: withFallback({
         start: (key: string) => starts.push(key),
+        launch: (key: string) => starts.push(key),
         restart: (next?: RoomData) => {
           opened.push(next?.room);
           data = next ?? data;
@@ -299,17 +311,21 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE): Game {
       }),
       registry: { get: (key: string) => registry.get(key), has: (key: string) => registry.has(key) },
     });
+    const hud = nativeHud(scene);
+    Object.assign(scene, { scene: hud.plugin });
+    updateHud = hud.update;
     scene.preload();
     scene.create(data);
   };
   open();
 
-  const visible = (): readonly Shown[] => objects.filter((shown) => shown.visible).sort((a, b) => a.depth - b.depth);
+  const visible = (): readonly Shown[] => objects.filter((shown) => shown.visible && shown.alpha > 0).sort((a, b) => a.depth - b.depth);
   const run = (ms: number, frameMs = FRAME_MS): void => {
     for (let passed = 0; passed < ms; passed += frameMs) {
       clock.run(frameMs);
       passedMs += frameMs;
       scene.update(passedMs, frameMs);
+      updateHud();
       if (restarting) {
         restarting = false;
         const leaving = shutdownListeners;
@@ -375,6 +391,7 @@ function isInside({ x, y }: Point, box: Box): boolean {
 }
 
 function covers(shown: Shown, place: Point): boolean {
+  if (shown.hitTest !== undefined) return shown.hitTest(place);
   return shown.kind === 'circle' ? Math.hypot(place.x - shown.x, place.y - shown.y) <= shown.displayWidth / 2 : isInside(place, boxOf(shown));
 }
 
@@ -410,19 +427,15 @@ function personOf(game: Game): { readonly left: number; readonly right: number; 
 }
 
 // the doors in the house in the middle of the street
-function houseDoors({ width, height }: WindowSize): Box {
-  const scale = scaleOf({ width, height });
-  return {
-    x: width / 2 + scale * (HOUSE_DOORS.x - HOUSE.width / 2),
-    y: (height * FLOOR_TOP) / ROOM_HEIGHT - scale * (HOUSE.height - HOUSE_DOORS.y),
-    width: scale * HOUSE_DOORS.width,
-    height: scale * HOUSE_DOORS.height,
-  };
+function houseDoors(game: Game): Box {
+  const box = portalBox(game.room(), 'restaurant', game.shown()) ?? expect.fail('the restaurant aperture must render');
+  return { x: box.left, y: box.top, width: box.width, height: box.height };
 }
 
 function placeOf(game: Game, part: HandName): Point {
   const { width, height } = game.window();
-  return handPlace(part, width, height);
+  const box = portalBox(game.room(), part, game.shown());
+  return box === undefined ? handPlace(part, width, height) : portalHand(box, game.shown()) ?? portalCenter(box);
 }
 
 function isHandShown(game: Game, part: HandName): boolean {
@@ -443,7 +456,8 @@ function tapHand(game: Game, part: HandName): void {
 
 function walkToHand(game: Game, end: End, part: HandName): void {
   for (let step = 0; step < MAX_STEPS && !isHandShown(game, part); step += 1) {
-    game.hold(end, STEP_MS, STEP_MS);
+    const person = personOf(game);
+    game.hold(placeOf(game, part).x < (person.left + person.right) / 2 ? 'left' : 'right', STEP_MS, STEP_MS);
   }
   expect(isHandShown(game, part), `${game.room()}: the hand on "${part}"`).toBe(true);
 }
@@ -602,12 +616,13 @@ function expectRoomFits(game: Game): void {
       expect(areApart(box, other), `${label}: ${index} apart from the next thing`).toBe(true);
     }
   }
-  const { settings } = buttonLayout(width, height);
+  const { settings, gameSettings } = buttonLayout(width, height);
   const walls = game.pictures(MCDONALDS_WALLPAPER);
   const underClock = game
     .shown()
     .filter((shown) => !walls.includes(shown) && shown.kind !== 'graphics' && (shown.kind !== 'text' || shown.text !== ''))
     .filter((shown) => Math.hypot(shown.x - settings.x, shown.y - settings.y) > TOLERANCE)
+    .filter((shown) => shown.kind !== 'circle' || Math.hypot(shown.x - gameSettings.x, shown.y - gameSettings.y) > TOLERANCE)
     .filter((shown) => boxOf(shown).y < clockStripHeight(width, height) - TOLERANCE);
   expect(underClock.map(({ kind, key, text }) => `${kind} ${key}${text}`), `${label}: under the clock`).toEqual([]);
 }
@@ -635,10 +650,10 @@ afterEach(() => {
 
 describe("the doors of McDonald's", () => {
   it('open from the plain hand or a tap on them, and lead inside (TECH-132 AC1)', () => {
-    for (const tap of [(game: Game) => tapHand(game, 'restaurant'), (game: Game) => tapDoorCorner(game, houseDoors(game.window()))]) {
+    for (const tap of [(game: Game) => tapHand(game, 'restaurant'), (game: Game) => tapDoorCorner(game, houseDoors(game))]) {
       const game = openGame(STREET);
       walkToHand(game, 'left', 'restaurant');
-      expect(isInside(placeOf(game, 'restaurant'), houseDoors(game.window())), 'the hand on the doors').toBe(true);
+      expect(isInside(placeOf(game, 'restaurant'), houseDoors(game)), 'the hand on the doors').toBe(true);
       expect(isHandCrossedOut(game, 'restaurant'), 'a crossed-out hand').toBe(false);
       expect(game.pictures(MCDONALDS_OPEN), 'the open doors before the tap').toEqual([]);
 
@@ -653,9 +668,10 @@ describe("the doors of McDonald's", () => {
 
   it('open only in front of them, and once (TECH-132 AC1)', () => {
     const game = openGame(STREET);
-    walkToEnd(game, 'right');
+    retreatRendered({ point: () => placeOf(game, 'restaurant'), personX: () => { const person = personOf(game); return (person.left + person.right) / 2; },
+      near: () => isHandShown(game, 'restaurant'), hold: game.hold, window: game.window });
     expect(isHandShown(game, 'restaurant'), 'the hand far from the doors').toBe(false);
-    tapDoorCorner(game, houseDoors(game.window()));
+    tapDoorCorner(game, houseDoors(game));
     goThrough(game, 'restaurant');
     expect(game.opened(), 'rooms opened from afar').toEqual([]);
 
@@ -687,7 +703,7 @@ describe("the room of McDonald's", () => {
 
   it('has a left door back to the street, beside the doors of the house (TECH-132 AC2)', () => {
     const game = visitRestaurant();
-    const doors = houseDoors(game.window());
+    const doors = houseDoors(game);
     const { right } = personOf(game);
     expect(right, 'the character left of the doors').toBeLessThanOrEqual(doors.x + TOLERANCE);
     expect(doors.x - right, 'near the doors').toBeLessThanOrEqual(DOOR_WIDTH * scaleOf(game.window()));

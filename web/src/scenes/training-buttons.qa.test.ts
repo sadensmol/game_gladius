@@ -49,7 +49,7 @@ const WIDE: WindowSize = { width: 2400, height: 800 };
 const EVERY_WINDOW = [IPAD_LANDSCAPE, IPAD_PORTRAIT, LANDSCAPE_DESKTOP, VERY_WIDE, VERY_TALL, WIDE];
 
 const BUTTONS: readonly ButtonName[] = ['left', 'right', 'up'];
-const SETTINGS_BUTTONS = 1;
+const SETTINGS_BUTTONS = 2;
 // the hands of the bedside table, the bed and the two doors
 const HAND_BUTTONS = 4;
 const WALKS = [
@@ -338,6 +338,9 @@ function expectButtonsShown(room: Room): void {
   const lastPicture = room.shown.map(({ kind }) => kind).lastIndexOf('image');
 
   expect(buttonsOf(room), `${label}: buttons`).toHaveLength(BUTTONS.length + SETTINGS_BUTTONS + HAND_BUTTONS);
+  for (const name of ['settings', 'gameSettings'] as const) {
+    expect(room.shown.filter((item) => isButtonAt(item, layout[name])), `${label}: ${name}`).toHaveLength(1);
+  }
   for (const name of BUTTONS) {
     const { x, y, radius } = layout[name];
     const circle = room.shown.findIndex((item) => isButtonAt(item, layout[name]));
@@ -604,9 +607,10 @@ describe('the buttons of the training room', () => {
     const furniture = (): unknown[] => room.shown.filter(isRoomPicture).map(drawnBox);
     const start = room.person();
     const before = furniture();
-    const beforeText = room.texts.map((text) => ({ ...text }));
     const beforeCalls = room.otherCalls.length;
-    expect(room.texts.filter(({ text }) => !isSchoolGoal(text)), 'only the ordinary school goal may label the room').toEqual([]);
+    const beforeText = room.texts.map((text) => ({ ...text }));
+    const beforeTexts = room.texts.filter(({ text, visible }) => visible && !isSchoolGoal(text)).map(({ text }) => text);
+    expect(beforeTexts, 'only the inventory caption may label the room beside its school HUD').toEqual(['ინვენტარი · ცარიელი']);
     expect(room.texts.filter(({ interactive }) => interactive), 'the goal takes no taps').toEqual([]);
 
     room.run(SHORT_MS);
@@ -621,9 +625,10 @@ describe('the buttons of the training room', () => {
     expect(furniture(), 'the room pictures').toEqual(before);
     expect(room.texts, 'movement buttons do not add or change labels').toEqual(beforeText);
     expect(
-      room.otherCalls.filter((call) => /^make\.(text|bitmapText|dom)|^add\.(bitmapText|dom)|^scene\.(start|launch|switch|run|restart)/.test(call)),
-      'texts or other screens',
+      room.otherCalls.slice(beforeCalls).filter((call) => /^(add|make)\.(text|bitmapText|dom)$|^scene\.(start|launch|switch|run|restart)/.test(call)),
+      'extra texts or other screens after movement',
     ).toEqual([]);
+    expect(room.texts.filter(({ text, visible }) => visible && !isSchoolGoal(text)).map(({ text }) => text), 'movement adds no text').toEqual(beforeTexts);
     expect(room.otherCalls.slice(beforeCalls).filter((call) => call === 'add.text'), 'movement buttons create no text').toEqual([]);
   });
 

@@ -28,7 +28,7 @@ const SEAM = 2;
 // the character in front of the club door
 function atClubDoor(clock: GameClock): FakeGame {
   const game = new FakeGame({ room: 'clubStreet', from: 'universityStreet', kimonoOn: true }, { clock });
-  game.walk('left');
+  game.approach('left');
   expect(game.isHandShown('left'), 'the hand on the club door').toBe(true);
   return game;
 }
@@ -67,6 +67,9 @@ function expectCovered(pieces: readonly Box[], size: { readonly width: number; r
 function expectClubFills(game: FakeGame): void {
   const { width, height } = game.window;
   const floorTop = (height * FLOOR_TOP) / ROOM_HEIGHT;
+  const roomScale = Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);
+  const wall = game.pictures(CLUB_WALLPAPER)[0];
+  const worldAnchored = wall !== undefined && Math.abs(wall.x - (width - ROOM_WIDTH * roomScale) / 2) > TOLERANCE;
   for (const { picture, ...place } of [
     { picture: CLUB_WALLPAPER, top: 0, bottom: floorTop, shape: 800 / 420 },
     { picture: CLUB_FLOOR, top: floorTop, bottom: height, shape: 800 / 180 },
@@ -77,7 +80,10 @@ function expectClubFills(game: FakeGame): void {
   expect(trainers, `the trainer in ${width}x${height}`).toHaveLength(1);
   for (const { left, top, width: trainerWidth, height: trainerHeight } of trainers) {
     const middle = left + trainerWidth / 2;
-    expect(middle > 0 && middle < width / 2, `the trainer in ${width}x${height}: in the left half`).toBe(true);
+    const scale = Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);
+    const trainingLeft = worldAnchored ? game.doorAt('right').left - 640 * scale : (width - ROOM_WIDTH * scale) / 2;
+    expect(middle > trainingLeft && middle < trainingLeft + 400 * scale, `the trainer in ${width}x${height}: in the left half of the training area`).toBe(true);
+    expect(middle > 0 && middle < width, `the trainer in ${width}x${height}: visible`).toBe(true);
     const feet = top + trainerHeight;
     expect(feet > floorTop && feet <= height + TOLERANCE, `the trainer in ${width}x${height}: on the floor`).toBe(true);
   }
@@ -88,11 +94,19 @@ function expectClubFills(game: FakeGame): void {
 function expectClockStripFree(game: FakeGame): void {
   const { width, height } = game.window;
   const strip = clockStripHeight(width, height);
-  const { settings } = buttonLayout(width, height);
+  const { settings, gameSettings } = buttonLayout(width, height);
+  const scale = Math.min(width / ROOM_WIDTH, height / ROOM_HEIGHT);
+  const wall = game.pictures(CLUB_WALLPAPER)[0];
+  const worldAnchored = wall !== undefined && Math.abs(wall.x - (width - ROOM_WIDTH * scale) / 2) > TOLERANCE;
+  const settingsX = worldAnchored ? Math.max(settings.x, Math.max(22, settings.radius) + 8) : settings.x;
+  const settingsY = worldAnchored ? Math.max(settings.y, Math.max(22, settings.radius) + 8) : settings.y;
+  const gameSettingsX = worldAnchored ? Math.min(gameSettings.x, width - Math.max(22, gameSettings.radius) - 8) : gameSettings.x;
+  const gameSettingsY = worldAnchored ? Math.max(gameSettings.y, Math.max(22, gameSettings.radius) + 8) : gameSettings.y;
   const over = game
     .shown()
     .filter((shown) => shown.kind !== 'graphics' && (shown.kind !== 'text' || shown.text !== '') && !game.pictures(CLUB_WALLPAPER).includes(shown))
-    .filter(({ x, y }) => Math.hypot(x - settings.x, y - settings.y) > TOLERANCE)
+    .filter(({ x, y }) => Math.hypot(x - settingsX, y - settingsY) > TOLERANCE)
+    .filter((shown) => shown.kind !== 'circle' || Math.hypot(shown.x - gameSettingsX, shown.y - gameSettingsY) > TOLERANCE)
     .filter((shown) => boxOf(shown).top < strip - TOLERANCE);
   expect(
     over.map(({ kind, key, text }) => `${kind} ${key}${text}`),
@@ -234,7 +248,7 @@ describe('the way into the club', () => {
 
   it('opens after the knock without its sound too (TECH-131 AC7)', () => {
     const game = new FakeGame({ room: 'clubStreet', from: 'universityStreet', kimonoOn: true }, { clock: clockAt('tuesday', 11), hasSounds: false });
-    game.walk('left');
+    game.approach('left');
     game.tapHand('left');
     game.run(KNOCK_TIME_MS);
     expect(game.opened, 'rooms opened').toEqual(['club']);

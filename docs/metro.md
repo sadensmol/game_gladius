@@ -6,12 +6,11 @@ character, the buttons, the hand and the carried thing of [rooms.md](rooms.md).
 ## Places
 
 A left door leads one place back, a right door one place on. On the second street to the club it is the other way
-round: the character comes out at the right end and walks to the left. Trains go both ways. Outside an ongoing BJJ
-lesson, the settings button and "Готово" also lead home, to the player's room.
+round: the character comes out at the right end and walks to the left. Trains go both ways.
+Settings preserve the current location; they do not provide a shortcut home.
 
 The character wears the kimono in all these places, because the door out of the flat opens only in it:
-[rooms.md](rooms.md), *Wardrobe*. After the settings route leads home the kimono is back in the wardrobe, so the
-character puts it on again before it goes out.
+[rooms.md](rooms.md), *Wardrobe*. Character settings keep the kimono on and apply its edited color.
 
 | Place | Left | Right | Train |
 |---|---|---|---|
@@ -19,7 +18,7 @@ character puts it on again before it goes out.
 | Varketili | the stairs up, to its first street | – | the first train |
 | station on the way, for example Samgori | the stairs up, to its first street | – | the train of its line, on and back |
 | first street over a station | the metro entrance, to its platform | the corner, to its second street | – |
-| second street over a station | – | the corner, to its first street | – |
+| second street over a station | the corner, to its first street | – | – |
 | Station Square, first platform | the stairs up, to its first street | the passage | the first train back |
 | passage | to the first platform | to the second platform | – |
 | Station Square, second platform | to the passage | – | the second train |
@@ -48,6 +47,19 @@ Reference periods, station architecture and designed frontage: [metro-visuals.md
 The second street over a station has a sight of that part of the city in the middle. No way on foot leads from one
 station to another one.
 
+Walk right through the first street's corner to reach the landmark. Turn left to return through that same corner,
+then left again to reach the original platform. The landmark street's right end has no return passage.
+An arriving character stands beside the matching passage, outside its hand's reach. Repeated taps cannot cause a bounce.
+These two streets are an out-and-back route, not a square loop. A genuine square loop needs three or four consistent turns.
+The intentional turn from Technical University toward the club stays unchanged.
+
+Each landmark belongs to a complete flat vector setting with nearby houses, terrain, paths and vegetation.
+Small, subdued distant houses and converging paths establish depth. Landmark bases stand on their forecourts or park ground,
+which join the street pavement. Never paste rectangular landmark pictures over unrelated buildings.
+The setting scales uniformly and appears once, without mirroring or tiling its landmark. A matching sky backdrop fills
+wide margins and tall windows. The complete setting stays behind passages, dogs and characters; the top HUD strip stays clear.
+Resizing or rotating keeps the whole landmark visible and preserves the ground line and passage access.
+
 | Station | Sight |
 |---|---|
 | Varketili | tall houses with a playground |
@@ -64,7 +76,7 @@ station to another one.
 School No. 98 stands on Avlabari's first street, before its cathedral street: [school.md](school.md).
 For an Avlabari home, the home street has the same school instead. Its door returns to the original street.
 The school adds no train route or replacement landmark. Its facade uses a book symbol and the digits 98, not words.
-The localized school goal belongs to the game interface, above the movement controls, not to station signs or street scenery.
+The localized school goal belongs to the top game interface, directly below the clock, not to station signs or street scenery.
 
 ## Roaming dogs
 
@@ -140,8 +152,11 @@ Each street visit starts their local movement again; they do not follow the play
   described in [together.md](together.md); they have no high-five hands or shared player identities.
 - The hand shows on a free seat when the character is at it. A tap seats the character, in its kimono; the next tap
   makes it stand up where it stood: [rooms.md](rooms.md), *The hand*. A taken seat has no hand.
-- In solo play, while the character sits, the game clock and the ride run four times as fast. When it stands up or the
-  player opens the settings, they run as usual again. Seating never accelerates a shared clock.
+- Alone, while the character sits, the game clock and ride run four times as fast. Standing restores normal speed.
+  Settings retain the seat and pause solo ride time and local passenger updates; returning restores the seated pace.
+- With a shared online clock, seating never accelerates the calendar, ride or tunnel animation. Settings do not pause shared time.
+- A clock-source change keeps the current ride's elapsed progress and the remaining open-door period of a train just left.
+  It does not restart or finish either interval by itself.
 - Boarding passengers and a full carriage do not change the player's carried item, its hand/lap rendering or movement
   controls. Held-item actions keep their own controls; passengers do not intercept taps.
 - The train stops at every station for a sitting character too: *In the train*. The character gets off there only after
@@ -164,7 +179,9 @@ Each street visit starts their local movement again; they do not follow the play
   It stays whole in every window shape and in every door state. A tap passes through it to the door.
 - The streets have no words apart from the letters on the Gladius emblem.
 - Inside, the club has a light wall with blue pads, the Gladius emblem and blue and yellow mats, over the whole window.
-  The trainer, the fighter of the intro screen, stands on the left.
+  The trainer, the fighter of the intro screen, stands on the left of its training area.
+  The gym extends beyond the first view. Left and right follow the character across its finite floor:
+  [bjj-training.md](bjj-training.md), *Larger gym*. Its exit stays at the actual right wall, not the screen edge.
 - The trainer speaks in a bubble and with a recording: [language.md](language.md). In time he says hello, come to
   training.
 - After the full warm-up and final start phrase, Practice offers an ordered BJJ lesson: [bjj-training.md](bjj-training.md).
@@ -190,14 +207,16 @@ Each street visit starts their local movement again; they do not follow the play
 - Everyone moves by age and gender, with the rules of [character.md](character.md), *Movement*.
   Faster people wait for the others before the next exercise.
 - The warm-up runs by itself. Arrows and jump do nothing, and the hand on the door is crossed out.
-  The settings button still works.
+  Both settings buttons still work. They pause the same course and classmates, then continue it without restarting.
 - After the back rolls the trainer says "Let's start the training!" in a bubble and aloud:
   [language.md](language.md). The classmates stay, and the player can walk, jump and leave again.
   Practice becomes available after that phrase finishes. It starts only when the player asks.
+  The four classmates then gather beside the lesson player's area, leaving the coach clear for demonstrations.
 - A late player does all hundred push-ups alone with the trainer before the hello starts the warm-up.
   Every new visit starts the warm-up again.
 
 ## Place of the clock
 
-The top 15 % of the window has only the wall, the ceiling or the sky, the settings button, and the sign under the clock.
+The top of the window keeps the wall, ceiling or sky behind the clock and school reminder.
+The station sign sits below their reserved strip, clear of both corner settings buttons; notices sit below the sign.
 The sign's words never exceed the clock's font size. The red M on each metro entrance stays clear of the settings button.

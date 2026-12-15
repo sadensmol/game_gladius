@@ -31,7 +31,7 @@ describe('travel through actual scrolling street portals', () => {
       if (homeStop !== 'technicalUniversity') {
         const city = new FakeGame({ room: `${homeStop}Street`, from: homeStop, kimonoOn: true }, { size: { width: 800, height: 600 }, player: { homeStop: homeStop === 'varketili' ? 'isani' : 'varketili' } });
         travel(city, 'door', `${homeStop}Sight`);
-        travel(city, 'door', `${homeStop}Street`);
+        travel(city, 'leftDoor', `${homeStop}Street`);
         travel(city, 'leftDoor', homeStop);
       }
     }

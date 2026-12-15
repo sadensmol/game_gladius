@@ -24,7 +24,7 @@ describe('street world presence', () => {
       for (let frame = 0; frame < 20 && otherBodies(game).length !== 1; frame += 1) game.run(20);
       const peer = boxOf(otherBody(game));
       clients.push({ x, peerFromEntrance: (peer.left + peer.width / 2 - portal(game, 'leftDoor').x) / roomScale(size.width, size.height) });
-      expect(meeting.sent.at(-1)?.character).toEqual({ x, pose: 'stand', gender: 'girl', age: 30, kimono: 'white' });
+      expect(meeting.sent.at(-1)?.character).toEqual({ x, pose: 'stand', gender: 'girl', age: 30, kimono: 'white', belt: 'white' });
     }
     expect(clients[1]?.x, 'same physical walk must advertise the same world center').toBeCloseTo(clients[0]?.x ?? NaN, 2);
     expect(clients[1]?.peerFromEntrance, 'x=0.5 has one landmark position on both clients').toBeCloseTo(clients[0]?.peerFromEntrance ?? NaN, 2);

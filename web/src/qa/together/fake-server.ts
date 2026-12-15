@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { decodeClientFixture, encodeServerFixture, sessionFixture } from './binary-fixtures';
 
 type Handler = (event: object) => void;
 
@@ -12,6 +13,7 @@ export class FakeSocket {
 
   readonly url: string;
   readyState: number = FakeSocket.CONNECTING;
+  binaryType = 'blob';
   readonly sent: string[] = [];
   onopen: Handler | null = null;
   onmessage: Handler | null = null;
@@ -33,12 +35,14 @@ export class FakeSocket {
   }
 
   // as in the browser: too early is an error, too late is nothing
-  send(text: string): void {
+  send(bytes: Uint8Array): void {
     if (this.readyState === FakeSocket.CONNECTING) {
       throw new Error('InvalidStateError: the connection is not open yet');
     }
     if (this.readyState === FakeSocket.OPEN) {
-      this.sent.push(text);
+      if (!(bytes instanceof Uint8Array)) throw new Error('expected a binary frame');
+      const value = decodeClientFixture(bytes);
+      if (value !== undefined) this.sent.push(JSON.stringify(value));
     }
   }
 
@@ -49,10 +53,11 @@ export class FakeSocket {
   open(): void {
     this.readyState = FakeSocket.OPEN;
     this.fire('open', {});
+    this.fire('message', { data: Uint8Array.from(sessionFixture()).buffer });
   }
 
   receive(message: unknown): void {
-    this.fire('message', { data: typeof message === 'string' ? message : JSON.stringify(message) });
+    this.fire('message', { data: Uint8Array.from(encodeServerFixture(message)).buffer });
   }
 
   // refused before open(), else lost

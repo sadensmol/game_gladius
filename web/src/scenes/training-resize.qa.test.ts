@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { BED, BED_BOY, BED_GIRL, BEDSIDE_TABLE, DOOR, EMBLEM, ROOM_FLOOR, ROOM_WALLPAPER, ROOM_WALLPAPER_BLUE, TOILET_DOOR } from '../assets';
-import type { Character } from '../character';
+import { CHARACTER_REGISTRY_KEY, type Character } from '../character';
 import { nativeHud } from '../qa/school98/native-hud';
 import { type ButtonName, buttonLayout, TrainingScene } from './training';
 
@@ -80,7 +80,7 @@ function openRoom(size: WindowSize) {
     events: withFallback({}),
     add: withFallback({ image: (_x: number, _y: number, key: string) => draw(images, key), circle: () => draw(circles) }),
     load: withFallback({}),
-    registry: { get: () => PLAYER, has: () => true },
+    registry: { get: (key: string) => key === CHARACTER_REGISTRY_KEY ? PLAYER : undefined, has: (key: string) => key === CHARACTER_REGISTRY_KEY },
   });
   const hud = nativeHud(scene);
   Object.assign(scene, { scene: hud.plugin });

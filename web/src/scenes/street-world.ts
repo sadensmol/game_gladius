@@ -18,7 +18,7 @@ export function streetBox(room: string, part: MetroPart): Box {
     case 'frontage': return { x: 0, y: 90, width: STREET_WIDTH, height: 330 };
     case 'architecture': return { x: 0, y: 0, width: 800, height: 420 };
     case 'floor': return { x: 0, y: 420, width: STREET_WIDTH, height: 180 };
-    case 'leftDoor': return room === 'street' || room === 'clubStreet'
+    case 'leftDoor': return room === 'street' || room === 'clubStreet' || room.endsWith('Sight')
       ? { x: 325, y: 90, width: 150, height: 330 }
       : { x: 900, y: 90, width: 600, height: 330 };
     case 'door': return room === 'street'
@@ -26,7 +26,7 @@ export function streetBox(room: string, part: MetroPart): Box {
       : { x: 2725, y: 90, width: 150, height: 330 };
     case 'school': return { x: 2000, y: 140, width: 400, height: 280 };
     case 'restaurant': return { x: 1400, y: 140, width: 400, height: 280 };
-    case 'sight': return { x: 1500, y: 140, width: 400, height: 280 };
+    case 'sight': return { x: 1300, y: 0, width: 800, height: 420 };
     case 'emblem': return { x: 355, y: 120, width: 90, height: 90 };
     case 'train': return { x: 0, y: 110, width: 800, height: 310 };
     case 'trainDoor': return { x: 315, y: 140, width: 170, height: 280 };

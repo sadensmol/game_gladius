@@ -10,8 +10,10 @@ a single page with sprites, text, sound and music.
 - `cmd/`, `internal/`: a Go server. It serves the built game and answers `/version`
   and `/healthz`. The game files are embedded in the binary.
 - `/meet` on the same port is a WebSocket. It connects the players who are in the same place:
-  [docs/together.md](docs/together.md). The server stores nothing of it. A proxy in front of the
-  server must pass WebSockets and keep the `Host`; without that each player plays alone.
+  [docs/together.md](docs/together.md). The server stores nothing persistently. A proxy in front of the
+   server must pass WebSockets and keep the `Host`; without that each player plays alone.
+- The socket uses versioned binary Protobuf and keeps game-clock membership alive even in invisible/private scenes.
+  Contract, guards and dependent-task handoffs: [docs/multiplayer-protocol.md](docs/multiplayer-protocol.md).
 
 This is the project skeleton. It runs, opens on the intro screen with the logo and the fighter,
 then the character setup screen, and deploys. The game itself comes as issues in the Linear
@@ -19,10 +21,17 @@ project `game_gladius`.
 
 ## Run and test
 
+Character settings preserve the running room, clock and activity. Game settings save independent music and sound-effects choices.
+See [settings](docs/settings.md) and [audio sources and reproduction](docs/audio.md).
+Regenerate the original location audio with `node web/scripts/generate-location-audio.mjs`.
+Verify every delivered audio file without rewriting it with `node web/scripts/generate-location-audio.mjs --check`.
+
 Needs Go and Node.js.
 
 - `make test` runs the frontend type check and tests, then the Go tests. `make lint` runs
-  `go vet`.
+   `go vet`.
+- After `npm ci --prefix web`, `make proto` regenerates Go/TypeScript Protobuf types, and `make proto-check` checks schema/output consistency.
+  `make acceptance` runs the shared-time cross-language acceptance folder.
 - `make run-local` builds the game and starts the server on `:8080`. Open
   `http://localhost:8080`. `curl localhost:8080/version` prints `game_gladius <version>`.
 - `make run-web` starts the Vite dev server with hot reload. It sends `/version` and `/meet` to the
@@ -52,6 +61,9 @@ Settings come from the environment:
    `curl http://<board>:18120/version` prints `game_gladius sha-<short sha>`.
 
 ## Secrets
+
+The scanner excludes one confirmed historical SVG texture-key fingerprint through `.gitleaksignore`.
+Default rules and the full-history scan stay active.
 
 Secrets never go into git. They stay on the board only:
 
