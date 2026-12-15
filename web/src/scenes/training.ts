@@ -122,7 +122,7 @@ import { type Food, isFood, leftShare } from './eating';
 import { drawFoodIcon } from './food-icons';
 import { addInventoryBar, inventoryLayout } from './inventory-bar';
 import { gameKey, type GameKey, isGameKeyPress } from './game-keys';
-import { HALL_SIZES, hallLayout, type HallPart, hallPictures } from './hall';
+import { HALL_SIZES, HALL_WALKING_PETS, hallLayout, type HallPart, hallPictures, hallPetPose } from './hall';
 import { KITCHEN_SIZES, kitchenLayout, type KitchenPart, kitchenPictures, type KitchenThing, kitchenThingBox } from './kitchen';
 import { GROUND_FLOOR, LANDING_SIZE, landings, type LiftRide, liftRide, type LiftTrip } from './lift';
 import { DISH_PICTURES, MCDONALDS_SIZES, type McDonaldsHandPart, mcdonaldsLayout, type McDonaldsPart, mcdonaldsPictures, startMcDonaldsVisit, TABLE_DEPTH } from './mcdonalds';
@@ -1075,6 +1075,9 @@ export class TrainingScene extends Phaser.Scene {
         loadAt(asset, HALL_SIZES[part]);
       }
     }
+    for (const { picture } of Object.values(HALL_WALKING_PETS)) {
+      loadAt(picture, HALL_SIZES.pet);
+    }
     for (const person of [...variants, ...CLASSMATES]) {
       for (const picture of [...Object.values(PERSONS[person.gender]), ...personLayers(person).map(({ picture }) => picture)]) {
         loadAt({ key: roomKey(picture), url: picture.url }, { width: PERSON_SIZE, height: PERSON_SIZE });
@@ -1236,6 +1239,11 @@ export class TrainingScene extends Phaser.Scene {
     // only while the pet is stroked
     let strokedMs: number | undefined;
     let hearts: readonly Phaser.GameObjects.Image[] = [];
+    let petElapsedMs = 0;
+    const petLegs = room === 'hall' ? {
+      back: this.add.graphics().setDepth(-0.21).setVisible(false),
+      front: this.add.graphics().setDepth(-0.19).setVisible(false),
+    } : undefined;
     let trip = character === undefined ? undefined : liftTrip(room, from, character.floor);
     const lift = trip === undefined ? undefined : this.addLift(trip);
     const meal = { order: startedOrder ?? NO_ORDER };
@@ -1277,6 +1285,12 @@ export class TrainingScene extends Phaser.Scene {
         : CLUB_TRAINING_X * roomScale(width, height) + box.x - roomLeft(width, height) - viewOffset };
     };
     const shownHandPlace = (part: HandName, width: number, height: number): ButtonPlace => {
+      if (part === 'pet' && room === 'hall') {
+        const { box, walking, stride } = hallPetPose(width, height, petElapsedMs);
+        return { x: box.x + box.width / 2,
+          y: box.y + box.height * (walking ? 0.15 : 0.5) - (walking && character?.pet === 'rabbit' ? 12 * roomScale(width, height) * Math.sin(stride / 2) ** 2 : 0),
+          radius: handRadius(width, height) };
+      }
       if (room !== 'club' || part !== 'door') {
         return handPlace(part, width, height);
       }
@@ -1309,6 +1323,10 @@ export class TrainingScene extends Phaser.Scene {
     const isHandShown = (part: HandName): boolean => {
       if (rest !== undefined) {
         return part === rest;
+      }
+      if (part === 'pet' && room === 'hall') {
+        return character?.pet !== undefined && character.pet !== 'none' && this.scale.width > 0 && this.scale.height > 0 &&
+          Math.abs(personMiddle(personSpot()) - shownHandPlace(part, this.scale.width, this.scale.height).x) < roomScale(this.scale.width, this.scale.height) * HAND_REACH;
       }
       if (isTrainSeat(part) && passengers?.occupied(part)) {
         return false;
@@ -1633,7 +1651,7 @@ export class TrainingScene extends Phaser.Scene {
     const storedItems = (): readonly StoredItem[] => [...[...openHolders.values()].flatMap(({ items }) => items), ...(dish === undefined ? [] : [dish]), ...(outdoor === undefined ? [] : [outdoor])];
     const allHands = (): readonly Hand[] => [...hands, ...storedItems().map(({ hand }) => hand)];
     const strokePet = (): void => {
-      if (strokedMs !== undefined) {
+      if (strokedMs !== undefined || inSettings || meetingSuspended || opened !== undefined || !isHandShown('pet')) {
         return;
       }
       strokedMs = 0;
@@ -1979,16 +1997,40 @@ export class TrainingScene extends Phaser.Scene {
       });
     };
     const placePet = (width: number, height: number): void => {
+      if (room !== 'hall') return;
+      for (const legs of petLegs === undefined ? [] : Object.values(petLegs)) legs.clear().setVisible(false);
+      const petPicture = pictures.find(({ part }) => part === 'pet');
+      if (character === undefined || character.pet === 'none' || petPicture === undefined) return;
       const scale = roomScale(width, height);
-      const box = hallLayout(width, height).pet;
+      const { box, walking, direction, stride } = hallPetPose(width, height, petElapsedMs);
       const { handShift, petHeightShare, heartRise, heartAlpha } = petStroke(strokedMs ?? 0);
       const petHeight = petHeightShare * box.height;
-      imageOf('pet')?.setPosition(box.x, box.y + box.height - petHeight).setDisplaySize(box.width, petHeight);
-      const { x, y, radius } = handPlace('pet', width, height);
-      hands.find(({ part }) => part === 'pet')?.drawing.setPosition(x + (radius / BUTTON_RADIUS) * handShift, y);
+      const hop = walking && character.pet === 'rabbit' ? 12 * scale * Math.sin(stride / 2) ** 2 : 0;
+      petPicture.image.setTexture((walking ? HALL_WALKING_PETS[character.pet].picture : petPicture.asset).key)
+        .setPosition(box.x, box.y + box.height - petHeight - hop).setDisplaySize(box.width, petHeight)
+        .setFlipX(walking && direction < 0).setDepth(walking ? -0.2 : DEPTHS.pet);
+      if (walking && petLegs !== undefined) {
+        const { coat, outline } = HALL_WALKING_PETS[character.pet];
+        for (const [legs, phase] of [[petLegs.back, Math.PI], [petLegs.front, 0]] as const) {
+          legs.setVisible(true).setPosition(direction < 0 ? box.x + box.width : box.x, box.y + box.height - petHeight - hop)
+            .setScale(direction * box.width / 200, petHeight / 200);
+          for (const [hipX, offset] of [[65, 0], [135, Math.PI]] as const) {
+            const swing = Math.sin(stride + phase + (character.pet === 'rabbit' ? 0 : offset));
+            for (const [lineWidth, color] of [[12, outline], [8, coat]] as const) {
+              legs.lineStyle(lineWidth, color).beginPath().moveTo(hipX, 137)
+                .lineTo(hipX + 12 * swing, 163).lineTo(hipX + 22 * swing, 190 - 12 * Math.max(0, Math.cos(stride + phase + offset))).strokePath();
+              legs.fillStyle(color).fillEllipse(hipX + 22 * swing + 3, 190 - 12 * Math.max(0, Math.cos(stride + phase + offset)), 17, 9);
+            }
+          }
+        }
+      }
+      const { x, y, radius } = shownHandPlace('pet', width, height);
+      const hand = hands.find(({ part }) => part === 'pet');
+      hand?.circle.setPosition(x, y).setDisplaySize(2 * radius, 2 * radius);
+      hand?.drawing.setPosition(x + (radius / BUTTON_RADIUS) * handShift, y).setScale(radius / BUTTON_RADIUS);
       HEART_STARTS.forEach(([right, up], index) => {
         hearts[index]
-          ?.setPosition(box.x + box.width / 2 + scale * right, box.y - scale * (up + heartRise))
+          ?.setPosition(box.x + box.width / 2 + scale * right, box.y - hop - scale * (up + heartRise))
           .setDisplaySize(scale * HEART_SIZE, scale * HEART_SIZE)
           .setAlpha(heartAlpha);
       });
@@ -2118,6 +2160,7 @@ export class TrainingScene extends Phaser.Scene {
       }
       visit?.layOut();
       lesson?.layOut();
+      placePet(width, height);
       placePerson(width, height);
       const places = buttonLayout(width, height);
       for (const { name, circle, icon } of buttons) {
@@ -2217,6 +2260,20 @@ export class TrainingScene extends Phaser.Scene {
       watchStove();
       eat(deltaMs);
       runWash(deltaMs);
+      if (room === 'hall' && this.scale.width > 0 && this.scale.height > 0 && Number.isFinite(deltaMs) && deltaMs > 0) {
+        if (strokedMs === undefined) {
+          petElapsedMs += deltaMs;
+        } else {
+          strokedMs += deltaMs;
+          if (strokedMs >= STROKE_MS) {
+            strokedMs = undefined;
+            orderPerson();
+            for (const heart of hearts) heart.destroy();
+            hearts = [];
+          }
+        }
+        placePet(this.scale.width, this.scale.height);
+      }
       if (rest === undefined && !isBusy()) {
         motion = moveOn(motion, { direction, deltaMs, gait: person.gait });
       }
@@ -2244,18 +2301,6 @@ export class TrainingScene extends Phaser.Scene {
             icon.setVisible(name === 'settings' || name === 'gameSettings' || !lesson.active);
           }
         }
-      }
-      if (strokedMs !== undefined) {
-        strokedMs += deltaMs;
-        if (strokedMs >= STROKE_MS) {
-          strokedMs = undefined;
-          orderPerson();
-          for (const heart of hearts) {
-            heart.destroy();
-          }
-          hearts = [];
-        }
-        placePet(this.scale.width, this.scale.height);
       }
       if (room === 'lift') {
         rideMs += deltaMs;
@@ -2300,6 +2345,7 @@ export class TrainingScene extends Phaser.Scene {
         const homeChanged = homeStopOf(updated) !== homeStop;
         const changed = updated.gender !== character.gender || updated.age !== character.age || updated.kimono !== character.kimono || updated.belt !== character.belt || updated.pet !== character.pet || homeChanged;
         if (updated.pet !== character.pet) {
+          petElapsedMs = 0;
           strokedMs = undefined;
           for (const heart of hearts) {
             heart.destroy();

@@ -1,3 +1,6 @@
+import petCatWalkingUrl from './assets/images/pet-cat-walking.svg';
+import petDogWalkingUrl from './assets/images/pet-dog-walking.svg';
+import petRabbitWalkingUrl from './assets/images/pet-rabbit-walking.svg';
 import ageCheeksUrl from './assets/images/age-cheeks.svg';
 import ageHeadbandUrl from './assets/images/age-headband.svg';
 import ageLaughLinesUrl from './assets/images/age-laugh-lines.svg';
@@ -377,6 +380,10 @@ export const SOFA: { readonly key: string; readonly url: string } = { key: 'sofa
 export const PET_CAT_SITTING: { readonly key: string; readonly url: string } = { key: 'pet-cat-sitting', url: petCatSittingUrl };
 
 export const PET_DOG_SITTING: { readonly key: string; readonly url: string } = { key: 'pet-dog-sitting', url: petDogSittingUrl };
+
+export const PET_CAT_WALKING = { key: 'pet-cat-walking', url: petCatWalkingUrl } as const;
+export const PET_DOG_WALKING = { key: 'pet-dog-walking', url: petDogWalkingUrl } as const;
+export const PET_RABBIT_WALKING = { key: 'pet-rabbit-walking', url: petRabbitWalkingUrl } as const;
 
 export const BEDSIDE_TABLE_OPEN: { readonly key: string; readonly url: string } = { key: 'bedside-table-open', url: bedsideTableOpenUrl };
 

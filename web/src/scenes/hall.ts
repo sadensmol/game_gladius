@@ -1,5 +1,6 @@
-import { DOOR, HALL_WALLPAPER, PET_CAT_SITTING, PET_DOG_SITTING, PET_RABBIT, ROOM_FLOOR, SOFA } from '../assets';
+import { DOOR, HALL_WALLPAPER, PET_CAT_SITTING, PET_CAT_WALKING, PET_DOG_SITTING, PET_DOG_WALKING, PET_RABBIT, PET_RABBIT_WALKING, ROOM_FLOOR, SOFA } from '../assets';
 import type { Pet } from '../character';
+import { BUTTON_INSET, BUTTON_PITCH, BUTTON_RADIUS } from './button-place';
 import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, FURNITURE_FLOOR_LINE, leftDoorBox, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallpaperAndFloor } from './room-geometry';
 
 export type HallLayout = {
@@ -35,6 +36,42 @@ const SITTING_PETS: Readonly<Record<Exclude<Pet, 'none'>, Picture>> = {
   // the rabbit's picture already sits; its own key, because the setup screen has loaded it smaller
   rabbit: { key: `room-${PET_RABBIT.key}`, url: PET_RABBIT.url },
 };
+
+export const HALL_WALKING_PETS = {
+  cat: { picture: PET_CAT_WALKING, coat: 0xf2a341, outline: 0xe08a2e },
+  dog: { picture: PET_DOG_WALKING, coat: 0xb07a45, outline: 0x8b5a2b },
+  rabbit: { picture: PET_RABBIT_WALKING, coat: 0xd6d6d6, outline: 0xb5b5b5 },
+} as const;
+
+export type HallPetPose = {
+  readonly box: Box;
+  readonly walking: boolean;
+  readonly direction: -1 | 1;
+  readonly stride: number;
+};
+
+export function hallPetPose(width: number, height: number, elapsedMs: number): HallPetPose {
+  const { pet, sofa, door, leftDoor } = hallLayout(width, height);
+  const scale = roomScale(width, height);
+  if (scale <= 0 || elapsedMs <= 1_500) {
+    return { box: pet, walking: false, direction: 1, stride: 0 };
+  }
+  const min = Math.max(leftDoor.x + leftDoor.width + 8 * scale, sofa.x, (BUTTON_INSET + BUTTON_PITCH + BUTTON_RADIUS + 8) * scale);
+  const max = Math.max(min, Math.min(door.x - 8 * scale, sofa.x + sofa.width, width - (BUTTON_INSET + BUTTON_RADIUS + 8) * scale) - pet.width);
+  const span = (max - min) / scale;
+  const progress = span === 0 ? 0 : ((pet.x - min) / scale + Math.max(0, elapsedMs - 1_900) * 45 / 1_000) % (2 * span);
+  const descent = Math.min(1, (elapsedMs - 1_500) / 400);
+  return {
+    box: {
+      ...pet,
+      x: min + scale * (progress <= span ? progress : 2 * span - progress),
+      y: pet.y + descent * (height * FURNITURE_FLOOR_LINE / ROOM_HEIGHT - pet.y - pet.height),
+    },
+    walking: true,
+    direction: progress < span ? 1 : -1,
+    stride: Math.max(0, elapsedMs - 1_900) * 2 * Math.PI / 480,
+  };
+}
 
 // back to front
 export function hallPictures(pet: Pet): readonly { readonly part: HallPart; readonly asset: Picture }[] {
