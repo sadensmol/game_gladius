@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WORN_BELT_GREY_WHITE, WORN_BELT_WHITE } from '../../assets';
 import type { Belt } from '../../character';
 import { englishDevice, SchoolGame } from '../school98/runtime';
+import { approachSchool, startSchoolDrill, useSchool } from '../school-loop/regression-controls';
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
@@ -25,33 +26,38 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('selected belt through the actual school lesson lifecycle (TECH-142 B1)', () => {
   it.each(['white', 'grey-white', 'none'] as const)('keeps %s before practice and after Close success and next-lesson replacement', (belt) => {
-    const game = new SchoolGame({ room: 'school98', from: 'avlabariStreet', kimonoOn: true }, undefined, { belt });
-    expect(game.canTap(/^Practice$/i)).toBe(true);
+    const game = new SchoolGame({ room: 'school98', from: 'avlabariStreet', schoolArea: 'classroomA', kimonoOn: true }, undefined, { belt });
+    approachSchool(game, 'teacher');
+    expect(game.canTap(/Learn with the teacher/)).toBe(true);
     expectBelt(game, belt, 'before practice');
 
-    game.tap(/^Practice$/i);
+    startSchoolDrill(game);
     game.until(() => game.canTap(/^Frame$/i));
     expectBelt(game, belt, 'during the first school lesson');
     game.tap(/^Frame$/i);
     game.until(() => game.canTap(/^Frame$/i) && /1\s*\/\s*3/.test(game.texts()));
     game.tap(/^Close$/i);
-    game.until(() => game.canTap(/^Practice$/i) && !game.canTap(/^Close$/i));
+    game.until(() => game.canTap(/Learn with the teacher/) && !game.canTap(/^Close$/i));
     expectBelt(game, belt, 'after Close');
 
-    game.tap(/^Practice$/i);
+    startSchoolDrill(game);
     for (const move of [/^Frame$/i, /^Hip escape$/i, /^Technical stand-up$/i]) {
       game.until(() => game.canTap(move));
       game.tap(move);
     }
-    game.until(() => game.canTap(/next/i) && /1\s*\/\s*5/.test(game.texts()));
+    game.until(() => game.canTap(/Learn with the teacher/) && /1\s*\/\s*5/.test(game.texts()));
     expectBelt(game, belt, 'after successful school completion');
 
-    game.tap(/next/i);
+    useSchool(game, 'hall');
+    game.clock.snapshot = { totalMs: 910_000, elapsedMs: 430_000, mode: 'shared' };
+    useSchool(game, 'classroomB');
+    startSchoolDrill(game, 1);
     game.until(() => game.canTap(/^Bridge$/i));
     expectBelt(game, belt, 'after the actual school wrapper replaces the lesson');
     game.tap(/^Close$/i);
-    game.until(() => game.canTap(/^Practice$/i) && !game.canTap(/^Close$/i));
+    game.until(() => game.canTap(/Learn with the teacher/) && !game.canTap(/^Close$/i));
     expectBelt(game, belt, 'after closing the replacement lesson');
-    expect(game.opened, 'lesson transitions do not restart or leave school').toEqual([]);
+    expect(game.opened, 'only explicit classroom navigation restarts the school room').toEqual(['school98', 'school98']);
+    expect(game.data.schoolArea).toBe('classroomB');
   });
 });

@@ -89,7 +89,7 @@ import { NO_ORDER, type Order, passTime as passOrderTime } from '../mcdonalds-or
 import { type Meeting, MEETING_KEY } from '../meet/meeting';
 import type { MeetingPose, SharedAppearance } from '../meet/wire';
 import { isTrainOpen, type Station, type TrainName, trainRide, trainStations } from '../metro';
-import { SCHOOL_ROOM } from '../school-day';
+import { type SchoolArea, SCHOOL_ROOM } from '../school-day';
 import { hideNotice, type Notice, showNotice } from '../notices';
 import {
   AT_REST,
@@ -178,7 +178,8 @@ import {
   wallpaperAndFloor,
 } from './room-geometry';
 import { CHARACTER_SETUP_SCENE_KEY, GAME_SETTINGS_SCENE_KEY, SCHOOL_GOAL_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
-import { schoolDoorBox, schoolLayout, schoolPictures, SCHOOL_SIZE, SCHOOL_SIZES, startSchoolVisit } from './school';
+import { schoolDoorBox, schoolLayout, schoolPictures, SCHOOL_SIZE, SCHOOL_SIZES, startSchoolVisit, type SchoolVisit } from './school';
+import { schoolRoomBoxes } from './school-environment';
 import { type SchoolGoalData, SchoolGoalScene } from './school-goal';
 import { BUILT_IN, type HolderPart, isBuiltIn, type ItemPart, STORED, STORED_PARTS, type StoredPart } from './storage';
 import { addStreetDogs, STREET_DOGS, STREET_DOG_SIZE } from './street-dogs';
@@ -237,6 +238,8 @@ type RoomData = {
   readonly order?: Order;
   readonly arrival?: { readonly train: TrainName; readonly boardedAt: Station | undefined; readonly startedMs: number; readonly rebaseMs?: number };
   readonly schoolFrom?: 'street' | 'avlabariStreet';
+  readonly schoolArea?: SchoolArea;
+  readonly schoolEntry?: SchoolArea;
 };
 
 type Button = { readonly circle: Phaser.GameObjects.Arc; readonly icon: Phaser.GameObjects.Triangle | Phaser.GameObjects.Graphics };
@@ -1151,7 +1154,7 @@ export class TrainingScene extends Phaser.Scene {
     }
   }
 
-  create({ room = 'bedroom', from, carried: broughtItem, inventory: broughtInventory, kimonoOn: wornKimono = false, late = false, cooking: startedCooking, order: startedOrder, arrival: startedArrival, schoolFrom: enteredSchoolFrom }: RoomData = {}): void {
+  create({ room = 'bedroom', from, carried: broughtItem, inventory: broughtInventory, kimonoOn: wornKimono = false, late = false, cooking: startedCooking, order: startedOrder, arrival: startedArrival, schoolFrom: enteredSchoolFrom, schoolArea = 'hall', schoolEntry }: RoomData = {}): void {
     const schoolFrom = enteredSchoolFrom ?? (from === 'street' ? 'street' : 'avlabariStreet');
     let character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
     const audio: GameAudio | undefined = this.registry.get(GAME_AUDIO_KEY);
@@ -1178,12 +1181,14 @@ export class TrainingScene extends Phaser.Scene {
     // nothing in the cabin takes a tap: its doors open at the end of the ride
     const hasHands = character !== undefined && room !== 'lift';
     const handParts: readonly HandName[] = hasHands
-      ? [...pictures.map(({ part }) => part).filter(isHandPart), ...(FURNITURE_HANDS[room] ?? []), ...(isTrain(room) ? TRAIN_SEATS : [])]
+      ? [...pictures.map(({ part }) => part).filter(isHandPart).filter(() => room !== 'school98' || schoolArea === 'hall'), ...(FURNITURE_HANDS[room] ?? []), ...(isTrain(room) ? TRAIN_SEATS : [])]
       : [];
     let kimonoOn = wornKimono;
     // only until a late player has done all of them
     let pushUps: PushUps | undefined = room === 'club' && late ? NO_PUSH_UPS : undefined;
     let lesson: BjjLesson | undefined;
+    let school: SchoolVisit | undefined;
+    let schoolTransition: { readonly area: SchoolArea; readonly ms: number } | undefined;
     let meetingSuspended = false;
     let greetingMs: number | undefined;
     let greetingVoice: Phaser.Sound.BaseSound | undefined;
@@ -1199,6 +1204,8 @@ export class TrainingScene extends Phaser.Scene {
     const gameClock = (): GameClock | undefined => this.registry.get(GAME_CLOCK_KEY);
     let doors = doorsOf(room, homeStop, schoolFrom);
     const barredBy = ({ leadsTo, needsKimono = false }: RoomDoor): Notice | undefined => {
+      if (school?.seat !== undefined) return 'getUp';
+      if (school?.shown) return 'closePractice';
       if (pushUps !== undefined) {
         return 'doPushUps';
       }
@@ -1222,6 +1229,17 @@ export class TrainingScene extends Phaser.Scene {
     let motion: PersonMotion = { ...AT_REST, offset: room === 'club'
       ? CLUB_TRAINING_X + DOOR_BOX.x - BESIDE_DOOR_GAP - PERSON_SIZE * heightShare * PERSON_DRAWN_SHARE / 2
       : startOffset(this.scale.width, this.scale.height, { heightShare, room, from, homeStop, schoolFrom }) };
+    if (room === 'school98' && from === 'school98') {
+      const { width, height } = this.scale;
+      const scale = roomScale(width, height);
+      if (scale > 0) {
+        const boxes = schoolRoomBoxes(width, height);
+        const entry = schoolArea === 'hall' && schoolEntry !== undefined && schoolEntry !== 'hall' ? boxes[schoolEntry] : boxes.hall;
+        const center = entry.x + entry.width / 2 > width / 2 ? entry.x - 40 * scale : entry.x + entry.width + 40 * scale;
+        const playerBox = personBox(width, height, heightShare);
+        motion = { ...motion, offset: (center - playerBox.x - playerBox.width / 2) / scale };
+      }
+    }
     // undefined while the person stands
     let rest: RestPart | undefined;
     // the blanket or the foam, only while the person lies under it
@@ -1318,7 +1336,7 @@ export class TrainingScene extends Phaser.Scene {
 
     // from the first push-up to the end of the last one
     const isInPushUp = (): boolean => pushUps !== undefined && pushUps.done > 0;
-    const isBusy = (): boolean => meetingSuspended || isInPushUp() || isWarmingUp() || lesson?.active === true;
+    const isBusy = (): boolean => meetingSuspended || isInPushUp() || isWarmingUp() || lesson?.active === true || school?.shown === true || school?.seat !== undefined || schoolTransition !== undefined;
     const jump = (): boolean => {
       if (rest !== undefined || isBusy()) return false;
       motion = startJump(motion);
@@ -1339,6 +1357,7 @@ export class TrainingScene extends Phaser.Scene {
             jump,
           });
     const isHandShown = (part: HandName): boolean => {
+      if (room === 'school98' && (schoolArea !== 'hall' || school?.shown)) return false;
       if (rest !== undefined) {
         return part === rest;
       }
@@ -1368,7 +1387,7 @@ export class TrainingScene extends Phaser.Scene {
       ...(room === 'club' ? { clubView: { viewOffset } } : {}) });
     // the only way through any door
     const openDoor = (door: RoomDoor | undefined): void => {
-      if (opened !== undefined || door === undefined) {
+      if (opened !== undefined || schoolTransition !== undefined || door === undefined) {
         return;
       }
       const reason = barredBy(door);
@@ -1389,6 +1408,15 @@ export class TrainingScene extends Phaser.Scene {
       if (opened !== undefined) {
         return;
       }
+      if (room === 'school98' && schoolArea !== 'hall' && door.part === 'leftDoor') {
+        if (school?.seat !== undefined) showNotice('getUp');
+        else if (school?.shown) showNotice('closePractice');
+        else {
+          const target = school?.targets().find(({ id }) => id === 'hall');
+          if (target === undefined) showNotice('comeCloser'); else target.use();
+        }
+        return;
+      }
       if (rest !== undefined) {
         showNotice('getUp');
       } else if (isHandShown(door.part) || barredBy(door) !== undefined) {
@@ -1399,13 +1427,13 @@ export class TrainingScene extends Phaser.Scene {
     };
     // for each button and key that moves the character
     const explainBlockedMove = (): void => {
-      if (rest !== undefined) {
+      if (rest !== undefined || school?.seat !== undefined) {
         showNotice('getUp');
       } else if (isInPushUp()) {
         showNotice('doPushUps');
       } else if (isWarmingUp()) {
         showNotice('finishWarmUp');
-      } else if (lesson?.active) {
+      } else if (lesson?.active || school?.shown) {
         showNotice('closePractice');
       }
     };
@@ -1574,7 +1602,7 @@ export class TrainingScene extends Phaser.Scene {
     // what a tap on the button would eat
     const foodToEat = (): Food | undefined => {
       if (inSettings || meetingSuspended) return undefined;
-      const isButtonFree = pushUps === undefined && !isWarmingUp() && !lesson?.active && (visit === undefined || visit.isFoodButtonFree());
+      const isButtonFree = pushUps === undefined && !isWarmingUp() && !lesson?.active && !school?.shown && schoolTransition === undefined && (visit === undefined || visit.isFoodButtonFree());
       return carried !== undefined && isFood(carried) && eatenMs === undefined && isButtonFree && !isCovered(rest) ? carried : undefined;
     };
     const eat = (deltaMs: number): void => {
@@ -1744,6 +1772,7 @@ export class TrainingScene extends Phaser.Scene {
       const peer = others?.hand();
       const shown = [
         ...(peer === undefined ? [] : [peer]),
+        ...(school?.targets() ?? []).map(({ box, use }) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2, radius: Math.max(22, handRadius(this.scale.width, this.scale.height)), use })),
         ...allHands().filter(({ part, circle }) => circle.visible && isHandShown(part)).map(({ part }) => ({
           ...shownHandPlace(part, this.scale.width, this.scale.height), use: uses[part],
         })),
@@ -1925,8 +1954,9 @@ export class TrainingScene extends Phaser.Scene {
       if (lying !== undefined && room === 'club') {
         lying = { ...lying, x: lying.x - viewOffset };
       }
-      const restingOn = rest === undefined ? undefined : handPartBox(rest, width, height);
-      const resting = rest && restingOn && restPlace(rest, restingOn, box.width);
+      const playerRest = school?.seat === undefined ? rest : 'chair1';
+      const restingOn = school?.seat ?? (rest === undefined ? undefined : handPartBox(rest, width, height));
+      const resting = playerRest && restingOn && restPlace(playerRest, restingOn, box.width);
       // a person on a chair at the edge does not leave the window; the seats of a train are far enough from it
       const maxX = isSitting(rest) && !isTrainSeat(rest) ? width - ((1 + PERSON_DRAWN_SHARE) / 2) * box.width : Infinity;
       const place = resting === undefined ? (lying ?? standing) : { ...resting, x: Math.min(resting.x, maxX) };
@@ -1939,7 +1969,7 @@ export class TrainingScene extends Phaser.Scene {
       const practicePlace = lesson?.playerPlace();
       if (!isWarmingUp()) {
         person.show(practicePlace === undefined
-          ? { ...place, size: box.width, rest, floorPose: pose, carried, eating, kimonoOn }
+          ? { ...place, size: box.width, rest: playerRest, floorPose: pose, carried, eating, kimonoOn }
           : { ...practicePlace, rest: undefined, floorPose: practicePlace.pose, carried: undefined, kimonoOn },
         practicePlace === undefined ? motion : AT_REST, scale);
       }
@@ -2012,7 +2042,8 @@ export class TrainingScene extends Phaser.Scene {
         }
       }
       bar?.show(inventory, {
-        slotsVisible: !meetingSuspended && !lesson?.active && (meal.order.step !== 'choosing'),
+        slotsVisible: !meetingSuspended && !lesson?.active && !school?.shown && (meal.order.step !== 'choosing'),
+        ...(room === 'school98' && width < 600 ? { raiseBy: (inventoryLayout(width, height)[0]?.y ?? 0) - (height < 420 ? height - 64 : clockStripHeight(width, height) + 82) } : {}),
         actionX, actionY,
         ...(food === undefined ? {} : { action: { label: TEXTS[language].inventory.eat, use: () => {
           if (foodToEat() !== undefined) changeInventory(startItemUse(inventory));
@@ -2200,8 +2231,8 @@ export class TrainingScene extends Phaser.Scene {
         }
         circle.setPosition(x, y).setDisplaySize(2 * radius, 2 * radius);
         icon.setPosition(x, y).setScale(radius / BUTTON_RADIUS);
-        circle.setVisible(name === 'settings' || name === 'gameSettings' || !lesson?.active);
-        icon.setVisible(name === 'settings' || name === 'gameSettings' || !lesson?.active);
+        circle.setVisible(name === 'settings' || name === 'gameSettings' || (!lesson?.active && !school?.shown));
+        icon.setVisible(name === 'settings' || name === 'gameSettings' || (!lesson?.active && !school?.shown));
       }
       for (const { part, circle, drawing } of allHands()) {
         const { x, y, radius } = shownHandPlace(part, width, height);
@@ -2231,12 +2262,24 @@ export class TrainingScene extends Phaser.Scene {
       });
     } else if (room === 'school98' && character !== undefined) {
       const player = character;
-      lesson = startSchoolVisit(this, {
+      lesson = school = startSchoolVisit(this, {
         language,
         player: () => character ?? player,
+        area: schoolArea,
+        near: (box) => !inSettings && !meetingSuspended && opened === undefined && schoolTransition === undefined
+          && Math.abs(personMiddle(personSpot()) - box.x - box.width / 2) < Math.max(28, HAND_REACH * roomScale(this.scale.width, this.scale.height)),
+        acquire,
+        itemBusy: () => inventory.using !== undefined,
+        onAreaChange: (area) => {
+          if (opened !== undefined || schoolTransition !== undefined || inSettings) return;
+          held.left.clear(); held.right.clear(); this.heldKeys.clear();
+          motion = { ...AT_REST, offset: motion.offset };
+          schoolTransition = { area, ms: 0 };
+        },
         onStart: () => {
           held.left.clear();
           held.right.clear();
+          this.heldKeys.clear();
           motion = { ...AT_REST, offset: motion.offset };
         },
       });
@@ -2258,7 +2301,7 @@ export class TrainingScene extends Phaser.Scene {
 
     this.onFrame = (deltaMs) => {
       rebaseProgress();
-      if (inSettings || meetingSuspended || ((exterior || room === 'club') && (this.scale.width <= 0 || this.scale.height <= 0))) {
+      if (inSettings || meetingSuspended || ((exterior || room === 'club' || room === 'school98') && (this.scale.width <= 0 || this.scale.height <= 0))) {
         return;
       }
       if (isTrain(room)) gameClock()?.setPace(pace());
@@ -2310,8 +2353,8 @@ export class TrainingScene extends Phaser.Scene {
         meetOthers(deltaMs);
         if (lesson !== undefined) {
           for (const { name, circle, icon } of buttons) {
-            circle.setVisible(name === 'settings' || name === 'gameSettings' || !lesson.active);
-            icon.setVisible(name === 'settings' || name === 'gameSettings' || !lesson.active);
+            circle.setVisible(name === 'settings' || name === 'gameSettings' || (!lesson.active && !school?.shown));
+            icon.setVisible(name === 'settings' || name === 'gameSettings' || (!lesson.active && !school?.shown));
           }
         }
       }
@@ -2332,6 +2375,15 @@ export class TrainingScene extends Phaser.Scene {
         if (placeLift(this.scale.width, this.scale.height)?.arrived) {
           openDoor(DOORS.lift.find(({ leadsTo }) => leadsTo !== (from ?? 'corridor')));
         }
+      }
+      if (schoolTransition !== undefined) {
+        schoolTransition = { ...schoolTransition, ms: schoolTransition.ms + deltaMs };
+        if (schoolTransition.ms >= DOOR_OPENS_MS) {
+          saveInventory(inventory);
+          this.scene.restart({ room: 'school98', from: 'school98', inventory, carried, kimonoOn, cooking, order: meal.order,
+            schoolFrom, schoolArea: schoolTransition.area, schoolEntry: schoolArea } satisfies RoomData);
+        }
+        return;
       }
       if (opened === undefined) {
         return;

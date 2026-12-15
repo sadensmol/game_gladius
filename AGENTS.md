@@ -83,6 +83,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - School timing reads the common game clock, including authoritative online time. A school lesson never jumps, speeds up or pauses other players' clocks. Rules: [docs/school.md](docs/school.md).
 - The school is a public school-place type for shared presence. Private apartments stay private. Rules: [docs/school.md](docs/school.md).
 - The ordinary school arrival reminder appears at the top with the clock, in its own HUD layer, separate from room and metro signs, consistently across rooms. Rules: [docs/school.md](docs/school.md).
+- School play includes walkable classrooms, short BJJ questions and answers, breaks and a kitchen/café. Rules: [docs/school.md](docs/school.md).
+- School status, lesson controls and interactions stay readable within the normal game interface, without an opaque dark overlay across the play area. Rules: [docs/school.md](docs/school.md).
 
 ## Style
 

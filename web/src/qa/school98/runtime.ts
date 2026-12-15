@@ -345,7 +345,10 @@ export class SchoolGame {
 
   handAt(part: Parameters<typeof handPlace>[0]): { readonly x: number; readonly y: number } {
     const player = this.registry.get(CHARACTER_REGISTRY_KEY) as Character;
-    const box = portalBox(this.data.room, part, this.shown(), player.homeStop ?? 'varketili');
+    const shown = this.shown();
+    const portals = this.data.room === 'school98' && part === 'leftDoor'
+      ? shown.filter(object => object.kind !== 'image' || object.interactive) : shown;
+    const box = portalBox(this.data.room, part, portals, player.homeStop ?? 'varketili');
     return box === undefined ? handPlace(part, this.scale.width, this.scale.height) : portalHand(box, this.shown()) ?? portalCenter(box);
   }
 

@@ -7,9 +7,10 @@ The clock reserves a second top row for it. Place signs and notices stay below b
 The reminder stays static after arrival and after all five lessons; lesson feedback uses its separate display.
 The same HUD runs in every ordinary room. Active practice and character settings hide it until ordinary play resumes.
 Room shutdown stops its display; the next room relaunches the registered HUD. Rotation resizes its own label.
-Practice and Next lesson stay clear of this top reminder, with separate touch targets at least 44 pixels high.
-During a lesson, its number and completed-lesson count appear in the practice header instead of covering the picture-and-name choices.
-Between lessons, the school's arrival and completed-lesson summary stays above its action button.
+School status uses light surfaces and dark readable text, without an opaque dark overlay across the player.
+Activity controls have separate touch targets at least 44 pixels high. Native shape dimensions match their visible borders.
+Questions and feedback show the lesson number. Ordinary play shows the completed count and next classroom/start time.
+Short landscape questions put the three answer cards on the right, leaving room for the actors on the left.
 The intro remains the first screen. School adds no character field or saved attendance history.
 
 ## Route and appearance
@@ -19,7 +20,12 @@ The intro remains the first screen. School adds no character field or saved atte
 - A character living at Avlabari sees the same school on its home street instead.
 - A book and the digits 98 identify the flat vector facade. Street scenery has no new words.
 - Come close to its door to see the hand. Tap the hand or door to enter. A distant tap shows Come closer.
-- The interior has a light wall, a book panel, mats and a door on the left.
+- The hall has a timetable and nearby doors to classroom A, classroom B and the kitchen/café.
+- Classroom A has a book board and blue mat. Classroom B uses a yellow mat. Both have a BJJ teacher.
+- Internal doors return to the hall. The hall's left exit returns to the original street.
+- Walk to a door or object to reveal its small translucent hand. Space uses the nearest available school or ordinary hand.
+- A distant tap explains Come closer. Actions recheck distance when used, including an old hand callback.
+- Internal transitions take half a real second and ignore repeated taps. Arrival spawns beside the destination door, outside return-hand reach.
 - The exit returns to the original street, including after character settings. The kimono and carried item remain with the character.
 
 ## Arrival and timetable
@@ -29,13 +35,41 @@ Arrival means the school room opens after the ordinary door animation.
 First entry at exactly 14:20, or earlier, is on time. One game millisecond later is late.
 Later entries keep the first result. Lateness carries no punishment and does not remove any lesson.
 
-The player can explore the school early. Practice before opening shows a localized notice naming 14:20.
-No lunch item or eating action is required. Lessons have no fixed finish times or mandatory breaks.
-The player starts each lesson explicitly. Next lesson starts the next demonstration after a success.
+The player can explore the school early. Starting before opening shows the localized notice naming 14:20.
+No lunch item or eating action is required. Approach the teacher in the next lesson's classroom to start explicitly.
+Wrong-room and later early-start refusals show a yellow school notification below the common HUD, naming the destination/time.
+The school-specific notification lasts five active real seconds. Ordinary refusal notices retain their existing global plate.
+
+The selected working rhythm uses 50 game minutes per slot: 40 teaching minutes and a suggested 10-minute break.
+At three real seconds per game minute, this means 120 seconds of teaching and 30 seconds of break, not 50 real minutes.
+
+| Lesson | Classroom | Opens | Suggested break |
+|---|---|---|---|
+| 1 | A | 14:20 | 15:00–15:10 |
+| 2 | B | 15:10 | 15:50–16:00 |
+| 3 | A | 16:00 | 16:40–16:50 |
+| 4 | B | 16:50 | 17:30–17:40 |
+| 5 | A | 17:40 | 18:20–18:30 |
+
+Learning takes seconds. An early finish immediately restores walking, café use and exit; no panel forces the player to wait.
+The timetable spans 750 normal-rate real seconds; lesson 5 opens 600 real seconds after lesson 1.
+Released lessons remain available until natural midnight. A bell never interrupts a question or movement, skips work or awards attendance credit.
+After 18:30 the timetable offers catch-up at the player's pace. Late arrival never removes any of the five sequential lessons.
 
 ## Five playable BJJ lessons
 
-Each lesson demonstrates three solo movements. The player repeats them using the existing five movement choices.
+Each lesson first asks one illustrated BJJ question with three answers:
+
+| Lesson | Idea | Correct choice |
+|---|---|---|
+| 1 | Keep safe space with the forearms | Frame |
+| 2 | Slide trapped hips away on the mat | Hip escape |
+| 3 | Lift the hips from planted feet | Bridge |
+| 4 | Change sides while seated with bent legs | Hip switch |
+| 5 | Rise using a posted hand and opposite foot | Technical stand-up |
+
+Each answer explains that particular movement. Wrong feedback offers Try again; correct feedback waits for an explicit Continue.
+Then the teacher demonstrates three solo movements. The player repeats them using the existing five movement choices.
 
 | Lesson | First | Second | Third |
 |---|---|---|---|
@@ -47,9 +81,11 @@ Each lesson demonstrates three solo movements. The player repeats them using the
 
 The movements, pictures and speech follow [bjj-training.md](bjj-training.md). There are no strikes or partner submissions.
 Each demonstration slot takes 1.8 real seconds. Each player movement takes 1.5 real seconds, adjusted for character abilities.
-Answers and retries have no time limit. Wrong answers reset the current three-answer attempt, not completed lessons.
-Only the final correct movement's completion credits a lesson. Rapid taps cannot queue answers or credit it twice.
-Replay restarts only an unfinished lesson. A completed lesson offers Next lesson, not Replay or Practice.
+Answers and retries have no slot time limit. Wrong movements reset the three-movement attempt, not the understood question or completed lessons.
+Only the final correct movement's completion after the correct question credits a lesson. Rapid taps cannot queue answers or credit it twice.
+Watch again replays an unfinished drill. After success, the teacher guides the player to the next scheduled classroom.
+Review lets the player repeat a completed lesson in its classroom without credit or early access to the next lesson.
+Review uses a separate header row, below the inventory on narrow portrait screens. It stays clear of Eat and the teacher's action.
 After the fifth success, the school announces completion and offers no sixth lesson.
 
 ## Close, settings and daily progress
@@ -61,6 +97,19 @@ After the fifth success, the school announces completion and offers no sixth les
 - Rotation preserves answers and demonstration position. A zero-sized window suspends practice animations.
 - Natural midnight clears the daily programme and cancels stale answer callbacks. An inside character starts a new arrival record.
 - The new day's lessons wait for 14:20 again. A fresh launch starts with no school credits.
+
+## Kitchen/café
+
+The nearby counter opens two existing food choices: apple and milk. A successful selection serves one source-less portion through the ordinary inventory transaction.
+It closes the choice tray once; full or busy refusal leaves belongings unchanged. No purchase system, new item kind or home-fridge source is involved.
+The serving tray keeps Close below its choices, clear of top refusal notifications. Movement controls return as soon as the tray closes.
+The selected food uses the ordinary Eat action and 1.5-active-second consumption. Questions, drills and the serving tray hide food actions.
+An unfinished food use refuses a teacher start. No meal is required for arrival, a lesson or school completion.
+
+The chair hand seats the character, with carried food on its lap. Get up restores its prior standing position.
+Seated arrows, jump and doors explain Get up. Sitting never accelerates the clock or invokes train seating.
+The sink runs the existing water/foam drawing for two active seconds. Repeated taps do not stack the effect.
+Both settings screens pause local washing, food use, question input and movement; the common online calendar continues.
 
 ## Common time and corrections
 
