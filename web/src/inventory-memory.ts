@@ -40,9 +40,12 @@ export function loadInventory(): Inventory {
     let using: Inventory['using'];
     if (typeof inputUse === 'object' && inputUse !== null && selected !== undefined) {
       const elapsedMs: unknown = Reflect.get(inputUse, 'elapsedMs');
+      const kind: unknown = Reflect.get(inputUse, 'kind');
       const entry = slots[selected];
-      if (Reflect.get(inputUse, 'slot') === selected && entry !== undefined && isFood(entry.item) && typeof elapsedMs === 'number' && Number.isFinite(elapsedMs) && elapsedMs >= 0 && elapsedMs < EATING_MS) {
-        using = { slot: selected, elapsedMs };
+      if (Reflect.get(inputUse, 'slot') === selected && entry !== undefined && typeof elapsedMs === 'number' && Number.isFinite(elapsedMs) && elapsedMs >= 0) {
+        if (kind === undefined && isFood(entry.item) && elapsedMs < EATING_MS) using = { slot: selected, elapsedMs };
+        else if (kind === 'dry' && entry.item === 'towel' && elapsedMs < 2000) using = { slot: selected, elapsedMs, kind };
+        else if (kind === 'brush' && entry.item === 'toothbrush' && elapsedMs < 3000) using = { slot: selected, elapsedMs, kind };
       }
     }
     const storedWater: unknown = Reflect.get(record, 'storedWaterSips');

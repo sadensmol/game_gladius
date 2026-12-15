@@ -160,6 +160,7 @@ import toiletFurnitureUrl from './assets/images/toilet-furniture.svg';
 import toiletOpenUrl from './assets/images/toilet-open.svg';
 import toiletWallpaperUrl from './assets/images/toilet-wallpaper.svg';
 import towelUrl from './assets/images/towel.svg';
+import toothbrushUrl from './assets/images/toothbrush.svg';
 import trainBenchesUrl from './assets/images/train-benches.svg';
 import trainDoorsOpenUrl from './assets/images/train-doors-open.svg';
 import trainDoorsUrl from './assets/images/train-doors.svg';
@@ -596,6 +597,8 @@ export const SOAP: { readonly key: string; readonly url: string } = { key: 'soap
 export const SHAMPOO: { readonly key: string; readonly url: string } = { key: 'shampoo', url: shampooUrl };
 
 export const TOWEL: { readonly key: string; readonly url: string } = { key: 'towel', url: towelUrl };
+
+export const TOOTHBRUSH: { readonly key: string; readonly url: string } = { key: 'toothbrush', url: toothbrushUrl };
 
 export const BATH: { readonly key: string; readonly url: string } = { key: 'bath', url: bathUrl };
 

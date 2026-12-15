@@ -81,7 +81,7 @@ import { DETAIL_PICTURES } from '../character-pictures';
 import { clubDoorState, PUSH_UPS } from '../club';
 import { GAME_CLOCK_KEY, type GameClock, MINUTE_MS } from '../game-clock';
 import { advanceTrainingHydration, HYDRATION_INTERVAL_MS, newTrainingHydration, recordTrainingSip, type TrainingHydration } from '../hydration';
-import { advanceItemUse, drinkWater, emptyInventory, type Inventory, type InventoryEntry, type InventoryItem, type InventorySlot, refillWaterBottle, returnItem, selectInventorySlot, startItemUse, takeItem, WATER_BOTTLE_SIPS } from '../inventory';
+import { advanceItemUse, drinkWater, emptyInventory, type HouseholdActivity, type Inventory, type InventoryEntry, type InventoryItem, type InventorySlot, refillWaterBottle, returnItem, selectInventorySlot, startHouseholdUse, startItemUse, takeItem, WATER_BOTTLE_SIPS } from '../inventory';
 import { saveInventory } from '../inventory-memory';
 import { ITEM_SOURCES } from '../item-sources';
 import { BACKGROUND_MUSIC, GAME_AUDIO_KEY, type GameAudio, LOCATION_SOUNDS } from '../game-audio';
@@ -156,7 +156,7 @@ import {
   TUNNEL_LIGHT,
 } from './metro-rooms';
 import { addOthers } from './others';
-import { carriedPoint, drawLimbs, type Point } from './person-limbs';
+import { carriedPoint, drawLimbs, FOREARM, type Point, SHOULDER_Y, UPPER_ARM } from './person-limbs';
 import { drawnPerson, HAND_REACH, PERSON_DRAWN_SHARE, personBox, personMiddle, type StandingPerson, walkedShare, walkLimits } from './person-place';
 import { pushUpPlace, pushUpPose } from './person-push-up';
 import { rollPlace, rollPose } from './person-roll';
@@ -543,7 +543,7 @@ const HAND_SHARES: Readonly<Record<Exclude<HandName, StoredPart>, { readonly x: 
   chair3: { x: 0.215, y: 0.28 },
   toilet: { x: 0.52, y: 0.44 },
   washbasin: { x: 0.5, y: 0.3 },
-  washCabinet: { x: 0.12, y: 0.5 },
+  washCabinet: { x: 0.12, y: 0.05 },
   bath: { x: 0.52, y: 0.2 },
 };
 const SIGN_FONT_SIZE = 36;
@@ -672,6 +672,7 @@ type PersonPlace = RestPlace & {
   readonly carried: InventoryItem | undefined;
   // only while the person eats the thing in its hand
   readonly eating?: { readonly leftShare: number; readonly mouth: Point } | undefined;
+  readonly household?: { readonly kind: HouseholdActivity; readonly elapsedMs: number };
   readonly kimonoOn: boolean;
 };
 
@@ -1279,7 +1280,7 @@ export class TrainingScene extends Phaser.Scene {
     let inventory = broughtInventory ?? (broughtItem === undefined || broughtItem === 'waterBottle' ? emptyInventory() : takeItem(emptyInventory(), { item: broughtItem, ...((broughtItem in ITEM_SOURCES) ? { sourceId: ITEM_SOURCES[broughtItem as ItemPart] } : {}) }).inventory);
     let carried = inventory.selected === undefined ? undefined : inventory.slots[inventory.selected]?.item;
     // only while the character eats the thing in its hand
-    let eatenMs = inventory.using?.elapsedMs;
+    let eatenMs = inventory.using?.kind === undefined ? inventory.using?.elapsedMs : undefined;
     // a dish is on the stove, or in the hand, until the character has eaten it
     const ownedDish = inventory.slots.find((entry) => entry?.sourceId === ITEM_SOURCES.pie || entry?.sourceId === ITEM_SOURCES.cookedPasta)?.item;
     let cooking = startedCooking ?? (ownedDish === 'pie' || ownedDish === 'cookedPasta'
@@ -1646,7 +1647,7 @@ export class TrainingScene extends Phaser.Scene {
     const changeInventory = (next: Inventory, persist = true): void => {
       inventory = next;
       carried = inventory.selected === undefined ? undefined : inventory.slots[inventory.selected]?.item;
-      eatenMs = inventory.using?.elapsedMs;
+      eatenMs = inventory.using?.kind === undefined ? inventory.using?.elapsedMs : undefined;
       if (persist) saveInventory(inventory);
     };
     const acquire = (entry: InventoryEntry): boolean => {
@@ -1662,6 +1663,28 @@ export class TrainingScene extends Phaser.Scene {
       if (inSettings || meetingSuspended) return undefined;
       const isButtonFree = pushUps === undefined && !isWarmingUp() && !lesson?.active && !(room === 'club' && hydration.phase === 'recovering') && !school?.shown && schoolTransition === undefined && (visit === undefined || visit.isFoodButtonFree());
       return carried !== undefined && isFood(carried) && eatenMs === undefined && isButtonFree && !isCovered(rest) ? carried : undefined;
+    };
+    const canUseHousehold = (): boolean => !inSettings && !meetingSuspended && rest === undefined && opened === undefined && wash === undefined
+      && pushUps === undefined && !isWarmingUp() && !lesson?.active && !school?.shown && school?.seat === undefined && !school?.washing
+      && !(room === 'club' && hydration.phase === 'recovering') && schoolTransition === undefined && (visit === undefined || visit.isFoodButtonFree());
+    const useHousehold = (): void => {
+      if (inSettings || meetingSuspended) return;
+      if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
+      if (!canUseHousehold()) {
+        showNotice(rest !== undefined || school?.seat !== undefined ? 'getUp' : pushUps !== undefined ? 'doPushUps' : isWarmingUp() ? 'finishWarmUp' : lesson?.active ? 'closePractice' : 'inventoryBusy');
+        return;
+      }
+      if (carried !== 'towel' && carried !== 'toothbrush') return;
+      changeInventory(startHouseholdUse(inventory, carried === 'towel' ? 'dry' : 'brush'));
+      layOut(this.scale.width, this.scale.height);
+    };
+    const runHouseholdUse = (deltaMs: number): void => {
+      if (inventory.using?.kind === undefined || !canUseHousehold()) return;
+      changeInventory(advanceItemUse(inventory, deltaMs), false);
+      if (inventory.using === undefined) {
+        saveInventory(inventory);
+        layOut(this.scale.width, this.scale.height);
+      }
     };
     const waterSlot = (): InventorySlot | undefined => {
       if (inSettings || meetingSuspended || opened !== undefined || this.scale.width <= 0 || this.scale.height <= 0 || isCovered(rest) || visit?.isMenuOpen() || school?.shown || schoolTransition !== undefined) return undefined;
@@ -1804,7 +1827,7 @@ export class TrainingScene extends Phaser.Scene {
         held.right.clear();
       },
       table: () => {
-        if (inventory.using !== undefined) {
+        if (inventory.using !== undefined && inventory.using.kind === undefined) {
           showNotice('inventoryBusy');
           return;
         }
@@ -1828,6 +1851,7 @@ export class TrainingScene extends Phaser.Scene {
       soap: () => toggleItem('soap'),
       shampoo: () => toggleItem('shampoo'),
       towel: () => toggleItem('towel'),
+      toothbrush: () => toggleItem('toothbrush'),
       waterBottle: () => toggleItem('waterBottle'),
       pet: strokePet,
       wardrobe: () => toggleHolder('wardrobe'),
@@ -2062,7 +2086,8 @@ export class TrainingScene extends Phaser.Scene {
         }
       } else if (!isWarmingUp()) {
         person.show(practicePlace === undefined
-          ? { ...place, size: box.width, rest: playerRest, floorPose: pose, carried, eating, kimonoOn }
+          ? { ...place, size: box.width, rest: playerRest, floorPose: pose, carried, eating, kimonoOn,
+            household: canUseHousehold() && inventory.using?.kind !== undefined ? { kind: inventory.using.kind, elapsedMs: inventory.using.elapsedMs } : undefined }
           : { ...practicePlace, rest: undefined, floorPose: practicePlace.pose, carried: undefined, kimonoOn },
         practicePlace === undefined ? motion : AT_REST, scale);
       }
@@ -2108,6 +2133,9 @@ export class TrainingScene extends Phaser.Scene {
     };
     const placeFoodButton = (width: number, height: number): void => {
       const food = foodToEat();
+      const householdAction: HouseholdActivity | undefined = inventory.using === undefined && canUseHousehold()
+        ? carried === 'towel' ? 'dry' : carried === 'toothbrush' ? 'brush' : undefined
+        : undefined;
       if (food !== undefined && foodButton === undefined) {
         foodButton = { circle: this.addRoundButton(), icon: this.add.graphics().setDepth(BUTTON_DEPTH) };
         foodButton.circle.on('pointerdown', () => {
@@ -2170,9 +2198,17 @@ export class TrainingScene extends Phaser.Scene {
           else actionY = hand.y - hand.radius - 22 - 8;
         }
       }
+      if (householdAction !== undefined) {
+        for (const hand of allHands().filter(({ part }) => isHandShown(part))
+          .map(({ part }) => shownHandPlace(part, width, height)).sort((a, b) => b.y - a.y)) {
+          if (Math.abs(hand.x - actionX) < hand.radius + Math.min(160, width - 16) / 2 + 8
+            && Math.abs(hand.y - actionY) < hand.radius + 22 + 8) actionY = hand.y - hand.radius - 22 - 8;
+        }
+      }
       let action: ContextualItemAction | undefined = food === undefined ? undefined : { label: TEXTS[language].inventory.eat, use: () => {
           if (foodToEat() !== undefined) changeInventory(startItemUse(inventory));
       } };
+      if (householdAction !== undefined) action = { label: TEXTS[language].inventory[householdAction], use: useHousehold };
       if (slot !== undefined) action = { label: TEXTS[language].inventory.drink, use: drink };
       if (canRefill()) action = { label: TEXTS[language].inventory.refill, use: () => {
         const selected = inventory.selected;
@@ -2421,7 +2457,7 @@ export class TrainingScene extends Phaser.Scene {
         near: (box) => !inSettings && !meetingSuspended && opened === undefined && schoolTransition === undefined
           && Math.abs(personMiddle(personSpot()) - box.x - box.width / 2) < Math.max(28, HAND_REACH * roomScale(this.scale.width, this.scale.height)),
         acquire,
-        itemBusy: () => inventory.using !== undefined,
+        itemBusy: () => inventory.using !== undefined && inventory.using.kind === undefined,
         onAreaChange: (area) => {
           if (opened !== undefined || schoolTransition !== undefined || inSettings) return;
           held.left.clear(); held.right.clear(); this.heldKeys.clear();
@@ -2483,6 +2519,7 @@ export class TrainingScene extends Phaser.Scene {
       watchDoors();
       watchStove();
       eat(deltaMs);
+      if (canPrepare) runHouseholdUse(deltaMs);
       runWash(deltaMs);
       if (rest === undefined && !isBusy()) {
         motion = moveOn(motion, { direction, deltaMs, gait: person.gait });
@@ -2834,10 +2871,29 @@ export class TrainingScene extends Phaser.Scene {
     let personDepth = 0;
 
     const show = (personPlace: PersonPlace, motion: PersonMotion, scale: number): void => {
-      const { x, y: floorY, angle, size, rest, floorPose, carried, eating, kimonoOn } = personPlace;
-      const pose = floorPose ?? personPose(motion, gait);
-      const y = floorY - scale * heightAboveFloor(motion, gait);
+      const { x, y: floorY, angle, size, rest, floorPose, carried, eating, household, kimonoOn } = personPlace;
       const frameScale = size / PERSON_FRAME;
+      let pose = floorPose ?? personPose(motion, gait);
+      let householdPoint: Point | undefined;
+      if (household !== undefined && frameScale > 0) {
+        const phase = household.elapsedMs * Math.PI / (household.kind === 'dry' ? 350 : 120);
+        const facing = pose.turn < 0 ? -1 : 1;
+        const brushSide = STORED.toothbrush.size * scale / frameScale;
+        householdPoint = household.kind === 'dry'
+          ? { x: PERSON_FRAME / 2 + FACE_SHIFT * pose.turn + 14 * Math.sin(phase), y: MOUTH_SHARE * PERSON_FRAME + 25 * (1 - Math.cos(phase)) }
+          : { x: PERSON_FRAME / 2 + FACE_SHIFT * pose.turn + facing * (brushSide / 4 + 3 * Math.sin(phase)), y: MOUTH_SHARE * PERSON_FRAME + brushSide / 10 };
+        const grip = household.kind === 'dry' ? householdPoint
+          : { x: householdPoint.x + facing * brushSide / 3, y: householdPoint.y + brushSide / 12 };
+        const dx = (grip.x - (pose.turn === 0 ? PERSON_FRAME / 2 + 46 : PERSON_FRAME / 2)) * facing;
+        const dy = grip.y - SHOULDER_Y;
+        const reach = Math.max(UPPER_ARM - FOREARM + 0.001, Math.min(UPPER_ARM + FOREARM - 0.001, Math.hypot(dx, dy)));
+        const upper = Math.atan2(dx, dy) - Math.acos((UPPER_ARM ** 2 + reach ** 2 - FOREARM ** 2) / (2 * UPPER_ARM * reach));
+        pose = { ...pose, moving: true, arms: { ...pose.arms, [pose.turn === 1 ? 'right' : 'left']: {
+          upper: upper * 180 / Math.PI,
+          lower: Math.atan2(dx - UPPER_ARM * Math.sin(upper), dy - UPPER_ARM * Math.cos(upper)) * 180 / Math.PI,
+        } } };
+      }
+      const y = floorY - scale * heightAboveFloor(motion, gait);
       const movingPicture = pose.turn === 0 ? pictures.movingFront : pictures.movingSide;
       body
         .setTexture(roomKey(pose.moving ? movingPicture : isSitting(rest) ? pictures.bodySitting : pictures.body))
@@ -2895,7 +2951,9 @@ export class TrainingScene extends Phaser.Scene {
         return;
       }
       const inHand = carriedPoint(gender, pose, isSitting(rest));
-      const point = eating?.mouth ?? { x: x + frameScale * inHand.x, y: y + frameScale * inHand.y };
+      const point = householdPoint === undefined
+        ? eating?.mouth ?? { x: x + frameScale * inHand.x, y: y + frameScale * inHand.y }
+        : { x: x + frameScale * householdPoint.x, y: y + frameScale * householdPoint.y };
       const stored = (carried in STORED) ? STORED[carried as ItemPart] : undefined;
       const picture = stored?.picture ?? DISH_PICTURES[carried as keyof typeof DISH_PICTURES];
       const side = scale * (stored?.size ?? 60) * (eating?.leftShare ?? 1);
@@ -2903,6 +2961,7 @@ export class TrainingScene extends Phaser.Scene {
       carriedImage ??= this.add.image(0, 0, texture).setDepth(personDepth);
       carriedImage
         .setTexture(texture)
+        .setFlipX(carried === 'toothbrush' && pose.turn < 0)
         .setPosition(point.x, point.y)
         .setDisplaySize(side, side)
         .setVisible(!isCovered(rest) && floorPose === undefined);
