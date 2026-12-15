@@ -107,7 +107,11 @@ export function encode(side: 'Client' | 'Server', value: Record<string, unknown>
 
 export function decode(bytes: Uint8Array, side = 'Server'): Frame {
   const type = schema.lookupType(side);
-  return type.toObject(type.decode(bytes), { longs: Number, bytes: Array, arrays: true });
+  const value: Frame = type.toObject(type.decode(bytes), { longs: Number, bytes: Array, arrays: true });
+  for (const slot of value.ownerSnapshot?.inventory?.slots ?? []) {
+    if (slot.index === undefined) slot.index = 0;
+  }
+  return value;
 }
 
 export function rawIntent(header: { generation: number; request: number; entry?: number }, bodyTag: number, body: readonly number[]): Uint8Array<ArrayBuffer> {
