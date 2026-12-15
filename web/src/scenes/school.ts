@@ -10,6 +10,7 @@ import { answerSchoolQuestion, continueSchoolLesson, schoolLessonAt, startSchool
 import { fitTextWidth, TEXTS } from '../texts';
 import { type BjjLesson, type BjjLessonParams, startBjjLesson } from './bjj-training';
 import { clockPlace, clockStripHeight } from './clock-place';
+import { pushUpButtonPlace } from './club';
 import { bjjActorPlace, addBjjCoach } from './bjj-movement';
 import { characterLook } from '../character-look';
 import { schoolRoomBoxes, addSchoolEnvironment, type SchoolObject } from './school-environment';
@@ -306,7 +307,15 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
       }
       if (id === 'seat') button.label.setText(seated ? texts.getUp : texts.sit);
       const hallShift = area === 'hall' ? Math.min(0, width - 8 - boxes.cafe.x - boxes.cafe.width / 2 - Math.max(72, Math.min(150, boxes.cafe.width + 20)) / 2) : 0;
-      place(button, { x: Math.max(8, Math.min(width - 8 - labelWidth, box.x + box.width / 2 - labelWidth / 2 + hallShift)), y: labelY - labelHeight / 2, width: labelWidth, height: labelHeight }, normal && !serving, ready());
+      const labelX = Math.max(8, Math.min(width - 8 - labelWidth, box.x + box.width / 2 - labelWidth / 2 + hallShift));
+      if (area === 'cafe' && id === 'seat') {
+        const food = pushUpButtonPlace(width, height);
+        if (Math.hypot(food.x - Math.max(labelX, Math.min(food.x, labelX + labelWidth)),
+          food.y - Math.max(labelY - labelHeight / 2, Math.min(food.y, labelY + labelHeight / 2))) < food.radius + CAFE_ACTION_GAP) {
+          labelY = y - HAND_TARGET_SIZE / 2 - CAFE_ACTION_GAP - labelHeight / 2;
+        }
+      }
+      place(button, { x: labelX, y: labelY - labelHeight / 2, width: labelWidth, height: labelHeight }, normal && !serving, ready());
       button.label.setWordWrapWidth(labelWidth - 4, true);
       const x = box.x + box.width / 2;
       const showHand = normal && !serving && ready() && (seated ? id === 'seat' : near?.(box) === true);
