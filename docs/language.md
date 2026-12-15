@@ -98,6 +98,22 @@ The game speaks Georgian, Russian, Ukrainian or English.
 | Notification: missing name of the pet | დაწერე შენი ცხოველის სახელი. | Напиши, как зовут питомца. | Напиши, як звати улюбленця. | Type your pet's name. |
 | Notification: no kimono | კიმონო არჩეული არ არის. კარადაში თეთრი იქნება. | Кимоно не выбрано. В шкафу будет белое. | Кімоно не вибрано. У шафі буде біле. | No kimono is chosen. A white one will be in the wardrobe. |
 
+## Online player list texts
+
+| Text | Georgian | Russian | Ukrainian | English |
+|---|---|---|---|---|
+| Title/button | ონლაინ მოთამაშეები | Игроки онлайн | Гравці онлайн | Online players |
+| Previous | წინა | Назад | Назад | Previous |
+| Next | შემდეგი | Далее | Далі | Next |
+| Refresh | განახლება | Обновить | Оновити | Refresh |
+| Close | დახურვა | Закрыть | Закрити | Close |
+| Loading | იტვირთება… | Загрузка… | Завантаження… | Loading… |
+| Unavailable | კავშირი მიუწვდომელია | Нет соединения | Немає з’єднання | Connection unavailable |
+| Empty | მოთამაშეები არ არიან | Игроков нет | Гравців немає | No players |
+| Unnamed fallback prefix | მოთამაშე | Игрок | Гравець | Player |
+
+The fallback adds the connection ID. Character names stay as entered, with controls replaced by spaces for safe single-line display.
+
 ## Inventory
 
 Inventory texts use the same four-language rule. Existing restaurant dish names also name takeaway items.

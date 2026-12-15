@@ -58,3 +58,13 @@ The browser stores audio choices under `gladius.settings`, separately from chara
 Missing or invalid fields use their own enabled default.
 If storage fails, switches still control the current game and retain their choices during later settings visits.
 Reloading starts a new game at the intro and Monday 8:00; settings do not add a whole-game save.
+
+## Online players
+
+Below the two audio switches, Online players opens a names-only list of joined games, including private/settings members.
+Previous and Next page the visible rows and the twenty-entry network pages. Refresh returns to the first page.
+Close returns to audio settings; Back then wakes the same training room. The clock stays visible throughout.
+Names display as literal single-line text; control/format characters become spaces, and unnamed older members use a localized fallback.
+All controls and connection/loading/empty feedback use the chosen game language. No roster action opens a text input or keyboard.
+The open list refreshes once a second and removes cached names on disconnect. Closing it cancels its owned timers.
+The list never alters clock membership, pauses another player's calendar or resets retained local activity.

@@ -75,6 +75,17 @@ export type SchoolTexts = SchoolLoopTexts & {
 };
 
 export type Texts = {
+  readonly online: {
+    readonly title: string;
+    readonly previous: string;
+    readonly next: string;
+    readonly refresh: string;
+    readonly close: string;
+    readonly loading: string;
+    readonly unavailable: string;
+    readonly empty: string;
+    readonly player: string;
+  };
   readonly gameSettings: string;
   readonly music: string;
   readonly soundEffects: string;
@@ -110,6 +121,7 @@ export type Texts = {
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
   ka: {
+    online: { title: 'ონლაინ მოთამაშეები', previous: 'წინა', next: 'შემდეგი', refresh: 'განახლება', close: 'დახურვა', loading: 'იტვირთება…', unavailable: 'კავშირი მიუწვდომელია', empty: 'მოთამაშეები არ არიან', player: 'მოთამაშე' },
     inventory: { title: 'ინვენტარი', empty: 'ცარიელი', eat: 'ჭამა', items: { plate: 'თეფში', mug: 'ჭიქა', pasta: 'უმი მაკარონი', apple: 'ვაშლი', milk: 'რძე', cookies: 'ორცხობილა', jam: 'მურაბა', pie: 'ღვეზელი', cake: 'ნამცხვარი', cookedPasta: 'მოხარშული მაკარონი', soap: 'საპონი', shampoo: 'შამპუნი', towel: 'პირსახოცი' } },
     gameSettings: 'თამაშის პარამეტრები',
     music: 'მუსიკა',
@@ -198,6 +210,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   ru: {
+    online: { title: 'Игроки онлайн', previous: 'Назад', next: 'Далее', refresh: 'Обновить', close: 'Закрыть', loading: 'Загрузка…', unavailable: 'Нет соединения', empty: 'Игроков нет', player: 'Игрок' },
     inventory: { title: 'Инвентарь', empty: 'Пусто', eat: 'Есть', items: { plate: 'Тарелка', mug: 'Кружка', pasta: 'Сырые макароны', apple: 'Яблоко', milk: 'Молоко', cookies: 'Печенье', jam: 'Варенье', pie: 'Пирог', cake: 'Торт', cookedPasta: 'Варёные макароны', soap: 'Мыло', shampoo: 'Шампунь', towel: 'Полотенце' } },
     gameSettings: 'Настройки игры',
     music: 'Музыка',
@@ -286,6 +299,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   uk: {
+    online: { title: 'Гравці онлайн', previous: 'Назад', next: 'Далі', refresh: 'Оновити', close: 'Закрити', loading: 'Завантаження…', unavailable: 'Немає з’єднання', empty: 'Гравців немає', player: 'Гравець' },
     inventory: { title: 'Інвентар', empty: 'Порожньо', eat: 'Їсти', items: { plate: 'Тарілка', mug: 'Кухоль', pasta: 'Сирі макарони', apple: 'Яблуко', milk: 'Молоко', cookies: 'Печиво', jam: 'Варення', pie: 'Пиріг', cake: 'Торт', cookedPasta: 'Варені макарони', soap: 'Мило', shampoo: 'Шампунь', towel: 'Рушник' } },
     gameSettings: 'Налаштування гри',
     music: 'Музика',
@@ -374,6 +388,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   en: {
+    online: { title: 'Online players', previous: 'Previous', next: 'Next', refresh: 'Refresh', close: 'Close', loading: 'Loading…', unavailable: 'Connection unavailable', empty: 'No players', player: 'Player' },
     inventory: { title: 'Inventory', empty: 'Empty', eat: 'Eat', items: { plate: 'Plate', mug: 'Mug', pasta: 'Raw pasta', apple: 'Apple', milk: 'Milk', cookies: 'Cookies', jam: 'Jam', pie: 'Pie', cake: 'Cake', cookedPasta: 'Cooked pasta', soap: 'Soap', shampoo: 'Shampoo', towel: 'Towel' } },
     gameSettings: 'Game settings',
     music: 'Music',

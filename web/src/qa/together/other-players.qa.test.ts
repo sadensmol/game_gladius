@@ -98,7 +98,7 @@ describe('another player in the same place', () => {
     const game = play('passage', 'stationSquare');
     live(game, SOON_MS);
     const first = meeting.sent.at(-1);
-    expect(first, 'on entry').toEqual({ place: 'passage', character: { ...SHARED, x: expect.any(Number) } });
+    expect(first, 'on entry').toEqual({ place: 'passage', character: { ...SHARED, belt: 'white', x: expect.any(Number) } });
 
     for (const { end, x } of [
       { end: 'right', x: 1 },
@@ -125,12 +125,17 @@ describe('another player in the same place', () => {
     live(game, SOON_MS);
     expect(meeting.aways, 'messages on leaving').toBeGreaterThan(0);
     expect(meeting.sent.map(({ place }) => place), 'places').not.toContain('street');
-    expect(otherBodies(game), 'characters in the street').toEqual([]);
+    expect(meeting.sent.at(-1)?.place, 'the qualified home street').toBe('varketiliStreet');
+    expect(otherBodies(game), 'characters in the public home street').toHaveLength(1);
+    meeting.players = [];
+    live(game, 100);
+    expect(otherBodies(game), 'a player who left the street').toEqual([]);
   });
 });
 
 describe('players with different clocks', () => {
   it('meet in the same train at any station of their rides (TECH-129 together AC21)', () => {
+    const carriageKeys: (string | undefined)[] = [];
     for (const { from, clock, legs } of [
       { from: 'varketili', clock: clockAtMinute(1), legs: 0 },
       { from: 'isani', clock: clockAt('thursday', 20), legs: 3 },
@@ -140,11 +145,16 @@ describe('players with different clocks', () => {
       const time = clock.totalMs();
       meeting.players = [BOY_PLAYER];
       live(game, SOON_MS);
-      expect(meeting.sent.at(-1)?.place, `the train from ${from}`).toBe('firstTrain');
+      const carriage = meeting.sent.at(-1)?.place;
+      expect(carriage, `the retained train from ${from}`).toBeTypeOf('string');
+      expect(carriage, 'an unscheduled retained ride cannot claim a public train').not.toBe('firstTrain');
+      expect(carriage).not.toMatch(/^ft-\d+$/);
+      carriageKeys.push(carriage);
       otherBody(game);
       expect(clock.totalMs(), 'the own clock').toBe(time);
       meeting.players = [];
     }
+    expect(carriageKeys[0], 'unrelated retained rides stay isolated').not.toBe(carriageKeys[1]);
   });
 
   it('keep the door of the club each by its own clock (TECH-129 together AC21)', () => {
