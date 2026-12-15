@@ -8,6 +8,7 @@ import { menuLayout } from '../../scenes/mcdonalds-menu';
 import { TrainingScene, type RoomName } from '../../scenes/training';
 import { boxOf, FakeGame, type End } from '../club-entrance/fake-game';
 import { goThrough, isHandAt, use, walkTo } from '../metro-stops/moves';
+import { approachDrawnSource } from '../tbilisi-world/moving-source';
 
 const runtime = vi.hoisted(() => ({ scenes: [] as object[] }));
 vi.mock('phaser', () => ({
@@ -184,12 +185,7 @@ describe('inventory scene integration', () => {
     expect(sources, 'a real source must offer an item').toHaveLength(1);
     const source = sources[0];
     assert(source !== undefined);
-    const { left, top, width, height } = boxOf(source);
-    const target = { x: left + width / 2, y: top + height / 2 };
-    for (let step = 0; step < 100 && Math.abs(game.bodyMiddle().x - target.x) > 20; step += 1) {
-      game.holdButton(game.bodyMiddle().x < target.x ? 'right' : 'left', 60, 20);
-    }
-    game.tap(target); game.run(20);
+    game.tap(approachDrawnSource(game, source)); game.run(20);
     const inventory = depart(game, end, to).inventory;
     expect(inventory?.slots[0]).toMatchObject({ item, sourceId: expect.any(String) });
     expect(inventory?.selected).toBe(0);
@@ -203,12 +199,7 @@ describe('inventory scene integration', () => {
     if (holder !== undefined) use(game, holder);
     const source = game.pictures(picture)[0];
     assert(source !== undefined, 'the refused source must remain available');
-    const { left, top, width, height } = boxOf(source);
-    const target = { x: left + width / 2, y: top + height / 2 };
-    for (let step = 0; step < 100 && Math.abs(game.bodyMiddle().x - target.x) > 20; step += 1) {
-      game.holdButton(game.bodyMiddle().x < target.x ? 'right' : 'left', 60, 20);
-    }
-    game.tap(target); game.run(20);
+    game.tap(approachDrawnSource(game, source)); game.run(20);
     expect(showNotice).toHaveBeenCalledWith('inventoryFull');
     expect(game.pictures(picture)).toContain(source);
   });
