@@ -77,6 +77,7 @@ const (
 	Pose_POSE_STAND       Pose = 1
 	Pose_POSE_JUMP        Pose = 2
 	Pose_POSE_PUSH_UP     Pose = 3
+	Pose_POSE_SIT         Pose = 4
 )
 
 // Enum value maps for Pose.
@@ -86,12 +87,14 @@ var (
 		1: "POSE_STAND",
 		2: "POSE_JUMP",
 		3: "POSE_PUSH_UP",
+		4: "POSE_SIT",
 	}
 	Pose_value = map[string]int32{
 		"POSE_UNSPECIFIED": 0,
 		"POSE_STAND":       1,
 		"POSE_JUMP":        2,
 		"POSE_PUSH_UP":     3,
+		"POSE_SIT":         4,
 	}
 )
 
@@ -120,6 +123,61 @@ func (x Pose) Number() protoreflect.EnumNumber {
 // Deprecated: Use Pose.Descriptor instead.
 func (Pose) EnumDescriptor() ([]byte, []int) {
 	return file_gladius_meet_v1_meet_proto_rawDescGZIP(), []int{1}
+}
+
+type TrainSeat int32
+
+const (
+	TrainSeat_TRAIN_SEAT_UNSPECIFIED TrainSeat = 0
+	TrainSeat_TRAIN_SEAT_ONE         TrainSeat = 1
+	TrainSeat_TRAIN_SEAT_TWO         TrainSeat = 2
+	TrainSeat_TRAIN_SEAT_THREE       TrainSeat = 3
+	TrainSeat_TRAIN_SEAT_FOUR        TrainSeat = 4
+)
+
+// Enum value maps for TrainSeat.
+var (
+	TrainSeat_name = map[int32]string{
+		0: "TRAIN_SEAT_UNSPECIFIED",
+		1: "TRAIN_SEAT_ONE",
+		2: "TRAIN_SEAT_TWO",
+		3: "TRAIN_SEAT_THREE",
+		4: "TRAIN_SEAT_FOUR",
+	}
+	TrainSeat_value = map[string]int32{
+		"TRAIN_SEAT_UNSPECIFIED": 0,
+		"TRAIN_SEAT_ONE":         1,
+		"TRAIN_SEAT_TWO":         2,
+		"TRAIN_SEAT_THREE":       3,
+		"TRAIN_SEAT_FOUR":        4,
+	}
+)
+
+func (x TrainSeat) Enum() *TrainSeat {
+	p := new(TrainSeat)
+	*p = x
+	return p
+}
+
+func (x TrainSeat) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TrainSeat) Descriptor() protoreflect.EnumDescriptor {
+	return file_gladius_meet_v1_meet_proto_enumTypes[2].Descriptor()
+}
+
+func (TrainSeat) Type() protoreflect.EnumType {
+	return &file_gladius_meet_v1_meet_proto_enumTypes[2]
+}
+
+func (x TrainSeat) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TrainSeat.Descriptor instead.
+func (TrainSeat) EnumDescriptor() ([]byte, []int) {
+	return file_gladius_meet_v1_meet_proto_rawDescGZIP(), []int{2}
 }
 
 type Gender int32
@@ -155,11 +213,11 @@ func (x Gender) String() string {
 }
 
 func (Gender) Descriptor() protoreflect.EnumDescriptor {
-	return file_gladius_meet_v1_meet_proto_enumTypes[2].Descriptor()
+	return file_gladius_meet_v1_meet_proto_enumTypes[3].Descriptor()
 }
 
 func (Gender) Type() protoreflect.EnumType {
-	return &file_gladius_meet_v1_meet_proto_enumTypes[2]
+	return &file_gladius_meet_v1_meet_proto_enumTypes[3]
 }
 
 func (x Gender) Number() protoreflect.EnumNumber {
@@ -168,7 +226,7 @@ func (x Gender) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Gender.Descriptor instead.
 func (Gender) EnumDescriptor() ([]byte, []int) {
-	return file_gladius_meet_v1_meet_proto_rawDescGZIP(), []int{2}
+	return file_gladius_meet_v1_meet_proto_rawDescGZIP(), []int{3}
 }
 
 type Belt int32
@@ -207,11 +265,11 @@ func (x Belt) String() string {
 }
 
 func (Belt) Descriptor() protoreflect.EnumDescriptor {
-	return file_gladius_meet_v1_meet_proto_enumTypes[3].Descriptor()
+	return file_gladius_meet_v1_meet_proto_enumTypes[4].Descriptor()
 }
 
 func (Belt) Type() protoreflect.EnumType {
-	return &file_gladius_meet_v1_meet_proto_enumTypes[3]
+	return &file_gladius_meet_v1_meet_proto_enumTypes[4]
 }
 
 func (x Belt) Number() protoreflect.EnumNumber {
@@ -220,7 +278,7 @@ func (x Belt) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Belt.Descriptor instead.
 func (Belt) EnumDescriptor() ([]byte, []int) {
-	return file_gladius_meet_v1_meet_proto_rawDescGZIP(), []int{3}
+	return file_gladius_meet_v1_meet_proto_rawDescGZIP(), []int{4}
 }
 
 type ClientFrame struct {
@@ -729,6 +787,7 @@ type Character struct {
 	PushUpMs      uint32                 `protobuf:"varint,6,opt,name=push_up_ms,json=pushUpMs,proto3" json:"push_up_ms,omitempty"`
 	Busy          bool                   `protobuf:"varint,7,opt,name=busy,proto3" json:"busy,omitempty"`
 	Belt          *Belt                  `protobuf:"varint,8,opt,name=belt,proto3,enum=gladius.meet.v1.Belt,oneof" json:"belt,omitempty"`
+	Seat          *TrainSeat             `protobuf:"varint,9,opt,name=seat,proto3,enum=gladius.meet.v1.TrainSeat,oneof" json:"seat,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -817,6 +876,13 @@ func (x *Character) GetBelt() Belt {
 		return *x.Belt
 	}
 	return Belt_BELT_UNSPECIFIED
+}
+
+func (x *Character) GetSeat() TrainSeat {
+	if x != nil && x.Seat != nil {
+		return *x.Seat
+	}
+	return TrainSeat_TRAIN_SEAT_UNSPECIFIED
 }
 
 type OtherPlayer struct {
@@ -1058,7 +1124,7 @@ const file_gladius_meet_v1_meet_proto_rawDesc = "" +
 	"\x05place\x18\x01 \x01(\tR\x05place\x12\x14\n" +
 	"\x05entry\x18\x02 \x01(\x04R\x05entry\x128\n" +
 	"\tcharacter\x18\x03 \x01(\v2\x1a.gladius.meet.v1.CharacterR\tcharacter\"\x06\n" +
-	"\x04Away\"\x95\x02\n" +
+	"\x04Away\"\xd3\x02\n" +
 	"\tCharacter\x12\x11\n" +
 	"\x01x\x18\x01 \x01(\x01H\x00R\x01x\x88\x01\x01\x12)\n" +
 	"\x04pose\x18\x02 \x01(\x0e2\x15.gladius.meet.v1.PoseR\x04pose\x12/\n" +
@@ -1068,9 +1134,11 @@ const file_gladius_meet_v1_meet_proto_rawDesc = "" +
 	"\n" +
 	"push_up_ms\x18\x06 \x01(\rR\bpushUpMs\x12\x12\n" +
 	"\x04busy\x18\a \x01(\bR\x04busy\x12.\n" +
-	"\x04belt\x18\b \x01(\x0e2\x15.gladius.meet.v1.BeltH\x01R\x04belt\x88\x01\x01B\x04\n" +
+	"\x04belt\x18\b \x01(\x0e2\x15.gladius.meet.v1.BeltH\x01R\x04belt\x88\x01\x01\x123\n" +
+	"\x04seat\x18\t \x01(\x0e2\x1a.gladius.meet.v1.TrainSeatH\x02R\x04seat\x88\x01\x01B\x04\n" +
 	"\x02_xB\a\n" +
-	"\x05_belt\"W\n" +
+	"\x05_beltB\a\n" +
+	"\x05_seat\"W\n" +
 	"\vOtherPlayer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x128\n" +
 	"\tcharacter\x18\x02 \x01(\v2\x1a.gladius.meet.v1.CharacterR\tcharacter\"W\n" +
@@ -1085,13 +1153,20 @@ const file_gladius_meet_v1_meet_proto_rawDesc = "" +
 	"\tClockMode\x12\x1a\n" +
 	"\x16CLOCK_MODE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fCLOCK_MODE_SOLO\x10\x01\x12\x15\n" +
-	"\x11CLOCK_MODE_SHARED\x10\x02*M\n" +
+	"\x11CLOCK_MODE_SHARED\x10\x02*[\n" +
 	"\x04Pose\x12\x14\n" +
 	"\x10POSE_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
 	"POSE_STAND\x10\x01\x12\r\n" +
 	"\tPOSE_JUMP\x10\x02\x12\x10\n" +
-	"\fPOSE_PUSH_UP\x10\x03*A\n" +
+	"\fPOSE_PUSH_UP\x10\x03\x12\f\n" +
+	"\bPOSE_SIT\x10\x04*z\n" +
+	"\tTrainSeat\x12\x1a\n" +
+	"\x16TRAIN_SEAT_UNSPECIFIED\x10\x00\x12\x12\n" +
+	"\x0eTRAIN_SEAT_ONE\x10\x01\x12\x12\n" +
+	"\x0eTRAIN_SEAT_TWO\x10\x02\x12\x14\n" +
+	"\x10TRAIN_SEAT_THREE\x10\x03\x12\x13\n" +
+	"\x0fTRAIN_SEAT_FOUR\x10\x04*A\n" +
 	"\x06Gender\x12\x16\n" +
 	"\x12GENDER_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vGENDER_GIRL\x10\x01\x12\x0e\n" +
@@ -1116,47 +1191,49 @@ func file_gladius_meet_v1_meet_proto_rawDescGZIP() []byte {
 	return file_gladius_meet_v1_meet_proto_rawDescData
 }
 
-var file_gladius_meet_v1_meet_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_gladius_meet_v1_meet_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
 var file_gladius_meet_v1_meet_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_gladius_meet_v1_meet_proto_goTypes = []any{
 	(ClockMode)(0),      // 0: gladius.meet.v1.ClockMode
 	(Pose)(0),           // 1: gladius.meet.v1.Pose
-	(Gender)(0),         // 2: gladius.meet.v1.Gender
-	(Belt)(0),           // 3: gladius.meet.v1.Belt
-	(*ClientFrame)(nil), // 4: gladius.meet.v1.ClientFrame
-	(*ServerFrame)(nil), // 5: gladius.meet.v1.ServerFrame
-	(*Join)(nil),        // 6: gladius.meet.v1.Join
-	(*SoloClock)(nil),   // 7: gladius.meet.v1.SoloClock
-	(*Session)(nil),     // 8: gladius.meet.v1.Session
-	(*Here)(nil),        // 9: gladius.meet.v1.Here
-	(*Away)(nil),        // 10: gladius.meet.v1.Away
-	(*Character)(nil),   // 11: gladius.meet.v1.Character
-	(*OtherPlayer)(nil), // 12: gladius.meet.v1.OtherPlayer
-	(*Players)(nil),     // 13: gladius.meet.v1.Players
-	(*GiveFive)(nil),    // 14: gladius.meet.v1.GiveFive
-	(*TakeFive)(nil),    // 15: gladius.meet.v1.TakeFive
+	(TrainSeat)(0),      // 2: gladius.meet.v1.TrainSeat
+	(Gender)(0),         // 3: gladius.meet.v1.Gender
+	(Belt)(0),           // 4: gladius.meet.v1.Belt
+	(*ClientFrame)(nil), // 5: gladius.meet.v1.ClientFrame
+	(*ServerFrame)(nil), // 6: gladius.meet.v1.ServerFrame
+	(*Join)(nil),        // 7: gladius.meet.v1.Join
+	(*SoloClock)(nil),   // 8: gladius.meet.v1.SoloClock
+	(*Session)(nil),     // 9: gladius.meet.v1.Session
+	(*Here)(nil),        // 10: gladius.meet.v1.Here
+	(*Away)(nil),        // 11: gladius.meet.v1.Away
+	(*Character)(nil),   // 12: gladius.meet.v1.Character
+	(*OtherPlayer)(nil), // 13: gladius.meet.v1.OtherPlayer
+	(*Players)(nil),     // 14: gladius.meet.v1.Players
+	(*GiveFive)(nil),    // 15: gladius.meet.v1.GiveFive
+	(*TakeFive)(nil),    // 16: gladius.meet.v1.TakeFive
 }
 var file_gladius_meet_v1_meet_proto_depIdxs = []int32{
-	6,  // 0: gladius.meet.v1.ClientFrame.join:type_name -> gladius.meet.v1.Join
-	7,  // 1: gladius.meet.v1.ClientFrame.solo_clock:type_name -> gladius.meet.v1.SoloClock
-	9,  // 2: gladius.meet.v1.ClientFrame.here:type_name -> gladius.meet.v1.Here
-	10, // 3: gladius.meet.v1.ClientFrame.away:type_name -> gladius.meet.v1.Away
-	14, // 4: gladius.meet.v1.ClientFrame.five:type_name -> gladius.meet.v1.GiveFive
-	8,  // 5: gladius.meet.v1.ServerFrame.session:type_name -> gladius.meet.v1.Session
-	13, // 6: gladius.meet.v1.ServerFrame.players:type_name -> gladius.meet.v1.Players
-	15, // 7: gladius.meet.v1.ServerFrame.five:type_name -> gladius.meet.v1.TakeFive
+	7,  // 0: gladius.meet.v1.ClientFrame.join:type_name -> gladius.meet.v1.Join
+	8,  // 1: gladius.meet.v1.ClientFrame.solo_clock:type_name -> gladius.meet.v1.SoloClock
+	10, // 2: gladius.meet.v1.ClientFrame.here:type_name -> gladius.meet.v1.Here
+	11, // 3: gladius.meet.v1.ClientFrame.away:type_name -> gladius.meet.v1.Away
+	15, // 4: gladius.meet.v1.ClientFrame.five:type_name -> gladius.meet.v1.GiveFive
+	9,  // 5: gladius.meet.v1.ServerFrame.session:type_name -> gladius.meet.v1.Session
+	14, // 6: gladius.meet.v1.ServerFrame.players:type_name -> gladius.meet.v1.Players
+	16, // 7: gladius.meet.v1.ServerFrame.five:type_name -> gladius.meet.v1.TakeFive
 	0,  // 8: gladius.meet.v1.Session.mode:type_name -> gladius.meet.v1.ClockMode
-	11, // 9: gladius.meet.v1.Here.character:type_name -> gladius.meet.v1.Character
+	12, // 9: gladius.meet.v1.Here.character:type_name -> gladius.meet.v1.Character
 	1,  // 10: gladius.meet.v1.Character.pose:type_name -> gladius.meet.v1.Pose
-	2,  // 11: gladius.meet.v1.Character.gender:type_name -> gladius.meet.v1.Gender
-	3,  // 12: gladius.meet.v1.Character.belt:type_name -> gladius.meet.v1.Belt
-	11, // 13: gladius.meet.v1.OtherPlayer.character:type_name -> gladius.meet.v1.Character
-	12, // 14: gladius.meet.v1.Players.players:type_name -> gladius.meet.v1.OtherPlayer
-	15, // [15:15] is the sub-list for method output_type
-	15, // [15:15] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	3,  // 11: gladius.meet.v1.Character.gender:type_name -> gladius.meet.v1.Gender
+	4,  // 12: gladius.meet.v1.Character.belt:type_name -> gladius.meet.v1.Belt
+	2,  // 13: gladius.meet.v1.Character.seat:type_name -> gladius.meet.v1.TrainSeat
+	12, // 14: gladius.meet.v1.OtherPlayer.character:type_name -> gladius.meet.v1.Character
+	13, // 15: gladius.meet.v1.Players.players:type_name -> gladius.meet.v1.OtherPlayer
+	16, // [16:16] is the sub-list for method output_type
+	16, // [16:16] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_gladius_meet_v1_meet_proto_init() }
@@ -1185,7 +1262,7 @@ func file_gladius_meet_v1_meet_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_gladius_meet_v1_meet_proto_rawDesc), len(file_gladius_meet_v1_meet_proto_rawDesc)),
-			NumEnums:      4,
+			NumEnums:      5,
 			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   0,

@@ -16,6 +16,8 @@ import { showPageLanguage } from './texts';
 showPageLanguage(loadLanguage());
 // the role must be set before the game creates its audio
 allowSoundInSilentMode(navigator);
+const clock = new GameClock();
+const meeting = serverMeeting(clock);
 
 new Phaser.Game({
   type: Phaser.AUTO,
@@ -26,12 +28,10 @@ new Phaser.Game({
   input: { activePointers: 4 },
   // the name fields are HTML inputs, so a phone opens its keyboard for them
   dom: { createContainer: true },
-  scene: [TitleScene, CharacterSetupScene, TrainingScene, GameSettingsScene],
+  scene: [TitleScene, CharacterSetupScene, new TrainingScene({ kind: 'managed', session: meeting }), GameSettingsScene],
   callbacks: {
     preBoot: (game) => {
-      const clock = new GameClock();
       game.registry.set(GAME_CLOCK_KEY, clock);
-      const meeting = serverMeeting(clock);
       game.registry.set(MEETING_KEY, meeting);
       game.events.once('destroy', () => meeting.destroy());
       if (game.sound && 'context' in game.sound) {

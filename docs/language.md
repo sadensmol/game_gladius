@@ -1,5 +1,8 @@
 # Language
 
+Storage cues include localized Take, Return, Wear and Remove labels. Contextual inventory actions include Cook and Wash hands.
+The managed unavailable-state message also exists in all four languages. Numeric slot labels use the same digits in every language.
+
 The game speaks Georgian, Russian, Ukrainian or English.
 
 ## Rules

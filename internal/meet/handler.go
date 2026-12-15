@@ -28,16 +28,12 @@ const (
 
 var errTooManyMessages = errors.New("there are too many messages")
 
-// Handler opens one connection per player. It stores nothing.
 func Handler() http.Handler {
-	h := &hub{players: map[playerID]*player{}, now: time.Now}
-	return http.HandlerFunc(h.connect)
+	return coreHandler(time.Now)
 }
 
 func HandlerWithClock(now func() time.Time) http.Handler {
-	if now == nil { now = time.Now }
-	h := &hub{players: map[playerID]*player{}, now: now}
-	return http.HandlerFunc(h.connect)
+	return coreHandler(now)
 }
 
 func (h *hub) connect(w http.ResponseWriter, r *http.Request) {

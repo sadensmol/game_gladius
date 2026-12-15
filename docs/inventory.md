@@ -4,6 +4,8 @@ The player has four fixed slots. Each slot holds one object or food portion.
 There are no automatic stacks. Two apples from different sources use two slots.
 A blue frame marks the selected slot. Its object follows the character's hand or lap.
 Tapping an empty slot clears the hand without removing any belongings.
+Desktop number-row and numpad keys1–4 use the same selection path. Keys5–9 and0 address unavailable slots and change nothing.
+Each desktop slot shows its key below it. Text fields, editable content, modifiers, repeated keydown, settings and blocked controls cannot select.
 
 ## Sources and returns
 
@@ -28,6 +30,9 @@ Eating takes 1.5 active real seconds. Repeated taps cannot restart it or eat ano
 While it runs, pickup, return and selection cannot replace that portion. A notice explains the refusal.
 The character can eat food in other rooms, subject to the existing activity restrictions in [rooms.md](rooms.md).
 Raw pasta, soap, shampoo, towel, plate and mug have no eating action.
+Selected raw pasta offers Cook beside an available kitchen stove. Selected soap offers Wash hands beside a sink or washbasin.
+These actions recheck selection, activity and reach on activation. Washing preserves soap and all neighboring slots.
+Connected callbacks enqueue intent only; complete confirmed owner state supplies inventory and saves. Queue acceptance is not possession or completion.
 
 The stove cooks selected raw pasta only. Pasta in an unselected slot stays there.
 Cooking removes that one raw portion and leaves all other slots unchanged.

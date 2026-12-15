@@ -32,6 +32,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - New music and sounds are generated originally or come from compatible free libraries, with source attribution and reuse terms. Rules: [docs/audio.md](docs/audio.md).
 - On a phone or tablet the on-screen keyboard opens only for a text field. A tap on anything else closes it.
 - The browser and server use a validated, versioned binary Protobuf multiplayer contract. Running game membership stays connected independently of public-scene visibility. Rules: [docs/multiplayer-protocol.md](docs/multiplayer-protocol.md).
+- The server owns connected gameplay state and resolves player intent, including private possessions and activities. Only the owner receives private state; peers receive the allowed public projection. Browsers never overwrite a running game with final client state. Rules: [docs/multiplayer-protocol.md](docs/multiplayer-protocol.md).
+- On desktop, number keys 1–9 and 0 for slot 10 select available inventory slots, with each key shown below its slot. The default inventory still has four slots. Typing and blocked controls never select gameplay items. Rules: [docs/inventory.md](docs/inventory.md).
 - On a desktop the keyboard works too: the left and right arrows walk, the up arrow jumps and space uses the thing with the hand, on every screen with these buttons, also a new one. Keys typed into a text field move nothing. Rules: [docs/character.md](docs/character.md).
 
 ## Flow
@@ -69,6 +71,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - A wardrobe in one of the rooms of the flat holds the kimono that the player chose. The kimono is only there, never in the bedside table, and the character wears it and never carries it. The door out of the flat opens only while the character wears it; then the character can take the lift. Rules: [docs/rooms.md](docs/rooms.md).
 - The player keeps takeable things and food from furniture, bedside storage, outdoor finds and McDonald's takeaway in a default four-slot inventory. Rules: [docs/inventory.md](docs/inventory.md).
 - The selected inventory item is the thing the character carries. Food can be eaten wherever the current activity permits. Rules: [docs/inventory.md](docs/inventory.md).
+- Nearby storage items remain identifiable before the character covers them, with a clear source-linked target that does not hide other items or controls. Rules: [docs/rooms.md](docs/rooms.md).
+- A selected inventory item offers its supported contextual action when the place and activity permit it. Inert items never offer a false use action. Rules: [docs/inventory.md](docs/inventory.md).
 - Inventory belongs to the individual player. Its items, amounts, unfinished use and selected slot survive rooms, gameplay pauses and both settings screens. Valid saved inventory returns on this device. Rules: [docs/inventory.md](docs/inventory.md).
 - A full inventory refuses another item with a notification in the chosen language. It never silently replaces, duplicates or loses an item. Rules: [docs/inventory.md](docs/inventory.md).
 - Equipped kimono and the selected worn belt remain clothing, not inventory items. Rules: [docs/inventory.md](docs/inventory.md).

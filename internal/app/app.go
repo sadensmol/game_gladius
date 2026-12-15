@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -12,7 +13,6 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/sadensmol/game_gladius/internal/config"
-	"github.com/sadensmol/game_gladius/internal/meet"
 )
 
 const shutdownTimeout = 10 * time.Second
@@ -20,23 +20,16 @@ const shutdownTimeout = 10 * time.Second
 // Handler serves the game files, the connections of the players, the version and the health endpoints. The deploy check reads /version.
 func Handler(version string, static fs.FS) http.Handler {
 	mux := http.NewServeMux()
+	handler := &handler{mux: mux, now: time.Now}
 	mux.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprintf(w, "game_gladius %s\n", version)
 	})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprintln(w, "ok")
 	})
-	mux.Handle("GET /meet", meet.Handler())
+	mux.HandleFunc("GET /meet", handler.serveGameplay)
 	mux.Handle("GET /", http.FileServerFS(static))
-	return &handler{Handler: mux}
-}
-
-type handler struct {
-	http.Handler
-}
-
-func (h *handler) WithClock(now func() time.Time) (http.Handler, error) {
-	return h, nil
+	return handler
 }
 
 // Serve runs the HTTP server until ctx ends, then shuts it down.
@@ -45,8 +38,14 @@ func Serve(ctx context.Context, cfg config.Serve, version string, static fs.FS) 
 	if err != nil {
 		return fmt.Errorf("cannot listen on %s: %w", cfg.HTTPAddr, err)
 	}
-	server := &http.Server{
-		Handler:           Handler(version, static),
+  handler := Handler(version, static)
+  defer func() {
+    if closer, ok := handler.(io.Closer); ok {
+      if err := closer.Close(); err != nil { log.Ctx(ctx).Error().Msg("cannot close game handler") }
+    }
+  }()
+  server := &http.Server{
+    Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		// a shutdown leaves the connections of the players open: they end with ctx
 		BaseContext: func(net.Listener) context.Context { return ctx },

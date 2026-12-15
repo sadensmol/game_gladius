@@ -14,6 +14,12 @@ Two or more people who play at the same time, each on an own device, see each ot
 
 ## What shows
 
+The v2 public contract carries server-approved sit/seat plus authoritative seat-contact anchors and bounded visible motion.
+The peer renderer uses those anchors rather than guessing a remote seat from window dimensions.
+It retains a drawable old appearance until replacement textures are ready, but removes actual departures immediately.
+Zero-size layout freezes local projection/input without sending departure. Real world/appearance integration and two-device checks remain required.
+The historical standing-only observation below describes the former v1 live relay, not the new intended pose behavior.
+
 School No. 98 has a stable public school-place identity for future presence: [school.md](school.md).
 Its playable lessons and progress stay local. This version adds no school-peer transport or shared apartment location.
 

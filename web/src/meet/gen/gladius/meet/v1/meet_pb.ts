@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file gladius/meet/v1/meet.proto.
  */
 export const file_gladius_meet_v1_meet: GenFile = /*@__PURE__*/
-  fileDesc("ChpnbGFkaXVzL21lZXQvdjEvbWVldC5wcm90bxIPZ2xhZGl1cy5tZWV0LnYxIvsBCgtDbGllbnRGcmFtZRIPCgd2ZXJzaW9uGAEgASgNEiUKBGpvaW4YAiABKAsyFS5nbGFkaXVzLm1lZXQudjEuSm9pbkgAEjAKCnNvbG9fY2xvY2sYAyABKAsyGi5nbGFkaXVzLm1lZXQudjEuU29sb0Nsb2NrSAASJQoEaGVyZRgEIAEoCzIVLmdsYWRpdXMubWVldC52MS5IZXJlSAASJQoEYXdheRgFIAEoCzIVLmdsYWRpdXMubWVldC52MS5Bd2F5SAASKQoEZml2ZRgGIAEoCzIZLmdsYWRpdXMubWVldC52MS5HaXZlRml2ZUgAQgkKB3BheWxvYWQirgEKC1NlcnZlckZyYW1lEg8KB3ZlcnNpb24YASABKA0SKwoHc2Vzc2lvbhgCIAEoCzIYLmdsYWRpdXMubWVldC52MS5TZXNzaW9uSAASKwoHcGxheWVycxgDIAEoCzIYLmdsYWRpdXMubWVldC52MS5QbGF5ZXJzSAASKQoEZml2ZRgEIAEoCzIZLmdsYWRpdXMubWVldC52MS5UYWtlRml2ZUgAQgkKB3BheWxvYWQiMgoESm9pbhIZCgxzb2xvX3RpbWVfbXMYASABKAFIAIgBAUIPCg1fc29sb190aW1lX21zIjcKCVNvbG9DbG9jaxIZCgxnYW1lX3RpbWVfbXMYASABKAFIAIgBAUIPCg1fZ2FtZV90aW1lX21zIoABCgdTZXNzaW9uEg0KBWVwb2NoGAEgASgJEhAKCHNlcXVlbmNlGAIgASgEEigKBG1vZGUYAyABKA4yGi5nbGFkaXVzLm1lZXQudjEuQ2xvY2tNb2RlEhkKDGdhbWVfdGltZV9tcxgEIAEoAUgAiAEBQg8KDV9nYW1lX3RpbWVfbXMiUwoESGVyZRINCgVwbGFjZRgBIAEoCRINCgVlbnRyeRgCIAEoBBItCgljaGFyYWN0ZXIYAyABKAsyGi5nbGFkaXVzLm1lZXQudjEuQ2hhcmFjdGVyIgYKBEF3YXki4QEKCUNoYXJhY3RlchIOCgF4GAEgASgBSACIAQESIwoEcG9zZRgCIAEoDjIVLmdsYWRpdXMubWVldC52MS5Qb3NlEicKBmdlbmRlchgDIAEoDjIXLmdsYWRpdXMubWVldC52MS5HZW5kZXISCwoDYWdlGAQgASgNEg4KBmtpbW9ubxgFIAEoCRISCgpwdXNoX3VwX21zGAYgASgNEgwKBGJ1c3kYByABKAgSKAoEYmVsdBgIIAEoDjIVLmdsYWRpdXMubWVldC52MS5CZWx0SAGIAQFCBAoCX3hCBwoFX2JlbHQiSAoLT3RoZXJQbGF5ZXISCgoCaWQYASABKAQSLQoJY2hhcmFjdGVyGAIgASgLMhouZ2xhZGl1cy5tZWV0LnYxLkNoYXJhY3RlciJHCgdQbGF5ZXJzEg0KBWVudHJ5GAEgASgEEi0KB3BsYXllcnMYAiADKAsyHC5nbGFkaXVzLm1lZXQudjEuT3RoZXJQbGF5ZXIiFgoIR2l2ZUZpdmUSCgoCdG8YASABKAQiJwoIVGFrZUZpdmUSDQoFZW50cnkYASABKAQSDAoEZnJvbRgCIAEoBCpTCglDbG9ja01vZGUSGgoWQ0xPQ0tfTU9ERV9VTlNQRUNJRklFRBAAEhMKD0NMT0NLX01PREVfU09MTxABEhUKEUNMT0NLX01PREVfU0hBUkVEEAIqTQoEUG9zZRIUChBQT1NFX1VOU1BFQ0lGSUVEEAASDgoKUE9TRV9TVEFORBABEg0KCVBPU0VfSlVNUBACEhAKDFBPU0VfUFVTSF9VUBADKkEKBkdlbmRlchIWChJHRU5ERVJfVU5TUEVDSUZJRUQQABIPCgtHRU5ERVJfR0lSTBABEg4KCkdFTkRFUl9CT1kQAipQCgRCZWx0EhQKEEJFTFRfVU5TUEVDSUZJRUQQABINCglCRUxUX05PTkUQARIOCgpCRUxUX1dISVRFEAISEwoPQkVMVF9HUkVZX1dISVRFEANCP1o9Z2l0aHViLmNvbS9zYWRlbnNtb2wvZ2FtZV9nbGFkaXVzL2ludGVybmFsL21lZXQvbWVldHYxO21lZXR2MWIGcHJvdG8z");
+  fileDesc("ChpnbGFkaXVzL21lZXQvdjEvbWVldC5wcm90bxIPZ2xhZGl1cy5tZWV0LnYxIvsBCgtDbGllbnRGcmFtZRIPCgd2ZXJzaW9uGAEgASgNEiUKBGpvaW4YAiABKAsyFS5nbGFkaXVzLm1lZXQudjEuSm9pbkgAEjAKCnNvbG9fY2xvY2sYAyABKAsyGi5nbGFkaXVzLm1lZXQudjEuU29sb0Nsb2NrSAASJQoEaGVyZRgEIAEoCzIVLmdsYWRpdXMubWVldC52MS5IZXJlSAASJQoEYXdheRgFIAEoCzIVLmdsYWRpdXMubWVldC52MS5Bd2F5SAASKQoEZml2ZRgGIAEoCzIZLmdsYWRpdXMubWVldC52MS5HaXZlRml2ZUgAQgkKB3BheWxvYWQirgEKC1NlcnZlckZyYW1lEg8KB3ZlcnNpb24YASABKA0SKwoHc2Vzc2lvbhgCIAEoCzIYLmdsYWRpdXMubWVldC52MS5TZXNzaW9uSAASKwoHcGxheWVycxgDIAEoCzIYLmdsYWRpdXMubWVldC52MS5QbGF5ZXJzSAASKQoEZml2ZRgEIAEoCzIZLmdsYWRpdXMubWVldC52MS5UYWtlRml2ZUgAQgkKB3BheWxvYWQiMgoESm9pbhIZCgxzb2xvX3RpbWVfbXMYASABKAFIAIgBAUIPCg1fc29sb190aW1lX21zIjcKCVNvbG9DbG9jaxIZCgxnYW1lX3RpbWVfbXMYASABKAFIAIgBAUIPCg1fZ2FtZV90aW1lX21zIoABCgdTZXNzaW9uEg0KBWVwb2NoGAEgASgJEhAKCHNlcXVlbmNlGAIgASgEEigKBG1vZGUYAyABKA4yGi5nbGFkaXVzLm1lZXQudjEuQ2xvY2tNb2RlEhkKDGdhbWVfdGltZV9tcxgEIAEoAUgAiAEBQg8KDV9nYW1lX3RpbWVfbXMiUwoESGVyZRINCgVwbGFjZRgBIAEoCRINCgVlbnRyeRgCIAEoBBItCgljaGFyYWN0ZXIYAyABKAsyGi5nbGFkaXVzLm1lZXQudjEuQ2hhcmFjdGVyIgYKBEF3YXkimQIKCUNoYXJhY3RlchIOCgF4GAEgASgBSACIAQESIwoEcG9zZRgCIAEoDjIVLmdsYWRpdXMubWVldC52MS5Qb3NlEicKBmdlbmRlchgDIAEoDjIXLmdsYWRpdXMubWVldC52MS5HZW5kZXISCwoDYWdlGAQgASgNEg4KBmtpbW9ubxgFIAEoCRISCgpwdXNoX3VwX21zGAYgASgNEgwKBGJ1c3kYByABKAgSKAoEYmVsdBgIIAEoDjIVLmdsYWRpdXMubWVldC52MS5CZWx0SAGIAQESLQoEc2VhdBgJIAEoDjIaLmdsYWRpdXMubWVldC52MS5UcmFpblNlYXRIAogBAUIECgJfeEIHCgVfYmVsdEIHCgVfc2VhdCJICgtPdGhlclBsYXllchIKCgJpZBgBIAEoBBItCgljaGFyYWN0ZXIYAiABKAsyGi5nbGFkaXVzLm1lZXQudjEuQ2hhcmFjdGVyIkcKB1BsYXllcnMSDQoFZW50cnkYASABKAQSLQoHcGxheWVycxgCIAMoCzIcLmdsYWRpdXMubWVldC52MS5PdGhlclBsYXllciIWCghHaXZlRml2ZRIKCgJ0bxgBIAEoBCInCghUYWtlRml2ZRINCgVlbnRyeRgBIAEoBBIMCgRmcm9tGAIgASgEKlMKCUNsb2NrTW9kZRIaChZDTE9DS19NT0RFX1VOU1BFQ0lGSUVEEAASEwoPQ0xPQ0tfTU9ERV9TT0xPEAESFQoRQ0xPQ0tfTU9ERV9TSEFSRUQQAipbCgRQb3NlEhQKEFBPU0VfVU5TUEVDSUZJRUQQABIOCgpQT1NFX1NUQU5EEAESDQoJUE9TRV9KVU1QEAISEAoMUE9TRV9QVVNIX1VQEAMSDAoIUE9TRV9TSVQQBCp6CglUcmFpblNlYXQSGgoWVFJBSU5fU0VBVF9VTlNQRUNJRklFRBAAEhIKDlRSQUlOX1NFQVRfT05FEAESEgoOVFJBSU5fU0VBVF9UV08QAhIUChBUUkFJTl9TRUFUX1RIUkVFEAMSEwoPVFJBSU5fU0VBVF9GT1VSEAQqQQoGR2VuZGVyEhYKEkdFTkRFUl9VTlNQRUNJRklFRBAAEg8KC0dFTkRFUl9HSVJMEAESDgoKR0VOREVSX0JPWRACKlAKBEJlbHQSFAoQQkVMVF9VTlNQRUNJRklFRBAAEg0KCUJFTFRfTk9ORRABEg4KCkJFTFRfV0hJVEUQAhITCg9CRUxUX0dSRVlfV0hJVEUQA0I/Wj1naXRodWIuY29tL3NhZGVuc21vbC9nYW1lX2dsYWRpdXMvaW50ZXJuYWwvbWVldC9tZWV0djE7bWVldHYxYgZwcm90bzM");
 
 /**
  * @generated from message gladius.meet.v1.ClientFrame
@@ -253,6 +253,11 @@ export type Character = Message<"gladius.meet.v1.Character"> & {
    * @generated from field: optional gladius.meet.v1.Belt belt = 8;
    */
   belt?: Belt | undefined;
+
+  /**
+   * @generated from field: optional gladius.meet.v1.TrainSeat seat = 9;
+   */
+  seat?: TrainSeat | undefined;
 };
 
 /**
@@ -394,6 +399,11 @@ export enum Pose {
    * @generated from enum value: POSE_PUSH_UP = 3;
    */
   PUSH_UP = 3,
+
+  /**
+   * @generated from enum value: POSE_SIT = 4;
+   */
+  SIT = 4,
 }
 
 /**
@@ -401,6 +411,42 @@ export enum Pose {
  */
 export const PoseSchema: GenEnum<Pose> = /*@__PURE__*/
   enumDesc(file_gladius_meet_v1_meet, 1);
+
+/**
+ * @generated from enum gladius.meet.v1.TrainSeat
+ */
+export enum TrainSeat {
+  /**
+   * @generated from enum value: TRAIN_SEAT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: TRAIN_SEAT_ONE = 1;
+   */
+  ONE = 1,
+
+  /**
+   * @generated from enum value: TRAIN_SEAT_TWO = 2;
+   */
+  TWO = 2,
+
+  /**
+   * @generated from enum value: TRAIN_SEAT_THREE = 3;
+   */
+  THREE = 3,
+
+  /**
+   * @generated from enum value: TRAIN_SEAT_FOUR = 4;
+   */
+  FOUR = 4,
+}
+
+/**
+ * Describes the enum gladius.meet.v1.TrainSeat.
+ */
+export const TrainSeatSchema: GenEnum<TrainSeat> = /*@__PURE__*/
+  enumDesc(file_gladius_meet_v1_meet, 2);
 
 /**
  * @generated from enum gladius.meet.v1.Gender
@@ -426,7 +472,7 @@ export enum Gender {
  * Describes the enum gladius.meet.v1.Gender.
  */
 export const GenderSchema: GenEnum<Gender> = /*@__PURE__*/
-  enumDesc(file_gladius_meet_v1_meet, 2);
+  enumDesc(file_gladius_meet_v1_meet, 3);
 
 /**
  * @generated from enum gladius.meet.v1.Belt
@@ -457,5 +503,5 @@ export enum Belt {
  * Describes the enum gladius.meet.v1.Belt.
  */
 export const BeltSchema: GenEnum<Belt> = /*@__PURE__*/
-  enumDesc(file_gladius_meet_v1_meet, 3);
+  enumDesc(file_gladius_meet_v1_meet, 4);
 

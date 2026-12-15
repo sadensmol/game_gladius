@@ -14,7 +14,7 @@ export function inventoryLayout(width: number, height: number): readonly Box[] {
   const side = Math.max(44, Math.min(56, width / 10));
   return [0, 1, 2, 3].map((slot) => ({
     x: width / 2 - (4 * side + 18) / 2 + slot * (side + 6),
-    y: width < 600 ? Math.min(height - 132, Math.max(clockStripHeight(width, height), height * 0.15) + 80) : height - 64,
+    y: width < 600 ? Math.min(height - 132, Math.max(clockStripHeight(width, height), height * 0.15) + 80) : height - 80,
     width: side, height: side,
   }));
 }
@@ -28,6 +28,7 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
   const slots = ([0, 1, 2, 3] as const).map((slot) => ({
     hit: scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.9).setDepth(1).setInteractive().on('pointerdown', () => select(slot)),
     icon: scene.add.graphics().setDepth(1),
+    number: scene.add.text(0, 0, String(slot + 1), { fontFamily: 'sans-serif', fontSize: '12px', color: '#000000', backgroundColor: '#ffffff' }).setOrigin(0.5, 0).setDepth(1),
   }));
   const caption = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#000000', backgroundColor: '#ffffff' }).setOrigin(0.5, 1).setDepth(1);
   const actionHit = scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.95).setDepth(2).setVisible(false);
@@ -38,13 +39,17 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
     show: (inventory, view) => {
       const { width, height } = scene.scale;
       const boxes = inventoryLayout(width, height).map((box) => ({ ...box, y: box.y - (view.raiseBy ?? 0) }));
-      slots.forEach(({ hit, icon }, index) => {
+      const desktop = typeof matchMedia === 'function' ? matchMedia('(pointer: fine)').matches :
+        typeof navigator === 'undefined' || !(navigator.maxTouchPoints > 0);
+      slots.forEach(({ hit, icon, number }, index) => {
         const box = boxes[index];
         const visible = view.slotsVisible && box !== undefined;
         hit.setVisible(visible);
         icon.setVisible(visible);
+        number.setVisible(visible && desktop);
         if (visible) hit.setInteractive(); else hit.disableInteractive();
         if (box === undefined) return;
+        number.setPosition(box.x + box.width / 2, box.y + box.height + 2);
         hit.setPosition(box.x + box.width / 2, box.y + box.height / 2).setSize(box.width, box.height)
           .setStrokeStyle(inventory.selected === index ? 4 : 2, inventory.selected === index ? 0x2467a8 : 0x000000);
         icon.clear().setPosition(box.x + box.width / 2, box.y + box.height / 2).setScale(box.width / 80);
@@ -76,7 +81,7 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
   };
 }
 
-function drawObject(icon: Phaser.GameObjects.Graphics, item: Exclude<InventoryItem, Food>): void {
+export function drawObject(icon: Phaser.GameObjects.Graphics, item: Exclude<InventoryItem, Food>): void {
   icon.fillStyle(0xe4edf6).lineStyle(3, 0x244666);
   switch (item) {
     case 'plate': icon.fillCircle(0, 0, 25).strokeCircle(0, 0, 25).strokeCircle(0, 0, 16); break;

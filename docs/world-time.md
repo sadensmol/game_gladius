@@ -1,5 +1,10 @@
 # World-time consumer contract
 
+Managed gameplay uses server-owned calendar and owner-active durations; local frame time only animates confirmed presentation.
+The independent standalone scene retains the local activity rules described below. It is not a recovery fallback for managed play.
+Global settings Pause excludes owner-active progress while shared time continues. Geometry loss alone does not leave membership or change entry.
+Actual domain-specific hydration/club suspension and school continuation require their real adapters; no global viewport pause substitutes for them.
+
 ## Ownership and implementation status
 
 TECH-140 owns the common world-time source and its read API.

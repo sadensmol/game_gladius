@@ -1,5 +1,23 @@
 # Multiplayer protocol
 
+## Authoritative v2 implementation boundary
+
+Connected gameplay now uses the gladius.meet.v2 schemas and typed OpenGame/Intent/OwnerAck messages on the same /meet route.
+The old v1 codec remains a pure diagnostic format, including additive sit/seat drawing fields. Live handlers reject v1 gameplay.
+The historical foundation description below records the former relay behavior, not a compatible gameplay mutation route.
+
+Runtime owns calendar, private games, attachments, generation/cursors and transactional core state under one lock.
+The browser becomes ready only after a correlated Session, complete validated OwnerSnapshot and successful OpenResult.
+Owner state never exposes its resume credential to application views. Recovery uses the private transport checkpoint, not inventory JSON.
+Resume accepts no seed; source factories do not recreate restored held entries. Unknown/unbound whole entries are refused, not stripped or refilled.
+Equal latest requests replay the original result with current confirmed state. Changed duplicates policy-close; gaps resynchronize without mutation.
+Settings sends Pause explicitly and preserves membership. Zero-size geometry alone sends no Pause/Away or public departure.
+
+Handler/HandlerWithClock provide the implemented private-core engine. app.Handler retains strict full-production requirements.
+WithClock configures its one clock once before any request/runtime construction; it cannot replace a running clock.
+Actual public world/transport, hydration, school and shop bindings remain required pending integration. Missing production bindings return notReady.
+There is no permissive test world or connected client-owned fallback. These pending integrations still require real routes, geometry and QA.
+
 ## Wire and generation
 
 `/meet` is a same-origin WebSocket carrying one standard binary Protobuf envelope per frame.

@@ -272,20 +272,38 @@ const (
 	ArrivalKindRightOfTarget ArrivalKind = 2
 )
 
-func (v OwnerID) String() string { return "" }
-func (v RoomID) String() string { return "" }
-func (v PlaceID) String() string { return "" }
-func (v SourceID) String() string { return "" }
-func (v TargetID) String() string { return "" }
-func (v ItemKind) String() string { return "" }
-func (v HolderID) String() string { return "" }
-func (v TrainSeat) String() string { return "" }
-func ParseOwnerID(value string) (OwnerID, error) { return "", nil }
-func ParseRoomID(value string) (RoomID, error) { return "", nil }
-func ParsePlaceID(value string) (PlaceID, error) { return "", nil }
-func ParseSourceID(value string) (SourceID, error) { return "", nil }
-func ParseTargetID(value string) (TargetID, error) { return "", nil }
-func ParseItemKind(value string) (ItemKind, error) { return "", nil }
+func (v OwnerID) String() string { return string(v) }
+func (v RoomID) String() string { return string(v) }
+func (v PlaceID) String() string { return string(v) }
+func (v SourceID) String() string { return string(v) }
+func (v TargetID) String() string { return string(v) }
+func (v ItemKind) String() string { return string(v) }
+func (v HolderID) String() string { return string(v) }
+func (v TrainSeat) String() string { return string(v) }
+func ParseOwnerID(value string) (OwnerID, error) {
+	if !ownerPattern.MatchString(value) { return "", ErrPolicy }
+	return OwnerID(value), nil
+}
+func ParseRoomID(value string) (RoomID, error) {
+	if !validIdentifier(value, 32) { return "", ErrPolicy }
+	return RoomID(value), nil
+}
+func ParsePlaceID(value string) (PlaceID, error) {
+	if !validIdentifier(value, 64) { return "", ErrPolicy }
+	return PlaceID(value), nil
+}
+func ParseSourceID(value string) (SourceID, error) {
+	if !validIdentifier(value, 40) { return "", ErrPolicy }
+	return SourceID(value), nil
+}
+func ParseTargetID(value string) (TargetID, error) {
+	if !validIdentifier(value, 24) { return "", ErrPolicy }
+	return TargetID(value), nil
+}
+func ParseItemKind(value string) (ItemKind, error) {
+	if !validIdentifier(value, 16) { return "", ErrPolicy }
+	return ItemKind(value), nil
+}
 
 type GameplayProfile struct {
 	Gender Gender

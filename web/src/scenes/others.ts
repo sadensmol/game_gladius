@@ -3,6 +3,7 @@ import type * as Phaser from 'phaser';
 import { characterLook } from '../character-look';
 import { canHighFive, type Meeting } from '../meet/meeting';
 import type { OtherPlayer } from '../meet/wire';
+import type { PlaceState } from '../meet/gameplay';
 import { AT_REST, moveOn, PERSON_FRAME, type PersonMotion, startJump } from '../person-motion';
 import { pushUpDepth } from '../push-ups';
 import { BUTTON_RADIUS, type ButtonPlace, handRadius } from './button-place';
@@ -20,6 +21,7 @@ export type OthersStage = {
   readonly addStar: () => Phaser.GameObjects.Image;
   // of this player's character
   readonly jump: () => boolean;
+  readonly requestFive?: (id: number) => void;
 };
 
 export type OthersMoment = {
@@ -28,6 +30,7 @@ export type OthersMoment = {
   readonly isBusy: boolean;
   // the other buttons of the screen
   readonly buttons: readonly ButtonPlace[];
+  readonly world?: PlaceState;
 };
 
 export type Others = {
@@ -118,7 +121,7 @@ function moved(other: Other, deltaMs: number, size: StandingPerson): Other {
   };
 }
 
-function show({ player, person, heightShare, motion }: Other, view: StandingPerson): void {
+function show({ player, person, heightShare, motion }: Other, view: StandingPerson, world: PlaceState | undefined): void {
   const { width, height, clubView } = view;
   const box = personBox(width, height, heightShare);
   const scale = roomScale(width, height);
@@ -133,11 +136,17 @@ function show({ player, person, heightShare, motion }: Other, view: StandingPers
   if (depth !== undefined && clubView !== undefined) {
     place = { ...place, x: place.x - clubView.viewOffset };
   }
+  const anchor = player.seat === undefined ? undefined : world?.seats.find(({ seat }) => seat === player.seat)?.anchor;
+  if (player.pose === 'sit' && anchor !== undefined && world !== undefined) {
+    const left = clubView === undefined ? (width - world.width * scale) / 2 : -clubView.viewOffset;
+    place = { x: left + anchor.worldX * scale - box.width / 2,
+      y: height * world.floorY / 600 + (anchor.floorY - world.floorY) * scale - box.width * 262 / 400, angle: 0 };
+  }
   person.show(
     {
       ...place,
       size: box.width,
-      rest: undefined,
+      rest: player.pose === 'sit' && anchor !== undefined ? player.seat : undefined,
       floorPose: depth === undefined ? undefined : pushUpPose(depth),
       carried: undefined,
       eating: undefined,
@@ -179,6 +188,14 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
         const { heightShare } = characterLook(player.gender, player);
         const motion = { ...AT_REST, offset: offsetOf(player, heightShare, size) };
         here.set(key, { player, person, heightShare, motion, positionMs: 0, arrivedMs: WALK_ON_MS });
+      } else {
+        const waiting = [...others].find(([, other]) => other.player.id === player.id);
+        if (waiting !== undefined) {
+          const [previousKey, previous] = waiting;
+          here.set(previousKey, { ...previous,
+            player: { ...previous.player, x: player.x, pose: player.pose, seat: player.seat, busy: player.busy },
+            positionMs: previous.player.x === player.x ? previous.positionMs : POSITION_MS });
+        }
       }
     }
     for (const [key, { person }] of others) {
@@ -268,6 +285,7 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
 
   let lastMoment: OthersMoment | undefined;
   const giveFive = (): void => {
+    if (near !== undefined && lastMoment !== undefined && !lastMoment.isBusy && stage.requestFive !== undefined) { stage.requestFive(near.id); return; }
     if (near !== undefined && lastMoment !== undefined && celebrate(near.id, lastMoment.me)) {
       meeting.giveFive(near.id);
     }
@@ -287,7 +305,7 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
         celebrate(id, me);
       }
       for (const other of others.values()) {
-        show(other, me);
+        show(other, me, moment.world);
       }
       placeHand(moment);
       placeStars(deltaMs, me);
