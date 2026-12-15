@@ -39,13 +39,13 @@ export function cafeGame() {
   };
 }
 
-export function standAtSchoolObject(game: ReturnType<typeof cafeGame>, object: SchoolObject): void {
+export function standAtSchoolObject(game: ReturnType<typeof cafeGame>, object: SchoolObject, precision = 0.1): void {
   const box = schoolRoomBoxes(game.window.width, game.window.height)[object];
   const margin = game.body().displayWidth * 0.3;
   const wanted = Math.max(margin, Math.min(game.window.width - margin, box.x + box.width / 2));
   for (let step = 0; step < 800; step += 1) {
     const body = game.body(), middle = body.x + (0.5 - body.originX) * body.displayWidth;
-    if (Math.abs(middle - wanted) <= 0.1) return;
+    if (Math.abs(middle - wanted) <= precision) return;
     game.holdKey(middle < wanted ? 'ArrowRight' : 'ArrowLeft', Math.abs(middle - wanted) < 3 ? 1 : 20);
   }
   expect.fail(`the real player must reach the school ${object} center`);

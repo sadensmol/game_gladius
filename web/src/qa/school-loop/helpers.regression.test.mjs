@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { contactSheetArguments, writeContactSheets } from './contact-sheet.mjs';
 import { closeInspection, inspectionArguments, runInspection, until } from './headless.mjs';
+import { cafeGeometryProblems } from './cafe-inspection.mjs';
 
 const roots = [];
 const SIZES = [[320, 568], [568, 320], [390, 844], [844, 390], [768, 1024], [1024, 768], [1440, 900]];
@@ -159,4 +160,22 @@ it('does not signal an already exited server or require a browser after an early
   await closeInspection({ server, artifacts: root, evidence: [], errors: [] });
   expect(server.kill).not.toHaveBeenCalled();
   expect(JSON.parse(await readFile(path.join(root, 'events.json'), 'utf8'))).toEqual({ evidence: [], errors: [] });
+});
+
+it('accepts minimum-size cafe targets with eight-pixel competing gaps and a matching drawn hand', () => {
+  const seat = { x: 100, y: 100, width: 44, height: 44 }, sink = { ...seat, x: 152 };
+  expect(cafeGeometryProblems({ width: 320, height: 568, reserved: [{ x: 0, y: 0, width: 320, height: 44 }],
+    commands: [{ id: 'seat', label: seat, hit: seat, font: 14 }, { id: 'sink', label: sink, hit: sink, font: 14 }],
+    hands: [{ id: 'seat', x: 122, y: 122, radius: 15, hit: seat }] })).toEqual([]);
+});
+
+it('refuses native cafe evidence with clipped text, undersized or overlapping targets, dead hands and reserved-control collisions', () => {
+  const seat = { x: 100, y: 100, width: 44, height: 44 };
+  expect(cafeGeometryProblems({ width: 320, height: 568, reserved: [seat],
+    commands: [{ id: 'seat', label: { ...seat, width: 60 }, hit: seat, font: 13 },
+      { id: 'sink', label: seat, hit: { ...seat, x: 130, width: 40 }, font: 14 }],
+    hands: [{ id: 'seat', x: 122, y: 80, radius: 15 }] })).toEqual(expect.arrayContaining([
+    'label/target mismatch: seat', 'drawn hand/target mismatch: seat', 'touch size/viewport: sink',
+    'touch size/viewport: seat', 'competing targets: seat/sink', 'inventory/HUD/settings/control overlap: seat',
+  ]));
 });

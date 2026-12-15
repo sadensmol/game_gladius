@@ -5,6 +5,7 @@ import { createRequire, registerHooks } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
+import { inspectCafeMatrix } from './cafe-inspection.mjs';
 
 export function inspectionArguments(args, base) {
   const flags = new Set(['--mode', '--renderer', '--base-url', '--artifacts', '--language', '--sizes']);
@@ -19,7 +20,7 @@ export function inspectionArguments(args, base) {
   const mode = values.get('--mode') ?? 'journey';
   const renderer = values.get('--renderer') ?? 'webgl';
   const url = values.get('--base-url') ?? 'http://127.0.0.1:8162';
-  assert(['journey', 'setup', 'matrix', 'drill', 'edges', 'shared', 'review-inputs', 'review-rotation'].includes(mode), 'unknown inspection mode');
+  assert(['journey', 'setup', 'matrix', 'drill', 'edges', 'shared', 'review-inputs', 'review-rotation', 'cafe-matrix'].includes(mode), 'unknown inspection mode');
   assert(['canvas', 'webgl'].includes(renderer), 'unknown inspection renderer');
   assert(URL.canParse(url), 'invalid inspection URL');
   const target = new URL(url);
@@ -111,8 +112,7 @@ async function press(page, words) {
 async function walk(page, target, precision) {
   current = page;
   await page.bringToFront();
-  const focus = await page.evaluate(() => ({ x: innerWidth / 2, y: innerHeight * 0.3 }));
-  await page.mouse.click(focus.x, focus.y);
+  await page.locator('canvas').evaluate(canvas => { canvas.tabIndex = -1; canvas.focus(); });
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const actor = () => page.evaluate(() => {
     const n = window.qaGame.scene.getScene('training').children.list.find(n => n.visible && /^room-(girl|boy)(-moving-(front|side))?$/.test(n.texture?.key));
@@ -228,7 +228,7 @@ async function boot(language = 'en', viewport = { width: 1440, height: 900 }) {
   await page.evaluate(() => document.fonts.ready);
   return page;
 }
-async function fixture(page, area = 'hall', total = 860_000, extra = {}) {
+async function fixture(page, area = 'hall', total = 860_000, extra = {}, language = 'en') {
   await page.evaluate(({ area, total, extra }) => {
     const g = window.qaGame, c = g.registry.get('game-clock');
     c.run(Math.max(0, total - c.totalMs()) * 3);
@@ -236,8 +236,8 @@ async function fixture(page, area = 'hall', total = 860_000, extra = {}) {
     g.scene.getScene('training').scene.restart({ room: 'school98', from: 'avlabariStreet', schoolArea: area, kimonoOn: true, ...extra });
   }, { area, total, extra });
   await until(async () => { const s = await state(page); return s.room.room === 'school98' && s.room.schoolArea === area; });
-  await until(() => page.evaluate(area => window.qaGame.scene.getScene('training').children.list.some(n => n.visible && n.type === 'Text'
-    && (area === 'hall' ? /14:20/.test(n.text) : area === 'cafe' ? /snack/.test(n.text) : /teacher/.test(n.text))), area));
+  await until(() => page.evaluate(({ area, texts }) => window.qaGame.scene.getScene('training').children.list.some(n => n.visible && n.type === 'Text'
+    && (area === 'hall' ? /14:20/.test(n.text) : n.text === (area === 'cafe' ? texts.takeSnack : texts.teacher))), { area, texts: TEXTS[language].school }));
   record('explicit-fixture', { area, total });
 }
 async function lesson(page, index, language = 'en') {
@@ -278,9 +278,11 @@ try {
     args: ['--no-sandbox', '--disable-dev-shm-usage', ...(renderer === 'canvas' ? ['--disable-webgl'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])],
     env: { ...process.env, LD_LIBRARY_PATH: path.join(base, '.scratch/school-loop/sysroot/usr/lib/aarch64-linux-gnu'), FONTCONFIG_FILE: path.join(base, '.scratch/school-loop/fonts.conf') } });
   record('browser', { version: browser.version(), executable, mode });
-  const page = mode === 'matrix' ? undefined : await boot();
+  const page = ['matrix', 'cafe-matrix'].includes(mode) ? undefined : await boot();
   if (page) record('renderer', { type: await page.evaluate(() => window.qaGame.renderer.type) });
-  if (mode === 'journey' || mode === 'setup') {
+  if (mode === 'cafe-matrix') {
+    await inspectCafeMatrix({ languages, sizes, texts: TEXTS, boot, fixture, approach, press, capture, until, record });
+  } else if (mode === 'journey' || mode === 'setup') {
     const toilet = await page.evaluate(() => { const n = window.qaGame.scene.getScene('training').children.list.find(n => n.texture?.key === 'toilet-door'); const b = n.getBounds(); return { x: b.centerX, y: b.centerY }; });
     await walk(page, toilet.x); await page.mouse.click(toilet.x, toilet.y);
     await until(async () => (await state(page)).room.room === 'toilet');
