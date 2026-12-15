@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BjjSequence } from '../../bjj-training';
 import { onNotice } from '../../notices';
 import { SCHOOL_PLACE } from '../../school-day';
-import { schoolDoorBox } from '../../scenes/school';
-import { buttonLayout, handPlace, TrainingScene } from '../../scenes/training';
+import { portalBox } from '../club-entrance/fake-game';
+import { buttonLayout, TrainingScene } from '../../scenes/training';
 import { TEXTS } from '../../texts';
 import { comeInWithSettings } from '../club-warm-up/warm-up-game';
 import { ControlledClock, englishDevice, SchoolGame } from './runtime';
@@ -53,7 +53,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 describe('school gameplay integration', () => {
   it('enters from the visitor street and exits to the same street', () => {
     const game = new SchoolGame({ room: 'avlabariStreet', from: 'avlabari', kimonoOn: true, carried: 'mug' });
-    const door = schoolDoorBox(game.scale.width, game.scale.height);
+    const door = portalBox(game.data.room, 'school', game.shown())!;
     expect(door.width, 'the school has a usable door aperture').toBeGreaterThan(0);
     game.use('school');
     expect(game.data.room).toBe('school98');
@@ -63,11 +63,12 @@ describe('school gameplay integration', () => {
 
   it('refuses a distant visitor door tap with come closer instead of entering', () => {
     const game = new SchoolGame({ room: 'avlabariStreet', from: 'avlabari', kimonoOn: true });
-    const door = schoolDoorBox(game.scale.width, game.scale.height);
-    const x = door.x + door.width / 2;
+    game.retreat('school');
+    const door = portalBox(game.data.room, 'school', game.shown())!;
+    const x = door.left + door.width / 2;
     const button = buttonLayout(game.scale.width, game.scale.height)[x < game.scale.width / 2 ? 'right' : 'left'];
     game.tapPoint(button);
-    game.tapPoint({ x, y: door.y + door.height * 0.8 });
+    game.tapPoint({ x, y: door.top + door.height * 0.8 });
     expect(refusals).toContain(TEXTS.en.notices.comeCloser);
     expect(game.opened).toEqual([]);
   });
@@ -83,13 +84,15 @@ describe('school gameplay integration', () => {
 
   it('refuses a distant home-school tap and opens only once after repeated near taps', () => {
     const game = new SchoolGame({ room: 'street', from: 'ground', kimonoOn: true }, undefined, { homeStop: 'avlabari' });
-    const door = schoolDoorBox(game.scale.width, game.scale.height);
-    game.tapPoint({ x: door.x + door.width / 2, y: door.y + door.height * 0.8 });
+    game.retreat('school');
+    const door = portalBox(game.data.room, 'school', game.shown(), 'avlabari')!;
+    game.tapPoint({ x: door.left + door.width / 2, y: door.top + door.height * 0.8 });
     expect(refusals).toContain(TEXTS.en.notices.comeCloser);
     game.walkTo('school');
-    for (let tap = 0; tap < 4; tap += 1) game.tapPoint(handPlace('school', game.scale.width, game.scale.height));
+    for (let tap = 0; tap < 4; tap += 1) game.tapPoint(game.handAt('school'));
     game.run(1_000);
     expect(game.opened).toEqual(['school98']);
+    expect(game.data.room).toBe('school98');
   });
 
   it('shows the arrival goal during ordinary home gameplay', () => {
@@ -172,6 +175,7 @@ describe('school gameplay integration', () => {
     expect(game.data.room).toBe('avlabariStreet');
     game.clock.snapshot = { totalMs: 900_000, elapsedMs: 420_000, mode: 'shared' };
     game.use('school');
+    expect(game.data.room).toBe('school98');
     expect(count(game, 1)).toBe(true);
     expect(game.texts()).toMatch(/on time/i);
   });

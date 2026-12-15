@@ -1,11 +1,9 @@
 import {
   CITY_SCENERY_BACKDROP,
-  CITY_WALLPAPER,
   CLUB_DOOR,
   EMBLEM,
   HOUSE_DOOR,
   MCDONALDS,
-  METRO_ENTRANCE,
   METRO_FLOOR,
   METRO_STAIRS,
   METRO_WALLPAPER,
@@ -14,7 +12,6 @@ import {
   SCHOOL_BUILDING,
   STREET_CORNER,
   STREET_FLOOR,
-  STREET_WALLPAPER,
   TRAIN,
   TRAIN_BENCHES,
   TRAIN_DOORS,
@@ -41,6 +38,9 @@ import {
   type WayStation,
 } from '../metro';
 import type { Texts } from '../texts';
+import { tbilisiPicture } from '../tbilisi-art';
+import skyUrl from '../assets/images/tbilisi-sky.svg';
+import { streetContext } from './street-world';
 import { clockPlace, clockStripHeight } from './clock-place';
 import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, leftDoorBox, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallAndFloorTiles } from './room-geometry';
 import { schoolBuildingBox, SCHOOL_SIZE } from './school';
@@ -77,7 +77,7 @@ export type MetroRoomName = (typeof TRIP_ROOMS)[number] | StopRoomName;
 // the streets, the platforms, the passage between the two lines and the trains
 export const METRO_ROOMS: readonly MetroRoomName[] = [...TRIP_ROOMS, ...STOP_ROOMS];
 
-export type MetroPart = 'wallpaper' | 'floor' | 'train' | 'trainDoor' | 'benches' | 'restaurant' | 'school' | 'sight' | 'leftDoor' | 'door' | 'emblem';
+export type MetroPart = 'wallpaper' | 'frontage' | 'architecture' | 'floor' | 'train' | 'trainDoor' | 'benches' | 'restaurant' | 'school' | 'sight' | 'leftDoor' | 'door' | 'emblem';
 
 type Picture = { readonly key: string; readonly url: string };
 
@@ -93,6 +93,8 @@ export type MetroSignPlace = { readonly x: number; readonly y: number; readonly 
 
 // in the 800x600 room
 export const METRO_SIZES: Readonly<Record<MetroPart, Size>> = {
+  frontage: { width: 3200, height: 330 },
+  architecture: { width: 800, height: 330 },
   wallpaper: WALLPAPER_BOX,
   floor: FLOOR_BOX,
   train: { width: 800, height: 310 },
@@ -119,6 +121,7 @@ const EMBLEM_UNDER_DOOR_TOP = 30;
 
 const SIGN_FONT_SIZE = 22;
 const TRAIN_BENCH_FLOOR_LINE = 520;
+const PLATFORM_TRAIN_SCALE = 0.75;
 // between the clock and the sign
 const SIGN_GAP = 4;
 
@@ -212,13 +215,15 @@ export function metroPictures(room: MetroRoomName, homeStop: Station): readonly 
   const platform: readonly PlacedPicture[] = [
     { part: 'wallpaper', asset: METRO_WALLPAPER },
     { part: 'floor', asset: METRO_FLOOR },
+    { part: 'architecture', asset: tbilisiPicture('platform', room === 'stationSquare2' ? room : PLATFORM_STATIONS[room] ?? 'stationSquare') },
   ];
   const train: readonly PlacedPicture[] = [
     { part: 'train', asset: TRAIN },
     { part: 'trainDoor', asset: TRAIN_DOORS_OPEN },
   ];
   const city: readonly PlacedPicture[] = [
-    { part: 'wallpaper', asset: CITY_WALLPAPER },
+    { part: 'wallpaper', asset: { key: 'tbilisi-sky', url: skyUrl } },
+    { part: 'frontage', asset: tbilisiPicture('frontage', streetContext(room, homeStop) ?? 'technicalUniversity') },
     { part: 'floor', asset: STREET_FLOOR },
     { part: 'door', asset: STREET_CORNER },
   ];
@@ -226,6 +231,7 @@ export function metroPictures(room: MetroRoomName, homeStop: Station): readonly 
   if (sight !== undefined) {
     return [
       { part: 'wallpaper', asset: CITY_SCENERY_BACKDROP },
+      { part: 'frontage', asset: tbilisiPicture('frontage', sight) },
       { part: 'floor', asset: STREET_FLOOR },
       { part: 'sight', asset: SIGHTS[sight] },
       { part: 'leftDoor', asset: STREET_CORNER },
@@ -245,10 +251,11 @@ export function metroPictures(room: MetroRoomName, homeStop: Station): readonly 
   switch (room) {
     case 'street':
       return [
-        { part: 'wallpaper', asset: STREET_WALLPAPER },
+        { part: 'wallpaper', asset: { key: 'tbilisi-sky', url: skyUrl } },
+        { part: 'frontage', asset: tbilisiPicture('frontage', homeStop) },
         { part: 'floor', asset: STREET_FLOOR },
         { part: 'leftDoor', asset: HOUSE_DOOR },
-        { part: 'door', asset: METRO_ENTRANCE },
+        { part: 'door', asset: tbilisiPicture('entrance', homeStop) },
         ...(homeStop === 'avlabari' ? [{ part: 'school', asset: SCHOOL_BUILDING } as const] : []),
       ];
     case 'stationSquare':
@@ -268,7 +275,7 @@ export function metroPictures(room: MetroRoomName, homeStop: Station): readonly 
       return [...city, { part: 'restaurant', asset: MCDONALDS }, { part: 'leftDoor', asset: CLUB_DOOR }, { part: 'emblem', asset: EMBLEM }];
     // the first streets over the stations
     default:
-      return [...city, { part: 'leftDoor', asset: METRO_ENTRANCE }, ...(room === 'avlabariStreet' ? [{ part: 'school', asset: SCHOOL_BUILDING } as const] : [])];
+      return [...city, { part: 'leftDoor', asset: tbilisiPicture('entrance', streetContext(room, homeStop) ?? 'technicalUniversity') }, ...(room === 'avlabariStreet' ? [{ part: 'school', asset: SCHOOL_BUILDING } as const] : [])];
   }
 }
 
@@ -310,10 +317,15 @@ function emblemBox(width: number, height: number): Box {
 
 export function metroLayout(width: number, height: number, train = false): Readonly<Record<MetroPart, Box>> {
   const benches = inMiddle(METRO_SIZES.benches, width, height);
+  const scale = roomScale(width, height);
+  const floorLine = height * FLOOR_BOX.y / ROOM_HEIGHT;
+  const architectureScale = Math.min(scale, Math.max(0, (floorLine - Math.max(clockStripHeight(width, height), height * 0.15)) / METRO_SIZES.architecture.height));
   return {
     ...wallAndFloorTiles(width, height, train ? roomScale(width, height) : height / ROOM_HEIGHT),
-    train: inMiddle(METRO_SIZES.train, width, height),
-    trainDoor: trainDoorBox(width, height),
+    frontage: inMiddle(METRO_SIZES.frontage, width, height),
+    architecture: { x: (width - architectureScale * METRO_SIZES.architecture.width) / 2, y: floorLine - architectureScale * METRO_SIZES.architecture.height, width: architectureScale * METRO_SIZES.architecture.width, height: architectureScale * METRO_SIZES.architecture.height },
+    train: inMiddle({ width: METRO_SIZES.train.width * PLATFORM_TRAIN_SCALE, height: METRO_SIZES.train.height * PLATFORM_TRAIN_SCALE }, width, height),
+    trainDoor: train ? trainDoorBox(width, height) : inMiddle({ width: METRO_SIZES.trainDoor.width * PLATFORM_TRAIN_SCALE, height: METRO_SIZES.trainDoor.height * PLATFORM_TRAIN_SCALE }, width, height),
     benches: { ...benches, y: (height * TRAIN_BENCH_FLOOR_LINE) / ROOM_HEIGHT - benches.height },
     restaurant: inMiddle(METRO_SIZES.restaurant, width, height),
     school: schoolBuildingBox(width, height),
@@ -326,7 +338,7 @@ export function metroLayout(width: number, height: number, train = false): Reado
 
 // how far right of its stop the train is, in window pixels: it comes from the left, slower and slower, and leaves to the right; a train back the other way
 export function trainShift({ train, state, share }: TrainInSight, width: number, height: number): number {
-  const way = ((isTrainBack(train) ? -1 : 1) * (width + roomScale(width, height) * METRO_SIZES.train.width)) / 2;
+  const way = ((isTrainBack(train) ? -1 : 1) * (width + roomScale(width, height) * METRO_SIZES.train.width * PLATFORM_TRAIN_SCALE)) / 2;
   switch (state) {
     case 'arriving':
       return -way * (1 - share) ** 2;

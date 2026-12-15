@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { contactSheetArguments, writeContactSheets } from './contact-sheet.mjs';
 import { closeInspection, inspectionArguments, runInspection, until } from './headless.mjs';
 import { cafeGeometryProblems, completeCafeFood } from './cafe-inspection.mjs';
+import { reachStreetSchool, streetSchoolSnapshot } from './street-school-inspection.mjs';
 
 const roots = [];
 const SIZES = [[320, 568], [568, 320], [390, 844], [844, 390], [768, 1024], [1024, 768], [1440, 900]];
@@ -206,4 +207,30 @@ it('starts the ordinary Eat path once and observes positive active use before th
   });
   await expect(completeCafeFood({ started: false, press, wait, texts })).resolves.toBe(empty);
   expect(press).toHaveBeenCalledOnce(); expect(order).toEqual(['press', 'using', 'empty']);
+});
+
+it('re-reads the moving street portal instead of clamping an old viewport target and releases keys at the real hand', async () => {
+  const hand = { x: 271, y: 220 };
+  const read = vi.fn().mockResolvedValueOnce({ portal: { x: 2800 }, personX: 400 })
+    .mockResolvedValueOnce({ portal: { x: 250 }, personX: 300 }).mockResolvedValue({ portal: hand, personX: 300, hand });
+  const move = vi.fn(), stop = vi.fn();
+  await expect(reachStreetSchool({ read, move, stop, poll: until })).resolves.toBe(hand);
+  expect(move.mock.calls).toEqual([['ArrowRight'], ['ArrowLeft']]); expect(stop).toHaveBeenCalledOnce();
+});
+
+it('releases the owned street movement keys when the actual portal observer fails', async () => {
+  const failure = new Error('fixture street observer unavailable'), stop = vi.fn();
+  await expect(reachStreetSchool({ read: vi.fn().mockRejectedValue(failure), move: vi.fn(), stop, poll: until })).rejects.toBe(failure);
+  expect(stop).toHaveBeenCalledOnce();
+});
+
+it('observes the source-drawn school aperture and independent world anchor even when image input covers the whole facade', () => {
+  const school = { visible: true, type: 'Image', texture: { key: 'school98' }, width: 800, height: 560,
+    input: { enabled: true, hitArea: { x: 0, y: 0, width: 800, height: 560 } },
+    getBounds: () => ({ x: 100, y: 140, width: 400, height: 280 }) };
+  const frontage = { visible: true, type: 'Image', texture: { key: 'tbilisi-frontage-avlabari' }, getBounds: () => ({ x: -1900, width: 3200 }) };
+  const person = { visible: true, texture: { key: 'room-girl' }, x: 280, originX: 0.5, displayWidth: 200 };
+  const hand = { visible: true, type: 'Arc', input: { enabled: true }, x: 300, y: 364 };
+  vi.stubGlobal('window', { qaGame: { scene: { getScene: () => ({ children: { list: [school, frontage, person, hand] } }) } } });
+  expect(streetSchoolSnapshot()).toMatchObject({ portal: { x: 300, y: 364 }, hand: { x: 300, y: 364 }, schoolWorldX: 2200, frontageWidth: 3200 });
 });

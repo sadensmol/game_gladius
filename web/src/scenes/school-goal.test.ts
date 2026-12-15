@@ -50,10 +50,12 @@ describe('school goal scene ownership', () => {
     for (let visit = 0; visit < 3; visit += 1) {
       const previous = game.shown().find(({ text }) => text === GOAL);
       game.use('school');
+      expect(game.data.room, 'real entry precedes old HUD shutdown').toBe('school98');
       expect(previous?.visible).toBe(false);
       expect(game.scene.scene.get(SCHOOL_GOAL_SCENE_KEY)).toBe(hud);
       expect(game.shown().filter(({ text }) => text === GOAL)).toHaveLength(1);
       game.use('leftDoor');
+      expect(game.data.room, 'the return journey completed').toBe('avlabariStreet');
       expect(game.scene.scene.get(SCHOOL_GOAL_SCENE_KEY)).toBe(hud);
       expect(game.shown().filter(({ text }) => text === GOAL)).toHaveLength(1);
     }

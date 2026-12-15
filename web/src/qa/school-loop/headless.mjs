@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { inspectCafeMatrix } from './cafe-inspection.mjs';
+import { inspectMergedSchool, reachStreetSchool, streetSchoolSnapshot } from './street-school-inspection.mjs';
 
 export function inspectionArguments(args, base) {
   const flags = new Set(['--mode', '--renderer', '--base-url', '--artifacts', '--language', '--sizes']);
@@ -20,7 +21,7 @@ export function inspectionArguments(args, base) {
   const mode = values.get('--mode') ?? 'journey';
   const renderer = values.get('--renderer') ?? 'webgl';
   const url = values.get('--base-url') ?? 'http://127.0.0.1:8162';
-  assert(['journey', 'setup', 'matrix', 'drill', 'edges', 'shared', 'review-inputs', 'review-rotation', 'cafe-matrix', 'cafe-seated-food'].includes(mode), 'unknown inspection mode');
+  assert(['journey', 'setup', 'matrix', 'drill', 'edges', 'shared', 'review-inputs', 'review-rotation', 'cafe-matrix', 'cafe-seated-food', 'merge-school'].includes(mode), 'unknown inspection mode');
   assert(['canvas', 'webgl'].includes(renderer), 'unknown inspection renderer');
   assert(URL.canParse(url), 'invalid inspection URL');
   const target = new URL(url);
@@ -278,9 +279,11 @@ try {
     args: ['--no-sandbox', '--disable-dev-shm-usage', ...(renderer === 'canvas' ? ['--disable-webgl'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])],
     env: { ...process.env, LD_LIBRARY_PATH: path.join(base, '.scratch/school-loop/sysroot/usr/lib/aarch64-linux-gnu'), FONTCONFIG_FILE: path.join(base, '.scratch/school-loop/fonts.conf') } });
   record('browser', { version: browser.version(), executable, mode });
-  const page = ['matrix', 'cafe-matrix', 'cafe-seated-food'].includes(mode) ? undefined : await boot();
+  const page = ['matrix', 'cafe-matrix', 'cafe-seated-food', 'merge-school'].includes(mode) ? undefined : await boot();
   if (page) record('renderer', { type: await page.evaluate(() => window.qaGame.renderer.type) });
-  if (mode === 'cafe-matrix' || mode === 'cafe-seated-food') {
+  if (mode === 'merge-school') {
+    await inspectMergedSchool({ boot, press, use, door, lesson, state, capture, until, record, texts: TEXTS.en });
+  } else if (mode === 'cafe-matrix' || mode === 'cafe-seated-food') {
     await inspectCafeMatrix({ languages, sizes, texts: TEXTS, boot, fixture, approach, press, capture, until, record, seatedFood: mode === 'cafe-seated-food' });
   } else if (mode === 'journey' || mode === 'setup') {
     const toilet = await page.evaluate(() => { const n = window.qaGame.scene.getScene('training').children.list.find(n => n.texture?.key === 'toilet-door'); const b = n.getBounds(); return { x: b.centerX, y: b.centerY }; });
@@ -291,8 +294,11 @@ try {
     await door(page, 'left', 'bedroom'); await door(page, 'right', 'hall'); await door(page, 'right', 'kitchen');
     await door(page, 'right', 'corridor'); await door(page, 'right', 'lift');
     await until(async () => (await state(page)).room.room === 'ground'); await door(page, 'left', 'street');
-    const school = await page.evaluate(() => { const n = window.qaGame.scene.getScene('training').children.list.find(n => n.input?.enabled && n.texture?.key.includes('school98')); const b = n.getBounds(); return { x: b.centerX, y: b.centerY }; });
-    await walk(page, school.x); await page.mouse.click(school.x, school.y);
+    const school = await reachStreetSchool({ read: () => page.evaluate(streetSchoolSnapshot), move: async key => {
+      await page.locator('canvas').evaluate(n => { n.tabIndex = -1; n.focus(); });
+      await page.keyboard.up(key === 'ArrowRight' ? 'ArrowLeft' : 'ArrowRight'); await page.keyboard.down(key);
+    }, stop: async () => { await page.keyboard.up('ArrowLeft'); await page.keyboard.up('ArrowRight'); }, poll: until });
+    await page.mouse.click(school.x, school.y);
     await until(async () => (await state(page)).room.room === 'school98');
     assert.equal((await state(page)).day.arrival, 'onTime'); await capture(page, 'ordinary-school-arrival');
     if (mode === 'journey') {

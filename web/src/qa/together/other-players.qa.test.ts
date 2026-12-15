@@ -156,7 +156,7 @@ describe('players with different clocks', () => {
       meeting.players = [BOY_PLAYER];
       live(game, SOON_MS);
       otherBody(game);
-      game.walk('left');
+      game.approach('left');
       expect(game.isHandCrossedOut('left'), `the club door on ${day}`).toBe(isCrossedOut);
     }
   });
