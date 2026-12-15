@@ -47,7 +47,7 @@ Resize and rotation keep the visible labels and hit areas together; very small u
 
 ## Current server boundary
 
-The current binary session has no approved shop action or authoritative shop-location command.
+The current production binary session has no implemented managed shop action or authoritative shop-location command.
 This presentation therefore reports purchases and returns as unavailable and never changes inventory for either button.
 A water Return always explains that shop water cannot be returned, even when selected only in the catalogue.
 That message does not prove authoritative return processing for an actual owned bottle.
@@ -88,6 +88,35 @@ Use the actual canonical `waterBottle` and `remainingSips` implementation, not a
 The additive shop source is `varketiliShop.water`; `storedWaterSips` remains kitchen-only.
 Every shop-water return must refuse until a genuine source-preserving return contract exists, including a full bottle.
 Canonical hydration and the additive source/decoder are present. Actual managed authority, hydration-provider and public-shop bindings remain required.
+
+## Independent server domain and transport
+
+`internal/shop` supplies typed Buy/Return intents, pure refusal predicates, a canonical source-return Gate and transaction Apply.
+Its rule files import no Protobuf or meet transport. Only `transport.go` decodes the actual generated ShopBuy/ShopReturn bodies.
+The copied `IntentCodecs` manifest contains exactly DomainShop kind50 with raw limit2 and kind51 with raw limit23.
+Decode accepts one canonical field and an exact known SKU/source; missing, duplicate, unknown, overlong and trailing fields refuse.
+`Registrations` pairs those decoders with Apply. The transport must decode before entering the Runtime lock; Apply performs no decoding.
+
+Eligibility requires an initialized owner in the actual public shop, consistent finite world geometry and the enabled canonical checkout.
+The actor must stand idle on its floor, unpaused, without a seat, jump, unfinished inventory use, activity, washing, rest or transition.
+Open restaurant selection, table eating and active club preparation/practice also refuse; retained cooking orders and idle/ready club progress do not.
+The canonical center must remain strictly less than 75 units from checkout x660; the boundary itself refuses.
+Buy refuses an owned exact source or a full bag, then delegates acquisition and first-hole selection to the shared Transaction.Take.
+Return requires the matching owned item/source, not a free slot or an absent source, and delegates ordinary removal to Transaction.Return.
+Every recognized owned shop bottle refuses after those ordinary guards, independently of its hydration details or remaining amount.
+The Gate handles canonical ReturnSourceIntent for all four shop sources, irrespective of their lifecycle domain.
+Other intents and unrelated sources impose no shop restriction. Core must invoke it before hooks/removal for outer51,40 and owned-source12.
+
+`OrdinarySources` returns fresh exclusive, returnable apple/cookies/soap registrations with exact core-entry factories and validators.
+It deliberately supplies no water source, hydration details, returned-water cache or private Shop DomainState.
+These factories construct candidates only; they do not authorize actions, mutate inventory, initialize an owner or commit a purchase.
+
+The full one-argument `shop.Register(runtime)` binder is not supplied while the real hydration.WaterSource export remains absent.
+It must register the three ordinary sources, both intent registrations and the stateless DomainShop Gate on one Runtime.
+It must also register exactly one unchanged hydration-owned shop WaterSource result, preserving DomainHydration and Returnable=false.
+No fake provider, no-op successful Register, extra water factory or connected local-success path substitutes for that binding.
+Actual Runtime, provider, world/ShopWorld requirements, owner confirmation and production composition remain separate integration duties.
+Compile-only evidence for these building blocks does not establish working authority or purchase acceptance.
 
 ## Original assets and audio
 
