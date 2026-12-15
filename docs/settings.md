@@ -25,6 +25,8 @@ Classmate gathering and lesson staging keep their elapsed time across both setti
 Settings pause solo clock advancement and local activity/presentation updates. Returning resumes those local updates without adding paused animation time.
 Shared server time and world-calendar schedules continue; settings never pause another player's clock or remove game membership.
 Inventory use and restaurant preparation/table eating remain local paused activities. Their real-time counters do not borrow shared world duration.
+Club hydration checkpoints the actual world duration before settings and adopts a fresh sample on return.
+Shared time spent in settings cannot advance that player's hydration interval or recovery. Bottle contents and earned sips remain intact: [hydration.md](hydration.md).
 The stove follows shared calendar advancement; calendar-source corrections preserve remaining preparation through timestamp rebasing.
 A sleeping solo character keeps the same sleep endpoint. A seated solo train passenger keeps the faster clock pace.
 The controls release held movement fingers. A jump keeps its elapsed time instead of restarting.

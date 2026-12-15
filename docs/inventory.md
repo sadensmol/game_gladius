@@ -47,7 +47,7 @@ The selected cake finishes once; it does not clear or restart a pending stove di
 Take raw pasta from its fridge hand, select it, use the stove, and take the ready pasta after three game minutes.
 The cooked portion uses `kitchen.stove.cookedPasta`. Eating it leaves an owned cake and every unrelated slot unchanged.
 A full inventory leaves ready pasta on the stove. Cake needs no cooking and is not a new stove recipe.
-The catalogue has fourteen household item kinds and the six restaurant dishes, including the reusable toothbrush.
+The catalogue has fifteen household item kinds, including the reusable toothbrush and finite water bottle, and the six restaurant dishes.
 
 ## Restaurant
 
@@ -100,23 +100,21 @@ The selected belt uses the reviewed appearance field and refreshes a remote acto
 Inventory contents, slot selection, source identities and partial use never enter multiplayer presence messages.
 Actual shared-time/private-state and equipment/inventory proof remains required; upstream implementation is no longer missing.
 
-## TECH-144 handoff
+## Water bottle
 
-TECH-144 owns the kitchen drinking-water bottle and remaining-water state.
-It must extend the typed entry, source validation and saved format with the actual bottle's remaining amount.
-A sip updates that same entry. It must not consume the whole bottle or replace it with a new full bottle.
-Full refusal and room/settings changes must keep the remaining amount unchanged.
+The fridge bottle is `waterBottle` from `kitchen.fridge.waterBottle`, with twelve sips on its first pickup.
+Its typed entry retains integer `remainingSips`. Drink changes that entry by one sip without removing the bottle.
+Empty bottles remain owned; partial and empty contents survive room/settings changes and valid device saves.
+Missing or malformed saved contents default to zero. They never create a full bottle on loading.
+Returned non-full kitchen contents use optional `storedWaterSips`; unrelated inventory operations preserve that field.
+A held bottle takes precedence over stale returned-source data. The writer omits zero held contents and full returned contents.
+Only explicit Refill at the kitchen sink restores twelve sips. Returning and retaking preserve the amount.
 
-The inventory bar accepts a contextual action independently of slot visibility.
-Its action callback is separate from movement buttons and lesson-answer handlers.
-The food adapter supplies Eat only when existing food rules allow it.
-TECH-144 must supply an accessible drink action during lessons without enabling blocked lesson answers or movement.
-Combined routing and viewport checks remain part of TECH-139 integration; a food-only gate does not prove lesson drinking.
-
-The accepted hydration default is three sips every twelve game minutes.
-TECH-144 owns reminders, drinking during training and temporary illness/missed-training consequences.
-It must use the actual game clock, including the incoming shared-time contract, not the food-animation timer.
-This inventory foundation contains no bottle identifier, sip counter, hydration schedule or penalty.
+The inventory bar routes contextual actions independently of slot visibility and lesson answers.
+Practice can drink from an unselected bottle while retaining the selected item.
+The food adapter keeps its original Eat restrictions. Water is not food and never uses whole-portion consumption.
+Hydration follows the existing correction-free world duration, not food-animation time.
+Intervals, eligible activity, recovery and source-extension constraints: [hydration.md](hydration.md).
 
 ## Household activities
 
@@ -128,6 +126,7 @@ Neither reusable item is food. Food-only `startItemUse` does not start household
 
 `startHouseholdUse(inventory, 'dry' | 'brush')` starts only the matching selected item, with no active use.
 The existing use lock prevents pickup, return, selection, eating or a repeated action from replacing or restarting that item.
+It also refuses drinking or refilling until household use finishes. Household completion preserves held bottle contents and any returned-source water amount.
 `advanceItemUse` advances either activity using eligible local frame time, not calendar or shared-world duration.
 Room changes retain progress; settings retain the actual live scene even when browser writes fail.
 Valid device saves retain progress through the actual initial Done path, without offline advancement or a whole-game save.
@@ -135,6 +134,7 @@ Valid device saves retain progress through the actual initial Done path, without
 Household use starts during ordinary standing or walking play, anywhere the item is carried. Walking, jumping and travel remain available.
 Seated or covered rest, washing, menus or served-table meals, push-ups, warm-up, active lessons, settings and opening a door pause it.
 The school café chair, serving tray and sink follow the same restrictions. Internal school-door transitions also retain and pause household progress.
+Club hydration recovery also pauses household use without consuming its item or crediting the missed frame to its local timer.
 The normal carried pose replaces the household pose during those restrictions. Resume keeps the remaining active time.
 The existing localized refusal notices explain busy inventory and restricted activities. Both action labels exist in all four languages.
 

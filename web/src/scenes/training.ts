@@ -80,7 +80,8 @@ import { type AgeDetail, characterLook } from '../character-look';
 import { DETAIL_PICTURES } from '../character-pictures';
 import { clubDoorState, PUSH_UPS } from '../club';
 import { GAME_CLOCK_KEY, type GameClock, MINUTE_MS } from '../game-clock';
-import { advanceItemUse, emptyInventory, type HouseholdActivity, type Inventory, type InventoryEntry, type InventoryItem, returnItem, selectInventorySlot, startHouseholdUse, startItemUse, takeItem } from '../inventory';
+import { advanceTrainingHydration, HYDRATION_INTERVAL_MS, newTrainingHydration, recordTrainingSip, type TrainingHydration } from '../hydration';
+import { advanceItemUse, drinkWater, emptyInventory, type HouseholdActivity, type Inventory, type InventoryEntry, type InventoryItem, type InventorySlot, refillWaterBottle, returnItem, selectInventorySlot, startHouseholdUse, startItemUse, takeItem, WATER_BOTTLE_SIPS } from '../inventory';
 import { saveInventory } from '../inventory-memory';
 import { ITEM_SOURCES } from '../item-sources';
 import { BACKGROUND_MUSIC, GAME_AUDIO_KEY, type GameAudio, LOCATION_SOUNDS } from '../game-audio';
@@ -120,7 +121,7 @@ import { type Cooking, COOKING_MS } from './cooking';
 import { CORRIDOR_SIZES, corridorLayout, type CorridorPart, corridorPictures, type LiftRoomName, signPlace } from './corridor';
 import { type Food, isFood, leftShare } from './eating';
 import { drawFoodIcon } from './food-icons';
-import { addInventoryBar, inventoryLayout } from './inventory-bar';
+import { addInventoryBar, type ContextualItemAction, inventoryLayout } from './inventory-bar';
 import { gameKey, type GameKey, isGameKeyPress } from './game-keys';
 import { HALL_SIZES, hallLayout, type HallPart, hallPictures } from './hall';
 import { KITCHEN_SIZES, kitchenLayout, type KitchenPart, kitchenPictures, type KitchenThing, kitchenThingBox } from './kitchen';
@@ -235,6 +236,7 @@ type RoomData = {
   readonly from?: RoomName;
   readonly carried?: InventoryItem;
   readonly inventory?: Inventory;
+  readonly hydration?: TrainingHydration;
   readonly kimonoOn?: boolean;
   readonly late?: boolean;
   readonly cooking?: Cooking;
@@ -1158,7 +1160,7 @@ export class TrainingScene extends Phaser.Scene {
     }
   }
 
-  create({ room = 'bedroom', from, carried: broughtItem, inventory: broughtInventory, kimonoOn: wornKimono = false, late = false, cooking: startedCooking, order: startedOrder, arrival: startedArrival, schoolFrom: enteredSchoolFrom, sharedTrain: enteredTrain, schoolArea = 'hall', schoolEntry }: RoomData = {}): void {
+  create({ room = 'bedroom', from, carried: broughtItem, inventory: broughtInventory, hydration: broughtHydration, kimonoOn: wornKimono = false, late = false, cooking: startedCooking, order: startedOrder, arrival: startedArrival, schoolFrom: enteredSchoolFrom, sharedTrain: enteredTrain, schoolArea = 'hall', schoolEntry }: RoomData = {}): void {
     const schoolFrom = enteredSchoolFrom ?? (from === 'street' ? 'street' : 'avlabariStreet');
     let character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
     const audio: GameAudio | undefined = this.registry.get(GAME_AUDIO_KEY);
@@ -1206,6 +1208,32 @@ export class TrainingScene extends Phaser.Scene {
     // those who have come in, in the order of CLASSMATES
     const classmates: RoomPerson[] = [];
     const gameClock = (): GameClock | undefined => this.registry.get(GAME_CLOCK_KEY);
+    let hydration = broughtHydration ?? newTrainingHydration();
+    let hydrationSample = gameClock()?.worldTime().elapsedMs;
+    let hydrationViewVisible = this.scale.width > 0 && this.scale.height > 0;
+    const trainingActivity = (): boolean => room === 'club' && (lesson?.active === true || hydration.phase === 'recovering');
+    const synchronizeHydration = (): boolean => {
+      if (room !== 'club' || inSettings || meetingSuspended || !hydrationViewVisible) return false;
+      const now = gameClock()?.worldTime().elapsedMs;
+      const elapsed = now === undefined || hydrationSample === undefined ? 0 : Math.max(0, now - hydrationSample);
+      hydrationSample = now;
+      if (!trainingActivity()) return false;
+      const advanced = advanceTrainingHydration(hydration,
+        hydration.phase === 'recovering' && !lesson?.active ? Math.min(elapsed, hydration.remainingMs) : elapsed);
+      hydration = advanced.state;
+      if (advanced.becameUnwell) {
+        showNotice('dehydrated');
+        held.left.clear();
+        held.right.clear();
+        this.heldKeys.clear();
+        motion = { ...AT_REST, offset: motion.offset };
+      }
+      return advanced.missedMs > 0 || advanced.becameUnwell;
+    };
+    const waterStatus = character === undefined || room !== 'club' ? undefined : this.add.text(0, 0, '', {
+      fontFamily: 'sans-serif', color: '#000000', backgroundColor: '#ffffff', align: 'center',
+    }).setOrigin(0.5, 0).setDepth(2).setVisible(false);
+    let waterStatusLayout = '';
     let doors = doorsOf(room, homeStop, schoolFrom);
     const barredBy = ({ leadsTo, needsKimono = false }: RoomDoor): Notice | undefined => {
       if (school?.seat !== undefined) return 'getUp';
@@ -1249,7 +1277,7 @@ export class TrainingScene extends Phaser.Scene {
     // the blanket or the foam, only while the person lies under it
     let cover: Phaser.GameObjects.Image | undefined;
     const openHolders = new Map<HolderPart, OpenHolder>();
-    let inventory = broughtInventory ?? (broughtItem === undefined ? emptyInventory() : takeItem(emptyInventory(), { item: broughtItem, ...((broughtItem in ITEM_SOURCES) ? { sourceId: ITEM_SOURCES[broughtItem as ItemPart] } : {}) }).inventory);
+    let inventory = broughtInventory ?? (broughtItem === undefined || broughtItem === 'waterBottle' ? emptyInventory() : takeItem(emptyInventory(), { item: broughtItem, ...((broughtItem in ITEM_SOURCES) ? { sourceId: ITEM_SOURCES[broughtItem as ItemPart] } : {}) }).inventory);
     let carried = inventory.selected === undefined ? undefined : inventory.slots[inventory.selected]?.item;
     // only while the character eats the thing in its hand
     let eatenMs = inventory.using?.kind === undefined ? inventory.using?.elapsedMs : undefined;
@@ -1346,7 +1374,7 @@ export class TrainingScene extends Phaser.Scene {
 
     // from the first push-up to the end of the last one
     const isInPushUp = (): boolean => pushUps !== undefined && pushUps.done > 0;
-    const isBusy = (): boolean => meetingSuspended || isInPushUp() || isWarmingUp() || lesson?.active === true || visit?.isMenuOpen() === true || school?.shown === true || school?.seat !== undefined || schoolTransition !== undefined;
+    const isBusy = (): boolean => meetingSuspended || isInPushUp() || isWarmingUp() || lesson?.active === true || (room === 'club' && hydration.phase === 'recovering') || visit?.isMenuOpen() === true || school?.shown === true || school?.seat !== undefined || schoolTransition !== undefined;
     const jump = (): boolean => {
       if (rest !== undefined || isBusy()) return false;
       motion = startJump(motion);
@@ -1453,6 +1481,8 @@ export class TrainingScene extends Phaser.Scene {
     const explainBlockedMove = (): void => {
       if (rest !== undefined || school?.seat !== undefined) {
         showNotice('getUp');
+      } else if (room === 'club' && hydration.phase === 'recovering') {
+        showNotice('dehydrated');
       } else if (isInPushUp()) {
         showNotice('doPushUps');
       } else if (isWarmingUp()) {
@@ -1516,7 +1546,7 @@ export class TrainingScene extends Phaser.Scene {
       placePerson(this.scale.width, this.scale.height);
     };
     const doPushUp = (): void => {
-      if (pushUps === undefined) {
+      if (pushUps === undefined || hydration.phase === 'recovering') {
         return;
       }
       pushUps = addPushUp(pushUps);
@@ -1610,7 +1640,7 @@ export class TrainingScene extends Phaser.Scene {
       if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
       const sourceId = sourceOf(item);
       if (inventory.slots.some((entry) => entry?.sourceId === sourceId)) changeInventory(returnItem(inventory, sourceId));
-      else acquire({ item, sourceId });
+      else acquire(item === 'waterBottle' ? { item, sourceId: 'kitchen.fridge.waterBottle', remainingSips: WATER_BOTTLE_SIPS } : { item, sourceId });
       layOut(this.scale.width, this.scale.height);
     };
     const sourceOf = (item: ItemPart): string => room === 'bedroom' && item === 'cookies' ? 'bedroom.bedsideTable.cookies' : room === 'street' && item === 'apple' ? 'street.apple' : ITEM_SOURCES[item];
@@ -1631,12 +1661,12 @@ export class TrainingScene extends Phaser.Scene {
     // what a tap on the button would eat
     const foodToEat = (): Food | undefined => {
       if (inSettings || meetingSuspended) return undefined;
-      const isButtonFree = pushUps === undefined && !isWarmingUp() && !lesson?.active && !school?.shown && schoolTransition === undefined && (visit === undefined || visit.isFoodButtonFree());
+      const isButtonFree = pushUps === undefined && !isWarmingUp() && !lesson?.active && !(room === 'club' && hydration.phase === 'recovering') && !school?.shown && schoolTransition === undefined && (visit === undefined || visit.isFoodButtonFree());
       return carried !== undefined && isFood(carried) && eatenMs === undefined && isButtonFree && !isCovered(rest) ? carried : undefined;
     };
     const canUseHousehold = (): boolean => !inSettings && !meetingSuspended && rest === undefined && opened === undefined && wash === undefined
       && pushUps === undefined && !isWarmingUp() && !lesson?.active && !school?.shown && school?.seat === undefined && !school?.washing
-      && schoolTransition === undefined && (visit === undefined || visit.isFoodButtonFree());
+      && !(room === 'club' && hydration.phase === 'recovering') && schoolTransition === undefined && (visit === undefined || visit.isFoodButtonFree());
     const useHousehold = (): void => {
       if (inSettings || meetingSuspended) return;
       if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
@@ -1655,6 +1685,30 @@ export class TrainingScene extends Phaser.Scene {
         saveInventory(inventory);
         layOut(this.scale.width, this.scale.height);
       }
+    };
+    const waterSlot = (): InventorySlot | undefined => {
+      if (inSettings || meetingSuspended || opened !== undefined || this.scale.width <= 0 || this.scale.height <= 0 || isCovered(rest) || visit?.isMenuOpen() || school?.shown || schoolTransition !== undefined) return undefined;
+      if ((pushUps !== undefined || isWarmingUp()) && !(room === 'club' && hydration.phase === 'recovering')) return undefined;
+      if (trainingActivity()) return ([0, 1, 2, 3] as const).find((slot) => inventory.slots[slot]?.item === 'waterBottle');
+      return inventory.selected !== undefined && inventory.slots[inventory.selected]?.item === 'waterBottle' ? inventory.selected : undefined;
+    };
+    const drink = (): void => {
+      synchronizeHydration();
+      const slot = waterSlot();
+      if (slot === undefined) return;
+      const result = drinkWater(inventory, slot);
+      if (result.outcome === 'busy') showNotice('inventoryBusy');
+      if (result.outcome === 'empty') showNotice('waterEmpty');
+      if (result.outcome === 'drank') {
+        changeInventory(result.inventory);
+        if (trainingActivity()) hydration = recordTrainingSip(hydration);
+      }
+      layOut(this.scale.width, this.scale.height);
+    };
+    const canRefill = (): boolean => {
+      const slot = waterSlot();
+      const bottle = slot === undefined ? undefined : inventory.slots[slot];
+      return room === 'kitchen' && rest === undefined && inventory.using === undefined && bottle?.item === 'waterBottle' && bottle.remainingSips < WATER_BOTTLE_SIPS && isAtHand('sink', personSpot());
     };
     const eat = (deltaMs: number): void => {
       if (eatenMs === undefined) {
@@ -1683,7 +1737,7 @@ export class TrainingScene extends Phaser.Scene {
       if (isPasta && inventory.selected !== undefined) {
         const slots: [InventoryEntry | undefined, InventoryEntry | undefined, InventoryEntry | undefined, InventoryEntry | undefined] = [...inventory.slots];
         slots[inventory.selected] = undefined;
-        changeInventory({ slots, selected: inventory.selected });
+        changeInventory({ ...inventory, slots, selected: inventory.selected });
       }
       layOut(this.scale.width, this.scale.height);
     };
@@ -1798,6 +1852,7 @@ export class TrainingScene extends Phaser.Scene {
       shampoo: () => toggleItem('shampoo'),
       towel: () => toggleItem('towel'),
       toothbrush: () => toggleItem('toothbrush'),
+      waterBottle: () => toggleItem('waterBottle'),
       pet: strokePet,
       wardrobe: () => toggleHolder('wardrobe'),
       kimono: toggleKimono,
@@ -1874,6 +1929,7 @@ export class TrainingScene extends Phaser.Scene {
           if (inSettings) {
             return;
           }
+          synchronizeHydration();
           saveInventory(inventory);
           inSettings = true;
           meetingSuspended = true;
@@ -1963,7 +2019,7 @@ export class TrainingScene extends Phaser.Scene {
           showWarmUpPerson(shown, place, { width, height, heightShare: share, carried: undefined, kimonoOn: true, viewOffset });
         }
       });
-      if (person !== undefined && isWarmingUp()) {
+      if (person !== undefined && isWarmingUp() && hydration.phase !== 'recovering') {
         showWarmUpPerson(person, now.player, { width, height, heightShare, carried, kimonoOn, viewOffset });
       }
     };
@@ -2019,7 +2075,16 @@ export class TrainingScene extends Phaser.Scene {
       };
       const eating = eatenMs === undefined ? undefined : { leftShare: leftShare(eatenMs), mouth };
       const practicePlace = lesson?.playerPlace();
-      if (!isWarmingUp()) {
+      if (room === 'club' && hydration.phase === 'recovering') {
+        if (lesson?.active) {
+          const stage = bjjStage(width, height, lesson.state.phase === 'choosing' || lesson.state.phase === 'moving');
+          const size = Math.max(0, Math.min(stage.size, (stage.floorY - stage.top - 144) / 0.9)) * 0.85 * heightShare;
+          person.show({ x: width * 0.62 - size / 2, y: stage.floorY - size, size, angle: 0,
+            rest: 'chair1', floorPose: undefined, carried: undefined, kimonoOn }, AT_REST, scale);
+        } else {
+          person.show({ ...standing, size: box.width, rest: 'chair1', floorPose: undefined, carried: undefined, kimonoOn }, AT_REST, scale);
+        }
+      } else if (!isWarmingUp()) {
         person.show(practicePlace === undefined
           ? { ...place, size: box.width, rest: playerRest, floorPose: pose, carried, eating, kimonoOn,
             household: canUseHousehold() && inventory.using?.kind !== undefined ? { kind: inventory.using.kind, elapsedMs: inventory.using.elapsedMs } : undefined }
@@ -2091,6 +2156,37 @@ export class TrainingScene extends Phaser.Scene {
         actionX = lesson.itemActionPlace.x;
         actionY = lesson.itemActionPlace.y;
       }
+      let actionWidth: number | undefined;
+      const slot = waterSlot();
+      if (room === 'club' && lesson?.active) {
+        const stage = bjjStage(width, height);
+        const radius = Math.max(22, BUTTON_RADIUS * roomScale(width, height));
+        const side = Math.max(BUTTON_INSET * roomScale(width, height), radius + 8) + radius + 8;
+        actionY = stage.top + 22;
+        actionWidth = Math.max(44, (width - 2 * side - 8) / 3 - 8);
+      }
+      if (waterStatus !== undefined) {
+        if (trainingActivity() && width > 0 && height > 0) {
+          const bottle = inventory.slots.find((entry) => entry?.item === 'waterBottle');
+          const waterTexts = TEXTS[language].hydration;
+          const contents = `${TEXTS[language].inventory.remainingSips}: ${bottle?.item === 'waterBottle' ? bottle.remainingSips : 0}`;
+          const progress = hydration.phase === 'training'
+            ? `${waterTexts.progress} ${hydration.sips} / 3 · ${Math.ceil((HYDRATION_INTERVAL_MS - hydration.elapsedMs) / MINUTE_MS)} ${waterTexts.minutes}`
+            : `${waterTexts.recovering} · ${Math.ceil(hydration.remainingMs / MINUTE_MS)} ${waterTexts.minutes}`;
+          const words = hydration.phase === 'training' && hydration.elapsedMs >= 10 * MINUTE_MS && hydration.sips < 3
+            ? `${waterTexts.reminder}\n${progress} · ${contents}` : `${progress}\n${contents}`;
+          const y = lesson?.active ? bjjStage(width, height).top + 90 : actionY - 40;
+          const layout = `${width} ${height} ${y} ${words}`;
+          if (layout !== waterStatusLayout) {
+            waterStatusLayout = layout;
+            waterStatus.setText(words).setPosition(width / 2, y).setVisible(true);
+            fitTextWidth(waterStatus, 13, Math.max(1, width - 24));
+          }
+        } else if (waterStatusLayout !== '') {
+          waterStatusLayout = '';
+          waterStatus.setVisible(false);
+        }
+      }
       if (outdoor !== undefined && isHandShown(outdoor.hand.part)) {
         const hand = shownHandPlace(outdoor.hand.part, width, height);
         const halfWidth = Math.min(160, width - 16) / 2;
@@ -2109,14 +2205,22 @@ export class TrainingScene extends Phaser.Scene {
             && Math.abs(hand.y - actionY) < hand.radius + 22 + 8) actionY = hand.y - hand.radius - 22 - 8;
         }
       }
-      bar?.show(inventory, {
-        slotsVisible: !meetingSuspended && !lesson?.active && !school?.shown && (meal.order.step !== 'choosing'),
-        ...(room === 'school98' && width < 600 ? { raiseBy: (inventoryLayout(width, height)[0]?.y ?? 0) - (height < 420 ? height - 64 : clockStripHeight(width, height) + 82) } : {}),
-        actionX, actionY,
-        ...(householdAction !== undefined ? { action: { label: TEXTS[language].inventory[householdAction], use: useHousehold } }
-          : food === undefined ? {} : { action: { label: TEXTS[language].inventory.eat, use: () => {
+      let action: ContextualItemAction | undefined = food === undefined ? undefined : { label: TEXTS[language].inventory.eat, use: () => {
           if (foodToEat() !== undefined) changeInventory(startItemUse(inventory));
-        } } }),
+      } };
+      if (householdAction !== undefined) action = { label: TEXTS[language].inventory[householdAction], use: useHousehold };
+      if (slot !== undefined) action = { label: TEXTS[language].inventory.drink, use: drink };
+      if (canRefill()) action = { label: TEXTS[language].inventory.refill, use: () => {
+        const selected = inventory.selected;
+        if (selected !== undefined && canRefill()) {
+          changeInventory(refillWaterBottle(inventory, selected));
+          layOut(this.scale.width, this.scale.height);
+        }
+      } };
+      bar?.show(inventory, {
+        slotsVisible: !meetingSuspended && !lesson?.active && !school?.shown && !(room === 'club' && hydration.phase === 'recovering') && (meal.order.step !== 'choosing'),
+        ...(room === 'school98' && width < 600 ? { raiseBy: (inventoryLayout(width, height)[0]?.y ?? 0) - (height < 420 ? height - 64 : clockStripHeight(width, height) + 82) } : {}),
+        actionX, actionY, actionWidth, action,
       });
     };
     const placePet = (width: number, height: number): void => {
@@ -2330,9 +2434,15 @@ export class TrainingScene extends Phaser.Scene {
       const player = character;
       lesson = startBjjLesson(this, {
         language,
+        itemAction: true,
+        canParticipate: () => {
+          synchronizeHydration();
+          return hydration.phase !== 'recovering';
+        },
         player: () => character ?? player,
         ready: () => practiceReady && warmUp?.isOver === true && pushUps === undefined && opened === undefined,
         onStart: () => {
+          synchronizeHydration();
           held.left.clear();
           held.right.clear();
           motion = { ...AT_REST, offset: motion.offset };
@@ -2379,6 +2489,7 @@ export class TrainingScene extends Phaser.Scene {
 
     this.onFrame = (deltaMs) => {
       rebaseProgress();
+      const missedTraining = synchronizeHydration();
       if (inSettings || meetingSuspended || ((exterior || room === 'club' || room === 'school98') && (this.scale.width <= 0 || this.scale.height <= 0))) {
         return;
       }
@@ -2392,22 +2503,23 @@ export class TrainingScene extends Phaser.Scene {
       const left = isHeld('left');
       const right = isHeld('right');
       const direction = left === right ? 0 : right ? 1 : -1;
-      runPushUps(deltaMs);
-      if (greetingMs !== undefined) {
+      const canPrepare = !(room === 'club' && (hydration.phase === 'recovering' || missedTraining));
+      if (canPrepare) runPushUps(deltaMs);
+      if (greetingMs !== undefined && canPrepare) {
         greetingMs += deltaMs;
         if (greetingVoice?.isPlaying === false || (typeof greetingVoice?.isPlaying !== 'boolean' && greetingMs >= 1_800)) {
           practiceReady = true;
           greetingMs = undefined;
         }
       }
-      runWarmUp(deltaMs);
-      if (warmUp?.isOver) gatheringMs += deltaMs;
-      lessonPresentationMs = lesson?.active ? lessonPresentationMs + deltaMs : 0;
-      lesson?.passTime(deltaMs);
+      if (canPrepare) runWarmUp(deltaMs);
+      if (warmUp?.isOver && canPrepare) gatheringMs += deltaMs;
+      lessonPresentationMs = lesson?.active ? lessonPresentationMs + (canPrepare ? deltaMs : 0) : 0;
+      lesson?.passTime(missedTraining ? 0 : deltaMs);
       watchDoors();
       watchStove();
       eat(deltaMs);
-      runHouseholdUse(deltaMs);
+      if (canPrepare) runHouseholdUse(deltaMs);
       runWash(deltaMs);
       if (rest === undefined && !isBusy()) {
         motion = moveOn(motion, { direction, deltaMs, gait: person.gait });
@@ -2459,7 +2571,7 @@ export class TrainingScene extends Phaser.Scene {
         schoolTransition = { ...schoolTransition, ms: schoolTransition.ms + deltaMs };
         if (schoolTransition.ms >= DOOR_OPENS_MS) {
           saveInventory(inventory);
-          this.scene.restart({ room: 'school98', from: 'school98', inventory, carried, kimonoOn, cooking, order: meal.order,
+          this.scene.restart({ room: 'school98', from: 'school98', inventory, hydration, carried, kimonoOn, cooking, order: meal.order,
             schoolFrom, schoolArea: schoolTransition.area, schoolEntry: schoolArea } satisfies RoomData);
         }
         return;
@@ -2478,7 +2590,7 @@ export class TrainingScene extends Phaser.Scene {
       if (ms < DOOR_OPENS_MS && opened.ms >= DOOR_OPENS_MS) {
         saveInventory(inventory);
         this.scene.restart({
-          room: door.leadsTo, from: room, inventory, carried, kimonoOn, late: isLate, cooking, order: meal.order,
+          room: door.leadsTo, from: room, inventory, hydration, carried, kimonoOn, late: isLate, cooking, order: meal.order,
           schoolFrom: door.leadsTo === 'school98' ? (room === 'street' ? 'street' : 'avlabariStreet') : schoolFrom,
           ...(boardingTrain === undefined ? {} : { sharedTrain: boardingTrain }),
           ...(boardingArrival === undefined ? {} : { arrival: boardingArrival }),
@@ -2498,6 +2610,7 @@ export class TrainingScene extends Phaser.Scene {
     this.events.once('destroy', retireCheckpoint);
     const onWake = (): void => {
       rebaseProgress();
+      hydrationSample = gameClock()?.worldTime().elapsedMs;
       const updated: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
       if (updated !== undefined && character !== undefined) {
         const { width, height } = this.scale;
@@ -2599,7 +2712,15 @@ export class TrainingScene extends Phaser.Scene {
       watchDoors();
     };
     this.events.on('wake', onWake);
-    const onResize = (gameSize: Phaser.Structs.Size): void => layOut(gameSize.width, gameSize.height);
+    const onResize = (gameSize: Phaser.Structs.Size): void => {
+      const visible = gameSize.width > 0 && gameSize.height > 0;
+      if (visible !== hydrationViewVisible) {
+        if (hydrationViewVisible) synchronizeHydration();
+        hydrationSample = gameClock()?.worldTime().elapsedMs;
+      }
+      hydrationViewVisible = visible;
+      layOut(gameSize.width, gameSize.height);
+    };
     this.scale.on('resize', onResize);
     this.events.once('shutdown', () => {
       retireCheckpoint();

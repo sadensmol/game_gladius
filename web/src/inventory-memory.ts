@@ -1,4 +1,4 @@
-import { emptyInventory, type Inventory, type InventoryEntry } from './inventory';
+import { emptyInventory, type Inventory, type InventoryEntry, WATER_BOTTLE_SIPS } from './inventory';
 import { matchesItemSource } from './item-sources';
 import { DISHES, EATING_MS } from './mcdonalds-order';
 import { isFood } from './scenes/eating';
@@ -20,6 +20,7 @@ export function loadInventory(): Inventory {
       const stored = (Object.keys(STORED) as (keyof typeof STORED)[]).find((key) => key !== 'kimono' && key === item);
       const dish = DISHES.find((key) => key === item);
       if ((stored === undefined && dish === undefined) || stored === 'kimono') return undefined;
+      if (stored === 'waterBottle' && sourceId !== 'kitchen.fridge.waterBottle') return undefined;
       if (sourceId !== undefined) {
         if (typeof sourceId !== 'string' || seen.has(sourceId)) return undefined;
         if (stored === undefined || !matchesItemSource(stored, sourceId)) return undefined;
@@ -27,6 +28,10 @@ export function loadInventory(): Inventory {
       }
       const kind = stored ?? dish;
       if (kind === undefined) return undefined;
+      if (kind === 'waterBottle') {
+        const remainingSips: unknown = Reflect.get(entry, 'remainingSips');
+        return { item: kind, sourceId: 'kitchen.fridge.waterBottle', remainingSips: typeof remainingSips === 'number' && Number.isInteger(remainingSips) && remainingSips >= 0 && remainingSips <= WATER_BOTTLE_SIPS ? remainingSips : 0 };
+      }
       return { item: kind, ...(typeof sourceId === 'string' ? { sourceId } : {}) };
     };
     const slots: Inventory['slots'] = [entryAt(0), entryAt(1), entryAt(2), entryAt(3)];
@@ -43,19 +48,31 @@ export function loadInventory(): Inventory {
         else if (kind === 'brush' && entry.item === 'toothbrush' && elapsedMs < 3000) using = { slot: selected, elapsedMs, kind };
       }
     }
-    return { slots, ...(selected === undefined ? {} : { selected }), ...(using === undefined ? {} : { using }) };
+    const storedWater: unknown = Reflect.get(record, 'storedWaterSips');
+    const storedWaterSips = typeof storedWater === 'number' && Number.isInteger(storedWater) && storedWater >= 0 && storedWater <= WATER_BOTTLE_SIPS ? storedWater : 0;
+    return { slots, ...(selected === undefined ? {} : { selected }), ...(using === undefined ? {} : { using }),
+      ...(storedWater === undefined || storedWaterSips === WATER_BOTTLE_SIPS || slots.some((entry) => entry?.item === 'waterBottle' && entry.sourceId === 'kitchen.fridge.waterBottle') ? {} : { storedWaterSips }) };
   } catch (error) {
     console.warn('cannot read the saved inventory', error);
     return emptyInventory();
   }
 }
 
+type SavedInventoryEntry = { readonly item: InventoryEntry['item']; readonly sourceId?: string; readonly remainingSips?: number };
+
+function toSavedEntry(entry: InventoryEntry | undefined): SavedInventoryEntry | undefined {
+  if (entry === undefined) return undefined;
+  return { item: entry.item, ...(entry.sourceId === undefined ? {} : { sourceId: entry.sourceId }),
+    ...(entry.item === 'waterBottle' && entry.remainingSips !== 0 ? { remainingSips: entry.remainingSips } : {}) };
+}
+
 export function saveInventory(inventory: Inventory): void {
   try {
     globalThis.localStorage?.setItem?.('gladius.inventory', JSON.stringify({
-      ...(inventory.slots.some((entry) => entry !== undefined) ? { slots: inventory.slots } : {}),
+      ...(inventory.slots.some((entry) => entry !== undefined) ? { slots: inventory.slots.map(toSavedEntry) } : {}),
       ...(inventory.selected === undefined ? {} : { selected: inventory.selected }),
       ...(inventory.using === undefined ? {} : { using: inventory.using }),
+      ...(inventory.storedWaterSips === undefined || inventory.storedWaterSips === WATER_BOTTLE_SIPS || inventory.slots.some((entry) => entry?.item === 'waterBottle' && entry.sourceId === 'kitchen.fridge.waterBottle') ? {} : { storedWaterSips: inventory.storedWaterSips }),
     }));
   } catch (error) {
     console.warn('cannot save the inventory', error);
