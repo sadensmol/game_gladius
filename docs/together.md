@@ -40,9 +40,10 @@ Its playable lessons and progress stay local. This version adds no school-peer t
   a second change nothing.
 - The recipient receives its current peer snapshot before the high-five event. Both follow the same entry and visibility checks.
 - The hand targets an on-screen peer within the same world-space reach. Stars stay at the celebration's world position while the view moves.
-- Both participants must be free to jump. Sitting, push-ups, automatic warm-up, active practice, and paused settings block high fives.
+- Both participants must be free to jump. Sitting, push-ups, automatic warm-up, active practice, hydration recovery and paused settings block high fives.
   An idle player sees no hand on a busy peer. Stale requests and events cannot make a busy participant celebrate.
-  Finishing the activity or closing practice restores eligibility. Settings restore it only after explicit resume and character refresh.
+  Eligibility returns only after every busy activity ends. Closing practice alone does not end [hydration recovery](hydration.md#missing-training).
+  Settings restore eligibility only after explicit resume and character refresh.
 
 ## Without a connection
 

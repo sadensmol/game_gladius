@@ -1185,7 +1185,8 @@ export class TrainingScene extends Phaser.Scene {
       const elapsed = now === undefined || hydrationSample === undefined ? 0 : Math.max(0, now - hydrationSample);
       hydrationSample = now;
       if (!trainingActivity()) return false;
-      const advanced = advanceTrainingHydration(hydration, elapsed);
+      const advanced = advanceTrainingHydration(hydration,
+        hydration.phase === 'recovering' && !lesson?.active ? Math.min(elapsed, hydration.remainingMs) : elapsed);
       hydration = advanced.state;
       if (advanced.becameUnwell) {
         showNotice('dehydrated');
