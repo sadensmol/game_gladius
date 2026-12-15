@@ -19,6 +19,8 @@ const SCHOOL_DAY_KEY = 'school-day';
 const DAY_MS = 1_440 * MINUTE_MS;
 const MORNING = { totalMs: 8 * 60 * MINUTE_MS, elapsedMs: 0, mode: 'solo' } as const;
 const TEXT_STYLE = { fontFamily: 'sans-serif', color: '#172334', backgroundColor: 'rgba(255,255,255,0.9)', align: 'center', padding: { x: 6, y: 4 } };
+const HAND_TARGET_SIZE = 44;
+const CAFE_ACTION_GAP = 8;
 
 export const SCHOOL_SIZE = { width: 400, height: 280 };
 export const SCHOOL_SIZES = { wallpaper: WALLPAPER_BOX, floor: FLOOR_BOX, leftDoor: DOOR_BOX };
@@ -145,7 +147,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     if (!ready()) return false;
     if (seated && id !== 'seat') { showNotice('getUp'); return false; }
     if (active()) { showNotice('closePractice'); return false; }
-    if (!near?.(schoolRoomBoxes(scene.scale.width, scene.scale.height)[id])) { showNotice('comeCloser'); return false; }
+    if (!seated && !near?.(schoolRoomBoxes(scene.scale.width, scene.scale.height)[id])) { showNotice('comeCloser'); return false; }
     return true;
   };
   const beginAt = (lessonIndex: SchoolLessonIndex, review: boolean): void => {
@@ -242,12 +244,13 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     if (previous !== undefined) beginAt(previous, true);
   });
   const worldHits = objects.map(({ id, button }) => ({
-    id, hit: scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.001).setDepth(-0.9).on('pointerdown', button.use),
+    id, button, hit: scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.001).setDepth(-0.9).on('pointerdown', button.use),
+    handHit: scene.add.rectangle(0, 0, HAND_TARGET_SIZE, HAND_TARGET_SIZE, 0xffffff, 0.001).setDepth(2).on('pointerdown', button.use),
   }));
   const targets = (): readonly SchoolInteractionTarget[] => {
     if (!ready() || active() || serving) return [];
     const boxes = schoolRoomBoxes(scene.scale.width, scene.scale.height);
-    return objects.filter(({ id }) => (!seated || id === 'seat') && near?.(boxes[id])).map(({ id, button }) => ({
+    return objects.filter(({ id }) => seated ? id === 'seat' : near?.(boxes[id])).map(({ id, button }) => ({
       id, box: boxes[id], use: button.use,
     }));
   };
@@ -284,18 +287,32 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
       hit.setPosition(box.x + box.width / 2, box.y + box.height / 2).setSize(Math.max(44, box.width), Math.max(44, box.height)).setDisplaySize(Math.max(44, box.width), Math.max(44, box.height)).setVisible(normal && !serving);
       if (normal && !serving && ready()) hit.setInteractive(); else hit.disableInteractive();
     }
-    for (const { id, button } of objects) {
+    for (const { id, button, handHit } of worldHits) {
       const box = boxes[id];
-      const labelY = height < 420 ? height * 0.7 - 24 : id === 'hall' ? box.y + box.height * 0.75 : box.y + box.height / 2;
-      const labelWidth = Math.max(72, Math.min(150, box.width + 20));
+      const objectLabelY = height < 420 ? height * 0.7 - 24 : id === 'hall' ? box.y + box.height * 0.75 : box.y + box.height / 2;
+      let labelY = objectLabelY;
+      let labelWidth = Math.max(72, Math.min(150, box.width + 20));
       const labelHeight = height < 420 ? 44 : width < 600 ? 64 : 52;
+      const y = objectLabelY - (height < 420 ? labelHeight / 2 + 16 : 48);
+      if (area === 'cafe' && width < 600 && height >= 420 && (id === 'counter' || id === 'sink')) {
+        if (id === 'counter') {
+          labelY = y + HAND_TARGET_SIZE / 2 + CAFE_ACTION_GAP + labelHeight / 2;
+          labelWidth = Math.max(44, Math.min(labelWidth, 2 * (boxes.seat.x + boxes.seat.width / 2
+            - Math.max(72, Math.min(150, boxes.seat.width + 20)) / 2 - CAFE_ACTION_GAP - (box.x + box.width / 2))));
+        } else {
+          labelY = y - HAND_TARGET_SIZE / 2 - CAFE_ACTION_GAP - labelHeight / 2;
+          labelWidth = Math.max(44, Math.min(labelWidth, width - 8 - (boxes.seat.x + boxes.seat.width / 2 + HAND_TARGET_SIZE / 2 + CAFE_ACTION_GAP)));
+        }
+      }
       if (id === 'seat') button.label.setText(seated ? texts.getUp : texts.sit);
       const hallShift = area === 'hall' ? Math.min(0, width - 8 - boxes.cafe.x - boxes.cafe.width / 2 - Math.max(72, Math.min(150, boxes.cafe.width + 20)) / 2) : 0;
       place(button, { x: Math.max(8, Math.min(width - 8 - labelWidth, box.x + box.width / 2 - labelWidth / 2 + hallShift)), y: labelY - labelHeight / 2, width: labelWidth, height: labelHeight }, normal && !serving, ready());
       button.label.setWordWrapWidth(labelWidth - 4, true);
-      if (normal && !paused && (!seated || id === 'seat') && near?.(box)) {
-        const x = box.x + box.width / 2;
-        const y = labelY - 48;
+      const x = box.x + box.width / 2;
+      const showHand = normal && !serving && ready() && (seated ? id === 'seat' : near?.(box) === true);
+      handHit.setPosition(x, y).setVisible(showHand);
+      if (showHand) handHit.setInteractive(); else handHit.disableInteractive();
+      if (showHand) {
         handDrawing.fillStyle(0xffffff, 0.55).fillCircle(x, y, 15).lineStyle(2, 0x172334, 0.55).strokeCircle(x, y, 15)
           .strokeRoundedRect(x - 5, y - 4, 10, 13, 3).lineBetween(x - 4, y - 4, x - 4, y - 10).lineBetween(x, y - 4, x, y - 11).lineBetween(x + 4, y - 4, x + 4, y - 8);
       }
@@ -374,7 +391,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
       retired = true; generation += 1; drill?.destroy(); environment.destroy(); questionCoach.destroy(); status.destroy(); board.destroy(); prompt.destroy(); handDrawing.destroy();
       for (const button of [close, advance, review, ...choices, ...snacks, ...objects.map(({ button }) => button)]) { button.hit.destroy(); button.label.destroy(); }
       choices.forEach(({ picture }) => picture.destroy());
-      worldHits.forEach(({ hit }) => hit.destroy());
+      worldHits.forEach(({ hit, handHit }) => { hit.destroy(); handHit.destroy(); });
     },
   };
 }
