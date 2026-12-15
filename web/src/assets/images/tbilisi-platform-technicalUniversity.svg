@@ -1,10 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="330" viewBox="0 90 800 330">
 <path d="M0 185Q400 -75 800 185V0H0Z" fill="#dce4da"/>
 <path d="M0 100L100 30L200 100L300 30L400 100L500 30L600 100L700 30L800 100 M0 170L100 100L200 170L300 100L400 170L500 100L600 170L700 100L800 170" fill="none" stroke="#9aaeb0" stroke-width="5"/>
+<g transform="translate(237.5 10.5) scale(0.5)">
 <path d="M15 175H138V350H15Z M662 175H785V350H662Z" fill="#365d6b" stroke="#c7bc96" stroke-width="5"/>
 <path d="M18 180L133 340 M18 310L120 180 M665 180L780 340 M665 300L780 205" stroke="#c0934e" stroke-width="20"/>
 <path d="M22 245L130 285 M670 250L780 290" stroke="#8aaf99" stroke-width="18"/>
 <path d="M60 310L70 275L63 250H93L86 275L99 310Z M703 310L715 258H738L750 310Z" fill="#eee1b2"/>
 <circle cx="726" cy="235" r="17" fill="#eee1b2"/>
+</g>
 <path d="M247 92H313 M487 92H553" stroke="#fff4ce" stroke-width="9"/>
 </svg>

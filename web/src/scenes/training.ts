@@ -274,8 +274,8 @@ type RoomPicture = {
 const RASTER_SCALE = 2;
 // the doors and the emblem are behind the furniture, in front of the wall
 const DEPTHS: Readonly<Record<PicturePart, number>> = {
-  frontage: -3.5,
-  architecture: -3.1,
+  frontage: -3.7,
+  architecture: -3.6,
   wallpaper: -4,
   floor: -4,
   door: -3,
@@ -856,7 +856,10 @@ function startOffset(width: number, height: number, { heightShare, room, from, h
   }
   // beside the doors of a train that the character can board again, so a fast tapper does not fall straight back
   if (isTrain(from) && doorsOf(room, homeStop).some(({ part }) => part === 'trainDoor')) {
-    return offsetBesideDoor(width, height, heightShare, 'trainDoor');
+    const scale = roomScale(width, height);
+    const drawn = drawnPerson(width, height, heightShare);
+    const door = metroLayout(width, height).trainDoor;
+    return (door.x - scale * BESIDE_DOOR_GAP - drawn.width - drawn.x) / scale;
   }
   if (isTrain(room) || isTrain(from)) {
     return offsetAtTrain(width, height, heightShare);
@@ -1303,7 +1306,8 @@ export class TrainingScene extends Phaser.Scene {
     const shownHandPlace = (part: HandName, width: number, height: number): ButtonPlace => {
       if (exterior && part === 'streetApple') {
         const box = handPartBox(part, width, height);
-        return { x: ROOM_WIDTH / 2 * roomScale(width, height) - viewOffset, y: box.y + box.height / 2, radius: handRadius(width, height) };
+        const source = streetBox(room, part);
+        return { x: (source.x + source.width / 2) * roomScale(width, height) - viewOffset, y: box.y + box.height / 2, radius: handRadius(width, height) };
       }
       if ((!exterior && room !== 'club') || !doors.some((door) => door.part === part)) return handPlace(part, width, height);
       const door = doors.find((door) => door.part === part);
@@ -2133,6 +2137,14 @@ export class TrainingScene extends Phaser.Scene {
             box = clubBox(part, width, height);
           }
         }
+        if (part === 'frontage' && sightStation(room) !== undefined) {
+          const setting = streetBox(room, 'sight');
+          image.setCrop(0, 0, setting.x, METRO_SIZES.frontage.height);
+          const right = tiles[0] ?? this.add.image(0, 0, asset.key).setOrigin(0).setDepth(DEPTHS.frontage);
+          tiles[0] = right;
+          right.setCrop(setting.x + setting.width, 0, STREET_WIDTH - setting.x - setting.width, METRO_SIZES.frontage.height)
+            .setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
+        }
         if ((!exterior || part === 'floor' || sightStation(room) !== undefined) && room !== 'bedroom' && room !== 'hall' && room !== 'kitchen' && (part === 'wallpaper' || part === 'floor')) {
           const boxes = sideTiles(box, width);
           image.setVisible(boxes.length > 0).setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
@@ -2170,7 +2182,7 @@ export class TrainingScene extends Phaser.Scene {
         const box = handPartBox(hand.part, width, height);
         const side = roomScale(width, height) * size;
         image
-          .setPosition(hand.part === 'streetApple' ? ROOM_WIDTH / 2 * roomScale(width, height) - viewOffset : box.x + place.x * box.width, box.y + place.y * box.height)
+          .setPosition(hand.part === 'streetApple' ? shownHandPlace(hand.part, width, height).x : box.x + place.x * box.width, box.y + place.y * box.height)
           .setDisplaySize(side, side)
           .setVisible(item === 'kimono' ? !kimonoOn : !inventory.slots.some((entry) => entry?.sourceId === sourceOf(item)));
       }

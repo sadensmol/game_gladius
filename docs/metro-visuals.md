@@ -10,6 +10,14 @@ Do not use AI recreations or unlabeled photographs as evidence of a particular s
 Platform architecture uses an 800×330 SVG viewport starting at source y=90, clipping the source's upper strip.
 It keeps its ground baseline and fits uniformly below both the top 15 percent and the current clock/goal HUD.
 This crops actual vector content rather than hiding a full-height image behind the HUD.
+Platform views place architecture behind the carriage, with its separate door drawing in front of the carriage.
+The platform carriage and its doors share a three-quarter perspective scale; carriage-interior drawings keep their original scale.
+At 800×600, the carriage spans x=100–700 and y=187.5–420; its door spans x=336.25–463.75 and y=210–420.
+This leaves the architecture band y=90–187.5 and the side panels outside x=100–700 clear of a standing train.
+The vault/light rhythms and column heads remain above the roof; decorative panels use clear side or overhead spaces.
+Isani's decorative panel and Rustaveli's poet relief use the clear right side, outside the left stairs.
+Technical University's two mosaic panels fit above the roof and between the possible stairs, including the home-stop variant.
+Each station still needs the source-led two-cue recognition check; these bounds are not visual or device acceptance.
 
 ## Street world and geography
 
@@ -23,6 +31,7 @@ Zero-sized windows suspend exterior movement and publication. Restoring a window
 | Feature | World center | Arrangement |
 |---|---|---|
 | House or club door | 400 | Left destination; retained room identity. |
+| Home-street apple | 800 | One independent source/return hand, separate from the house door and metro entrance. |
 | Metro entrance | 1200 | Interior of the world, with walkable street on both sides. |
 | McDonald's | 1600 | Between the club and the corner, using its existing door and ordering flow. |
 | City sight | 1700 | One complete 800×420 setting, with its own houses and terrain, on the ground baseline. |
@@ -39,8 +48,14 @@ The restaurant return uses the aperture's left side. School returns retain their
 Pavement and landmark-backdrop tiles preserve source aspect and repeat to cover wide or portrait views.
 New shop windows, stalls and cafes are noninteractive scenery. They add no menu, prices or new room.
 Existing sights use the incoming complete scenery and backdrop around their world anchor, without overlapping generic foreground houses.
+Landmark streets also select their station's local frontage. Native source crops draw its left x=0–1300 and right x=2100–3200 spans.
+Both cropped drawings share the same world origin and scale, behind the single central landmark setting.
+The central 800-unit setting remains untouched; neither its artwork nor its houses repeat or mirror.
 The landmark street keeps its own finite world-end walls. Its setting appears once without mirroring or tiling.
 Street dogs retain their local visible-street roaming and never become network peers.
+The apple drawing and its legitimate source hand use the same world anchor before and after acquisition.
+Space still selects the nearest eligible hand; no door/source priority exception replaces that policy.
+The source stays `street.apple`, with the existing explicit return, full-inventory refusal and four-slot rules.
 
 ## Evidence labels
 

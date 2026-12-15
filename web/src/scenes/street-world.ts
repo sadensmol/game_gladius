@@ -12,12 +12,13 @@ export function streetContext(room: string, homeStop: Station): Station | undefi
   return CITY_STATIONS.find((station) => room === `${station}Street` || room === `${station}Sight`);
 }
 
-export function streetBox(room: string, part: MetroPart): Box {
+export function streetBox(room: string, part: MetroPart | 'streetApple'): Box {
   switch (part) {
     case 'wallpaper': return { x: 0, y: 0, width: STREET_WIDTH, height: 420 };
     case 'frontage': return { x: 0, y: 90, width: STREET_WIDTH, height: 330 };
     case 'architecture': return { x: 0, y: 0, width: 800, height: 420 };
     case 'floor': return { x: 0, y: 420, width: STREET_WIDTH, height: 180 };
+    case 'streetApple': return { x: 770, y: 490, width: 60, height: 60 };
     case 'leftDoor': return room === 'street' || room === 'clubStreet' || room.endsWith('Sight')
       ? { x: 325, y: 90, width: 150, height: 330 }
       : { x: 900, y: 90, width: 600, height: 330 };

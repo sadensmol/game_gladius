@@ -121,6 +121,7 @@ const EMBLEM_UNDER_DOOR_TOP = 30;
 
 const SIGN_FONT_SIZE = 22;
 const TRAIN_BENCH_FLOOR_LINE = 520;
+const PLATFORM_TRAIN_SCALE = 0.75;
 // between the clock and the sign
 const SIGN_GAP = 4;
 
@@ -230,6 +231,7 @@ export function metroPictures(room: MetroRoomName, homeStop: Station): readonly 
   if (sight !== undefined) {
     return [
       { part: 'wallpaper', asset: CITY_SCENERY_BACKDROP },
+      { part: 'frontage', asset: tbilisiPicture('frontage', sight) },
       { part: 'floor', asset: STREET_FLOOR },
       { part: 'sight', asset: SIGHTS[sight] },
       { part: 'leftDoor', asset: STREET_CORNER },
@@ -322,8 +324,8 @@ export function metroLayout(width: number, height: number, train = false): Reado
     ...wallAndFloorTiles(width, height, train ? roomScale(width, height) : height / ROOM_HEIGHT),
     frontage: inMiddle(METRO_SIZES.frontage, width, height),
     architecture: { x: (width - architectureScale * METRO_SIZES.architecture.width) / 2, y: floorLine - architectureScale * METRO_SIZES.architecture.height, width: architectureScale * METRO_SIZES.architecture.width, height: architectureScale * METRO_SIZES.architecture.height },
-    train: inMiddle(METRO_SIZES.train, width, height),
-    trainDoor: trainDoorBox(width, height),
+    train: inMiddle({ width: METRO_SIZES.train.width * PLATFORM_TRAIN_SCALE, height: METRO_SIZES.train.height * PLATFORM_TRAIN_SCALE }, width, height),
+    trainDoor: train ? trainDoorBox(width, height) : inMiddle({ width: METRO_SIZES.trainDoor.width * PLATFORM_TRAIN_SCALE, height: METRO_SIZES.trainDoor.height * PLATFORM_TRAIN_SCALE }, width, height),
     benches: { ...benches, y: (height * TRAIN_BENCH_FLOOR_LINE) / ROOM_HEIGHT - benches.height },
     restaurant: inMiddle(METRO_SIZES.restaurant, width, height),
     school: schoolBuildingBox(width, height),
@@ -336,7 +338,7 @@ export function metroLayout(width: number, height: number, train = false): Reado
 
 // how far right of its stop the train is, in window pixels: it comes from the left, slower and slower, and leaves to the right; a train back the other way
 export function trainShift({ train, state, share }: TrainInSight, width: number, height: number): number {
-  const way = ((isTrainBack(train) ? -1 : 1) * (width + roomScale(width, height) * METRO_SIZES.train.width)) / 2;
+  const way = ((isTrainBack(train) ? -1 : 1) * (width + roomScale(width, height) * METRO_SIZES.train.width * PLATFORM_TRAIN_SCALE)) / 2;
   switch (state) {
     case 'arriving':
       return -way * (1 - share) ** 2;

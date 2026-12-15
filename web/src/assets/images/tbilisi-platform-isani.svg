@@ -3,9 +3,11 @@
 <path d="M0 110H800" stroke="#477caa" stroke-width="16"/>
 <path d="M165 112H211V420H165Z M589 112H635V420H589Z" fill="#edece2" stroke="#9caeb2" stroke-width="5"/>
 <path d="M165 150H211 M165 360H211 M589 150H635 M589 360H635" stroke="#628fae" stroke-width="14"/>
+<g transform="translate(660 0)">
 <path d="M20 180H130V350H20Z" fill="#a8734d" stroke="#72543d" stroke-width="5"/>
 <path d="M30 310L60 255L85 275L118 225 M35 220Q70 190 118 215" fill="none" stroke="#e8cb81" stroke-width="9"/>
 <circle cx="100" cy="205" r="12" fill="#e8cb81"/>
-<path d="M675 190H800V220H675Z M675 250H800V280H675Z M675 310H800V340H675Z" fill="#d0e1e7"/>
+</g>
+<path d="M0 190H125V220H0Z M0 250H125V280H0Z M0 310H125V340H0Z" fill="#d0e1e7"/>
 <path d="M250 94H550" stroke="#fff6cf" stroke-width="8"/>
 </svg>
