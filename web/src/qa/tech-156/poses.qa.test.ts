@@ -1,58 +1,59 @@
-import { afterAll, afterEach, assert, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, assert, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { Fixture } from '../shared-time/fixture';
-import { CHARACTER, CLIENT, frame, read } from './pose-codec';
-import { open, owner } from './authority-peer';
+import { frames, intent, open, owner, resume } from './authority-peer';
 import { rawIntent } from './authority-codec';
+import { PublicFixture } from './public-fixture';
+import { board, onlyPeer, platform, publicOpen, reciprocal, sit, state } from './public-route';
 
 const fixture = new Fixture();
-beforeAll(async () => { await fixture.start(); }, 120_000);
-beforeEach(async () => { await fixture.reset(); });
-afterEach(async () => { await fixture.clear(); });
-afterAll(async () => { await fixture.stop(); });
+const production = new PublicFixture();
+beforeAll(async () => { await fixture.start(); await production.start(); }, 120_000);
+beforeEach(async () => { await fixture.reset(); await production.reset(); });
+afterEach(async () => { await fixture.clear(); await production.clear(); });
+afterAll(async () => { await fixture.stop(); await production.stop(); });
 
 describe('accepted train poses', () => {
   it('relays a seated rider and restores standing through the real Go handler', async () => {
-    const observer = await fixture.connect();
-    observer.send({ join: { soloTimeMs: 480_000 } });
-    observer.send({ here: { place: 'firstTrain', entry: 7, character: CHARACTER } });
-    const rider = await fixture.connect();
-    rider.send({ join: { soloTimeMs: 480_000 } });
-    rider.send({ here: { place: 'firstTrain', character: CHARACTER } });
-    await expect.poll(() => observer.latestPlayers()?.players).toHaveLength(1);
-    rider.socket.send(frame(CLIENT, { here: { place: 'firstTrain', character: { ...CHARACTER, pose: 4, seat: 1, busy: true } } }));
-    await vi.waitFor(() => expect(rider.closeCode !== undefined || observer.bytes.some((bytes) => read(bytes).players?.players?.[0]?.character.pose === 4)).toBe(true));
-    expect(read(observer.bytes.filter((bytes) => read(bytes).players !== undefined).at(-1) ?? new Uint8Array()).players)
-      .toMatchObject({ entry: 7, players: [{ character: { pose: 4, seat: 1 } }] });
-    expect(rider.closeCode).toBeUndefined();
-    rider.send({ here: { place: 'firstTrain', character: { ...CHARACTER, x: 0.75 } } });
-    await expect.poll(() => observer.bytes.map((bytes) => read(bytes).players).filter(Boolean).at(-1))
-      .toMatchObject({ entry: 7, players: [{ character: { pose: 1, x: 0.75 } }] });
-    expect(read(observer.bytes.filter((bytes) => read(bytes).players !== undefined).at(-1) ?? new Uint8Array()).players?.players?.[0]?.character).not.toHaveProperty('seat');
+    const rider = await publicOpen(production);
+    const observer = await publicOpen(production);
+    await platform(production, rider, 'varketili');
+    await platform(production, observer, 'varketili');
+    await board(production, [rider, observer], 'firstTrain');
+    await reciprocal(rider, observer);
+    const standingX = await sit(production, rider, 1);
+    await expect.poll(() => onlyPeer(observer).character, { timeout: 2_000, interval: 1 }).toMatchObject({ pose: 4, seat: 1 });
+    expect(await intent(rider, { stand: {} }, 1)).toMatchObject({ status: 1 });
+    expect(state(rider).actor.worldX).toBeCloseTo(standingX);
+    await expect.poll(() => onlyPeer(observer).character, { timeout: 2_000, interval: 1 }).toMatchObject({ pose: 1 });
+    expect(onlyPeer(observer).character).not.toHaveProperty('seat');
+    expect(await intent(rider, { move: { direction: 1 } }, 1)).toMatchObject({ status: 1 });
+    await production.advance(100);
+    expect(await intent(rider, { move: { direction: 0 } }, 1)).toMatchObject({ status: 1 });
+    await expect.poll(() => onlyPeer(observer).character.x, { timeout: 2_000, interval: 1 }).toBeCloseTo(state(rider).actor.worldX / state(rider).place.width, 3);
   });
 
   it('retains the fourth seat for a later observer even when the rider omits busy', async () => {
-    const rider = await fixture.connect();
-    rider.send({ join: { soloTimeMs: 480_000 } });
-    await expect.poll(() => rider.latestSession()).toMatchObject({ mode: 1 });
-    rider.socket.send(frame(CLIENT, { here: { place: 'secondTrainBack', character: { ...CHARACTER, age: 50, gender: 2, pose: 4, seat: 4 } } }));
-    await vi.waitFor(() => expect(rider.closeCode !== undefined || rider.bytes.some((bytes) => read(bytes).players !== undefined)).toBe(true));
-    const observer = await fixture.connect();
-    observer.send({ join: { soloTimeMs: 480_000 } });
-    observer.send({ here: { place: 'secondTrainBack', entry: 9, character: CHARACTER } });
-    await vi.waitFor(() => expect(rider.closeCode !== undefined || observer.bytes.some((bytes) => read(bytes).players?.players?.[0]?.character.seat === 4)).toBe(true));
-    expect(observer.bytes.map((bytes) => read(bytes).players).filter(Boolean).at(-1))
-      .toMatchObject({ entry: 9, players: [{ character: { pose: 4, seat: 4 } }] });
-    expect(rider.closeCode).toBeUndefined();
-    await expect.poll(() => rider.latestPlayers()?.players).toHaveLength(1);
-    const observerID = rider.latestPlayers()?.players?.[0]?.id;
-    const riderID = observer.latestPlayers()?.players?.[0]?.id;
-    assert(observerID !== undefined && riderID !== undefined);
-    rider.send({ five: { to: observerID } });
-    observer.send({ five: { to: riderID } });
+    const rider = await publicOpen(production, { age: 50, gender: 2, homeStop: 'technicalUniversity' });
+    const prepared = await publicOpen(production, { homeStop: 'tsereteli' });
+    await platform(production, prepared, 'tsereteli');
+    expect(await intent(prepared, { pause: {} }, 1)).toMatchObject({ status: 1 });
+    await platform(production, rider, 'technicalUniversity');
+    await board(production, [rider], 'secondTrainBack');
+    const run = state(rider).place.instance;
+    await sit(production, rider, 4);
+    expect(frames(prepared).some((value) => value.players?.world?.room === 'secondTrainBack')).toBe(false);
+    const observer = await resume(production, prepared);
+    expect(await intent(observer, { resume: {} }, 1)).toMatchObject({ status: 1 });
+    expect(state(observer).place.room).toBe('tsereteli');
+    await board(production, [observer], 'secondTrainBack', run);
+    await reciprocal(rider, observer);
+    await expect.poll(() => onlyPeer(observer).character, { timeout: 2_000, interval: 1 }).toMatchObject({ age: 50, gender: 2, pose: 4, seat: 4 });
+    expect(await intent(rider, { giveFive: { to: onlyPeer(rider).id } }, 1)).toMatchObject({ status: 2 });
+    expect(await intent(observer, { giveFive: { to: onlyPeer(observer).id } }, 1)).toMatchObject({ status: 2 });
     await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(rider.frames.filter((value) => value.five !== undefined)).toEqual([]);
-    expect(observer.frames.filter((value) => value.five !== undefined)).toEqual([]);
+    expect(frames(rider).some((value) => value.five !== undefined)).toBe(false);
+    expect(frames(observer).some((value) => value.five !== undefined)).toBe(false);
   });
 
   it.each([

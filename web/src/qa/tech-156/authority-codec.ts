@@ -24,7 +24,7 @@ message Intent { uint64 generation=1; uint64 request=2; uint64 entry=3;
  EditProfile edit_profile=19; ReturnSource return_source=40; Five give_five=41; Club club=43; } }
 message Ack { uint64 generation=1; uint64 sequence=2; }
 message Character { optional double x=1; uint32 pose=2; uint32 gender=3; uint32 age=4; string kimono=5;
- uint32 push_up_ms=6; bool busy=7; optional uint32 belt=8; optional uint32 seat=9; }
+ uint32 push_up_ms=6; bool busy=7; optional uint32 belt=8; optional uint32 seat=9; PublicMotion motion=10; }
 message Here { string place=1; uint64 entry=2; Character character=3; }
 message Client { uint32 version=1; oneof payload { Here here=4; OpenGame open_game=7; Intent intent=8; Ack owner_ack=9; } }
 message Session { string epoch=1; uint64 sequence=2; uint32 mode=3; optional double game_time_ms=4; uint64 generation=5; }
@@ -32,8 +32,12 @@ message Box { double x=1; double y=2; double width=3; double height=4; }
 message Target { string id=1; Box bounds=2; double center_x=3; double center_y=4; double reach=5; uint32 reach_kind=6; bool enabled=7; }
 message Anchor { double world_x=1; double floor_y=2; }
 message Seat { uint32 seat=1; uint32 occupant=2; optional uint64 public_player_id=3; optional uint32 npc=4; Anchor anchor=5; }
+message Journey { string train=1; string current_stop=3; bool doors_open=4; double next_event_game_ms=5; }
+message PublicMotion { uint32 kind=1; uint32 elapsed_ms=2; uint32 duration_ms=3; double floor_y=4; double size_share=5; }
+message Npc { uint32 id=1; string picture=2; double world_x=3; optional uint32 seat=4; PublicMotion motion=5; }
+message Lift { uint64 trip=1; sint32 from_floor=2; sint32 to_floor=3; sint32 current_floor=4; uint32 remaining_ms=5; bool doors_open=6; }
 message Place { string room=1; string instance=2; double width=3; double floor_y=4; repeated Target targets=5; repeated Seat seats=6;
- double min_x=9; double max_x=10; }
+ Journey journey=7; repeated Npc npcs=8; double min_x=9; double max_x=10; Lift lift=11; }
 message Actor { double world_x=1; double floor_y=2; uint32 pose=3; optional uint32 seat=4; sint32 direction=5;
  uint32 jump_ms=6; uint32 push_up_ms=7; bool kimono_on=8; }
 message Source { string source_id=1; bool owned=2; bool open=3; optional double ready_at_game_ms=4; }
@@ -71,12 +75,18 @@ export const APP_SEED = { soloTimeMs: 480_000, profile: APP_PROFILE,
 export type Owner = {
   generation: number; sequence: number; appliedRequest?: number; entry?: number; gameTimeMs: number;
   place: { room: string; instance: string; width: number; floorY: number; minX: number; maxX: number;
-    targets?: { id: string; centerX: number; centerY: number; reach: number; enabled?: boolean }[] };
-  actor: { worldX: number; floorY: number; pose: number; seat?: number; direction?: number; kimonoOn?: boolean };
+    targets?: { id: string; centerX: number; centerY: number; reach: number; reachKind?: number; enabled?: boolean }[];
+    seats?: { seat: number; occupant?: number; publicPlayerId?: number; npc?: number; anchor?: { worldX: number; floorY: number } }[];
+    journey?: { train: string; currentStop: string; doorsOpen?: boolean; nextEventGameMs: number };
+    npcs?: { id: number; picture: string; worldX: number; seat?: number }[];
+    lift?: { trip?: number; fromFloor?: number; toFloor?: number; currentFloor?: number; remainingMs?: number; doorsOpen?: boolean } };
+  actor: { worldX: number; floorY: number; pose: number; seat?: number; direction?: number; kimonoOn?: boolean; pushUpMs?: number };
   inventory: { slots?: { index?: number; item: string; sourceId?: string }[]; selected?: number; using?: { slot?: number; elapsedMs?: number } };
   sources?: { sourceId: string; owned?: boolean; open?: boolean }[];
-  core: { rest?: { kind: number }; holders?: number[]; cooking?: { dish: number; readyAtGameMs: number }; wash?: { part: number; elapsedMs?: number } };
-  paused?: boolean; resumeCredential?: number[]; profile: typeof PROFILE;
+  core: { rest?: { kind: number }; holders?: number[]; cooking?: { dish: number; readyAtGameMs: number }; wash?: { part: number; elapsedMs?: number };
+    transition?: { kind: number; target: string; destination: string; elapsedMs?: number; arrival?: { worldX: number; floorY: number } };
+    club?: { phase: number; pushUps?: number; repeatMs?: number; warmUpMs?: number; gatherMs?: number; greetingMs?: number } };
+  paused?: boolean; resumeCredential?: number[]; profile: { gender: number; age: number; kimono: string; belt?: number; homeStop: string; floor: number };
 };
 export type Result = { generation: number; request: number; status: number; refusal?: number; ownerSequence: number };
 export type Frame = {
@@ -85,7 +95,7 @@ export type Frame = {
   ownerSnapshot?: Owner;
   openResult?: { status: number; generation?: number; ownerSequence?: number };
   intentResult?: Result;
-  players?: { entry?: number; sequence?: number; generation?: number; players?: { id: number; character: Record<string, unknown> }[] };
+  players?: { entry?: number; sequence?: number; generation?: number; world?: Owner['place']; players?: { id: number; character: Record<string, unknown> }[] };
   five?: { from: number; entry?: number; generation?: number; publicSequence?: number };
   openGame?: Record<string, unknown>; intent?: Record<string, unknown>;
 };
