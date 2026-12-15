@@ -11,11 +11,12 @@ The existing make test entrypoint runs proto-check before frontend tests, withou
 Only an implicit default in a shallow checkout fetches the fixed origin main branch. Explicit PROTO_BASE inputs never trigger this preparation.
 Every comparison still requires a real resolved commit; missing, empty and noncommit inputs fail, never fall back to HEAD.
 
-ClientFrame tags: version 1, Join 2, SoloClock 3, Here 4, Away 5, GiveFive 6.
-ServerFrame tags: version 1, Session 2, Players 3, TakeFive 4.
+ClientFrame tags: version 1, Join 2, SoloClock 3, Here 4, Away 5, GiveFive 6, Profile 24, RosterRequest 25.
+ServerFrame tags: version 1, Session 2, Players 3, TakeFive 4, Roster 24.
 Session contains epoch 1, sequence 2, mode 3 and optional game_time_ms 4.
 Character retains x 1, pose 2, gender 3, age 4, kimono 5, push_up_ms 6 and busy 7; optional belt uses tag 8.
-Keep all existing numbers and meanings. Leave tags 20–39 on envelopes and Here unallocated for additive dependent work.
+Keep all existing numbers and meanings. Envelope tags 24/25 hold the roster extension; tag 20 remains unknown.
+Other unused tags 20–39 and Here extension tags remain available for additive dependent work.
 
 Client frames are at most 512 bytes; browser receive frames are at most 4096 bytes.
 Both sides validate version, payload direction, field presence, wire types, canonical varints, booleans, finite numbers and semantic bounds.
@@ -64,20 +65,40 @@ High fives require both peers to be eligible, preserve the one-second cooldown a
 Opening either settings screen hides public presence and sleeps local activity/presentation without replacing the room or clock.
 Solo time pauses through setPaused; shared time and world-calendar schedules continue. Explicit wake rebases pending timestamps,
 refreshes the retained character and resumes enabled owned audio before publishing a fresh public entry.
-The four apartment rooms never publish peers. Other current meeting filters remain unchanged.
+The four apartment rooms never publish peers. Public place identifiers qualify station/floor and scheduled train runs.
+Unknown or private identities act as Away without ending game membership. Existing scene entries still stamp peer snapshots.
 
 ## Ownership, verification and rollout
 
-TECH-141 owns the named roster and wider public-place matching, including qualified station/floor/train context and private apartment isolation.
-Names belong only to that separate requested roster, never Character or chat. Add new messages/fields instead of repurposing current tags.
+The named roster and public-place matching include station/floor/train context and private apartment isolation.
+Names belong only to Profile/Roster, never Character or chat. Add new messages/fields instead of repurposing current tags.
 The integrated gym uses the existing 2400-unit room and clubView projection. x is its normalized world center, never camera/viewport position.
-Other rooms retain their existing normalized walk-limit position. Camera offset is local presentation, not a network field or another world model.
+Street scenes use x as the normalized center in their fixed 3200-unit world, through worldView projection.
+Only the remaining window-bound rooms retain their existing normalized walk-limit position.
+Camera offsets stay local presentation; neither mapping adds a wire field or changes the existing place/privacy filters.
 TECH-142 owns selected-belt scene publication/rendering. TECH-143/144 own inventory and hydration, not network bottle state.
 School No. 98 reads the same GameClock.worldTime boundary for its calendar and correction-safe daily progress.
-School participation never changes shared pace; lessons, answers and credits stay local, and its public-place descriptor adds no peer transport here.
+School participation never changes shared pace; lessons, answers and credits stay local. Its public peer identity is school98.
 TECH-133/138 retain keyboard and settings/audio ownership; their hooks must preserve membership, explicit resume and local activity state.
 
 `make acceptance` runs the protected cross-language tests in `web/src/qa/shared-time/**` against a real Go handler.
 `make test` includes that folder plus all legacy regressions; `make lint` runs Go vet.
 Ship and roll back the embedded browser and server together. Old cached JSON clients receive a policy close and play solo until reload.
-No production configuration, migration, accounts, roster UI or permanent time store is required by this foundation.
+No production configuration, migration, accounts or permanent time store is required.
+
+## Roster extension
+
+Profile contains name at tag 1. RosterRequest contains request_id at 1 and after_id at 2.
+Roster contains request_id at 1, repeated players at 2 and next_after_id at 3.
+Each RosterPlayer has id at 1 and optional name at 2. A missing name represents an older joined member.
+Only joined sockets can publish or request names. The server trims names and checks UTF-8, 1–20 UTF-16 code units and 80 bytes.
+Request IDs are positive safe integers; cursors are nonnegative safe integers. Invalid input receives policy close 1008.
+Responses contain at most twenty joined members in increasing ID order. Zero next_after_id ends traversal.
+Responses use the existing single connection writer and frame/rate bounds. No names appear in movement frames or logs.
+The browser allows one outstanding request and accepts only its current connection, request ID and valid ordered cursor page.
+Malformed, duplicate, stale, oversized or invalid pages preserve accepted data. A three-second request timeout clears cached roster data.
+Disconnect, stop and destruction clear pending requests and names; the active local name survives reconnect without durable server identity.
+
+Public examples: corridor-samgori-3, ground-samgori, lift-samgori, samgoriStreet, school98, mcdonalds and ft-480000.
+Shared train prefixes are ft, ftb, st and stb. Origins use full ten-minute calendar boundaries, offset five minutes for reverse trains.
+Unsupported, private, malformed station/floor/run identities cannot form peer edges. Legacy opaque train names do not identify scheduled runs.

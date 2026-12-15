@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BJJ_SPEECH, TRAINER_HELLO } from '../../assets';
 import { BACKGROUND_MUSIC, GAME_AUDIO_KEY, GameAudio } from '../../game-audio';
 import { GAME_CLOCK_KEY, GameClock } from '../../game-clock';
-import { startSchoolVisit } from '../../scenes/school';
+import { visitFixture } from '../school-loop/visit-fixture';
 
 const PLAYER = { gender: 'girl', name: 'Nika', age: 30, belt: 'white', floor: 3, kimono: 'white', pet: 'none' } as const;
 const SHARED = { epoch: '0123456789abcdef0123456789abcdef', sequence: 1, mode: 'shared', gameTimeMs: 800_000 } as const;
@@ -46,13 +46,6 @@ class Voice extends EventEmitter {
   }
 }
 
-function drawing(): object {
-  const node: object = new Proxy({ width: 100, displayWidth: 100 }, {
-    get: (target, key) => key in target ? Reflect.get(target, key) : () => node,
-  });
-  return node;
-}
-
 const cleanup: (() => void)[] = [];
 function school() {
   const voices: Voice[] = [];
@@ -68,13 +61,12 @@ function school() {
   audio.applySettings({ musicEnabled: true, sfxEnabled: true });
   audio.enterRoom('school98');
   const registry = new Map<string, unknown>([[GAME_CLOCK_KEY, clock], [GAME_AUDIO_KEY, audio]]);
-  const scene = {
-    scale: { width: 1280, height: 720 }, registry,
-    add: { text: drawing, rectangle: drawing, graphics: drawing, image: drawing },
-  } as unknown as Phaser.Scene;
-  const lesson = startSchoolVisit(scene, { language: 'en', player: () => PLAYER, onStart: () => undefined });
+  const fixture = visitFixture({ area: 'classroomA', language: 'en', player: () => PLAYER, onStart: () => undefined }, registry);
+  const lesson = fixture.visit;
   cleanup.push(() => { lesson.destroy(); audio.destroy(); });
   lesson.begin();
+  fixture.click('Frame');
+  fixture.click('Continue');
   const voice = voices.find(({ key }) => key === BJJ_SPEECH.en.watch.key) ?? expect.fail('school begins its actual Watch narration');
   const music = voices.find(({ key }) => key === BACKGROUND_MUSIC.key) ?? expect.fail('game owns continuous music');
   lesson.passTime(450);

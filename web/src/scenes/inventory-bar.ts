@@ -7,13 +7,15 @@ import { type Food, isFood } from './eating';
 import { drawFoodIcon } from './food-icons';
 import type { ItemPart } from './storage';
 import type { ButtonPlace } from './button-place';
+import { clockStripHeight } from './clock-place';
 
 export function inventoryLayout(width: number, height: number): readonly Box[] {
   if (width <= 0 || height <= 0) return [];
   const side = Math.max(44, Math.min(56, width / 10));
   return [0, 1, 2, 3].map((slot) => ({
     x: width / 2 - (4 * side + 18) / 2 + slot * (side + 6),
-    y: height - (width < 600 ? 132 : 64), width: side, height: side,
+    y: width < 600 ? Math.min(height - 132, Math.max(clockStripHeight(width, height), height * 0.15) + 80) : height - 64,
+    width: side, height: side,
   }));
 }
 

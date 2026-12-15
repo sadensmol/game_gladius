@@ -50,17 +50,18 @@ export function jumpToMinute(game: FakeGame, clock: GameClock, minute: number): 
 
 // until the thing is behind the middle of the character, or the way ends
 export function walkTo(game: FakeGame, part: HandName): void {
-  const { width, height } = game.window;
-  const goal = handPlace(part, width, height).x;
-  for (let step = 0; step < MAX_STEPS && Math.abs(goal - game.bodyMiddle().x) > CLOSE_ENOUGH; step += 1) {
-    game.holdButton(goal < game.bodyMiddle().x ? 'left' : 'right', STEP_MS, STEP_MS / 2);
+  if (['door', 'leftDoor', 'school', 'restaurant'].includes(part)) game.approachPart(part);
+  else {
+    const goal = game.handAt(part).x;
+    for (let step = 0; step < MAX_STEPS && Math.abs(goal - game.bodyMiddle().x) > CLOSE_ENOUGH; step += 1) {
+      game.holdButton(goal < game.bodyMiddle().x ? 'left' : 'right', STEP_MS, STEP_MS / 2);
+    }
   }
   game.run(FRAME_MS);
 }
 
 export function isHandAt(game: FakeGame, part: HandName): boolean {
-  const { width, height } = game.window;
-  const { x, y } = handPlace(part, width, height);
+  const { x, y } = game.handAt(part);
   return game.shown().some((shown) => shown.kind === 'circle' && shown.interactive && Math.hypot(shown.x - x, shown.y - y) <= TOLERANCE);
 }
 
@@ -69,8 +70,7 @@ export function expectHand(game: FakeGame, part: HandName): void {
 }
 
 export function tapHand(game: FakeGame, part: HandName): void {
-  const { width, height } = game.window;
-  game.tap(handPlace(part, width, height));
+  game.tap(game.handAt(part));
   game.run(FRAME_MS);
 }
 
@@ -84,7 +84,9 @@ export function use(game: FakeGame, part: HandName): void {
 // walks to the door at this end and through it
 export function goThrough(game: FakeGame, end: End, to: RoomName): void {
   const from = game.room;
-  game.walk(end);
+  const before = game.elapsedMs;
+  game.approach(end);
+  game.run(Math.max(0, 40_000 - (game.elapsedMs - before)), 500);
   expect(game.isHandShown(end), `${from}: the hand at the ${end} end`).toBe(true);
   game.tapHand(end);
   game.run(DOOR_TIME_MS);
@@ -102,13 +104,13 @@ export function goThroughTrainDoors(game: FakeGame, to: RoomName): void {
 // far from the door nothing opens it, and at the door several taps open it once
 export function expectDoorOnlyInFront(game: FakeGame, end: End, to: RoomName): void {
   const label = `${game.room}, the ${end} end`;
-  game.walk(end === 'left' ? 'right' : 'left');
+  game.retreat(end);
   expect(game.isHandShown(end), `${label}: the hand far from it`).toBe(false);
   game.tapDoor(end);
   game.run(DOOR_TIME_MS);
   expect(game.opened, `${label}: places opened from afar`).toEqual([]);
 
-  game.walk(end);
+  game.approach(end);
   for (let tap = 0; tap < 3; tap += 1) {
     game.tapHand(end);
     game.run(100);

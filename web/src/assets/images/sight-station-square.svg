@@ -1,4 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="400" height="280" viewBox="0 0 400 280">
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="420" viewBox="0 0 800 420">
+  <path d="M154 314L250 250L330 274L440 230L544 270L628 250L722 320Z" fill="#A9C6D6"/>
+  <path d="M168 342V232H222V342Z" fill="#BEC8CB"/>
+  <path d="M222 232L240 246V348L222 342Z" fill="#9DAEB5"/>
+  <path d="M164 226H226V234H164Z" fill="#8397A3"/>
+  <path d="M180 250H194V272H180ZM206 250H216V272H206ZM180 294H194V316H180ZM206 294H216V316H206Z" fill="#94B5C5"/>
+  <path d="M640 346V246H702V346Z" fill="#C8C5B9"/>
+  <path d="M702 246L720 260V352L702 346Z" fill="#A9AEA5"/>
+  <path d="M634 246L670 226L708 246Z" fill="#85949B"/>
+  <path d="M650 262H664V284H650ZM680 262H694V284H680ZM650 302H664V324H650ZM680 302H694V324H680Z" fill="#9EBBC6"/>
+  <path d="M0 420L176 338H664L800 420Z" fill="#C5C3BA"/>
+  <path d="M138 410L246 346H604L712 410Z" fill="#D5D2C8"/>
+  <path d="M184 390H672M220 370H636M268 420L344 346M566 420L494 346" fill="none" stroke="#B9BBB6" stroke-width="2"/>
+  <ellipse cx="420" cy="382" rx="212" ry="12" fill="#596873" opacity=".18"/>
+  <g transform="translate(220 104)">
   <rect x="0" y="272" width="400" height="8" fill="#9FA8AE"/>
   <rect x="0" y="110" width="400" height="162" fill="#CBD3D8"/>
   <rect x="0" y="100" width="400" height="14" fill="#8E9BA4"/>
@@ -91,4 +105,9 @@
   <polygon points="201.5,8 224,12 201.5,20" fill="#FFFFFF"/>
   <rect x="252.5" y="8" width="3" height="28" fill="#5E6B74"/>
   <polygon points="255.5,8 278,12 255.5,20" fill="#C8252C"/>
+  </g>
+  <path d="M352 384H488L530 420H310Z" fill="#E0DACD"/>
+  <path d="M168 382H210V388H168ZM640 382H682V388H640Z" fill="#8C7562"/>
+  <path d="M174 388V398M204 388V398M646 388V398M676 388V398" stroke="#66747B" stroke-width="4"/>
+  <path d="M0 418H800V420H0Z" fill="#B9B2A6"/>
 </svg>

@@ -4,16 +4,26 @@ import { defineConfig, type Plugin } from 'vite';
 // A drawing in its own file is missing when the server is away at the moment a later screen asks for it.
 // Vite's own inlining does not fit: it writes URL-encoded text, and the Phaser loader decodes every data: URL as base64.
 function bundleDrawings(): Plugin {
+  const drawings = new Set<string>();
   return {
     name: 'bundle-drawings',
     apply: 'build',
     enforce: 'pre',
+    buildStart() {
+      drawings.clear();
+    },
     load: {
-      filter: { id: /\.svg$/ },
+      filter: { id: /\.svg(?:\?url)?$/ },
       async handler(id) {
-        const svg = await this.fs.readFile(id, { encoding: 'utf8' });
-        return { code: `export default ${JSON.stringify(`data:image/svg+xml;base64,${btoa(svg)}`)}`, moduleType: 'js' };
+        const svg = await this.fs.readFile(id.replace(/\?url$/, ''), { encoding: 'utf8' });
+        const url = `data:image/svg+xml;base64,${btoa(svg)}`;
+        drawings.add(url);
+        return { code: `export default ${JSON.stringify(url)}`, moduleType: 'js' };
       },
+    },
+    renderChunk(code, chunk) {
+      if (!chunk.isEntry) return null;
+      return { code: `${code}\nexport const retainedDrawings = ${JSON.stringify([...drawings].filter((url) => !code.includes(url)).sort())};`, map: null };
     },
   };
 }

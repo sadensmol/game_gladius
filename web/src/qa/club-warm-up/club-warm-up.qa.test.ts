@@ -186,11 +186,12 @@ describe('the other people in the club', () => {
     game.run(DOOR_TIME_MS);
     expect(game.room, 'behind the way out').toBe('clubStreet');
     expect(people(game), 'people on the street').toHaveLength(1);
-    game.walk('left');
+    game.approach('left');
     game.tapHand('left');
     for (let frame = 0; frame < 100 && game.room !== 'club'; frame += 1) {
       game.run(FRAME_MS);
     }
+    expect(game.room, 'the second club entry completed').toBe('club');
     expect(people(game).length, 'people at the start of the second visit').toBeLessThan(EVERYBODY);
     expect(game.texts(), 'texts at the start of the second visit').not.toContain(START_TRAINING.ka);
 

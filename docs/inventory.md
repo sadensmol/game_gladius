@@ -59,6 +59,14 @@ Four empty slots accept four portions of a six-dish order. The other two stay on
 Uncollected portions and unfinished preparation survive room visits during the current game.
 Preparation advances in active real time even while the player is outside the restaurant.
 
+## School café
+
+School serves existing apple and milk kinds as source-less portions. These are not objects from the home fridge.
+Each serving uses the current acquisition transaction, selects one free slot, and preserves every full/busy refusal rule.
+The ordinary save decoder already accepts these entries; no field, source identity or migration changes.
+School food can be eaten while walking or seated, outside active questions/drills and the serving tray.
+An unfinished portion refuses a teacher start. School never replicates food, selection or partial use to another player.
+
 ## Device save and lifecycle
 
 The browser stores belongings under `gladius.inventory`, separately from character answers, language and audio settings.
@@ -126,6 +134,7 @@ Valid device saves retain progress through the actual initial Done path, without
 
 Household use starts during ordinary standing or walking play, anywhere the item is carried. Walking, jumping and travel remain available.
 Seated or covered rest, washing, menus or served-table meals, push-ups, warm-up, active lessons, settings and opening a door pause it.
+The school café chair, serving tray and sink follow the same restrictions. Internal school-door transitions also retain and pause household progress.
 The normal carried pose replaces the household pose during those restrictions. Resume keeps the remaining active time.
 The existing localized refusal notices explain busy inventory and restricted activities. Both action labels exist in all four languages.
 

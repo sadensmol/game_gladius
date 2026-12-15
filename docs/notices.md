@@ -4,7 +4,7 @@ When something is wrong or not allowed, a notification explains it, on every scr
 
 ## Plate
 
-- It is a yellow plate with black words, under the clock and under the sign of a station, beside the settings button. A
+- It is a yellow plate with black words, under the clock, school reminder and sign of a station, beside the settings button. A
   long text stands on several lines, and only a word that is wider than the plate makes the font smaller. It takes no tap:
   a tap goes to the screen under it.
 - It stays for five real seconds. A newer one replaces it, and the same one again starts the five seconds anew.
@@ -29,11 +29,15 @@ Each one answers a tap that the game refuses. The words are in [language.md](lan
 | a closed door of a train | the train is moving |
 | any other door, from afar | come closer |
 | the order button of the McDonald's, without a dish | choose a dish |
-| Practice or Next lesson at school before 14:20 | lessons start at 14:20; wait |
+| the school teacher before 14:20 | lessons start at 14:20; wait |
+| teacher start during unfinished inventory use | finish using the current item |
 | "Готово" on the character setup screen, with a missing answer | the first one missing: gender, name, pet or name of the pet. The next answer hides it |
 | "no kimono" on the character setup screen | no kimono is chosen. It stays an answer |
 
 ## A new notification
+
+Wrong-classroom and later early-start school actions use a yellow school-owned status plate below the reserved clock strip.
+It names the localized destination and exact timetable time, and lasts five active real seconds. It never changes the global Notice contract.
 
 1. Add its name to `Notice` in `web/src/notices.ts`.
 2. Add its words to `notices` in `web/src/texts.ts`, in all four languages, and to [language.md](language.md). Without
