@@ -157,7 +157,7 @@ import {
   TUNNEL_LIGHT,
 } from './metro-rooms';
 import { addOthers } from './others';
-import { addPhone, type PhoneView } from './phone';
+import { addPhone, phoneLayout, type PhoneView } from './phone';
 import { carriedPoint, drawLimbs, FOREARM, type Point, SHOULDER_Y, UPPER_ARM } from './person-limbs';
 import { drawnPerson, HAND_REACH, PERSON_DRAWN_SHARE, personBox, personMiddle, type StandingPerson, walkedShare, walkLimits } from './person-place';
 import { pushUpPlace, pushUpPose } from './person-push-up';
@@ -1062,11 +1062,9 @@ export class TrainingScene extends Phaser.Scene {
       }
       if (event.type === 'keyup') {
         this.heldKeys.delete(key);
-      } else if (isGameKeyPress(event)) {
+      } else if (isGameKeyPress(event) && !event.repeat) {
         this.heldKeys.add(key);
-        if (!event.repeat) {
-          this.onKeyPress(key);
-        }
+        this.onKeyPress(key);
       }
     };
     this.input.keyboard?.on('keydown', onKey).on('keyup', onKey);
@@ -1676,8 +1674,12 @@ export class TrainingScene extends Phaser.Scene {
       const isButtonFree = pushUps === undefined && !isWarmingUp() && !lesson?.active && !(room === 'club' && hydration.phase === 'recovering') && !school?.shown && schoolTransition === undefined && (visit === undefined || visit.isFoodButtonFree());
       return carried !== undefined && isFood(carried) && eatenMs === undefined && isButtonFree && !isCovered(rest) ? carried : undefined;
     };
-    const canUsePhone = (): boolean => isTrain(room) && carried === 'phone' && rest === undefined && motion.jumpedMs === undefined
-      && !inSettings && !isBusy() && opened === undefined && inventory.using === undefined;
+    const canUsePhone = (): boolean => {
+      const layout = phoneLayout(this.scale.width, this.scale.height);
+      return isTrain(room) && carried === 'phone' && rest === undefined && motion.jumpedMs === undefined
+        && !inSettings && !isBusy() && opened === undefined && inventory.using === undefined
+        && layout.panel.height >= 200 && layout.next.width >= 44;
+    };
     const openPhone = (): void => {
       if (!canUsePhone()) return;
       held.left.clear();

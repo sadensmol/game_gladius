@@ -67,7 +67,10 @@ export function addPhone(scene: Phaser.Scene, texts: Texts, uses: PhoneUses): Ph
       for (const hit of [backdrop, panel, next, close]) {
         if (visible) hit.setInteractive(); else hit.disableInteractive();
       }
-      if (!visible || move === undefined) return;
+      if (!visible || move === undefined) {
+        if (move !== undefined && width > 0 && height > 0) uses.close();
+        return;
+      }
       backdrop.setPosition(width / 2, (layout.panel.y + height) / 2).setSize(width, height - layout.panel.y);
       for (const [node, box] of [[panel, layout.panel], [next, layout.next], [close, layout.close]] as const) {
         node.setPosition(box.x + box.width / 2, box.y + box.height / 2).setSize(box.width, box.height);

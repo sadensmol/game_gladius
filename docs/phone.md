@@ -31,7 +31,10 @@ Phone use never changes the game clock's pause, pace or calendar.
 Both corner settings buttons remain available.
 Each returns to the same running scene and picture, including valid character edits and failed device saves.
 Solo settings pause time; shared settings keep server time and clock membership active.
-Resizing a hidden scene changes layout, not the selected picture or activity state.
+Resizing a hidden scene changes layout without advancing the selected picture.
+A zero-sized view hides the viewer but keeps its picture for restoration.
+A nonzero view too small for the panel closes the phone safely.
+Use phone returns when enough space exists for its controls.
 
 Phone possession uses the existing `gladius.inventory` record, with kind `phone` and source `bedroom.bedsideTable.phone`.
 It adds no save field or version. Closing the viewer leaves that inventory record unchanged.
