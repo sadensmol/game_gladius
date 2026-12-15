@@ -68,6 +68,9 @@ Resizing or rotating keeps the whole landmark visible and preserves the ground l
 | Tsereteli | a garden with a wheel and a little train |
 
 School No. 98 stands on Avlabari's first street, before its cathedral street: [school.md](school.md).
+The large Varketili shop stands on its first street, or its home street for a Varketili resident: [shop.md](shop.md).
+Its aperture is separate from the broad facade. It preserves the metro, house, corner and playground routes.
+Current session-bound shop entry refuses with localized feedback until real authoritative location commands exist.
 For an Avlabari home, the home street has the same school instead. Its door returns to the original street.
 The school adds no train route or replacement landmark. Its facade uses a book symbol and the digits 98, not words.
 The localized school goal belongs to the top game interface, directly below the clock, not to station signs or street scenery.

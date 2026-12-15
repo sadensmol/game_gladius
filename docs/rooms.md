@@ -6,6 +6,8 @@ The first setup opens the player's room. Later settings return to the same room 
 Its walls, furniture and character are in [character.md](character.md), *Room*.
 
 The school is another room of this screen: [school.md](school.md). Its left door returns to its original Avlabari street.
+The Varketili shop has shelves and a checkout: [shop.md](shop.md). Its left exit remembers its original street room.
+Its current presentation never finalizes a connected entry, movement, purchase or return without real server support.
 An active school lesson uses the existing Close-before-exit and paused-settings rules.
 
 ## Scale

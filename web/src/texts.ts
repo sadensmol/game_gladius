@@ -8,6 +8,16 @@ import type { Dish } from './mcdonalds-order';
 import type { Station } from './metro';
 import type { Notice } from './notices';
 import type { ItemPart } from './scenes/storage';
+import type { ShopSku } from './scenes/shop';
+
+export type ShopTexts = {
+  readonly name: string;
+  readonly buy: string;
+  readonly return: string;
+  readonly close: string;
+  readonly unavailable: string;
+  readonly items: Readonly<Record<ShopSku, string>>;
+};
 
 export type InventoryTexts = {
   readonly title: string;
@@ -73,6 +83,7 @@ export type Texts = {
   readonly mcdonalds: McDonaldsTexts;
   readonly bjj: BjjTexts;
   readonly school: SchoolTexts;
+  readonly shop: ShopTexts;
   readonly trainerHello: string;
   // to a girl and to a boy
   readonly trainerLate: Readonly<Record<Gender, string>>;
@@ -83,6 +94,7 @@ export type Texts = {
 
 export const TEXTS: Readonly<Record<Language, Texts>> = {
   ka: {
+    shop: { name: 'მაღაზია', buy: 'ყიდვა', return: 'დაბრუნება', close: 'დახურვა', unavailable: 'ყიდვა და დაბრუნება ჯერ მიუწვდომელია.', items: { waterBottle: 'წყალი', apple: 'ვაშლი', cookies: 'ორცხობილა', soap: 'საპონი' } },
     inventory: { title: 'ინვენტარი', empty: 'ცარიელი', eat: 'ჭამა', items: { plate: 'თეფში', mug: 'ჭიქა', pasta: 'უმი მაკარონი', apple: 'ვაშლი', milk: 'რძე', cookies: 'ორცხობილა', jam: 'მურაბა', pie: 'ღვეზელი', cake: 'ნამცხვარი', cookedPasta: 'მოხარშული მაკარონი', soap: 'საპონი', shampoo: 'შამპუნი', towel: 'პირსახოცი' } },
     gameSettings: 'თამაშის პარამეტრები',
     music: 'მუსიკა',
@@ -151,6 +163,10 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     trainerLate: { girl: 'დაიგვიანე! ასი აჯიმანია გააკეთე!', boy: 'დაიგვიანე! ასი აჯიმანია გააკეთე!' },
     trainerStart: 'ვიწყებთ ვარჯიშს!',
     notices: {
+      chooseShopItem: 'ჯერ ნივთი აირჩიე.',
+      shopUnavailable: 'მაღაზიის მოქმედებები სერვერის განახლებას ელოდება. ინვენტარი არ შეცვლილა.',
+      shopCloseFirst: 'ჯერ მაღაზიის კატალოგი დახურე.',
+      waterReturnRefused: 'მაღაზიაში ნაყიდი წყლის დაბრუნება შეუძლებელია.',
       inventoryFull: 'ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე.',
       inventoryBusy: 'ჯერ დაასრულე ნივთის გამოყენება.',
       closePractice: 'ჯერ დახურე მოძრაობების ვარჯიში.',
@@ -171,6 +187,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   ru: {
+    shop: { name: 'Магазин', buy: 'Купить', return: 'Вернуть', close: 'Закрыть', unavailable: 'Покупки и возвраты пока недоступны.', items: { waterBottle: 'Вода', apple: 'Яблоко', cookies: 'Печенье', soap: 'Мыло' } },
     inventory: { title: 'Инвентарь', empty: 'Пусто', eat: 'Есть', items: { plate: 'Тарелка', mug: 'Кружка', pasta: 'Сырые макароны', apple: 'Яблоко', milk: 'Молоко', cookies: 'Печенье', jam: 'Варенье', pie: 'Пирог', cake: 'Торт', cookedPasta: 'Варёные макароны', soap: 'Мыло', shampoo: 'Шампунь', towel: 'Полотенце' } },
     gameSettings: 'Настройки игры',
     music: 'Музыка',
@@ -239,6 +256,10 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     trainerLate: { girl: 'Ты опоздала! Отожмись сто раз!', boy: 'Ты опоздал! Отожмись сто раз!' },
     trainerStart: 'Начинаем тренировку!',
     notices: {
+      chooseShopItem: 'Сначала выбери предмет.',
+      shopUnavailable: 'Магазин ждёт поддержки действий на сервере. Инвентарь не изменился.',
+      shopCloseFirst: 'Сначала закрой каталог магазина.',
+      waterReturnRefused: 'Купленную в магазине воду нельзя вернуть.',
       inventoryFull: 'Инвентарь полон. Сначала верни вещь на её место.',
       inventoryBusy: 'Сначала закончи использовать вещь.',
       closePractice: 'Сначала закрой упражнение.',
@@ -259,6 +280,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   uk: {
+    shop: { name: 'Магазин', buy: 'Купити', return: 'Повернути', close: 'Закрити', unavailable: 'Покупки та повернення поки недоступні.', items: { waterBottle: 'Вода', apple: 'Яблуко', cookies: 'Печиво', soap: 'Мило' } },
     inventory: { title: 'Інвентар', empty: 'Порожньо', eat: 'Їсти', items: { plate: 'Тарілка', mug: 'Кухоль', pasta: 'Сирі макарони', apple: 'Яблуко', milk: 'Молоко', cookies: 'Печиво', jam: 'Варення', pie: 'Пиріг', cake: 'Торт', cookedPasta: 'Варені макарони', soap: 'Мило', shampoo: 'Шампунь', towel: 'Рушник' } },
     gameSettings: 'Налаштування гри',
     music: 'Музика',
@@ -327,6 +349,10 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     trainerLate: { girl: 'Ти запізнилася! Віджмися сто разів!', boy: 'Ти запізнився! Віджмися сто разів!' },
     trainerStart: 'Починаємо тренування!',
     notices: {
+      chooseShopItem: 'Спочатку вибери предмет.',
+      shopUnavailable: 'Магазин чекає підтримки дій на сервері. Інвентар не змінився.',
+      shopCloseFirst: 'Спочатку закрий каталог магазину.',
+      waterReturnRefused: 'Куплену в магазині воду не можна повернути.',
       inventoryFull: 'Інвентар повний. Спочатку поверни річ на її місце.',
       inventoryBusy: 'Спочатку закінчи використовувати річ.',
       closePractice: 'Спочатку закрий вправу.',
@@ -347,6 +373,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     },
   },
   en: {
+    shop: { name: 'Shop', buy: 'Buy', return: 'Return', close: 'Close', unavailable: 'Purchases and returns are not available yet.', items: { waterBottle: 'Water', apple: 'Apple', cookies: 'Cookies', soap: 'Soap' } },
     inventory: { title: 'Inventory', empty: 'Empty', eat: 'Eat', items: { plate: 'Plate', mug: 'Mug', pasta: 'Raw pasta', apple: 'Apple', milk: 'Milk', cookies: 'Cookies', jam: 'Jam', pie: 'Pie', cake: 'Cake', cookedPasta: 'Cooked pasta', soap: 'Soap', shampoo: 'Shampoo', towel: 'Towel' } },
     gameSettings: 'Game settings',
     music: 'Music',
@@ -415,6 +442,10 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     trainerLate: { girl: 'You are late! Do a hundred push-ups!', boy: 'You are late! Do a hundred push-ups!' },
     trainerStart: "Let's start the training!",
     notices: {
+      chooseShopItem: 'Choose an item first.',
+      shopUnavailable: 'Shop actions need server support. Your inventory has not changed.',
+      shopCloseFirst: 'Close the shop catalogue first.',
+      waterReturnRefused: 'Shop water cannot be returned.',
       inventoryFull: 'Inventory is full. Return an item to its original place first.',
       inventoryBusy: 'Finish using the current item first.',
       closePractice: 'Close practice first.',

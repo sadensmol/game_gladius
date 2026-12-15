@@ -4,6 +4,8 @@ The existing person-and-gear button at the top-left opens character settings.
 The plain gear at the top-right opens game settings.
 Both screens keep the clock visible and use the chosen game language.
 An open restaurant menu captures all taps. Close that menu before opening settings.
+The shop catalogue also captures taps and keys. Close it before either settings screen opens.
+Returning retains the shop origin, actor and inventory; a home-stop edit keeps the original street-room identity on exit.
 
 ## Character settings
 

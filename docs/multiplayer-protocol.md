@@ -27,6 +27,11 @@ Invalid browser input leaves the last valid state intact. Selected-belt optional
 
 ## Membership and authority
 
+Multiplayer gameplay decisions, including private inventory actions, belong to the server.
+A client's final state or its private recipient does not establish authority.
+The shop presentation sends no unsupported command and cannot finalize session-bound shop entry, movement, purchases or returns.
+Its real intent, owner-private acknowledgement and shared-place integration remain required: [shop.md](shop.md).
+
 One game-wide GameSession and GameClock live in the existing registry.
 `start()` joins at the first valid Training entry, including a private bedroom. It is idempotent.
 The first binary message is Join with the game's solo calendar. It must arrive within ten seconds of upgrade.

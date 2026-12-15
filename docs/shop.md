@@ -1,0 +1,78 @@
+# Varketili shop
+
+The large grocery shop belongs on Varketili's first street.
+A Varketili resident sees its facade on the home street instead.
+The playground landmark, metro entrance, house door and street corner keep their original routes.
+The facade uses grocery pictures, not new street words.
+
+## Geometry and interaction
+
+The facade uses a 460×280 reference drawing.
+Its actual doorway is the local box `(155,100,150,180)`, not the whole facade.
+On the current 800×600 reference street the facade starts at `(170,140)`.
+Its aperture starts at `(325,240)` and the nearby hand centers on `(400,330)`.
+Reach is strictly less than 75 reference units horizontally.
+A distant doorway tap explains Come closer. Taps elsewhere on the facade do not enter.
+
+The closed and open drawings share the same doorway geometry.
+Arrival back outside places the character to its right, outside the doorway's reach.
+The shop keeps the original street-room identity through both settings screens.
+A home-stop edit follows the existing home-street rules; it does not create a shop at another station.
+If that edit removes the facade, the return uses its former doorway only as an arrival anchor.
+
+The interior has three stocked shelf bays, a tiled floor and a separate checkout.
+The checkout box is `(560,200,200,350)` in its 800×600 reference interior.
+Its interaction point is `(660,375)`. The left exit returns to the stored street origin.
+The character retains its usual age, gender, clothes, belt, carried item and movement rules.
+Clock and school reminder space stays clear above the room and catalogue.
+
+Future projected streets use separate reference boxes: facade `(1970,140,460,280)` and aperture `(2125,240,150,180)`.
+Those constants do not install or imitate a projected street implementation.
+Actual merged street projection must transform the facade and aperture together, retaining its original routes and world positions.
+
+## Catalogue presentation
+
+The nearby checkout opens a picture-and-name catalogue with water, an apple, cookies and soap.
+The water picture uses the canonical SKU spelling `waterBottle`; it does not create an inventory kind or amount field.
+All catalogue words and refusal messages exist in Georgian, Russian, Ukrainian and English.
+Buy without a selection asks the player to choose an item.
+Selection changes only the card frame. Close orders nothing and clears the choice.
+
+The catalogue captures touches and desktop keys instead of passing them to the room.
+Opening and closing release held movement input. Close restores ordinary controls immediately.
+Inventory selection, food actions, doors and settings do not operate behind the catalogue.
+Close the catalogue before opening either settings screen.
+Resize and rotation keep the visible labels and hit areas together; very small unusable views close it safely.
+
+## Current server boundary
+
+The current binary session has no approved shop action or authoritative shop-location command.
+This presentation therefore reports purchases and returns as unavailable and never changes inventory for either button.
+A water Return always explains that shop water cannot be returned, even when selected only in the catalogue.
+That message does not prove recognition or return processing for an actual owned bottle.
+
+If the running scene has a multiplayer session object, entry, exit and movement in the shop remain unavailable.
+This includes session join, retry and disconnected-session recovery; it cannot become a local-success fallback.
+Existing routes outside the shop, settings and clock membership remain unchanged.
+Isolated solo scenes without a multiplayer session can show the room, doorway and catalogue presentation.
+They still cannot buy or return goods.
+
+## Required purchase integration
+
+Actual connected purchases require the real server-owned intent/private-snapshot framework.
+The server must check owner, location, reach, activity, capacity and exact source before committing a purchase or ordinary return.
+Only the current complete owner-private acknowledgement may change the connected player's bag.
+Peers receive only the permitted public projection; a local public-place descriptor is not enough.
+Register the shop through the actual server validator and browser publication contracts when they exist.
+
+Use the actual canonical `waterBottle` and `remainingSips` implementation, not a second bottle model.
+The additive shop source is `varketiliShop.water`; `storedWaterSips` remains kitchen-only.
+Every shop-water return must refuse until a genuine source-preserving return contract exists, including a full bottle.
+Generic authority, canonical hydration and shared-place registration are not implemented by this presentation.
+
+## Original assets and audio
+
+The shop SVG drawings are original Gladius flat vector artwork under the repository's MIT license.
+The eight-second shop ambience is original deterministic mathematical synthesis from the location-audio generator.
+It uses the existing single music controller, independent effects switch and gesture recovery.
+Its source and reproduction steps appear in [audio.md](audio.md).

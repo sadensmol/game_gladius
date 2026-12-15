@@ -29,6 +29,10 @@ Each one answers a tap that the game refuses. The words are in [language.md](lan
 | a closed door of a train | the train is moving |
 | any other door, from afar | come closer |
 | the order button of the McDonald's, without a dish | choose a dish |
+| Buy or Return in the shop catalogue, without a selected item | choose an item first |
+| a shop action or session-bound shop doorway, before the actual server contract exists | shop actions need server support; inventory has not changed |
+| settings or a room action behind the shop catalogue | close the shop catalogue first |
+| Return with the shop water card selected | shop water cannot be returned; this presentation does not process owned bottle entries |
 | Practice or Next lesson at school before 14:20 | lessons start at 14:20; wait |
 | "Готово" on the character setup screen, with a missing answer | the first one missing: gender, name, pet or name of the pet. The next answer hides it |
 | "no kimono" on the character setup screen | no kimono is chosen. It stays an answer |

@@ -58,6 +58,8 @@ import {
   ROOM_WALLPAPER_BLUE,
   SCHOOL_BUILDING,
   SCHOOL_BUILDING_OPEN,
+  SHOP_BUILDING,
+  SHOP_BUILDING_OPEN,
   type Sound,
   STAR,
   TOILET_DOOR,
@@ -179,6 +181,8 @@ import {
 import { CHARACTER_SETUP_SCENE_KEY, GAME_SETTINGS_SCENE_KEY, SCHOOL_GOAL_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
 import { schoolDoorBox, schoolLayout, schoolPictures, SCHOOL_SIZE, SCHOOL_SIZES, startSchoolVisit } from './school';
 import { type SchoolGoalData, SchoolGoalScene } from './school-goal';
+import { shopDoorBox, shopLayout, shopPictures, SHOP_GOODS, SHOP_SIZE, SHOP_SIZES, type ShopPart } from './shop';
+import { addShopCatalogue } from './shop-menu';
 import { BUILT_IN, type HolderPart, isBuiltIn, type ItemPart, STORED, STORED_PARTS, type StoredPart } from './storage';
 import { addStreetDogs, STREET_DOGS, STREET_DOG_SIZE } from './street-dogs';
 import { TOILET_SIZES, toiletLayout, type ToiletPart, toiletPictures, type ToiletThing, toiletThingBox } from './toilet';
@@ -190,7 +194,7 @@ export { TRAINING_SCENE_KEY };
 
 export type { Box, ButtonPlace };
 
-export type RoomName = 'bedroom' | 'hall' | 'kitchen' | 'toilet' | 'mcdonalds' | 'club' | 'school98' | LiftRoomName | MetroRoomName;
+export type RoomName = 'bedroom' | 'hall' | 'kitchen' | 'toilet' | 'mcdonalds' | 'club' | 'school98' | 'varketiliShop' | LiftRoomName | MetroRoomName;
 
 export type RoomLayout = {
   readonly room: Box;
@@ -207,17 +211,17 @@ export type ButtonName = 'left' | 'right' | 'up';
 
 export type HandPart = RoomDoorPart | 'bedsideTable' | 'bed' | 'sofa' | 'pet';
 
-type HandName = HandPart | DoorPart | HolderPart | StoredPart | McDonaldsHandPart | KitchenThing | ToiletThing | TrainSeat | 'bath' | 'bedsideCookies' | 'streetApple';
+type HandName = HandPart | DoorPart | HolderPart | StoredPart | McDonaldsHandPart | KitchenThing | ToiletThing | TrainSeat | 'bath' | 'bedsideCookies' | 'streetApple' | 'shopCounter';
 
 type RoomButtonName = ButtonName | 'settings' | 'gameSettings';
 
 type RoomPart = Exclude<keyof RoomLayout, 'room'>;
 
-type PicturePart = RoomPart | HallPart | KitchenPart | CorridorPart | ToiletPart | MetroPart | ClubPart | McDonaldsPart;
+type PicturePart = RoomPart | HallPart | KitchenPart | CorridorPart | ToiletPart | MetroPart | ClubPart | McDonaldsPart | ShopPart;
 
 type RoomDoorPart = 'door' | 'leftDoor' | 'toiletDoor';
 
-type DoorPart = RoomDoorPart | 'trainDoor' | 'restaurant' | 'school';
+type DoorPart = RoomDoorPart | 'trainDoor' | 'restaurant' | 'school' | 'shop';
 
 // a door that needs the kimono opens only while the character wears it
 type RoomDoor = { readonly part: DoorPart; readonly leadsTo: RoomName; readonly needsKimono?: boolean };
@@ -235,6 +239,7 @@ type RoomData = {
   readonly order?: Order;
   readonly arrival?: { readonly train: TrainName; readonly boardedAt: Station | undefined; readonly startedMs: number; readonly rebaseMs?: number };
   readonly schoolFrom?: 'street' | 'avlabariStreet';
+  readonly shopFrom?: 'street' | 'varketiliStreet';
 };
 
 type Button = { readonly circle: Phaser.GameObjects.Arc; readonly icon: Phaser.GameObjects.Triangle | Phaser.GameObjects.Graphics };
@@ -281,6 +286,9 @@ const DEPTHS: Readonly<Record<PicturePart, number>> = {
   trainDoor: -3,
   restaurant: -3,
   school: -3,
+  shop: -3,
+  shelves: -2,
+  shopCounter: -2,
   sight: -3.5,
   bedsideTable: -2,
   bed: -2,
@@ -325,11 +333,12 @@ const ROOMS: readonly RoomName[] = [
   'ground',
   ...METRO_ROOMS,
   'school98',
+  'varketiliShop',
   'club',
 ];
 
 // the rooms whose doors are the same for every home stop
-const DOORS: Readonly<Record<Exclude<RoomName, StopRoomName | 'street' | 'varketili' | 'stationSquare' | 'technicalUniversity' | 'school98'>, readonly RoomDoor[]>> = {
+const DOORS: Readonly<Record<Exclude<RoomName, StopRoomName | 'street' | 'varketili' | 'stationSquare' | 'technicalUniversity' | 'school98' | 'varketiliShop'>, readonly RoomDoor[]>> = {
   bedroom: [
     { part: 'door', leadsTo: 'hall' },
     { part: 'toiletDoor', leadsTo: 'toilet' },
@@ -400,6 +409,7 @@ function stopDoors(room: StopRoomName, homeStop: Station): readonly RoomDoor[] {
       { part: 'leftDoor', leadsTo: street },
       { part: 'door', leadsTo: `${street}Sight` },
       ...(street === 'avlabari' ? [{ part: 'school', leadsTo: SCHOOL_ROOM } as const] : []),
+      ...(street === 'varketili' ? [{ part: 'shop', leadsTo: 'varketiliShop' } as const] : []),
     ];
   }
   const sight = sightStation(room);
@@ -407,18 +417,21 @@ function stopDoors(room: StopRoomName, homeStop: Station): readonly RoomDoor[] {
 }
 
 // the home street is over the platform of the home stop
-function doorsOf(room: RoomName, homeStop: Station, schoolFrom: 'street' | 'avlabariStreet' = 'avlabariStreet'): readonly RoomDoor[] {
+function doorsOf(room: RoomName, homeStop: Station, origins: Pick<RoomData, 'schoolFrom' | 'shopFrom'> = {}): readonly RoomDoor[] {
   if (isStopRoom(room)) {
     return stopDoors(room, homeStop);
   }
   switch (room) {
     case 'school98':
-      return [{ part: 'leftDoor', leadsTo: schoolFrom }];
+      return [{ part: 'leftDoor', leadsTo: origins.schoolFrom ?? 'avlabariStreet' }];
+    case 'varketiliShop':
+      return [{ part: 'leftDoor', leadsTo: origins.shopFrom ?? 'varketiliStreet' }];
     case 'street':
       return [
         { part: 'leftDoor', leadsTo: 'ground' },
         { part: 'door', leadsTo: homeStop },
         ...(homeStop === 'avlabari' ? [{ part: 'school', leadsTo: SCHOOL_ROOM } as const] : []),
+        ...(homeStop === 'varketili' ? [{ part: 'shop', leadsTo: 'varketiliShop' } as const] : []),
       ];
     case 'varketili':
       return [{ part: 'leftDoor', leadsTo: homeStop === room ? 'street' : 'varketiliStreet' }, ...boardingDoors(room)];
@@ -442,6 +455,7 @@ const DOOR_PLACES: Readonly<Record<DoorPart, (width: number, height: number) => 
   trainDoor: trainDoorBox,
   restaurant: restaurantDoorBox,
   school: schoolDoorBox,
+  shop: shopDoorBox,
 };
 
 // by the key of the closed door
@@ -455,6 +469,7 @@ const OPEN_DOORS: ReadonlyMap<string, Picture> = new Map([
   [MCDONALDS.key, MCDONALDS_OPEN],
   [MCDONALDS_DOOR.key, MCDONALDS_DOOR_OPEN],
   [SCHOOL_BUILDING.key, SCHOOL_BUILDING_OPEN],
+  [SHOP_BUILDING.key, SHOP_BUILDING_OPEN],
 ]);
 
 const OPENING_FURNITURE: ReadonlyMap<HolderPart, { readonly closed: Picture; readonly open: Picture }> = new Map([
@@ -506,6 +521,8 @@ const HAND_SHARES: Readonly<Record<Exclude<HandName, StoredPart>, { readonly x: 
   trainDoor: { x: 0.5, y: 0.5 },
   restaurant: { x: 0.5, y: 0.5 },
   school: { x: 0.5, y: 0.5 },
+  shop: { x: 0.5, y: 0.5 },
+  shopCounter: { x: 0.5, y: 0.5 },
   bedsideTable: { x: 0.5, y: 0.15 },
   bed: { x: 0.6, y: 0.62 },
   sofa: { x: 0.8, y: 0.65 },
@@ -719,6 +736,8 @@ function roomPictures(room: RoomName, character: Character | undefined): readonl
       return placedPictures(mcdonaldsPictures(), MCDONALDS_SIZES, mcdonaldsLayout);
     case 'school98':
       return placedPictures(schoolPictures(), SCHOOL_SIZES, schoolLayout);
+    case 'varketiliShop':
+      return placedPictures(shopPictures(), SHOP_SIZES, shopLayout);
     case 'corridor':
     case 'lift':
     case 'ground':
@@ -834,6 +853,7 @@ function offsetBesideDoor(width: number, height: number, heightShare: number, pa
   const drawn = drawnPerson(width, height, heightShare);
   const door = DOOR_PLACES[part](width, height);
   const gap = scale * BESIDE_DOOR_GAP;
+  if (part === 'shop') return (door.x + door.width + 30 * scale - drawn.x) / scale;
   const left = part === 'leftDoor' ? door.x + door.width + gap : door.x - gap - drawn.width;
   return (left - drawn.x) / scale;
 }
@@ -845,7 +865,7 @@ function offsetAtTrain(width: number, height: number, heightShare: number): numb
 }
 
 // from where a person comes into a room
-function startOffset(width: number, height: number, { heightShare, room, from, homeStop, schoolFrom }: RoomData & { readonly heightShare: number; readonly room: RoomName; readonly homeStop: Station }): number {
+function startOffset(width: number, height: number, { heightShare, room, from, homeStop, schoolFrom, shopFrom }: RoomData & { readonly heightShare: number; readonly room: RoomName; readonly homeStop: Station }): number {
   if (roomScale(width, height) === 0) {
     return 0;
   }
@@ -856,8 +876,9 @@ function startOffset(width: number, height: number, { heightShare, room, from, h
   if (isTrain(room) || isTrain(from)) {
     return offsetAtTrain(width, height, heightShare);
   }
+  if (from === 'varketiliShop' && (room === 'street' || room === 'varketiliStreet')) return offsetBesideDoor(width, height, heightShare, 'shop');
   // "Готово" names no room the character comes from, and then the player's room has no door to come out of
-  const entry = doorsOf(room, homeStop, schoolFrom).find(({ part, leadsTo }) => (from === undefined ? part === 'leftDoor' : leadsTo === from));
+  const entry = doorsOf(room, homeStop, { schoolFrom, shopFrom }).find(({ part, leadsTo }) => (from === undefined ? part === 'leftDoor' : leadsTo === from));
   return entry === undefined ? 0 : offsetBesideDoor(width, height, heightShare, entry.part);
 }
 
@@ -927,7 +948,10 @@ function handPartBox(part: HandName, width: number, height: number): Box {
     case 'trainDoor':
     case 'restaurant':
     case 'school':
+    case 'shop':
       return DOOR_PLACES[part](width, height);
+    case 'shopCounter':
+      return shopLayout(width, height).shopCounter;
     case 'bedsideTable':
     case 'bedsideCookies':
       return roomLayout(width, height).bedsideTable;
@@ -1124,6 +1148,8 @@ export class TrainingScene extends Phaser.Scene {
     loadAt(MCDONALDS_OPEN, METRO_SIZES.restaurant);
     loadAt(MCDONALDS_DOOR_OPEN, DOOR_BOX);
     loadAt(SCHOOL_BUILDING_OPEN, SCHOOL_SIZE);
+    loadAt(SHOP_BUILDING_OPEN, SHOP_SIZE);
+    for (const { picture } of SHOP_GOODS) loadAt(picture, { width: DISH_SIZE, height: DISH_SIZE });
     for (const picture of Object.values(DISH_PICTURES)) {
       loadAt(picture, { width: DISH_SIZE, height: DISH_SIZE });
     }
@@ -1143,8 +1169,9 @@ export class TrainingScene extends Phaser.Scene {
     }
   }
 
-  create({ room = 'bedroom', from, carried: broughtItem, inventory: broughtInventory, kimonoOn: wornKimono = false, late = false, cooking: startedCooking, order: startedOrder, arrival: startedArrival, schoolFrom: enteredSchoolFrom }: RoomData = {}): void {
+  create({ room = 'bedroom', from, carried: broughtItem, inventory: broughtInventory, kimonoOn: wornKimono = false, late = false, cooking: startedCooking, order: startedOrder, arrival: startedArrival, schoolFrom: enteredSchoolFrom, shopFrom: enteredShopFrom }: RoomData = {}): void {
     const schoolFrom = enteredSchoolFrom ?? (from === 'street' ? 'street' : 'avlabariStreet');
+    const shopFrom = enteredShopFrom ?? (from === 'street' ? 'street' : 'varketiliStreet');
     let character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
     const audio: GameAudio | undefined = this.registry.get(GAME_AUDIO_KEY);
     audio?.enterRoom(room);
@@ -1188,8 +1215,10 @@ export class TrainingScene extends Phaser.Scene {
     // those who have come in, in the order of CLASSMATES
     const classmates: RoomPerson[] = [];
     const gameClock = (): GameClock | undefined => this.registry.get(GAME_CLOCK_KEY);
-    let doors = doorsOf(room, homeStop, schoolFrom);
+    const membership: Meeting & { readonly start?: () => void } | undefined = this.registry.get(MEETING_KEY);
+    let doors = doorsOf(room, homeStop, { schoolFrom, shopFrom });
     const barredBy = ({ leadsTo, needsKimono = false }: RoomDoor): Notice | undefined => {
+      if (membership !== undefined && (room === 'varketiliShop' || leadsTo === 'varketiliShop')) return 'shopUnavailable';
       if (pushUps !== undefined) {
         return 'doPushUps';
       }
@@ -1211,7 +1240,7 @@ export class TrainingScene extends Phaser.Scene {
     const held = { left: new Set<Phaser.Input.Pointer>(), right: new Set<Phaser.Input.Pointer>() };
     let motion: PersonMotion = { ...AT_REST, offset: room === 'club'
       ? CLUB_TRAINING_X + DOOR_BOX.x - BESIDE_DOOR_GAP - PERSON_SIZE * heightShare * PERSON_DRAWN_SHARE / 2
-      : startOffset(this.scale.width, this.scale.height, { heightShare, room, from, homeStop, schoolFrom }) };
+      : startOffset(this.scale.width, this.scale.height, { heightShare, room, from, homeStop, schoolFrom, shopFrom }) };
     // undefined while the person stands
     let rest: RestPart | undefined;
     // the blanket or the foam, only while the person lies under it
@@ -1244,7 +1273,18 @@ export class TrainingScene extends Phaser.Scene {
       accept: (item) => acquire({ item }),
       nearTable: () => !meetingSuspended && rest === undefined && isAtHand('table', { width: this.scale.width, height: this.scale.height, heightShare, offset: motion.offset }),
     }) : undefined;
+    const releaseShopInput = (): void => {
+      held.left.clear();
+      held.right.clear();
+      this.heldKeys.clear();
+      motion = { ...motion, direction: 0, walkedMs: 0 };
+    };
+    const shopCatalogue = room === 'varketiliShop' && character !== undefined ? addShopCatalogue(this, TEXTS[language].shop, () => {
+      releaseShopInput();
+      layOut(this.scale.width, this.scale.height);
+    }) : undefined;
     const bar = character === undefined ? undefined : addInventoryBar(this, TEXTS[language], (slot) => {
+      if (shopCatalogue?.isOpen() || (room === 'varketiliShop' && membership !== undefined)) return;
       if (meetingSuspended || opened !== undefined) return;
       if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
       changeInventory(selectInventorySlot(inventory, slot));
@@ -1286,13 +1326,12 @@ export class TrainingScene extends Phaser.Scene {
 
     // from the first push-up to the end of the last one
     const isInPushUp = (): boolean => pushUps !== undefined && pushUps.done > 0;
-    const isBusy = (): boolean => meetingSuspended || isInPushUp() || isWarmingUp() || lesson?.active === true;
+    const isBusy = (): boolean => meetingSuspended || isInPushUp() || isWarmingUp() || lesson?.active === true || shopCatalogue?.isOpen() === true || (room === 'varketiliShop' && membership !== undefined);
     const jump = (): boolean => {
       if (rest !== undefined || isBusy()) return false;
       motion = startJump(motion);
       return true;
     };
-    const membership: Meeting & { readonly start?: () => void } | undefined = this.registry.get(MEETING_KEY);
     if (character !== undefined) membership?.start?.();
     const meeting: Meeting | undefined = isMeetingPlace(room) ? membership : undefined;
     if (!isMeetingPlace(room)) membership?.away();
@@ -1307,6 +1346,8 @@ export class TrainingScene extends Phaser.Scene {
             jump,
           });
     const isHandShown = (part: HandName): boolean => {
+      if (shopCatalogue?.isOpen()) return false;
+      if (part === 'shopCounter' && membership !== undefined) return false;
       if (rest !== undefined) {
         return part === rest;
       }
@@ -1331,6 +1372,7 @@ export class TrainingScene extends Phaser.Scene {
       ...(room === 'club' ? { clubView: { viewOffset } } : {}) });
     // the only way through any door
     const openDoor = (door: RoomDoor | undefined): void => {
+      if (shopCatalogue?.isOpen()) { showNotice('shopCloseFirst'); return; }
       if (opened !== undefined || door === undefined) {
         return;
       }
@@ -1349,6 +1391,7 @@ export class TrainingScene extends Phaser.Scene {
     };
     // a tap on the picture of a door, from anywhere in the room
     const tapDoor = (door: RoomDoor): void => {
+      if (shopCatalogue?.isOpen()) { showNotice('shopCloseFirst'); return; }
       if (opened !== undefined) {
         return;
       }
@@ -1362,6 +1405,8 @@ export class TrainingScene extends Phaser.Scene {
     };
     // for each button and key that moves the character
     const explainBlockedMove = (): void => {
+      if (room === 'varketiliShop' && membership !== undefined) { showNotice('shopUnavailable'); return; }
+      if (shopCatalogue?.isOpen()) { showNotice('shopCloseFirst'); return; }
       if (rest !== undefined) {
         showNotice('getUp');
       } else if (isInPushUp()) {
@@ -1536,6 +1581,7 @@ export class TrainingScene extends Phaser.Scene {
     };
     // what a tap on the button would eat
     const foodToEat = (): Food | undefined => {
+      if (shopCatalogue?.isOpen() || (room === 'varketiliShop' && membership !== undefined)) return undefined;
       if (inSettings || meetingSuspended) return undefined;
       const isButtonFree = pushUps === undefined && !isWarmingUp() && !lesson?.active && (visit === undefined || visit.isFoodButtonFree());
       return carried !== undefined && isFood(carried) && eatenMs === undefined && isButtonFree && !isCovered(rest) ? carried : undefined;
@@ -1650,6 +1696,17 @@ export class TrainingScene extends Phaser.Scene {
       trainDoor: () => openDoor(trainDoor()),
       restaurant: () => openDoor(doorOf('restaurant')),
       school: () => openDoor(doorOf('school')),
+      shop: () => openDoor(doorOf('shop')),
+      shopCounter: () => {
+        if (inSettings || meetingSuspended || opened !== undefined || shopCatalogue?.isOpen()) return;
+        if (membership !== undefined) { showNotice('shopUnavailable'); return; }
+        if (rest !== undefined) { showNotice('getUp'); return; }
+        if (!isHandShown('shopCounter')) { showNotice('comeCloser'); return; }
+        if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
+        releaseShopInput();
+        shopCatalogue?.open();
+        layOut(this.scale.width, this.scale.height);
+      },
       counter: () => {
         visit?.openMenu();
         // a finger that lifts over the menu no longer reaches its button
@@ -1721,7 +1778,7 @@ export class TrainingScene extends Phaser.Scene {
       }
     };
     // the menu covers the buttons
-    const areKeysOff = (): boolean => inSettings || meetingSuspended || visit?.isMenuOpen() === true;
+    const areKeysOff = (): boolean => inSettings || meetingSuspended || visit?.isMenuOpen() === true || shopCatalogue?.isOpen() === true || (room === 'varketiliShop' && membership !== undefined);
     this.onKeyPress = (key) => {
       if (areKeysOff()) {
         return;
@@ -1736,6 +1793,7 @@ export class TrainingScene extends Phaser.Scene {
       }
     };
     for (const { part } of hasHands ? doors : []) {
+      if (part === 'shop') continue;
       imageOf(part)
         ?.setInteractive()
         .on('pointerdown', () => {
@@ -1743,10 +1801,16 @@ export class TrainingScene extends Phaser.Scene {
           if (door !== undefined) tapDoor(door);
         });
     }
+    const shopAperture = hasHands && (room === 'street' || room === 'varketiliStreet')
+      ? this.add.rectangle(0, 0, 1, 1, 0xffffff, 0).setDepth(BUTTON_DEPTH).on('pointerdown', () => {
+        const door = doorOf('shop');
+        if (door !== undefined) tapDoor(door);
+      }) : undefined;
     pushUpButton?.circle.on('pointerdown', doPushUp);
     for (const { name, circle } of buttons) {
       if (name === 'settings' || name === 'gameSettings') {
         circle.on('pointerdown', () => {
+          if (shopCatalogue?.isOpen()) { showNotice('shopCloseFirst'); return; }
           if (inSettings) {
             return;
           }
@@ -1769,6 +1833,7 @@ export class TrainingScene extends Phaser.Scene {
       }
       if (name === 'up') {
         circle.on('pointerdown', () => {
+          if (areKeysOff()) return;
           explainBlockedMove();
           jump();
         });
@@ -1778,6 +1843,7 @@ export class TrainingScene extends Phaser.Scene {
       const release = (pointer: Phaser.Input.Pointer): unknown => fingers.delete(pointer);
       circle
         .on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+          if (areKeysOff()) return;
           explainBlockedMove();
           fingers.add(pointer);
         })
@@ -1971,7 +2037,7 @@ export class TrainingScene extends Phaser.Scene {
         }
       }
       bar?.show(inventory, {
-        slotsVisible: !meetingSuspended && !lesson?.active && (meal.order.step !== 'choosing'),
+        slotsVisible: !meetingSuspended && !lesson?.active && (meal.order.step !== 'choosing') && !shopCatalogue?.isOpen() && !(room === 'varketiliShop' && membership !== undefined),
         actionX, actionY,
         ...(food === undefined ? {} : { action: { label: TEXTS[language].inventory.eat, use: () => {
           if (foodToEat() !== undefined) changeInventory(startItemUse(inventory));
@@ -2117,6 +2183,12 @@ export class TrainingScene extends Phaser.Scene {
           .setVisible(item === 'kimono' ? !kimonoOn : !inventory.slots.some((entry) => entry?.sourceId === sourceOf(item)));
       }
       visit?.layOut();
+      shopCatalogue?.layOut();
+      if (shopAperture !== undefined) {
+        const box = shopDoorBox(width, height);
+        shopAperture.setPosition(box.x + box.width / 2, box.y + box.height / 2).setSize(box.width, box.height).setDisplaySize(box.width, box.height).setVisible(doors.some(({ part }) => part === 'shop'));
+        if (shopAperture.visible && !shopCatalogue?.isOpen()) shopAperture.setInteractive(); else shopAperture.disableInteractive();
+      }
       lesson?.layOut();
       placePerson(width, height);
       const places = buttonLayout(width, height);
@@ -2176,6 +2248,7 @@ export class TrainingScene extends Phaser.Scene {
       this.scene.launch(SCHOOL_GOAL_SCENE_KEY, { language, isOrdinary: () => !lesson?.active && !meetingSuspended } satisfies SchoolGoalData);
     }
     layOut(this.scale.width, this.scale.height);
+    if (room === 'varketiliShop' && membership !== undefined) showNotice('shopUnavailable');
     watchDoors();
     watchStove();
     if (speech !== undefined && character !== undefined) {
@@ -2189,6 +2262,12 @@ export class TrainingScene extends Phaser.Scene {
     this.onFrame = (deltaMs) => {
       rebaseProgress();
       if (inSettings || meetingSuspended || (room === 'club' && (this.scale.width <= 0 || this.scale.height <= 0))) {
+        return;
+      }
+      if (room === 'varketiliShop' && membership !== undefined) {
+        releaseShopInput();
+        shopCatalogue?.close();
+        layOut(this.scale.width, this.scale.height);
         return;
       }
       if (isTrain(room)) gameClock()?.setPace(pace());
@@ -2279,6 +2358,7 @@ export class TrainingScene extends Phaser.Scene {
         this.scene.restart({
           room: door.leadsTo, from: room, inventory, carried, kimonoOn, late: isLate, cooking, order: meal.order,
           schoolFrom: door.leadsTo === 'school98' ? (room === 'street' ? 'street' : 'avlabariStreet') : schoolFrom,
+          shopFrom: door.leadsTo === 'varketiliShop' ? (room === 'street' ? 'street' : 'varketiliStreet') : shopFrom,
           ...(isTrain(room) ? { arrival: { train: room, boardedAt, startedMs: cameInMs, rebaseMs: lastRebaseMs } } : {}),
         } satisfies RoomData);
       }
@@ -2308,7 +2388,7 @@ export class TrainingScene extends Phaser.Scene {
         }
         character = updated;
         homeStop = homeStopOf(updated);
-        doors = doorsOf(room, homeStop, schoolFrom);
+        doors = doorsOf(room, homeStop, { schoolFrom, shopFrom });
         if (homeChanged && room === 'street') {
           streetDogs.destroy();
           streetDogs = addStreetDogs(this, homeStop);
@@ -2340,7 +2420,7 @@ export class TrainingScene extends Phaser.Scene {
             const old = pictures.find((picture) => picture.part === part);
             if (old === undefined) {
               const image = this.add.image(0, 0, asset.key).setOrigin(0).setDepth(DEPTHS[part]);
-              if (doors.some((door) => door.part === part)) {
+              if (part !== 'shop' && doors.some((door) => door.part === part)) {
                 image.setInteractive().on('pointerdown', () => {
                   const door = doors.find((door) => door.part === part);
                   if (door !== undefined) tapDoor(door);
@@ -2396,6 +2476,7 @@ export class TrainingScene extends Phaser.Scene {
       gameClock()?.setPaused(false);
       meeting?.away();
       lesson?.destroy();
+      shopCatalogue?.destroy();
       this.scene.stop(SCHOOL_GOAL_SCENE_KEY);
       hideNotice();
       if (rest === 'bed') {
