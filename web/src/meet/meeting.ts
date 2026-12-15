@@ -1,4 +1,5 @@
 import { GameClock } from '../game-clock';
+import type { AuthorityState, BootstrapSeed, GameplayIntent, IntentResult, OwnerSnapshot } from './gameplay';
 import { decodeServerMessage, encodePlayerMessage, type OtherPlayer, type PlayerMessage, type ServerMessage, type SessionState, type SharedCharacter } from './wire';
 
 export const MEETING_KEY = 'meeting';
@@ -17,6 +18,11 @@ export type GameSession = MeetingTransport & {
   readonly start: () => void;
   readonly stop: () => void;
   readonly session: () => SessionState | undefined;
+  readonly initialize: (seed: BootstrapSeed) => void;
+  readonly sendIntent: (intent: GameplayIntent) => number | undefined;
+  readonly owner: () => OwnerSnapshot | undefined;
+  readonly takeResults: () => readonly IntentResult[];
+  readonly authority: () => AuthorityState;
 };
 
 export function canHighFive({ pose, busy }: Pick<OtherPlayer, 'pose' | 'busy'>): boolean {
@@ -157,6 +163,11 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
   };
 
   return {
+    initialize: (_seed) => {},
+    sendIntent: (_intent) => undefined,
+    owner: () => undefined,
+    takeResults: () => [],
+    authority: () => ({ kind: 'opening' }),
     start,
     stop: () => {
       running = false;
