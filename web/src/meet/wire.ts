@@ -1,11 +1,13 @@
 import type { Belt, Gender, Kimono } from '../character';
 import type { RosterPage } from './meeting';
+import type { PublicMotion, TrainSeat } from './gameplay';
 
-export type MeetingPose = 'stand' | 'jump' | 'pushUp';
+export type MeetingPose = 'stand' | 'jump' | 'pushUp' | 'sit';
 
 export type SharedCharacter = {
   readonly x: number;
   readonly pose: MeetingPose;
+  readonly seat?: TrainSeat;
   readonly pushUpMs?: number;
   readonly gender: Gender;
   readonly age: number;
@@ -14,6 +16,7 @@ export type SharedCharacter = {
 
 export type SharedAppearance = SharedCharacter & {
   readonly belt?: Belt;
+  readonly motion?: PublicMotion;
 };
 
 export type OtherPlayer = SharedAppearance & {

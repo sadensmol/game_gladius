@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package gladius.meet.v2;
+
+option go_package = "github.com/sadensmol/game_gladius/internal/meet/meetv2;meetv2";
+
+message HydrationDrink {}
+message HydrationRefill {}
+message HydrationSuspend {}
+message HydrationContinue {}
+message WholeBottle {
+  uint32 remaining_sips = 1;
+}
+message KitchenWaterSeed {
+  uint32 remaining_sips = 1;
+}
+enum HydrationPhase {
+  HYDRATION_PHASE_UNSPECIFIED = 0;
+  HYDRATION_PHASE_TRAINING = 1;
+  HYDRATION_PHASE_RECOVERING = 2;
+}
+message HydrationState {
+  HydrationPhase phase = 1;
+  optional double elapsed_game_ms = 2;
+  uint32 sips = 3;
+  optional double remaining_game_ms = 4;
+  optional uint32 kitchen_returned_sips = 5;
+  bool view_suspended = 6;
+  uint64 illness_sequence = 7;
+}

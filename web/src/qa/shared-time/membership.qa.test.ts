@@ -1,9 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GameClock } from '../../game-clock';
 import { serverMeeting } from '../../meet/meeting';
 import { CHARACTER, EPOCH, serverFrame } from './codec';
 import { FakeSocket, openPage } from './fake-socket';
+import { AuthoritySocket, call, client, PUBLIC_PEER, ready, SESSION as AUTH_SESSION, SNAPSHOT, view } from '../tech-156/authority-client';
 
 const ME = { x: 0.5, pose: 'stand', gender: 'girl', age: 8, kimono: 'black' } as const;
 const SESSION = { epoch: EPOCH, sequence: 1, mode: 2, gameTimeMs: 900_000 };
@@ -66,60 +67,48 @@ describe('game membership', () => {
   });
 
   it('keeps current peers and high fives isolated from previous scene entries', () => {
-    const meeting = serverMeeting(new GameClock());
-    meeting.here('samgori', ME);
-    const socket = FakeSocket.all[0];
-    expect(socket).toBeDefined();
-    if (socket === undefined) return;
-    socket.open();
-    socket.receive({ session: SESSION });
-    socket.receive({ players: { players: [{ id: 7, character: CHARACTER }] } });
-    expect(meeting.others()).toEqual([PEER]);
-    meeting.away();
-    meeting.here('samgori', ME);
-    socket.receive({ players: { entry: 1, players: [{ id: 7, character: CHARACTER }] } });
-    expect(meeting.others()).toEqual([PEER]);
-    socket.receive({ players: { players: [] } });
-    socket.receive({ five: { from: 7 } });
-    expect(meeting.others()).toEqual([PEER]);
-    expect(meeting.takeFives()).toEqual([]);
-    socket.receive({ five: { entry: 1, from: 7 } });
-    expect(meeting.takeFives()).toEqual([7]);
+    const { session: meeting, socket } = client();
+    try {
+      ready(socket);
+      expect(call(meeting, 'authority')).toMatchObject({ kind: 'ready', generation: 1 });
+      socket.receive({ players: { generation: 1, sequence: 1, players: [PUBLIC_PEER] } });
+      expect(meeting.others()).toMatchObject([{ id: 7, x: 0.25 }]);
+      socket.receive({ ownerSnapshot: { ...SNAPSHOT, sequence: 2, entry: 1 } });
+      socket.receive({ players: { generation: 1, sequence: 2, entry: 1, players: [PUBLIC_PEER] } });
+      const accepted = meeting.others();
+      socket.receive({ players: { generation: 1, sequence: 3, entry: 0, players: [] } });
+      socket.receive({ five: { generation: 1, publicSequence: 3, entry: 0, from: 7 } });
+      expect(meeting.others()).toEqual(accepted);
+      expect(meeting.takeFives()).toEqual([]);
+      socket.receive({ five: { generation: 1, publicSequence: 2, entry: 1, from: 7 } });
+      expect(meeting.takeFives()).toEqual([7]);
+    } finally { meeting.destroy(); }
   });
 
   it('rejects old sockets stale sequences and malformed server frames without overwriting current state', () => {
-    const clock = new GameClock();
-    const meeting = serverMeeting(clock);
-    meeting.here('samgori', ME);
-    const old = FakeSocket.all[0];
-    expect(old).toBeDefined();
-    if (old === undefined) return;
-    old.open();
-    old.receive({ session: SESSION });
-    old.close();
-    vi.advanceTimersByTime(1_000);
-    const current = FakeSocket.all[1];
-    expect(current).toBeDefined();
-    if (current === undefined) return;
-    current.open();
-    current.receive({ session: { ...SESSION, sequence: 5, gameTimeMs: 800_000 } });
-    current.receive({ players: { players: [{ id: 7, character: CHARACTER }] } });
-    current.receive({ session: { ...SESSION, sequence: 4, gameTimeMs: 8_000_000 } });
-    current.receive({ session: { ...SESSION, sequence: 5, gameTimeMs: 9_000_000 } });
-    for (const bytes of [
-      new Uint8Array([0]), new Uint8Array(4097),
-      serverFrame({ version: 2, session: { ...SESSION, sequence: 6 } }),
-      serverFrame({ session: { ...SESSION, sequence: '9007199254740992' } }),
-      serverFrame({ session: { ...SESSION, sequence: 6, gameTimeMs: Number.NaN } }),
-      serverFrame({ session: { ...SESSION, sequence: 6, mode: 99 } }),
-    ]) current.receiveRaw(bytes);
-    old.receive({ session: { ...SESSION, sequence: 99, gameTimeMs: 7_000_000 } });
-    old.receive({ players: { players: [] } });
-    old.receive({ five: { from: 7 } });
-    expect(meeting.session()).toEqual({ ...SESSION, sequence: 5, gameTimeMs: 800_000, mode: 'shared' });
-    expect(clock.totalMs()).toBe(800_000);
-    expect(meeting.others()).toEqual([PEER]);
-    expect(meeting.takeFives()).toEqual([]);
+    const { session: meeting, socket: old, clock } = client();
+    try {
+      ready(old);
+      expect(call(meeting, 'authority')).toMatchObject({ kind: 'ready' });
+      old.close();
+      vi.advanceTimersByTime(1000);
+      const current = AuthoritySocket.all[1];
+      assert(current !== undefined, 'managed recovery creates a replacement socket');
+      current.open(); ready(current, 2, 0, 5);
+      expect(call(meeting, 'authority')).toMatchObject({ kind: 'ready', generation: 2 });
+      current.receive({ players: { generation: 2, sequence: 5, players: [PUBLIC_PEER] } });
+      const accepted = view(meeting);
+      const peers = meeting.others();
+      for (const bytes of [new Uint8Array([0]), new Uint8Array(4097)]) current.raw(bytes);
+      current.receive({ ownerSnapshot: { ...SNAPSHOT, generation: 2, sequence: 4, gameTimeMs: 9_000_000 } });
+      current.receive({ session: { ...AUTH_SESSION, generation: 2, sequence: 0, gameTimeMs: 8_000_000 } });
+      old.receive({ ownerSnapshot: { ...SNAPSHOT, sequence: 99, gameTimeMs: 7_000_000 } });
+      old.receive({ players: { generation: 1, sequence: 99, players: [] } });
+      expect(view(meeting)).toEqual(accepted);
+      expect(meeting.others()).toEqual(peers);
+      expect(clock.totalMs()).toBe(480_000);
+      expect(meeting.takeFives()).toEqual([]);
+    } finally { meeting.destroy(); }
   });
 
   it('batches the latest binary presence and sends restored eligibility before a high five', () => {

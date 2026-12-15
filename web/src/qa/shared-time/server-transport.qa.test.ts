@@ -5,6 +5,9 @@ import { serverMeeting } from '../../meet/meeting';
 import { encodePlayerMessage } from '../../meet/wire';
 import { CHARACTER, clientFrame } from './codec';
 import { Fixture, type Peer } from './fixture';
+import { badOwnerBoolean, SEED } from '../tech-156/authority-codec';
+import { frames as authorityFrames, open, owner, send } from '../tech-156/authority-peer';
+import { call, client, ready, SNAPSHOT, view } from '../tech-156/authority-client';
 
 const fixture = new Fixture();
 beforeAll(async () => { await fixture.start(); }, 120_000);
@@ -76,21 +79,24 @@ describe('real Go binary sessions', () => {
   });
 
   it('runs the actual browser session against Go without publishing a public scene', async () => {
-    const first = await fixture.connect();
-    first.send({ join: { soloTimeMs: 480_000 } });
-    await expect.poll(() => first.latestSession()).toMatchObject({ mode: 1 });
+    const first = await open(fixture);
     vi.stubGlobal('location', new URL(fixture.address));
     const clock = new GameClock();
     const meeting = serverMeeting(clock);
     try {
+      call(meeting, 'initialize', { soloTimeMs: 480_000,
+        profile: { gender: 'girl', age: 30, kimono: 'black', belt: 'white', homeStop: 'varketili', floor: 1 },
+        inventory: { slots: [undefined, undefined, undefined, undefined] } });
       meeting.start();
-      await expect.poll(() => meeting.session(), { timeout: 2_000 }).toMatchObject({ mode: 'shared', gameTimeMs: 480_000 });
+      await expect.poll(() => call(meeting, 'authority'), { timeout: 2_000 }).toMatchObject({ kind: 'ready' });
+      expect(view(meeting)).toMatchObject({ place: { room: 'bedroom' }, inventory: {} });
       expect(clock.shared()).toBe(true);
       expect(clock.worldTime().mode).toBe('shared');
       expect(Math.abs(clock.totalMs() - 480_000)).toBeLessThanOrEqual(100);
       expect(meeting.others()).toEqual([]);
+      expect(authorityFrames(first).flatMap((value) => value.players?.players ?? [])).toEqual([]);
     } finally {
-      meeting.stop();
+      meeting.destroy();
     }
   });
 
@@ -193,24 +199,34 @@ describe('real Go binary sessions', () => {
   });
 
   it('refuses unknown client belt and noncanonical boolean values after a valid join', async () => {
-    for (const character of [
-      { ...CHARACTER, belt: 99 }, { ...CHARACTER, age: 2 }, { ...CHARACTER, x: Number.POSITIVE_INFINITY },
-      { ...CHARACTER, pose: 99 }, { ...CHARACTER, pushUpMs: 601 },
+    for (const profile of [
+      { ...SEED.profile, belt: 99 }, { ...SEED.profile, age: 2 },
+      { ...SEED.profile, gender: 99 },
     ]) {
-      const peer = await fixture.connect();
-      peer.send({ join: { soloTimeMs: 480_000 } });
-      peer.send({ here: { place: 'club', character } });
+      const peer = await open(fixture);
+      const before = owner(peer);
+      send(peer, { intent: { generation: before?.generation, request: 1, entry: before?.entry ?? 0, editProfile: { profile } } });
       await expect.poll(() => peer.closeCode).toBe(1008);
+      expect(owner(peer)?.profile).toEqual(before?.profile);
+      peer.socket.close();
     }
-    const peer = await fixture.connect();
-    peer.send({ join: { soloTimeMs: 480_000 } });
-    const bytes = clientFrame({ here: { place: 'club', character: { ...CHARACTER, busy: true } } });
-    const invalid = Uint8Array.from(bytes);
-    const boolTag = invalid.lastIndexOf(56);
-    expect(boolTag).toBeGreaterThan(0);
-    invalid[boolTag + 1] = 2;
-    peer.socket.send(invalid);
+    const peer = await open(fixture);
+    peer.socket.send(new Uint8Array([8, 2, 66, 3, 8, 0x81, 0]));
     await expect.poll(() => peer.closeCode).toBe(1008);
+    vi.useFakeTimers();
+    const browser = client();
+    try {
+      ready(browser.socket);
+      expect(call(browser.session, 'authority')).toMatchObject({ kind: 'ready' });
+      const accepted = view(browser.session);
+      browser.socket.raw(badOwnerBoolean({ ...SNAPSHOT, sequence: 2 }));
+      browser.socket.receive({ ownerSnapshot: { ...SNAPSHOT, sequence: 2, actor: { ...SNAPSHOT.actor, worldX: Number.POSITIVE_INFINITY } } });
+      browser.socket.receive({ ownerSnapshot: { ...SNAPSHOT, sequence: 2, actor: { ...SNAPSHOT.actor, pose: 99, pushUpMs: 601 } } });
+      expect(view(browser.session)).toEqual(accepted);
+    } finally {
+      browser.session.destroy();
+      vi.useRealTimers();
+    }
   });
 
   it('refuses a foreign origin rather than treating it as a game', async () => {

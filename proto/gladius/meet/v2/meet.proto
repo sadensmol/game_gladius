@@ -1,0 +1,555 @@
+syntax = "proto3";
+
+package gladius.meet.v2;
+
+import "gladius/meet/v2/common.proto";
+import "gladius/meet/v2/hydration.proto";
+import "gladius/meet/v2/school.proto";
+
+option go_package = "github.com/sadensmol/game_gladius/internal/meet/meetv2;meetv2";
+
+message ClientFrame {
+  uint32 version = 1;
+  oneof payload {
+    Join join = 2;
+    SoloClock solo_clock = 3;
+    Here here = 4;
+    Away away = 5;
+    GiveFive five = 6;
+    OpenGame open_game = 7;
+    GameplayIntent intent = 8;
+    OwnerAck owner_ack = 9;
+    Profile profile = 24;
+    RosterRequest roster_request = 25;
+  }
+}
+message ServerFrame {
+  uint32 version = 1;
+  oneof payload {
+    Session session = 2;
+    Players players = 3;
+    TakeFive five = 4;
+    OwnerSnapshot owner_snapshot = 5;
+    IntentResult intent_result = 6;
+    OpenResult open_result = 7;
+    Roster roster = 24;
+  }
+}
+message Join { optional double solo_time_ms = 1; }
+message SoloClock { optional double game_time_ms = 1; }
+message Here {
+  string place = 1;
+  uint64 entry = 2;
+  Character character = 3;
+}
+message Away {}
+message GiveFive { uint64 to = 1; }
+message Session {
+  string epoch = 1;
+  uint64 sequence = 2;
+  ClockMode mode = 3;
+  optional double game_time_ms = 4;
+  uint64 generation = 5;
+}
+message Character {
+  optional double x = 1;
+  Pose pose = 2;
+  Gender gender = 3;
+  uint32 age = 4;
+  string kimono = 5;
+  uint32 push_up_ms = 6;
+  bool busy = 7;
+  optional Belt belt = 8;
+  optional TrainSeat seat = 9;
+  PublicMotion motion = 10;
+}
+message OtherPlayer {
+  uint64 id = 1;
+  Character character = 2;
+}
+message Players {
+  uint64 entry = 1;
+  repeated OtherPlayer players = 2;
+  PlaceState world = 3;
+  uint64 sequence = 4;
+  uint64 generation = 5;
+}
+message TakeFive {
+  uint64 entry = 1;
+  uint64 from = 2;
+  uint64 generation = 3;
+  uint64 public_sequence = 4;
+}
+message Profile {
+  string name = 1;
+  uint64 generation = 2;
+}
+message RosterRequest {
+  uint64 request_id = 1;
+  uint64 after_id = 2;
+  uint64 generation = 3;
+}
+message RosterPlayer {
+  uint64 id = 1;
+  string name = 2;
+  optional string room = 3;
+}
+message Roster {
+  uint64 request_id = 1;
+  repeated RosterPlayer players = 2;
+  optional uint64 next_after_id = 3;
+  uint64 generation = 4;
+}
+message GameplayProfile {
+  Gender gender = 1;
+  uint32 age = 2;
+  string kimono = 3;
+  optional Belt belt = 4;
+  string home_stop = 5;
+  uint32 floor = 6;
+}
+message OpenGame {
+  oneof request {
+    CreateGame create = 1;
+    ResumeGame resume = 2;
+  }
+}
+message CreateGame {
+  double solo_time_ms = 1;
+  GameplayProfile profile = 2;
+  InventorySeed inventory = 3;
+  bytes start_nonce = 4;
+}
+message ResumeGame {
+  bytes credential = 1;
+  uint64 confirmed_sequence = 2;
+}
+message InventorySlot {
+  uint32 index = 1;
+  string item = 2;
+  optional string source_id = 3;
+  oneof details {
+    WholeBottle water_bottle = 70;
+  }
+  reserved 71 to 79;
+}
+message ItemUse {
+  uint32 slot = 1;
+  uint32 elapsed_ms = 2;
+}
+message InventorySeed {
+  repeated InventorySlot slots = 1;
+  optional uint32 selected = 2;
+  ItemUse using = 3;
+  KitchenWaterSeed kitchen_water = 70;
+}
+message InventoryState {
+  repeated InventorySlot slots = 1;
+  optional uint32 selected = 2;
+  ItemUse using = 3;
+}
+message GameplayIntent {
+  uint64 generation = 1;
+  uint64 request = 2;
+  uint64 entry = 3;
+  oneof body {
+    Move move = 10;
+    Jump jump = 11;
+    UseTarget use_target = 12;
+    Sit sit = 13;
+    Stand stand = 14;
+    SelectSlot select_slot = 15;
+    UseSelected use_selected = 16;
+    Pause pause = 17;
+    Resume resume = 18;
+    EditProfile edit_profile = 19;
+    ReturnSource return_source = 40;
+    GiveFive give_five = 41;
+    Restaurant restaurant = 42;
+    Club club = 43;
+    ShopBuy shop_buy = 50;
+    ShopReturn shop_return = 51;
+    SchoolUseTarget school_use_target = 60;
+    SchoolAnswer school_answer = 61;
+    SchoolContinue school_continue = 62;
+    SchoolChoose school_choose = 63;
+    SchoolReplay school_replay = 64;
+    SchoolClose school_close = 65;
+    SchoolServe school_serve = 66;
+    SchoolReview school_review = 67;
+    HydrationDrink hydration_drink = 70;
+    HydrationRefill hydration_refill = 71;
+    HydrationSuspend hydration_suspend = 72;
+    HydrationContinue hydration_continue = 73;
+  }
+  reserved 68, 69, 74 to 99;
+}
+message Move { sint32 direction = 1; }
+message Jump {}
+message UseTarget { string target_id = 1; }
+message Sit { TrainSeat seat = 1; }
+message Stand {}
+message SelectSlot { uint32 slot = 1; }
+message UseSelected { SelectedAction action = 1; }
+message Pause {}
+message Resume {}
+message EditProfile { GameplayProfile profile = 1; }
+message ReturnSource { string source_id = 1; }
+message ShopBuy { ShopSku sku = 1; }
+message ShopReturn { string source_id = 1; }
+message Restaurant {
+  RestaurantAction action = 1;
+  optional Dish dish = 2;
+}
+message Club {
+  ClubAction action = 1;
+  optional BjjMove move = 2;
+}
+enum SelectedAction {
+  SELECTED_ACTION_UNSPECIFIED = 0;
+  SELECTED_ACTION_EAT = 1;
+  SELECTED_ACTION_COOK = 2;
+  SELECTED_ACTION_WASH_HANDS = 3;
+}
+enum ShopSku {
+  SHOP_SKU_UNSPECIFIED = 0;
+  SHOP_SKU_WATER_BOTTLE = 1;
+  SHOP_SKU_APPLE = 2;
+  SHOP_SKU_COOKIES = 3;
+  SHOP_SKU_SOAP = 4;
+}
+enum RestaurantAction {
+  RESTAURANT_ACTION_UNSPECIFIED = 0;
+  RESTAURANT_ACTION_OPEN = 1;
+  RESTAURANT_ACTION_CLOSE = 2;
+  RESTAURANT_ACTION_TOGGLE = 3;
+  RESTAURANT_ACTION_ORDER = 4;
+  RESTAURANT_ACTION_EAT_NEXT = 5;
+  RESTAURANT_ACTION_TAKEAWAY = 6;
+}
+enum ClubAction {
+  CLUB_ACTION_UNSPECIFIED = 0;
+  CLUB_ACTION_PUSH_UP = 1;
+  CLUB_ACTION_BEGIN = 2;
+  CLUB_ACTION_REPLAY = 3;
+  CLUB_ACTION_CLOSE = 4;
+  CLUB_ACTION_CHOOSE = 5;
+}
+enum IntentStatus {
+  INTENT_STATUS_UNSPECIFIED = 0;
+  INTENT_STATUS_APPLIED = 1;
+  INTENT_STATUS_REFUSED = 2;
+  INTENT_STATUS_RESYNC = 3;
+  INTENT_STATUS_UNSUPPORTED = 4;
+}
+enum Refusal {
+  // buf:lint:ignore ENUM_ZERO_VALUE_SUFFIX
+  REFUSAL_NONE = 0;
+  REFUSAL_NOT_READY = 1;
+  REFUSAL_WRONG_PLACE = 2;
+  REFUSAL_OUT_OF_REACH = 3;
+  REFUSAL_BUSY = 4;
+  REFUSAL_FULL = 5;
+  REFUSAL_NOT_OWNED = 6;
+  REFUSAL_OCCUPIED = 7;
+  REFUSAL_BLOCKED = 8;
+  REFUSAL_EXPIRED = 9;
+  REFUSAL_STALE = 10;
+}
+enum OpenStatus {
+  OPEN_STATUS_UNSPECIFIED = 0;
+  OPEN_STATUS_CREATED = 1;
+  OPEN_STATUS_RESUMED = 2;
+  OPEN_STATUS_EXPIRED = 3;
+  OPEN_STATUS_FULL = 4;
+  OPEN_STATUS_INVALID_SEED = 5;
+  OPEN_STATUS_NOT_READY = 6;
+}
+message IntentResult {
+  uint64 generation = 1;
+  uint64 request = 2;
+  IntentStatus status = 3;
+  optional Refusal refusal = 4;
+  uint64 owner_sequence = 5;
+}
+message OpenResult {
+  OpenStatus status = 1;
+  uint64 generation = 2;
+  uint64 owner_sequence = 3;
+}
+message OwnerAck {
+  uint64 generation = 1;
+  uint64 sequence = 2;
+}
+message OwnerSnapshot {
+  uint64 generation = 1;
+  uint64 sequence = 2;
+  uint64 applied_request = 3;
+  uint64 entry = 4;
+  double game_time_ms = 5;
+  PlaceState place = 6;
+  ActorState actor = 7;
+  InventoryState inventory = 8;
+  repeated SourceState sources = 9;
+  repeated ActivityState activities = 10;
+  bool paused = 11;
+  optional bytes resume_credential = 12;
+  repeated DomainState domains = 13;
+  GameplayProfile profile = 14;
+  CoreState core = 15;
+}
+message DomainState {
+  oneof value {
+    SchoolState school = 60;
+    HydrationState hydration = 70;
+  }
+}
+message ActorState {
+  double world_x = 1;
+  double floor_y = 2;
+  Pose pose = 3;
+  optional TrainSeat seat = 4;
+  sint32 direction = 5;
+  uint32 jump_ms = 6;
+  uint32 push_up_ms = 7;
+  bool kimono_on = 8;
+}
+message SourceState {
+  string source_id = 1;
+  bool owned = 2;
+  bool open = 3;
+  optional double ready_at_game_ms = 4;
+}
+message ActivityState {
+  string id = 1;
+  uint32 elapsed_ms = 2;
+  uint32 phase = 3;
+  uint32 progress = 4;
+}
+enum ReachKind {
+  REACH_KIND_UNSPECIFIED = 0;
+  REACH_KIND_CENTER = 1;
+  REACH_KIND_DRAWN_EDGE = 2;
+}
+message TargetSpec {
+  string id = 1;
+  Box bounds = 2;
+  double center_x = 3;
+  double center_y = 4;
+  double reach = 5;
+  ReachKind reach_kind = 6;
+  bool enabled = 7;
+}
+enum OccupantKind {
+  // buf:lint:ignore ENUM_ZERO_VALUE_SUFFIX
+  OCCUPANT_KIND_EMPTY = 0;
+  OCCUPANT_KIND_PLAYER = 1;
+  OCCUPANT_KIND_NPC = 2;
+}
+message SeatState {
+  TrainSeat seat = 1;
+  OccupantKind occupant = 2;
+  optional uint64 public_player_id = 3;
+  optional uint32 npc = 4;
+  Anchor anchor = 5;
+}
+message JourneyState {
+  string train = 1;
+  reserved 2;
+  reserved "boarded_at";
+  string current_stop = 3;
+  bool doors_open = 4;
+  double next_event_game_ms = 5;
+}
+enum MotionKind {
+  MOTION_KIND_UNSPECIFIED = 0;
+  MOTION_KIND_WALK = 1;
+  MOTION_KIND_RUN = 2;
+  MOTION_KIND_FORWARD_ROLL = 3;
+  MOTION_KIND_BACK_ROLL = 4;
+  MOTION_KIND_FRAME = 5;
+  MOTION_KIND_HIP_ESCAPE = 6;
+  MOTION_KIND_TECHNICAL_STAND_UP = 7;
+  MOTION_KIND_BRIDGE = 8;
+  MOTION_KIND_HIP_SWITCH = 9;
+}
+message PublicMotion {
+  MotionKind kind = 1;
+  uint32 elapsed_ms = 2;
+  uint32 duration_ms = 3;
+  double floor_y = 4;
+  double size_share = 5;
+}
+message NpcState {
+  uint32 id = 1;
+  string picture = 2;
+  double world_x = 3;
+  optional TrainSeat seat = 4;
+  PublicMotion motion = 5;
+}
+message LiftState {
+  uint64 trip = 1;
+  sint32 from_floor = 2;
+  sint32 to_floor = 3;
+  sint32 current_floor = 4;
+  uint32 remaining_ms = 5;
+  bool doors_open = 6;
+}
+message PlaceState {
+  string room = 1;
+  string instance = 2;
+  double width = 3;
+  double floor_y = 4;
+  repeated TargetSpec targets = 5;
+  repeated SeatState seats = 6;
+  JourneyState journey = 7;
+  repeated NpcState npcs = 8;
+  double min_x = 9;
+  double max_x = 10;
+  LiftState lift = 11;
+}
+enum RestKind {
+  REST_KIND_UNSPECIFIED = 0;
+  REST_KIND_NONE = 1;
+  REST_KIND_BED = 2;
+  REST_KIND_SOFA = 3;
+  REST_KIND_TOILET = 4;
+  REST_KIND_BATH = 5;
+  REST_KIND_CHAIR1 = 6;
+  REST_KIND_CHAIR2 = 7;
+  REST_KIND_CHAIR3 = 8;
+}
+enum HolderId {
+  HOLDER_ID_UNSPECIFIED = 0;
+  HOLDER_ID_BEDSIDE_TABLE = 1;
+  HOLDER_ID_WARDROBE = 2;
+  HOLDER_ID_FRIDGE = 3;
+  HOLDER_ID_WALL_CABINET = 4;
+  HOLDER_ID_BASE_CABINET = 5;
+  HOLDER_ID_WASH_CABINET = 6;
+}
+message SleepState {
+  double target_game_ms = 1;
+  uint32 elapsed_ms = 2;
+  uint32 duration_ms = 3;
+  bool nap = 4;
+}
+message RestState {
+  RestKind kind = 1;
+  double pre_rest_x = 2;
+  bool toilet_open = 3;
+  SleepState sleep = 4;
+}
+enum CookedDish {
+  COOKED_DISH_UNSPECIFIED = 0;
+  COOKED_DISH_PIE = 1;
+  COOKED_DISH_COOKED_PASTA = 2;
+}
+message CookingState {
+  CookedDish dish = 1;
+  double ready_at_game_ms = 2;
+}
+enum RestaurantStep {
+  RESTAURANT_STEP_UNSPECIFIED = 0;
+  RESTAURANT_STEP_NONE = 1;
+  RESTAURANT_STEP_CHOOSING = 2;
+  RESTAURANT_STEP_COOKING = 3;
+  RESTAURANT_STEP_SERVED = 4;
+}
+message TableUse {
+  Dish dish = 1;
+  uint32 elapsed_ms = 2;
+}
+message RestaurantState {
+  RestaurantStep step = 1;
+  repeated Dish dishes = 2;
+  uint32 left_ms = 3;
+  TableUse eating = 4;
+}
+enum ClubPhase {
+  CLUB_PHASE_UNSPECIFIED = 0;
+  CLUB_PHASE_IDLE = 1;
+  CLUB_PHASE_PENALTY = 2;
+  CLUB_PHASE_GREETING = 3;
+  CLUB_PHASE_WARMUP = 4;
+  CLUB_PHASE_GATHERING = 5;
+  CLUB_PHASE_READY = 6;
+  CLUB_PHASE_PRACTICE = 7;
+}
+enum PracticePhase {
+  PRACTICE_PHASE_UNSPECIFIED = 0;
+  PRACTICE_PHASE_IDLE = 1;
+  PRACTICE_PHASE_DEMONSTRATING = 2;
+  PRACTICE_PHASE_CHOOSING = 3;
+  PRACTICE_PHASE_MOVING = 4;
+  PRACTICE_PHASE_COMPLETE = 5;
+}
+enum PracticeFeedback {
+  PRACTICE_FEEDBACK_UNSPECIFIED = 0;
+  PRACTICE_FEEDBACK_READY = 1;
+  PRACTICE_FEEDBACK_RETRY = 2;
+}
+message PracticeState {
+  PracticePhase phase = 1;
+  uint32 elapsed_ms = 2;
+  uint32 correct_count = 3;
+  PracticeFeedback feedback = 4;
+  optional BjjMove move = 5;
+}
+message ClubState {
+  ClubPhase phase = 1;
+  uint32 push_ups = 2;
+  uint32 repeat_ms = 3;
+  uint32 warm_up_ms = 4;
+  double from_x = 5;
+  uint32 gather_ms = 6;
+  uint32 greeting_ms = 7;
+  PracticeState practice = 8;
+}
+enum WashPart {
+  WASH_PART_UNSPECIFIED = 0;
+  WASH_PART_SINK = 1;
+  WASH_PART_WASHBASIN = 2;
+}
+message WashState {
+  WashPart part = 1;
+  uint32 elapsed_ms = 2;
+}
+enum DoorKind {
+  DOOR_KIND_UNSPECIFIED = 0;
+  DOOR_KIND_DOOR = 1;
+  DOOR_KIND_KNOCK = 2;
+  DOOR_KIND_LIFT = 3;
+}
+message DoorState {
+  DoorKind kind = 1;
+  string target = 2;
+  string destination = 3;
+  uint32 elapsed_ms = 4;
+  sint32 from_floor = 5;
+  sint32 to_floor = 6;
+  bool late = 7;
+  Anchor arrival = 8;
+  optional PortalOrigin portal_origin = 9;
+}
+message RetainedTrainArrival {
+  string train = 1;
+  uint64 origin_game_ms = 2;
+  string stop = 3;
+  double remaining_open_game_ms = 4;
+  bool publishable = 5;
+}
+message NavigationState {
+  PortalOrigin origin = 1;
+  RetainedTrainArrival retained_train = 2;
+}
+message CoreState {
+  RestState rest = 1;
+  repeated HolderId holders = 2;
+  CookingState cooking = 3;
+  RestaurantState restaurant = 4;
+  ClubState club = 5;
+  WashState wash = 6;
+  DoorState transition = 7;
+  NavigationState navigation = 8;
+}

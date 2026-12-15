@@ -5,9 +5,9 @@ import { ClientFrameSchema, ServerFrameSchema, type Character, type ClientFrame 
 import { validWire } from './validate-wire';
 import { rosterName } from './name';
 import type { RosterPlayer } from './meeting';
-import type { OtherPlayer, PlayerMessage, ServerMessage, SharedAppearance } from './wire';
+import type { MeetingPose, OtherPlayer, PlayerMessage, ServerMessage, SharedAppearance } from './wire';
 
-const POSES = ['stand', 'jump', 'pushUp'] as const;
+const POSES: readonly MeetingPose[] = ['stand', 'jump', 'pushUp'] as const;
 const GENDERS = ['girl', 'boy'] as const;
 const BELT_VALUES = ['none', 'white', 'grey-white'] as const;
 const KIMONOS = ['none', ...KIMONO_COLORS.map(({ key }) => key)];
