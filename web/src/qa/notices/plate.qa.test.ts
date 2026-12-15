@@ -114,7 +114,7 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmp
   },
 };
 
-const NOTICES = Object.keys(WORDS.en) as readonly Notice[];
+const NOTICES = Object.keys(WORDS.en) as readonly (keyof typeof WORDS.en)[];
 
 function device(language: Language): void {
   const items = new Map([[LANGUAGE_KEY, String(language)]]);
