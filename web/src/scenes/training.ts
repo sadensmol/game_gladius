@@ -1773,7 +1773,7 @@ export class TrainingScene extends Phaser.Scene {
         held.right.clear();
       },
       table: () => {
-        if (inventory.using !== undefined) {
+        if (inventory.using !== undefined && inventory.using.kind === undefined) {
           showNotice('inventoryBusy');
           return;
         }
