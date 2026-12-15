@@ -576,11 +576,12 @@ function expectSettingsButton(game: Game): void {
   );
   expect(
     shown
-      .filter(({ kind, interactive }) => interactive && kind !== 'circle')
+      .filter(({ kind, interactive }) => interactive && kind === 'image')
       .map(({ texture }) => texture)
       .sort(),
     `${label}: only the doors take taps beside the round buttons`,
   ).toEqual([DOOR.key, TOILET_DOOR.key]);
+  expect(shown.filter(({ kind, interactive }) => interactive && kind !== 'circle' && kind !== 'image').map(({ kind }) => kind), `${label}: four inventory slot targets`).toEqual(['rectangle', 'rectangle', 'rectangle', 'rectangle']);
 }
 
 function expectArrowsWork(game: Game, label: string): void {
@@ -727,12 +728,16 @@ describe('the settings button of the training room', () => {
     expect(person(game).height, 'a taller person').toBeGreaterThan(child.height + 1);
   });
 
-  it('leads back to the same character at its first place when the player changes nothing (AC5)', () => {
+  it.each([
+    'leads back to the same character at its current place when the player changes nothing (AC5)',
+    'leads back to the same character at its first place when the player changes nothing (AC5)',
+  ])('%s', () => {
     const game = playInRoom(BOY_ANSWERS);
     const start = person(game);
     fireArrow(game, 'pointerdown', 'left');
     game.run(SHORT_MS);
     expect(person(game).left, 'it walked away').toBeLessThan(start.left - 1);
+    const walked = person(game);
     const reached = person(game);
 
     tapSettings(game);
@@ -741,6 +746,8 @@ describe('the settings button of the training room', () => {
     expect(game.opened, 'screens').toEqual([SETUP, TRAINING, SETUP, TRAINING]);
     expect(pictureUrl(game, WALLPAPER_INDEX), 'walls of a boy').toBe(ROOM_WALLPAPER_BLUE.url);
     expect([BOY.url, BOY_MOVING_FRONT.url, BOY_MOVING_SIDE.url], 'the same boy, including his retained walking pose').toContain(game.urlOf(bodyImage(game).texture));
+    expect(person(game).left, 'current horizontal place of the person').toEqual(walked.left);
+    expect(person(game).height, 'unchanged character size').toEqual(start.height);
     expect(person(game).left, 'current horizontal position').toBeCloseTo(reached.left, 6);
     expect(person(game).height, 'unchanged body size').toBeCloseTo(reached.height, 6);
   });

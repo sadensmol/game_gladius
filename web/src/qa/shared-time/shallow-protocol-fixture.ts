@@ -8,6 +8,9 @@ import { SCHEMA_BASE, seedProtocolBases } from './proto-check-fixture';
 
 type Call = { readonly tool: string; readonly args: readonly string[] };
 
+// This bounds the whole real generation/breaking pipeline, including the Go compiler plugin, not a game response.
+const PROTOCOL_COMMAND_TIMEOUT_MS = 30_000;
+
 export class ShallowProtocolFixture {
   readonly root: string;
   readonly pull: string;
@@ -23,7 +26,19 @@ export class ShallowProtocolFixture {
     this.trace = join(this.root, 'calls.jsonl');
     this.bin = join(this.root, 'bin');
     const remote = join(this.root, 'origin.git');
-    this.head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim();
+    const incoming = spawnSync('git', ['rev-parse', '--verify', 'MERGE_HEAD'], { cwd: REPO, encoding: 'utf8' });
+    this.head = incoming.status === 0 ? incoming.stdout.trim()
+      : execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim();
+    if (incoming.status === 0) {
+      for (const file of [
+        'Makefile', 'buf.yaml', 'buf.gen.yaml', 'proto/gladius/meet/v1/meet.proto',
+        'internal/meet/meetv1/meet.pb.go', 'web/src/meet/gen/gladius/meet/v1/meet_pb.ts',
+      ]) {
+        const committed = spawnSync('git', ['show', `${this.head}:${file}`], { cwd: REPO, encoding: 'utf8' });
+        expect(committed.status, committed.stderr).toBe(0);
+        expect(readFileSync(join(REPO, file), 'utf8'), `${file}: merged protocol input matches the fixture commit`).toBe(committed.stdout);
+      }
+    }
     const cloned = spawnSync('git', ['clone', '--bare', '--shared', '--quiet', REPO, remote], { encoding: 'utf8' });
     expect(cloned.status, cloned.stderr).toBe(0);
     seedProtocolBases(remote);
@@ -58,9 +73,11 @@ export class ShallowProtocolFixture {
 const { appendFileSync } = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const args = process.argv.slice(2);
+const startedMs = Date.now();
 appendFileSync(${JSON.stringify(this.trace)}, JSON.stringify({ tool: ${JSON.stringify(tool)}, args }) + '\\n');
 if (${JSON.stringify(tool)} === 'npm' || (${JSON.stringify(tool)} === 'go' && args[0] === 'test')) process.exit(0);
 const result = spawnSync(${JSON.stringify(target)}, args, { stdio: 'inherit' });
+appendFileSync(${JSON.stringify(this.trace)}, JSON.stringify({ tool: ${JSON.stringify(tool)}, args, elapsedMs: Date.now() - startedMs, completed: true, status: result.status }) + '\\n');
 process.exit(result.status ?? 1);
 `, { mode: 0o700 });
     }
@@ -73,13 +90,14 @@ process.exit(result.status ?? 1);
   run(base?: string) {
     writeFileSync(this.trace, '');
     const result = spawnSync('make', ['test', ...(base === undefined ? [] : [`PROTO_BASE=${base}`])], {
-      cwd: this.pull, encoding: 'utf8', timeout: 10_000,
+      cwd: this.pull, encoding: 'utf8', timeout: PROTOCOL_COMMAND_TIMEOUT_MS,
       env: { ...process.env, PATH: `${this.bin}:${process.env.PATH}`, PROTO_BASE: undefined },
     });
-    expect(result.error, `${result.stdout}${result.stderr}`).toBeUndefined();
-    const calls: Call[] = readFileSync(this.trace, 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line));
+    const trace: (Call & { readonly completed?: boolean; readonly elapsedMs?: number })[] = readFileSync(this.trace, 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line));
+    expect(result.error, `${result.stdout}${result.stderr}\nTool timings: ${JSON.stringify(trace)}`).toBeUndefined();
+    const calls: Call[] = trace.filter((call) => !call.completed);
     expect(this.git('rev-parse', 'HEAD').trim()).toBe(this.head);
-    return { status: result.status, output: `${result.stdout}${result.stderr}`, calls };
+    return { status: result.status, output: `${result.stdout}${result.stderr}`, calls, timings: trace.filter((call) => call.completed) };
   }
 
   breakSchemaAndRegenerate(): void {
@@ -87,7 +105,7 @@ process.exit(result.status ?? 1);
     const source = readFileSync(path, 'utf8');
     expect(source.match(/optional double solo_time_ms = 1;/g)).toHaveLength(1);
     writeFileSync(path, source.replace('optional double solo_time_ms = 1;', 'optional string solo_time_ms = 1;'));
-    const result = spawnSync(join(REPO, 'web/node_modules/.bin/buf'), ['generate'], { cwd: this.pull, encoding: 'utf8', timeout: 10_000 });
+    const result = spawnSync(join(REPO, 'web/node_modules/.bin/buf'), ['generate'], { cwd: this.pull, encoding: 'utf8', timeout: PROTOCOL_COMMAND_TIMEOUT_MS });
     expect(result.error, result.stderr).toBeUndefined();
     expect(result.status, result.stderr).toBe(0);
   }

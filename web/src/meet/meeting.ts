@@ -129,9 +129,11 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
     catch { retry(); return; }
     socket = opened;
     opened.binaryType = 'arraybuffer';
+    let joinCalendarMs: number | undefined;
     const onOpen = (): void => {
       if (destroyed || socket !== opened || !running) return;
-      send({ type: 'join', soloTimeMs: clock.totalMs() });
+      joinCalendarMs = clock.totalMs();
+      send({ type: 'join', soloTimeMs: joinCalendarMs });
       if (name !== undefined) send({ type: 'profile', name });
       if (place !== undefined) tell();
       pulse = setInterval(() => {
@@ -146,7 +148,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
         if (state !== undefined && (message.epoch !== state.epoch || message.sequence <= state.sequence)) return;
         const { type: _type, ...accepted } = message;
         state = accepted;
-        clock.applySession(accepted);
+        clock.applySession(accepted, joinCalendarMs);
         if (pendingPeers !== undefined && place !== undefined && (pendingPeers.entry ?? 0) === entry) meet(pendingPeers.players);
         pendingPeers = undefined;
         retryMs = 1_000;

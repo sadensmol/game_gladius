@@ -607,9 +607,10 @@ describe('the buttons of the training room', () => {
     const furniture = (): unknown[] => room.shown.filter(isRoomPicture).map(drawnBox);
     const start = room.person();
     const before = furniture();
-    const beforeText = room.texts.map((text) => ({ ...text }));
     const beforeCalls = room.otherCalls.length;
-    expect(room.texts.filter(({ text }) => !isSchoolGoal(text)), 'only the ordinary school goal may label the room').toEqual([]);
+    const beforeText = room.texts.map((text) => ({ ...text }));
+    const beforeTexts = room.texts.filter(({ text, visible }) => visible && !isSchoolGoal(text)).map(({ text }) => text);
+    expect(beforeTexts, 'only the inventory caption may label the room beside its school HUD').toEqual(['ინვენტარი · ცარიელი']);
     expect(room.texts.filter(({ interactive }) => interactive), 'the goal takes no taps').toEqual([]);
 
     room.run(SHORT_MS);
@@ -624,9 +625,10 @@ describe('the buttons of the training room', () => {
     expect(furniture(), 'the room pictures').toEqual(before);
     expect(room.texts, 'movement buttons do not add or change labels').toEqual(beforeText);
     expect(
-      room.otherCalls.filter((call) => /^make\.(text|bitmapText|dom)|^add\.(bitmapText|dom)|^scene\.(start|launch|switch|run|restart)/.test(call)),
-      'texts or other screens',
+      room.otherCalls.slice(beforeCalls).filter((call) => /^(add|make)\.(text|bitmapText|dom)$|^scene\.(start|launch|switch|run|restart)/.test(call)),
+      'extra texts or other screens after movement',
     ).toEqual([]);
+    expect(room.texts.filter(({ text, visible }) => visible && !isSchoolGoal(text)).map(({ text }) => text), 'movement adds no text').toEqual(beforeTexts);
     expect(room.otherCalls.slice(beforeCalls).filter((call) => call === 'add.text'), 'movement buttons create no text').toEqual([]);
   });
 

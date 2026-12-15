@@ -7,7 +7,7 @@ import { type Meeting, MEETING_KEY } from '../../meet/meeting';
 import { type SchoolTime } from '../../school-day';
 import { TRAINING_SCENE_KEY } from '../../scenes/scene-keys';
 import { buttonLayout, handPlace, TrainingScene } from '../../scenes/training';
-import { boxOf, type Shown } from '../club-entrance/fake-game';
+import { boxOf, portalBox, portalCenter, portalHand, type Shown } from '../club-entrance/fake-game';
 
 type Handler = (...args: unknown[]) => void;
 type Data = NonNullable<Parameters<TrainingScene['create']>[0]>;
@@ -31,6 +31,7 @@ type SceneState = {
   visible: boolean;
 };
 const PLAYER: Character = { gender: 'girl', name: 'Nika', age: 30, belt: 'white', floor: 3, kimono: 'white', pet: 'none', homeStop: 'varketili' };
+const FINGER = { id: 1, pointerId: 11 };
 
 function chain<T extends object>(target: T): T {
   const self: T = new Proxy(target, { get: (object, key) => key in object || key === 'then' ? Reflect.get(object, key) : () => self });
@@ -92,7 +93,12 @@ export class SchoolGame {
       setScale: (x: number, y = x) => set({ displayWidth: width * x, displayHeight: height * y }),
       setAngle: (angle: number) => set({ angle }), setRotation: (radians: number) => set({ angle: radians * 180 / Math.PI }),
       setVisible: (visible: boolean) => set({ visible }), setAlpha: (alpha: number) => set({ alpha }),
-      setDepth: (depth: number) => set({ depth }), setInteractive: () => set({ interactive: true }),
+      setDepth: (depth: number) => set({ depth }),
+      setInteractive: (area?: object, hit?: (area: object, x: number, y: number) => boolean) => set({ interactive: true,
+        ...(area !== undefined && hit !== undefined ? { hitTest: (point: { x: number; y: number }) => {
+          const box = boxOf(shown);
+          return hit(area, (point.x - box.left) * width / box.width, (point.y - box.top) * height / box.height);
+        } } : {}) }),
       disableInteractive: () => set({ interactive: false }), destroy: () => set({ visible: false, interactive: false }),
       setText: (text: string | number) => words(String(text)),
       setFontSize: (size: string | number) => { shown.fontSize = Number.parseFloat(String(size)); return words(shown.text); },
@@ -320,11 +326,12 @@ export class SchoolGame {
   private fire(x: number, y: number, event: string): void {
     const target = this.shown().filter((object) => {
       if (!object.interactive) return false;
+      if (object.hitTest !== undefined) return object.hitTest({ x, y });
       if (object.kind === 'circle') return Math.hypot(x - object.x, y - object.y) <= object.displayWidth / 2;
       const box = boxOf(object);
       return x >= box.left && x <= box.left + box.width && y >= box.top && y <= box.top + box.height;
     }).at(-1);
-    for (const listener of target?.listeners.filter((listener) => listener.event === event) ?? []) listener.handler.call(listener.context, { id: 1, pointerId: 11 });
+    for (const listener of target?.listeners.filter((listener) => listener.event === event) ?? []) listener.handler.call(listener.context, FINGER);
   }
 
   tapPoint({ x, y }: { readonly x: number; readonly y: number }): void { this.fire(x, y, 'pointerdown'); this.fire(x, y, 'pointerup'); this.fire(x, y, 'pointerout'); this.flush(); }
@@ -336,25 +343,52 @@ export class SchoolGame {
     this.tapPoint({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
   }
 
+  handAt(part: Parameters<typeof handPlace>[0]): { readonly x: number; readonly y: number } {
+    const player = this.registry.get(CHARACTER_REGISTRY_KEY) as Character;
+    const box = portalBox(this.data.room, part, this.shown(), player.homeStop ?? 'varketili');
+    return box === undefined ? handPlace(part, this.scale.width, this.scale.height) : portalHand(box, this.shown()) ?? portalCenter(box);
+  }
+
   walkTo(part: Parameters<typeof handPlace>[0]): void {
-    const goal = handPlace(part, this.scale.width, this.scale.height).x;
-    for (let step = 0; step < 160; step += 1) {
+    for (let step = 0; step < 2_000; step += 1) {
+      const goal = this.handAt(part);
       const body = this.shown().find((object) => [GIRL.key, GIRL_MOVING_FRONT.key, GIRL_MOVING_SIDE.key].includes(object.key.replace(/^room-/, '')));
       assert(body !== undefined, 'the player body must exist');
       const middle = body.x + (0.5 - body.originX) * body.displayWidth;
-      if (Math.abs(goal - middle) <= 15) break;
-      const button = buttonLayout(this.scale.width, this.scale.height)[goal < middle ? 'left' : 'right'];
+      if (this.shown().some((object) => object.kind === 'circle' && object.interactive && Math.hypot(object.x - goal.x, object.y - goal.y) <= 0.5)) return;
+      const button = buttonLayout(this.scale.width, this.scale.height)[goal.x < middle ? 'left' : 'right'];
       this.fire(button.x, button.y, 'pointerdown');
       this.run(40);
       this.fire(button.x, button.y, 'pointerup');
       this.fire(button.x, button.y, 'pointerout');
     }
+    expect.fail(`${this.data.room}: ${part} must become reachable`);
   }
 
   use(part: Parameters<typeof handPlace>[0]): void {
     this.walkTo(part);
-    this.tapPoint(handPlace(part, this.scale.width, this.scale.height));
+    this.tapPoint(this.handAt(part));
     this.run(1_000);
+  }
+
+  retreat(part: Parameters<typeof handPlace>[0]): void {
+    this.walkTo(part);
+    const body = this.shown().find((object) => [GIRL.key, GIRL_MOVING_FRONT.key, GIRL_MOVING_SIDE.key].includes(object.key.replace(/^room-/, '')));
+    assert(body !== undefined, 'the player body must exist');
+    const direction = body.x + (0.5 - body.originX) * body.displayWidth < this.handAt(part).x ? 'left' : 'right';
+    for (let frame = 0; frame < 500; frame += 1) {
+      const point = this.handAt(part);
+      if (!this.shown().some((object) => object.kind === 'circle' && object.interactive && Math.hypot(object.x - point.x, object.y - point.y) <= 0.5)) {
+        expect(point.x > 0 && point.x < this.scale.width && point.y > 0 && point.y < this.scale.height, 'the distant school aperture stays visible').toBe(true);
+        return;
+      }
+      const button = buttonLayout(this.scale.width, this.scale.height)[direction];
+      this.fire(button.x, button.y, 'pointerdown');
+      this.run(20);
+      this.fire(button.x, button.y, 'pointerup');
+      this.fire(button.x, button.y, 'pointerout');
+    }
+    expect.fail('the school hand must disappear outside reach');
   }
 
   resume(player: Partial<Character> = {}): void {

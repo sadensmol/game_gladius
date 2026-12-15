@@ -567,11 +567,8 @@ function roomOf(game: Game): string | undefined {
 function expectSign(game: Game, floor: number, label: string): void {
   const { width, height } = game.window();
   const where = `${label} in ${width}x${height}`;
-  const signs = game.texts().filter(({ text }) => !isSchoolGoal(text));
-  expect(
-    signs.map(({ text }) => text),
-    `${where}: texts`,
-  ).toEqual([String(floor)]);
+  const signs = game.texts().filter(({ text }) => !isSchoolGoal(text) && /^\d+$/.test(text));
+  expect(signs.map(({ text }) => text), `${where}: floor signs`).toEqual([String(floor)]);
   const [lift] = [...game.pictures(LIFT_DOORS), ...game.pictures(LIFT_DOORS_OPEN)];
   const [sign] = signs;
   expect(lift, `${where}: the lift`).toBeDefined();

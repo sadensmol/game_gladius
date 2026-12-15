@@ -1,0 +1,14 @@
+import type { ItemPart } from './scenes/storage';
+
+export const ITEM_SOURCES: Readonly<Record<ItemPart, string>> = {
+  plate: 'kitchen.wallCabinet.plate', mug: 'kitchen.baseCabinet.mug',
+  pasta: 'kitchen.fridge.pasta', apple: 'kitchen.fridge.apple', milk: 'kitchen.fridge.milk',
+  cake: 'kitchen.fridge.cake',
+  cookies: 'kitchen.wallCabinet.cookies', jam: 'kitchen.baseCabinet.jam',
+  pie: 'kitchen.stove.pie', cookedPasta: 'kitchen.stove.cookedPasta',
+  soap: 'toilet.washCabinet.soap', shampoo: 'toilet.washCabinet.shampoo', towel: 'toilet.wardrobe.towel',
+};
+
+export function matchesItemSource(item: ItemPart, sourceId: string): boolean {
+  return ITEM_SOURCES[item] === sourceId || (item === 'cookies' && sourceId === 'bedroom.bedsideTable.cookies') || (item === 'apple' && sourceId === 'street.apple');
+}

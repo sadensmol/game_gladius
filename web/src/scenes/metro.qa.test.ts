@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nativeHud } from '../qa/school98/native-hud';
+import { approachRendered, retreatRendered, portalBox, portalCenter, portalHand, sceneAsset, expectStreetBackdrop, expectPortalFrame, type Approach } from '../qa/club-entrance/fake-game';
+import { isMetroRoom, metroPictures } from './metro-rooms';
 
 import {
   GIRL,
@@ -117,6 +119,9 @@ type Shown = {
   depth: number;
   visible: boolean;
   interactive: boolean;
+  alpha: number;
+  flipX?: boolean;
+  hitTest?: (point: Point) => boolean;
   readonly listeners: Listener[];
 };
 
@@ -255,7 +260,13 @@ function gameObject(shown: Shown, textures: ReadonlyMap<string, Texture>): objec
       setScale: (x: number, y = x) => set({ displayWidth: x * ownWidth, displayHeight: y * ownHeight }),
       setDepth: (depth: number) => set({ depth }),
       setVisible: (visible: boolean) => set({ visible }),
-      setInteractive: () => set({ interactive: true }),
+      setFlipX: (flipX: boolean) => set({ flipX }),
+      setAlpha: (alpha: number) => set({ alpha }),
+      setInteractive: (area?: object, hit?: (area: object, x: number, y: number) => boolean) => set({ interactive: true,
+        ...(area !== undefined && hit !== undefined ? { hitTest: (point: Point) => {
+          const box = boxOf(shown);
+          return hit(area, (point.x - box.left) * ownWidth / box.width, (point.y - box.top) * ownHeight / box.height);
+        } } : {}) }),
       disableInteractive: () => set({ interactive: false }),
       setText: (text: string | number) => set(wordsSize(String(text), shown.fontSize)),
       setFontSize: (size: string | number) => set(wordsSize(shown.text, Number.parseFloat(String(size)))),
@@ -302,6 +313,7 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, dayMs = MO
       depth: 0,
       visible: true,
       interactive: false,
+      alpha: 1,
       listeners: [],
       ...own,
     };
@@ -371,7 +383,7 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, dayMs = MO
   };
   open();
 
-  const visible = (): readonly Shown[] => objects.filter((shown) => shown.visible).sort((a, b) => a.depth - b.depth);
+  const visible = (): readonly Shown[] => objects.filter((shown) => shown.visible && shown.alpha > 0).sort((a, b) => a.depth - b.depth);
   const run = (ms: number, frameMs = FRAME_MS): void => {
     for (let passed = 0; passed < ms; passed += frameMs) {
       clock.run(frameMs);
@@ -407,7 +419,7 @@ function openGame(first: RoomData, size: WindowSize = IPAD_LANDSCAPE, dayMs = MO
     shown: visible,
     sign: () =>
       visible()
-        .filter(({ kind, text }) => kind === 'text' && !isSchoolGoal(text))
+        .filter(({ kind, text, y }) => kind === 'text' && !isSchoolGoal(text) && y < scale.height / 2)
         .map(({ text }) => text)
         .join('\n'),
     time: () => {
@@ -444,6 +456,7 @@ function boxOf({ x, y, originX, originY, displayWidth, displayHeight }: Shown): 
 }
 
 function covers(shown: Shown, { x, y }: Point): boolean {
+  if (shown.hitTest !== undefined) return shown.hitTest({ x, y });
   if (shown.kind !== 'image') {
     return Math.hypot(x - shown.x, y - shown.y) <= shown.displayWidth / 2;
   }
@@ -470,40 +483,47 @@ function personOf(game: Game): { readonly left: number; readonly right: number; 
   return { left: left + side, right: left + width - side, feet: top + height };
 }
 
-function doorAt(end: End, { width, height }: WindowSize): Box {
-  const scale = scaleOf({ width, height });
-  return {
-    left: end === 'left' ? DOOR_GAP * scale : width - (DOOR_GAP + DOOR_WIDTH) * scale,
-    top: (height * FLOOR_TOP) / ROOM_HEIGHT - DOOR_HEIGHT * scale,
-    width: DOOR_WIDTH * scale,
-    height: DOOR_HEIGHT * scale,
-  };
+function doorAt(game: Game, end: End): Box {
+  return portalBox(game.room(), handAt(end), game.shown()) ?? expect.fail('the requested portal must render');
 }
 
 function expectDoor(game: Game, picture: Picture, end: End): void {
-  const { left, top, width, height } = doorAt(end, game.window());
+  const room = game.room();
+  const selected = picture === METRO_ENTRANCE && room !== undefined && isMetroRoom(room)
+    ? metroPictures(room, 'varketili').find(({ part }) => part === handAt(end))?.asset ?? picture : picture;
+  const aperture = doorAt(game, end);
   const there = game
-    .pictures(picture)
+    .pictures(selected)
     .map(boxOf)
     .filter(
       (box) =>
-        Math.abs(box.left - left) <= TOLERANCE &&
-        Math.abs(box.top - top) <= TOLERANCE &&
-        Math.abs(box.width - width) <= TOLERANCE &&
-        Math.abs(box.height - height) <= TOLERANCE,
+        box.left <= aperture.left + TOLERANCE && box.top <= aperture.top + TOLERANCE &&
+        box.left + box.width >= aperture.left + aperture.width - TOLERANCE &&
+        box.top + box.height >= aperture.top + aperture.height - TOLERANCE,
     );
   expect(there, `${game.room()}: one picture ${picture.key} at the ${end} end`).toHaveLength(1);
+  for (const box of there) expectPortalFrame(box, game.window(), { room: game.room(), end, picture: selected, shown: game.shown() });
 }
 
 function isHandShown(game: Game, part: HandName): boolean {
-  const { width, height } = game.window();
-  const { x, y } = handPlace(part, width, height);
+  const box = part === 'trainDoor' ? undefined : portalBox(game.room(), part, game.shown());
+  const { x, y } = box === undefined ? handPlace(part, game.window().width, game.window().height) : portalHand(box, game.shown()) ?? portalCenter(box);
   return game.shown().some((shown) => shown.kind === 'circle' && shown.interactive && Math.hypot(shown.x - x, shown.y - y) <= TOLERANCE);
 }
 
 function tapHand(game: Game, part: HandName): void {
-  const { width, height } = game.window();
-  game.tap(handPlace(part, width, height));
+  game.tap(part === 'trainDoor' ? handPlace(part, game.window().width, game.window().height) : target(game, part).point());
+}
+
+function target(game: Game, part: HandName): Approach {
+  return {
+    point: () => {
+      const box = portalBox(game.room(), part, game.shown()) ?? expect.fail('the target aperture must render');
+      return portalHand(box, game.shown()) ?? portalCenter(box);
+    },
+    personX: () => { const body = personOf(game); return (body.left + body.right) / 2; },
+    near: () => isHandShown(game, part), hold: game.hold, window: game.window,
+  };
 }
 
 function walk(game: Game, end: End): void {
@@ -517,7 +537,7 @@ function handAt(end: End): HandName {
 function expectWayLeadsOn({ start, end, door, to, arrivesAt, arrivalDoor }: Way): void {
   const game = openGame(start);
   expectDoor(game, door, end);
-  walk(game, end);
+  approachRendered(target(game, handAt(end)));
   expect(isHandShown(game, handAt(end)), `${start.room}: the hand at the ${end} end`).toBe(true);
 
   tapHand(game, handAt(end));
@@ -526,7 +546,7 @@ function expectWayLeadsOn({ start, end, door, to, arrivesAt, arrivalDoor }: Way)
   expect(game.room(), `behind the ${end} door of ${start.room}`).toBe(to);
   expectDoor(game, arrivalDoor, arrivesAt);
   const { left, right } = personOf(game);
-  const doorBox = doorAt(arrivesAt, game.window());
+  const doorBox = doorAt(game, arrivesAt);
   const gap = arrivesAt === 'left' ? left - (doorBox.left + doorBox.width) : doorBox.left - right;
   expectNear(gap, BESIDE_DOOR_GAP * scaleOf(game.window()), `${to}: from the door to the character`);
 }
@@ -534,16 +554,16 @@ function expectWayLeadsOn({ start, end, door, to, arrivesAt, arrivalDoor }: Way)
 // far from the door nothing opens it, and at the door several taps open it once
 function expectDoorOnlyInFront({ start, end, door, to }: Way): void {
   const game = openGame(start);
-  walk(game, otherEnd(end));
+  retreatRendered(target(game, handAt(end)));
   expect(isHandShown(game, handAt(end)), `${start.room}: the hand far from the ${end} door`).toBe(false);
   tapHand(game, handAt(end));
-  const box = doorAt(end, game.window());
+  const box = doorAt(game, end);
   game.tap({ x: box.left + 0.95 * box.width, y: box.top + 0.95 * box.height });
   game.run(DOOR_TIME_MS);
   expect(game.opened(), `${start.room}: places opened from afar`).toEqual([]);
 
   expectDoor(game, door, end);
-  walk(game, end);
+  approachRendered(target(game, handAt(end)));
   for (let tap = 0; tap < 4; tap += 1) {
     tapHand(game, handAt(end));
     game.run(100);
@@ -705,10 +725,12 @@ function expectCovered(pieces: readonly Box[], size: { readonly width: number; r
 function expectFilled(game: Game, { room, wallpaper, floor }: Place): void {
   const { width, height } = game.window();
   const floorTop = (height * FLOOR_TOP) / ROOM_HEIGHT;
+  expectStreetBackdrop({ room, size: game.window(), pictures: game.pictures });
   // the wall of a train has the scale of its doors, with the ceiling above it
   const wallTop = wallpaper === TRAIN_WALLPAPER ? floorTop - FLOOR_TOP * scaleOf({ width, height }) : 0;
   const covered = [
-    { picture: wallpaper, top: wallTop, bottom: floorTop, shape: 800 / 420 },
+    { picture: sceneAsset(room, 'wallpaper', wallpaper), top: wallTop, bottom: floorTop,
+      shape: sceneAsset(room, 'wallpaper', wallpaper).key === 'tbilisi-sky' ? width / floorTop : 800 / 420 },
     { picture: floor, top: floorTop, bottom: height, shape: 800 / 180 },
   ];
   for (const { picture, ...place } of covered) {
@@ -723,7 +745,7 @@ function expectClockStripFree(game: Game, { room, wallpaper }: Place): void {
   const { settings, gameSettings } = buttonLayout(width, height);
   for (let moment = 0; moment < TRAIN_PERIOD_MS; moment += 1_500) {
     const label = `${room} in ${width}x${height} after ${moment} ms`;
-    const walls = game.pictures(wallpaper);
+    const walls = game.pictures(sceneAsset(room, 'wallpaper', wallpaper));
     expect(walls.length, `${label}: ${wallpaper.key}`).toBeGreaterThan(0);
     const over = game
       .shown()
@@ -922,17 +944,20 @@ describe('the second train', () => {
 describe('the slow clock', () => {
   it('lets the character walk as fast as ever (TECH-129 AC7)', () => {
     const game = openGame(STREET_TO_METRO.start);
-    const { left } = personOf(game);
+    const startDoor = doorAt(game, 'left');
+    const left = personOf(game).left - startDoor.left - startDoor.width / 2;
 
     game.hold('right', WALK_MS);
 
-    expectNear(personOf(game).left - left, WALK_UNITS * scaleOf(IPAD_LANDSCAPE), 'a walk of a second');
+    const endDoor = doorAt(game, 'left');
+    expectNear(personOf(game).left - endDoor.left - endDoor.width / 2 - left, WALK_UNITS * scaleOf(IPAD_LANDSCAPE), 'a walk of a second');
     expect(game.time(), 'the time after the walk').toBe('8:00');
   });
 
   it('opens a door half a second after the tap, and no sooner (TECH-129 AC7)', () => {
     const game = openGame(STREET_TO_METRO.start);
-    walk(game, 'right');
+    const approachMs = approachRendered(target(game, 'door'));
+    game.run(LONG_WALK_MS - approachMs);
     tapHand(game, 'door');
 
     game.run(400);

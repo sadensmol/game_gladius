@@ -1,4 +1,5 @@
 import {
+  CITY_SCENERY_BACKDROP,
   CITY_WALLPAPER,
   CLUB_DOOR,
   EMBLEM,
@@ -103,7 +104,7 @@ export const METRO_SIZES: Readonly<Record<MetroPart, Size>> = {
   benches: { width: 680, height: 250 },
   restaurant: { width: 400, height: 280 },
   school: SCHOOL_SIZE,
-  sight: { width: 400, height: 280 },
+  sight: { width: 800, height: 420 },
   leftDoor: DOOR_BOX,
   door: DOOR_BOX,
   // as in the player's room and in the club, which show the same picture
@@ -246,7 +247,12 @@ export function metroPictures(room: MetroRoomName, homeStop: Station): readonly 
   ];
   const sight = sightStation(room);
   if (sight !== undefined) {
-    return [...city, { part: 'sight', asset: SIGHTS[sight] }];
+    return [
+      { part: 'wallpaper', asset: CITY_SCENERY_BACKDROP },
+      { part: 'floor', asset: STREET_FLOOR },
+      { part: 'sight', asset: SIGHTS[sight] },
+      { part: 'leftDoor', asset: STREET_CORNER },
+    ];
   }
   if (isWayStation(room) || room === 'varketili') {
     return [...platform, ...train, { part: 'leftDoor', asset: METRO_STAIRS }];

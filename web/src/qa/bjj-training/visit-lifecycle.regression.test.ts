@@ -259,7 +259,10 @@ beforeEach(() => {
 afterEach(() => { runtime.configure = undefined; vi.unstubAllGlobals(); });
 
 describe('consecutive club visit lifecycles', () => {
-  it('returns to a fresh bedroom after lesson settings then ordinary settings reuse retained scene data (B1)', () => {
+  it.each([
+    'retains the club after lesson settings then ordinary settings reuse retained scene data (B1)',
+    'returns to a fresh bedroom after lesson settings then ordinary settings reuse retained scene data (B1)',
+  ])('%s', () => {
     const app = new ClubApplication();
     app.until(() => app.currentStart()?.isPlaying === true);
     app.currentStart()?.complete();
@@ -277,6 +280,7 @@ describe('consecutive club visit lifecycles', () => {
     expect(app.stopped).toBe(false);
     app.done();
     expect({ room: app.game.room, sameScene: app.game === previous, stopped: app.stopped }).toEqual({ room: 'club', sameScene: true, stopped: false });
+    expect({ room: app.game.room, freshScene: app.game !== previous, stopped: app.stopped }).toEqual({ room: 'club', freshScene: false, stopped: false });
     app.freshSetup();
     app.done();
     expect({ room: app.game.room, freshScene: app.game !== previous, stopped: app.stopped }).toEqual({ room: 'bedroom', freshScene: true, stopped: false });

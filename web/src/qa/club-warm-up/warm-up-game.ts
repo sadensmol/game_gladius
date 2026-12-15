@@ -142,11 +142,18 @@ class SpeechVoice extends EventEmitter {
 }
 
 type SceneData = NonNullable<Parameters<TrainingScene['create']>[0]> & { readonly resumeTraining?: boolean };
-type SettingsOptions = { readonly roomData?: SceneData; readonly player?: Partial<Omit<Character, 'pet' | 'petName'>>; readonly allowTravel?: boolean };
+type SettingsOptions = {
+  readonly roomData?: SceneData;
+  readonly player?: Partial<Omit<Character, 'pet' | 'petName'>>;
+  readonly allowTravel?: boolean;
+  readonly initialSetup?: boolean;
+  readonly savedRecords?: Readonly<Record<string, string>>;
+};
 
 export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka', options: SettingsOptions = {}) {
   const player: Character = { ...SETTINGS_PLAYER, ...options.player };
   const storage = new Map([['gladius.character', JSON.stringify(player)], ['gladius.language', language]]);
+  for (const [key, value] of Object.entries(options.savedRecords ?? {})) storage.set(key, value);
   vi.stubGlobal('localStorage', { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) });
   vi.stubGlobal('document', { createElement: () => {
     let input: Handler = () => undefined;
@@ -176,6 +183,7 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka',
   const audio = new GameAudio({ sound, cache } as unknown as Pick<Phaser.Game, 'sound' | 'cache'>);
   const transitions: string[] = [];
   const launches: { key: string; data: { readonly resumeTraining?: boolean } | undefined }[] = [];
+  const starts: { key: string; data: SceneData | undefined }[] = [];
   const registry = new Map<string, unknown>([
     [CHARACTER_REGISTRY_KEY, player],
     [GAME_AUDIO_KEY, audio],
@@ -257,7 +265,14 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka',
         launch: (other: string, data?: { resumeTraining?: boolean }) => { launches.push({ key: other, data }); transitions.push(`launch:${other}`); next = () => open(other, data); },
         wake: (other: string) => { transitions.push(`wake:${other}`); next = () => { current = other; state(other).active = true; emit(other, 'wake'); }; },
         stop: () => { transitions.push(`stop:${key}`); emit(key, 'shutdown'); states.delete(key); },
-        start: () => expect.fail('settings must not start a replacement training scene'),
+        start: (other: string, data?: SceneData) => {
+          if (!options.initialSetup || key !== 'character-setup' || other !== 'training') {
+            expect.fail('only initial Done may start training; settings must retain the existing scene');
+          }
+          starts.push({ key: other, data });
+          transitions.push(`start:${other}`);
+          next = () => { emit(key, 'shutdown'); states.delete(key); open(other, data); };
+        },
         restart: (data?: SceneData) => {
           if (!options.allowTravel) expect.fail('settings must not restart training');
           transitions.push('restart:training');
@@ -281,8 +296,13 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka',
     scene: { isActive: (key: string) => states.get(key)?.active === true } });
   overlay.create();
   const clock = registry.get(GAME_CLOCK_KEY) as GameClock;
-  clock.run(25 * 60 * 3_000);
-  open('training', { room: 'club', from: 'clubStreet', kimonoOn: true, ...options.roomData });
+  if (options.initialSetup) {
+    expect(options.roomData, 'initial setup receives no test-supplied gameplay transition').toBeUndefined();
+    open('character-setup');
+  } else {
+    clock.run(25 * 60 * 3_000);
+    open('training', { room: 'club', from: 'clubStreet', kimonoOn: true, ...options.roomData });
+  }
   const fire = (node: Shown, event = 'pointerdown'): void => {
     for (const listener of node.listeners.filter((listener) => listener.event === event)) listener.handler.call(listener.context, FINGER, 0, 0, { stopPropagation: () => undefined });
     const action = next; next = undefined; action?.();
@@ -296,7 +316,7 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka',
       const delta = Math.min(FRAME_MS, ms - elapsed); elapsed += delta; time += delta;
       for (const voice of [...voices]) voice.advance(delta);
       overlay.update(time, delta);
-      if (state('training').active) training.update(time, delta);
+      if (states.get('training')?.active) training.update(time, delta);
       updateHud();
       const action = next; next = undefined; action?.();
     }
@@ -306,7 +326,7 @@ export function comeInWithSettings(language: keyof typeof START_TRAINING = 'ka',
     return shown().find((node) => node.kind === 'circle' && node.interactive && node.x === x && node.y === y) ?? expect.fail(`no ${name}`);
   };
   return {
-    run, tap, effects, voices, launches, transitions, clock, window: scale,
+    run, tap, effects, voices, launches, starts, transitions, clock, window: scale, storage,
     room: () => room,
     resize: (size: { width: number; height: number }) => { Object.assign(scale, size); for (const listener of [...resizeListeners]) listener(size); },
     current: () => current,

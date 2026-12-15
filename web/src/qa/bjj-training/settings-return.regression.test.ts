@@ -118,7 +118,7 @@ describe('existing character-settings return', () => {
     runtime.resume();
     expect(publish.mock.calls.length, 'only explicit resume republishes').toBeGreaterThan(published);
     expect(publish.mock.calls.at(-1)?.[2], 'resumed active practice stays unavailable').toBe(true);
-    expect(meeting.sent.at(-1), 'resume must publish the new appearance without names, home, pet, or floor').toEqual({
+    expect(meeting.sent.at(-1), 'resume must publish only rendering fields, including the selected belt, without names, home, pet or floor').toEqual({
       place: 'club',
       character: { x: expect.any(Number), pose: 'stand', gender: 'boy', age: 50, kimono: 'black', belt: 'grey-white' },
     });
