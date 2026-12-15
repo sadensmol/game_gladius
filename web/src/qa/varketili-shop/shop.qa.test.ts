@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { WATER_BOTTLE } from '../../assets';
 import type { Inventory } from '../../inventory';
 import { loadInventory, saveInventory } from '../../inventory-memory';
 import { onNotice } from '../../notices';
@@ -7,7 +8,7 @@ import { inventoryLayout } from '../../scenes/inventory-bar';
 import { shopLayout } from '../../scenes/shop';
 import { TEXTS } from '../../texts';
 import { SchoolGame } from '../school98/runtime';
-import { APERTURE, checkout, device, enter, FULL, GAP, HOME_APPLE, HOME_SOAP } from './runtime';
+import { aperture, checkout, device, enter, FULL, GAP, HOME_APPLE, HOME_SOAP, walk } from './runtime';
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
@@ -17,12 +18,12 @@ vi.mock('phaser', () => ({
 }));
 
 const GOODS = [
-  { item: 'water', label: 'Water', sourceId: 'varketiliShop.water' },
-  { item: 'apple', label: 'Apple', sourceId: 'varketiliShop.apple' },
-  { item: 'cookies', label: 'Cookies', sourceId: 'varketiliShop.cookies' },
-  { item: 'soap', label: 'Soap', sourceId: 'varketiliShop.soap' },
+  { name: 'water', label: 'Water', entry: { item: 'waterBottle', sourceId: 'varketiliShop.water', remainingSips: 12 } },
+  { name: 'apple', label: 'Apple', entry: { item: 'apple', sourceId: 'varketiliShop.apple' } },
+  { name: 'cookies', label: 'Cookies', entry: { item: 'cookies', sourceId: 'varketiliShop.cookies' } },
+  { name: 'soap', label: 'Soap', entry: { item: 'soap', sourceId: 'varketiliShop.soap' } },
 ] as const;
-const WATER = { item: 'water', sourceId: 'varketiliShop.water' } as const;
+const WATER = { item: 'waterBottle', sourceId: 'varketiliShop.water', remainingSips: 5 } as const;
 const SHOP_SOAP = { item: 'soap', sourceId: 'varketiliShop.soap' } as const;
 const notices: string[] = [];
 onNotice((notice) => { if (notice !== undefined) notices.push(notice); });
@@ -42,24 +43,26 @@ describe('Varketili shop', () => {
   it('refuses a distant shop aperture tap with comeCloser', () => {
     const game = new SchoolGame({ room: 'street', from: 'ground', kimonoOn: true }, undefined, { homeStop: 'varketili' });
     game.resize({ width: 800, height: 600 });
-    game.tapPoint(APERTURE);
+    walk(game, () => aperture(game), true);
+    game.tapPoint(aperture(game));
     expect(notices).toContain('comeCloser');
     expect(game.data.room).toBe('street');
     expect(game.opened).toEqual([]);
   });
 
-  it.each(GOODS)('buys $item into the first free slot and selects it', ({ item, label, sourceId }) => {
+  it.each(GOODS)('buys $name into the first free slot and selects it', ({ entry, label }) => {
     const game = enter();
     checkout(game);
     game.tap(new RegExp(`^${label}$`));
     game.tap(/^Buy$/);
-    expect(loadInventory()).toEqual({ slots: [{ item, sourceId }, HOME_APPLE, undefined, undefined], selected: 0 });
+    expect(loadInventory()).toEqual({ slots: [entry, HOME_APPLE, undefined, undefined], selected: 0 });
     expect(game.canTap(/^Buy$/)).toBe(false);
-    expect(game.shown().some((node) => node.kind === 'image' && node.visible && node.key.includes(item))).toBe(true);
+    expect(game.shown().some((node) => node.kind === 'image' && node.visible
+      && (entry.item === 'waterBottle' ? node.key.replace(/^room-/, '') === WATER_BOTTLE.key : node.key.includes(entry.item)))).toBe(true);
   });
 
   it('retired Buy callbacks cannot duplicate or return any purchased SKU', () => {
-    for (const { item, label, sourceId } of GOODS) {
+    for (const { entry, label } of GOODS) {
       device();
       const game = enter();
       checkout(game);
@@ -75,11 +78,16 @@ describe('Varketili shop', () => {
           listener.handler.call(listener.context, { id: 1, pointerId: 11 });
         }
       }
-      expect(loadInventory()).toEqual({ slots: [{ item, sourceId }, HOME_APPLE, undefined, undefined], selected: 0 });
+      expect(loadInventory()).toEqual({ slots: [entry, HOME_APPLE, undefined, undefined], selected: 0 });
       checkout(game);
       game.tap(new RegExp(`^${label}$`));
       expect(game.canTap(/^Return$/)).toBe(true);
       expect(game.canTap(/^Buy$/)).toBe(false);
+      if (entry.item === 'waterBottle') {
+        game.tap(/^Return$/);
+        expect(notices).toContain('waterReturnRefused');
+        expect(loadInventory()).toEqual({ slots: [entry, HOME_APPLE, undefined, undefined], selected: 0 });
+      }
     }
   });
 
@@ -116,6 +124,7 @@ describe('Varketili shop', () => {
   it('returns only shop soap while a household apple remains selected', () => {
     const initial: Inventory = { slots: [SHOP_SOAP, HOME_APPLE, HOME_SOAP, undefined], selected: 1 };
     device(initial);
+    expect(loadInventory(), 'recognized possessions must exist before an explicit return').toEqual(initial);
     const game = enter(initial);
     checkout(game);
     game.tap(/^Soap$/);
