@@ -130,6 +130,7 @@ export function openCombinedGame(data: Data) {
     Object.assign(scene, {
       registry: registryApi, scale, add: objects(key), events: sceneState.events,
       game: { events: gameEvents }, input: Object.assign(new EventEmitter(), { keyboard }),
+      textures: { exists: (key: string) => textures.has(key) },
       load: fluent({ svg: (key: string, _url: string, raster?: { width?: number; height?: number }) => textures.set(key, { width: raster?.width ?? 1, height: raster?.height ?? 1 }) }),
       cache: { audio: { exists: () => false } }, sound: fluent({}), tweens: fluent({}),
       cameras: { main: fluent({}) },
