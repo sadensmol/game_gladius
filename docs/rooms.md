@@ -5,8 +5,9 @@ corridor, the lift cabin or the ground floor. Outside the house it shows the pla
 The first setup opens the player's room. Later settings return to the same room and activity: [settings.md](settings.md).
 Its walls, furniture and character are in [character.md](character.md), *Room*.
 
-The school is another room of this screen: [school.md](school.md). Its left door returns to its original Avlabari street.
-An active school lesson uses the existing Close-before-exit and paused-settings rules.
+The school is another room of this screen: [school.md](school.md). Its hall exit returns to its original Avlabari street.
+Two classrooms and a kitchen/café connect through the hall, using nearby doors and small hands.
+An active school question or drill uses Close-before-exit and paused-settings rules. A café seat uses Get up before walking or leaving.
 
 ## Scale
 

@@ -158,6 +158,31 @@ The goal, arrival result, lesson counter and completion use the chosen language.
 
 The Wait notice appears on the global notification plate, below the clock. Missing audio leaves school fully playable.
 
+### School rooms and activities
+
+The complete four-language question, answer and choice-specific explanation catalogue lives in
+[`web/src/school-texts.ts`](../web/src/school-texts.ts). Its five entries follow the order in [school.md](school.md).
+Answer labels exactly reuse each language's BJJ movement names. Every explanation describes the selected movement, not a generic success/failure message.
+
+| Text | Georgian | Russian | Ukrainian | English |
+|---|---|---|---|---|
+| Hall | ჰოლი | Холл | Хол | Hall |
+| Classroom A | საკლასო ოთახი ა | Класс А | Клас А | Classroom A |
+| Classroom B | საკლასო ოთახი ბ | Класс Б | Клас Б | Classroom B |
+| Café | სამზარეულო / კაფე | Кухня / кафе | Кухня / кафе | Kitchen / café |
+| Timetable | განრიგი | Расписание | Розклад | Timetable |
+| Break | შესვენება | Перемена | Перерва | Break |
+| Continue | გაგრძელება | Продолжить | Продовжити | Continue |
+| Retry | ხელახლა ცდა | Попробовать снова | Спробувати знову | Try again |
+| Review | გამეორება | Повторить | Повторити | Review |
+| Snack | აიღე წასახემსებელი | Взять перекус | Взяти перекус | Take a snack |
+| Sit | დაჯდომა | Сесть | Сісти | Sit |
+| Get up | ადგომა | Встать | Встати | Get up |
+| Wash | ხელების დაბანა | Вымыть руки | Вимити руки | Wash hands |
+
+The same catalogue supplies the teacher, next-time, catch-up and wrong-classroom labels in all four languages.
+School explanations remain on screen until Continue or Try again. Text never depends on speech playback or a timed reading deadline.
+
 ## Trainer's greeting
 
 A tap on the fighter plays a recording of the greeting in the chosen language.

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameClock } from '../../game-clock';
 import { TRAIN_DOORS_OPEN } from '../../assets';
 import type { Meeting } from '../../meet/meeting';
-import type { RoomName } from '../../scenes/training';
+import { buttonLayout, type RoomName } from '../../scenes/training';
 import { TEXTS } from '../../texts';
 import { boxOf, FakeGame } from '../club-entrance/fake-game';
 import { goThroughTrainDoors, use } from '../metro-stops/moves';
@@ -105,8 +105,34 @@ describe('public scene publication', () => {
     expect(publish.mock.calls.at(-1)?.[2], 'a seated rider stays busy').toBe(true);
     vi.restoreAllMocks();
     englishDevice();
-    const school = new SchoolGame({ room: 'school98', from: 'avlabariStreet', kimonoOn: true }, undefined, {}, meeting);
-    school.tap(/^Practice$/i);
+    const school = new SchoolGame({ room: 'school98', from: 'avlabariStreet', schoolArea: 'classroomA', kimonoOn: true }, undefined, {}, meeting);
+    expect(TEXTS.en.school, 'the school exposes its actual question flow').toHaveProperty('activities');
+    const question = TEXTS.en.school.activities[0].question;
+    for (let frame = 0; frame < 400 && !school.texts().includes(question); frame += 1) {
+      const teacher = school.shown().find(({ kind, text }) => kind === 'text' && text === TEXTS.en.school.teacher)
+        ?? expect.fail('the classroom offers its real teacher interaction');
+      const target = boxOf(teacher);
+      school.tapPoint({ x: target.left + target.width / 2, y: target.top + target.height / 2 });
+      if (school.texts().includes(question)) break;
+      const body = school.shown().find(({ kind, key }) => kind === 'image' && /^room-(girl|boy)(-moving-(front|side))?$/.test(key))
+        ?? expect.fail('the classroom draws the player who approaches the teacher');
+      const bounds = boxOf(body);
+      const point = buttonLayout(school.scale.width, school.scale.height)[teacher.x < bounds.left + bounds.width / 2 ? 'left' : 'right'];
+      const button = school.shown().find(({ kind, interactive, x, y }) => kind === 'circle' && interactive && x === point.x && y === point.y)
+        ?? expect.fail('the classroom supplies its ordinary movement control');
+      for (const event of ['pointerdown', 'pointerup'] as const) {
+        for (const listener of button.listeners.filter((listener) => listener.event === event)) {
+          listener.handler.call(listener.context, { id: 1, pointerId: 11 });
+        }
+        if (event === 'pointerdown') school.run(40);
+      }
+    }
+    expect(school.texts(), 'the real teacher opens the required BJJ question').toContain(question);
+    school.run(100);
+    expect(publish.mock.calls.at(-1)?.[0]).toBe('school98');
+    expect(publish.mock.calls.at(-1)?.[2], 'an active school question stays busy').toBe(true);
+    school.tap(/^Frame$/i);
+    school.tap(new RegExp(`^${TEXTS.en.school.continue}$`));
     school.run(100);
     expect(publish.mock.calls.at(-1)?.[0]).toBe('school98');
     expect(publish.mock.calls.at(-1)?.[2], 'an active lesson stays busy').toBe(true);

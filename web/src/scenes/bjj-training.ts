@@ -133,7 +133,7 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
     const headerExtra = context !== '' && columns === 3 ? 24 : 0;
     const size = Math.max(0, Math.min(stageSize, (floorY - top - 108 - headerExtra) / 0.9));
     const active = state.phase !== 'idle' && state.phase !== 'complete';
-    const shown = state.phase !== 'idle';
+    const shown = state.phase !== 'idle' && (onComplete === undefined || state.phase !== 'complete');
     const demonstration = state.phase === 'demonstrating' ? state : undefined;
     const move = demonstration === undefined ? 'frame' : (sequence[Math.floor(demonstration.elapsedMs / 1_800)] ?? 'frame');
     const progress = demonstration === undefined ? 0 : Math.min(1, (demonstration.elapsedMs % 1_800) / 1_500);
@@ -153,11 +153,11 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
     const commandWidth = width - 2 * side - 8;
     for (const [button, x, y, buttonWidth, visible] of [
       [start, startAt === undefined ? width / 2 : startAt.x + startAt.width / 2, startAt === undefined ? commandY : startAt.y + startAt.height / 2,
-        startAt?.width ?? Math.min(300, width * 0.5), !active && ready()],
+        startAt?.width ?? Math.min(300, width * 0.5), !active && ready() && onComplete === undefined],
       [replay, side + commandWidth * 0.3, top + 22, commandWidth * 0.6, shown && (onComplete === undefined || state.phase !== 'complete')],
       [close, width - side - commandWidth * 0.2, top + 22, commandWidth * 0.4, shown],
     ] as const) {
-      button.hit.setPosition(x, y).setDisplaySize(buttonWidth, 44).setVisible(visible);
+      button.hit.setPosition(x, y).setSize(buttonWidth, 44).setDisplaySize(buttonWidth, 44).setVisible(visible);
       button.text.setPosition(x, y).setWordWrapWidth(buttonWidth - 12, true).setVisible(visible);
       fitTextWidth(button.text, 16, buttonWidth - 12);
       if (visible && (!paused || button === close)) button.hit.setInteractive();
@@ -183,7 +183,7 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
     choices.forEach(({ hit, text, picture }, index) => {
       const x = 8 + cardWidth * ((index % columns) + 0.5);
       const y = trayTop + Math.floor(index / columns) * (cardHeight + 6) + cardHeight / 2;
-      hit.setPosition(x, y).setDisplaySize(cardWidth - 6, cardHeight).setVisible(showChoices);
+      hit.setPosition(x, y).setSize(cardWidth - 6, cardHeight).setDisplaySize(cardWidth - 6, cardHeight).setVisible(showChoices);
       text.setPosition(x, y + (cardHeight < 108 ? cardHeight / 2 - 20 : 24)).setWordWrapWidth(cardWidth - 18, true).setFontSize(14).setVisible(showChoices);
       if (state.phase === 'choosing' && !paused) hit.setInteractive();
       else hit.disableInteractive();
@@ -195,7 +195,7 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
   layOut();
   return {
     get active() { return state.phase !== 'idle' && state.phase !== 'complete'; },
-    get shown() { return state.phase !== 'idle'; },
+    get shown() { return state.phase !== 'idle' && (onComplete === undefined || state.phase !== 'complete'); },
     get state() { return state; },
     begin,
     passTime: (ms) => {
