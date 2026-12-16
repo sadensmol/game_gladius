@@ -38,6 +38,12 @@ The character wears the kimono in all these places, because the door out of the 
 
 ## The city
 
+Every exterior street has a fixed 3200-unit world. The player can walk left and right beyond the opening view.
+The view follows the player and stops at both world ends. Stone walls mark these ends; they do not lead to another station.
+The clock, notices, school goal and controls stay on the screen. Doors and their hands move with the street.
+Rotation preserves the character's world position, including after a zero-sized window.
+Reference periods, station architecture and designed frontage: [metro-visuals.md](metro-visuals.md).
+
 The second street over a station has a sight of that part of the city in the middle. No way on foot leads from one
 station to another one.
 
@@ -128,6 +134,11 @@ Each street visit starts their local movement again; they do not follow the play
 
 ## Seats
 
+A selected bedside phone offers Use phone while the player stands on the floor in any train.
+Its BJJ picture viewer keeps normal train, clock and passenger updates running.
+Close it before sitting or leaving; both settings buttons retain the viewer and current picture.
+Free seats do not block phone use. Full rules: [phone.md](phone.md).
+
 - Each train has four seats, two on each side of the doors. They stand on the floor and fit the window with the
   character. The benches stand farther back, leaving a deeper aisle for walking and waiting passengers.
   The seats keep their full size and horizontal positions; the central doors and movement buttons stay clear.
@@ -151,6 +162,18 @@ Each street visit starts their local movement again; they do not follow the play
 - With a shared online clock, seating never accelerates the calendar, ride or tunnel animation. Settings do not pause shared time.
 - A clock-source change keeps the current ride's elapsed progress and the remaining open-door period of a train just left.
   It does not restart or finish either interval by itself.
+
+### Shared online train runs
+
+For new shared-clock boardings, forward run origins follow full ten-minute boundaries and reverse origins follow five minutes later.
+Downstream platforms offset these times by three game minutes per preceding stop. The run keeps one line/direction/origin identity.
+The game captures that identity at the boarding tap, before the door transition. A downstream boarding can join the same carriage.
+The train view uses the run's current route progress, not elapsed time since the particular rider tapped.
+Retained arrivals carry the identity so stepping off and back on does not invent a different carriage.
+Solo boardings keep the original timetable, durations and seating acceleration. Promotion/reconnect never resets an existing ride.
+An unscheduled retained ride uses an ephemeral local carriage identity, not a scheduled public run. Subsequent shared boardings use the schedule.
+Source corrections preserve remaining progress and detach a corrected retained ride from an unrelated scheduled run.
+This is TECH-141's autonomous implementation choice for public meetings, not a new owner instruction about solo travel.
 - Boarding passengers and a full carriage do not change the player's carried item, its hand/lap rendering or movement
   controls. Held-item actions keep their own controls; passengers do not intercept taps.
 - The train stops at every station for a sitting character too: *In the train*. The character gets off there only after

@@ -22,7 +22,7 @@ export function inventoryLayout(width: number, height: number): readonly Box[] {
 export type ContextualItemAction = { readonly label: string; readonly use: () => void };
 
 export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot: InventorySlot) => void): {
-  readonly show: (inventory: Inventory, view: { readonly slotsVisible: boolean; readonly raiseBy?: number; readonly actionX?: number; readonly actionY?: number; readonly action?: ContextualItemAction }) => void;
+  readonly show: (inventory: Inventory, view: { readonly slotsVisible: boolean; readonly raiseBy?: number; readonly actionX?: number; readonly actionY?: number; readonly actionWidth?: number; readonly action?: ContextualItemAction }) => void;
   readonly targets: () => readonly ButtonPlace[];
 } {
   const slots = ([0, 1, 2, 3] as const).map((slot) => ({
@@ -61,13 +61,13 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
       const dish = DISHES.find((kind) => kind === entry?.item);
       const name = entry === undefined ? texts.inventory.empty : dish === undefined ? texts.inventory.items[entry.item as ItemPart] : texts.mcdonalds.dishes[dish];
       const top = boxes[0]?.y ?? height;
-      caption.setText(`${texts.inventory.title} · ${name}`).setPosition(width / 2, top - 5).setVisible(view.slotsVisible);
+      caption.setText(`${texts.inventory.title} · ${name}${entry?.item === 'waterBottle' ? ` · ${texts.inventory.remainingSips}: ${entry.remainingSips}` : ''}`).setPosition(width / 2, top - 5).setVisible(view.slotsVisible);
       fitTextWidth(caption, 16, Math.min(280, width - 16));
       action = view.action;
       const actionVisible = action !== undefined && width > 0 && height > 0;
-      actionHit.setVisible(actionVisible).setPosition(view.actionX ?? width / 2, view.actionY ?? top - 48).setSize(Math.min(160, width - 16), 44).setStrokeStyle(2, 0x000000);
+      actionHit.setVisible(actionVisible).setPosition(view.actionX ?? width / 2, view.actionY ?? top - 48).setSize(Math.min(view.actionWidth ?? 160, width - 16), 44).setStrokeStyle(2, 0x000000);
       actionText.setVisible(actionVisible).setText(action?.label ?? '').setPosition(view.actionX ?? width / 2, view.actionY ?? top - 48);
-      fitTextWidth(actionText, 18, Math.min(144, width - 32));
+      fitTextWidth(actionText, 18, Math.min((view.actionWidth ?? 160) - 16, width - 32));
       if (actionVisible) actionHit.setInteractive(); else actionHit.disableInteractive();
     },
     targets: () => [...slots.map(({ hit }) => hit), actionHit].filter((hit) => hit.visible).map((hit) => ({
@@ -85,5 +85,11 @@ function drawObject(icon: Phaser.GameObjects.Graphics, item: Exclude<InventoryIt
     case 'soap': icon.fillStyle(0xf3bace).fillRoundedRect(-26, -15, 52, 30, 9).strokeRoundedRect(-26, -15, 52, 30, 9); break;
     case 'shampoo': icon.fillStyle(0x70c89c).fillRoundedRect(-17, -22, 34, 48, 8).fillStyle(0x244666).fillRect(-12, -29, 24, 8); break;
     case 'towel': icon.fillStyle(0xf4dda3).fillRect(-25, -25, 50, 50).strokeRect(-25, -25, 50, 50).lineBetween(-25, 15, 25, 15); break;
+    case 'phone': icon.fillStyle(0x243c53).fillRoundedRect(-17, -28, 34, 56, 7).fillStyle(0xa9dced).fillRect(-13, -20, 26, 36).fillStyle(0xdceaf0).fillCircle(0, 23, 3); break;
+    case 'toothbrush':
+      icon.fillStyle(0x58bfcb).fillRoundedRect(-28, 0, 56, 10, 5).strokeRoundedRect(-28, 0, 56, 10, 5);
+      for (const x of [-23, -17, -11, -5]) icon.lineStyle(4, 0x244666).lineBetween(x, 0, x, -14).lineStyle(2, 0xffffff).lineBetween(x, -2, x, -13);
+      break;
+    case 'waterBottle': icon.fillStyle(0xc5eafa).fillRoundedRect(-16, -18, 32, 44, 8).strokeRoundedRect(-16, -18, 32, 44, 8).fillStyle(0x267fc1).fillRect(-11, -28, 22, 10).fillRect(-16, 4, 32, 18).fillStyle(0xffffff).fillRect(-16, -2, 32, 12); break;
   }
 }

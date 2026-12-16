@@ -21,6 +21,8 @@ function onClubStreet(clock: GameClock, size?: WindowSize): FakeGame {
 
 // round, over the top half of the club door, clear of the clock and the settings button
 function expectEmblemOverDoor(game: FakeGame, label: string): Box {
+  game.approach('left');
+  game.run(20);
   const emblems = game.pictures(EMBLEM).map(boxOf);
   expect(emblems, `${label}: emblems`).toHaveLength(1);
   const [emblem] = emblems as [Box];
@@ -69,7 +71,7 @@ describe('the emblem outside the club', () => {
 
   it('lets a tap through to the door (TECH-136 AC1)', () => {
     const game = onClubStreet(clockAt('tuesday', 8));
-    game.walk('left');
+    game.approach('left');
     const { left, top, width, height } = expectEmblemOverDoor(game, 'at the door');
     game.tap({ x: left + width / 2, y: top + height / 2 });
     game.run(DOOR_TIME_MS);

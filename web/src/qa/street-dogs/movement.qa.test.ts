@@ -77,7 +77,7 @@ describe('street dog movement', () => {
     const game = new FakeGame({ room: 'libertySquareStreet', from: 'libertySquare' }, { size: IPAD_LANDSCAPE });
     expectRoster(game, ['tatushka']);
     for (let visit = 0; visit < 3; visit += 1) {
-      game.walk('right');
+      game.retreat('left');
       game.tapDoor('left');
       game.run(1000);
       expect(game.room, 'a far door still refuses a tap').toBe('libertySquareStreet');

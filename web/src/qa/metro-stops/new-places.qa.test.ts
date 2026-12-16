@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CITY_SCENERY_BACKDROP, CITY_WALLPAPER, METRO_FLOOR, METRO_WALLPAPER, STREET_FLOOR, TRAIN_FLOOR, TRAIN_WALLPAPER } from '../../assets';
 import { CITY_STATIONS, WAY_STATIONS } from '../../metro';
 import { type RoomName, buttonLayout } from '../../scenes/training';
-import { boxOf, EVERY_WINDOW, FakeGame, FLOOR_TOP, type Picture, ROOM_HEIGHT, TOLERANCE } from '../club-entrance/fake-game';
+import { boxOf, EVERY_WINDOW, FakeGame, FLOOR_TOP, type Picture, ROOM_HEIGHT, TOLERANCE, sceneAsset, expectStreetBackdrop } from '../club-entrance/fake-game';
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
@@ -32,12 +32,14 @@ const PLACES: readonly Place[] = [
 function expectFilled(game: FakeGame, { room, wall, floor }: Place): void {
   const { width, height } = game.window;
   const floorTop = (height * FLOOR_TOP) / ROOM_HEIGHT;
+  expectStreetBackdrop({ room, size: game.window, pictures: (picture) => game.pictures(picture) });
   const wallTop = wall === TRAIN_WALLPAPER ? floorTop - FLOOR_TOP * Math.min(width / 800, height / ROOM_HEIGHT) : 0;
   if (wallTop > TOLERANCE) {
     expect(game.shown().some(({ kind, colors }) => kind === 'graphics' && colors.includes(0xefe8d6)), `${room}: ceiling above the train wall`).toBe(true);
   }
   for (const { picture, top, bottom, shape } of [
-    { picture: wall, top: wallTop, bottom: floorTop, shape: 800 / 420 },
+    { picture: sceneAsset(room, 'wallpaper', wall), top: wallTop, bottom: floorTop,
+      shape: sceneAsset(room, 'wallpaper', wall).key === 'tbilisi-sky' ? width / floorTop : 800 / 420 },
     { picture: floor, top: floorTop, bottom: height, shape: 800 / 180 },
   ]) {
     const label = `${room} in ${width}x${height}: ${picture.key}`;
