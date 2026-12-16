@@ -204,7 +204,7 @@ export class HallGame {
       const destination = pet.left + pet.width / 2;
       if (Math.abs(middle - destination) <= 8 && this.petHand() !== undefined) return;
       const code = middle < destination ? 'ArrowRight' : 'ArrowLeft';
-      this.keyboard.emit('keydown', { type: 'keydown', code, key: code, repeat: true, target: null });
+      this.keyboard.emit('keydown', { type: 'keydown', code, key: code, repeat: false, target: null });
       this.run(20);
       this.keyboard.emit('keyup', { type: 'keyup', code, key: code, target: null });
     }
