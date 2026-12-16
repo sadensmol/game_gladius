@@ -10,6 +10,7 @@ import {
   PASSAGE_ARCH,
   SIGHTS,
   SCHOOL_BUILDING,
+  SHOP_BUILDING,
   STREET_CORNER,
   STREET_FLOOR,
   TRAIN,
@@ -45,6 +46,7 @@ import { streetContext } from './street-world';
 import { clockPlace, clockStripHeight } from './clock-place';
 import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, leftDoorBox, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallAndFloorTiles } from './room-geometry';
 import { schoolBuildingBox, SCHOOL_SIZE } from './school';
+import { shopBuildingBox, SHOP_SIZE } from './shop';
 
 // the platform of a station on the way, the two streets over a station, and the trains back
 export type StopRoomName = WayStation | `${CityStation}Street` | `${CityStation}Sight` | 'firstTrainBack' | 'secondTrainBack';
@@ -78,7 +80,7 @@ export type MetroRoomName = (typeof TRIP_ROOMS)[number] | StopRoomName;
 // the streets, the platforms, the passage between the two lines and the trains
 export const METRO_ROOMS: readonly MetroRoomName[] = [...TRIP_ROOMS, ...STOP_ROOMS];
 
-export type MetroPart = 'wallpaper' | 'frontage' | 'architecture' | 'floor' | 'train' | 'trainDoor' | 'benches' | 'restaurant' | 'school' | 'sight' | 'leftDoor' | 'door' | 'emblem';
+export type MetroPart = 'wallpaper' | 'frontage' | 'architecture' | 'floor' | 'train' | 'trainDoor' | 'benches' | 'restaurant' | 'school' | 'shop' | 'sight' | 'leftDoor' | 'door' | 'emblem';
 
 type Picture = { readonly key: string; readonly url: string };
 
@@ -106,6 +108,7 @@ export const METRO_SIZES: Readonly<Record<MetroPart, Size>> = {
   benches: { width: 680, height: 250 },
   restaurant: { width: 400, height: 280 },
   school: SCHOOL_SIZE,
+  shop: SHOP_SIZE,
   sight: { width: 800, height: 420 },
   leftDoor: DOOR_BOX,
   door: DOOR_BOX,
@@ -280,6 +283,7 @@ export function metroPictures(room: MetroRoomName, homeStop: Station): readonly 
         { part: 'leftDoor', asset: HOUSE_DOOR },
         { part: 'door', asset: tbilisiPicture('entrance', homeStop) },
         ...(homeStop === 'avlabari' ? [{ part: 'school', asset: SCHOOL_BUILDING } as const] : []),
+        ...(homeStop === 'varketili' ? [{ part: 'shop', asset: SHOP_BUILDING } as const] : []),
       ];
     case 'stationSquare':
       return [...platform, ...train, { part: 'leftDoor', asset: METRO_STAIRS }, { part: 'door', asset: PASSAGE_ARCH }];
@@ -298,7 +302,7 @@ export function metroPictures(room: MetroRoomName, homeStop: Station): readonly 
       return [...city, { part: 'restaurant', asset: MCDONALDS }, { part: 'leftDoor', asset: CLUB_DOOR }, { part: 'emblem', asset: EMBLEM }];
     // the first streets over the stations
     default:
-      return [...city, { part: 'leftDoor', asset: tbilisiPicture('entrance', streetContext(room, homeStop) ?? 'technicalUniversity') }, ...(room === 'avlabariStreet' ? [{ part: 'school', asset: SCHOOL_BUILDING } as const] : [])];
+      return [...city, { part: 'leftDoor', asset: tbilisiPicture('entrance', streetContext(room, homeStop) ?? 'technicalUniversity') }, ...(room === 'avlabariStreet' ? [{ part: 'school', asset: SCHOOL_BUILDING } as const] : []), ...(room === 'varketiliStreet' ? [{ part: 'shop', asset: SHOP_BUILDING } as const] : [])];
   }
 }
 
@@ -352,6 +356,7 @@ export function metroLayout(width: number, height: number, train = false): Reado
     benches: { ...benches, y: (height * TRAIN_BENCH_FLOOR_LINE) / ROOM_HEIGHT - benches.height },
     restaurant: inMiddle(METRO_SIZES.restaurant, width, height),
     school: schoolBuildingBox(width, height),
+    shop: shopBuildingBox(width, height),
     sight: inMiddle(METRO_SIZES.sight, width, height),
     leftDoor: leftDoorBox(width, height),
     door: doorBox(width, height),

@@ -3,9 +3,9 @@ import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import { BELTS, KIMONO_COLORS } from '../character';
 import { ClientFrameSchema, ServerFrameSchema, type Character, type ClientFrame } from './gen/gladius/meet/v1/meet_pb';
 import { validWire } from './validate-wire';
-import type { MeetingPose, OtherPlayer, PlayerMessage, ServerMessage, SharedAppearance } from './wire';
-import { rosterName } from './name';
 import type { RosterPlayer } from './meeting';
+import { rosterName } from './name';
+import type { MeetingPose, OtherPlayer, PlayerMessage, ServerMessage, SharedAppearance } from './wire';
 
 const POSES: readonly MeetingPose[] = ['stand', 'jump', 'pushUp', 'sit'] as const;
 const SEATS = ['seat1', 'seat2', 'seat3', 'seat4'] as const;

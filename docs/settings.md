@@ -7,6 +7,8 @@ In managed play, settings queues explicit server Pause. Returning queues valid E
 Only confirmed owner state changes gameplay, position, inventory and activities. Opening/recovering/refused transport never enables local mutation.
 Descriptions of local activity counters below apply to independent standalone scenes; managed counters belong to the server.
 An open restaurant menu captures all taps. Close that menu before opening settings.
+The shop catalogue also captures taps and keys. Close it before either settings screen opens.
+Returning retains the shop origin, actor and inventory; a home-stop edit keeps the original street-room identity on exit.
 
 ## Character settings
 

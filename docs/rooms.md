@@ -9,6 +9,9 @@ The school is another room of this screen: [school.md](school.md). Its hall exit
 Two classrooms and a kitchen/café connect through the hall, using nearby doors and small hands.
 An active school question or drill uses Close-before-exit and paused-settings rules. A café seat uses Get up before walking or leaving.
 
+The Varketili shop has shelves and a checkout: [shop.md](shop.md). Its left exit remembers its original street room.
+Its current presentation never finalizes a connected entry, movement, purchase or return without real server support.
+
 ## Scale
 
 - Every screen fits a big or small window, also after a resize or a turn of the device.
