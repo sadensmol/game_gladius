@@ -8,7 +8,7 @@ import { badOwnerBoolean, encode, SEED } from '../tech-156/authority-codec';
 import { frames as authorityFrames, intent, open, owner, send } from '../tech-156/authority-peer';
 import { call, client, ready, SNAPSHOT, view } from '../tech-156/authority-client';
 import { PublicFixture } from '../tech-156/public-fixture';
-import { approach, commonArea, onlyPeer, platform, publicOpen, readyClub, reciprocal, snapshot, state, through, tick, walk } from '../tech-156/public-route';
+import { approach, commonArea, onlyPeer, platform, publicOpen, readyClub, reciprocal, snapshot, state, through, tick, useTarget, walk } from '../tech-156/public-route';
 import { attachBrowser } from '../tech-156/public-browser';
 
 const fixture = new Fixture();
@@ -24,39 +24,34 @@ afterAll(async () => { await fixture.stop(); await production.stop(); });
 
 describe('real Go binary sessions', () => {
   it('promotes the incumbent calendar across invisible two and three game membership and demotes continuously', async () => {
-    const first = await fixture.connect();
-    first.send({ join: { soloTimeMs: 480_000 } });
-    await expect.poll(() => first.latestSession()).toMatchObject({ mode: 1, gameTimeMs: 480_000 });
-    const epoch = first.latestSession()?.epoch;
+    const latestSession = (peer: Peer) => authorityFrames(peer).filter((frame) => frame.session !== undefined).at(-1)?.session;
+    const first = await open(fixture, { ...SEED, soloTimeMs: 480_000 });
+    await expect.poll(() => latestSession(first)).toMatchObject({ mode: 1, gameTimeMs: 480_000 });
+    const epoch = latestSession(first)?.epoch;
     expect(epoch).toMatch(/^[0-9a-f]{32}$/);
-    const second = await fixture.connect();
-    second.send({ join: { soloTimeMs: 9_000_000 } });
-    await expect.poll(() => [first.latestSession(), second.latestSession()]).toEqual([
+    const second = await open(fixture, { ...SEED, soloTimeMs: 9_000_000 });
+    await expect.poll(() => [latestSession(first), latestSession(second)]).toEqual([
       expect.objectContaining({ epoch, mode: 2, gameTimeMs: 480_000 }),
       expect.objectContaining({ epoch, mode: 2, gameTimeMs: 480_000 }),
     ]);
     await fixture.advance(3_000);
-    await expect.poll(() => [first.latestSession()?.gameTimeMs, second.latestSession()?.gameTimeMs], { timeout: 2_000 }).toEqual([481_000, 481_000]);
-    first.send({ soloClock: { gameTimeMs: 8_000_000 } });
-    second.send({ soloClock: { gameTimeMs: 7_000_000 } });
-    const third = await fixture.connect();
-    third.send({ join: { soloTimeMs: 6_000_000 } });
-    await expect.poll(() => third.latestSession()).toMatchObject({ epoch, mode: 2, gameTimeMs: 481_000 });
+    expect(await intent(first, { selectSlot: { slot: 1 } })).toMatchObject({ status: 1 });
+    expect(await intent(second, { selectSlot: { slot: 1 } })).toMatchObject({ status: 1 });
+    await expect.poll(() => [latestSession(first)?.gameTimeMs, latestSession(second)?.gameTimeMs], { timeout: 2_000 }).toEqual([481_000, 481_000]);
+    const third = await open(fixture, { ...SEED, soloTimeMs: 6_000_000 });
+    await expect.poll(() => latestSession(third)).toMatchObject({ epoch, mode: 2, gameTimeMs: 481_000 });
     third.socket.close();
-    await expect.poll(() => first.latestSession()).toMatchObject({ mode: 2, gameTimeMs: 481_000 });
+    await expect.poll(() => latestSession(first)).toMatchObject({ mode: 2, gameTimeMs: 481_000 });
     second.socket.close();
-    await expect.poll(() => first.latestSession()).toMatchObject({ epoch, mode: 1, gameTimeMs: 481_000 });
-    first.send({ soloClock: { gameTimeMs: 480_000 } });
-    const replacement = await fixture.connect();
-    replacement.send({ join: { soloTimeMs: 900_000 } });
-    await expect.poll(() => replacement.latestSession()).toMatchObject({ epoch, mode: 2, gameTimeMs: 481_000 });
+    await expect.poll(() => latestSession(first)).toMatchObject({ epoch, mode: 1, gameTimeMs: 481_000 });
+    const replacement = await open(fixture, { ...SEED, soloTimeMs: 900_000 });
+    await expect.poll(() => latestSession(replacement)).toMatchObject({ epoch, mode: 2, gameTimeMs: 481_000 });
     await fixture.clear();
-    const fresh = await fixture.connect();
-    fresh.send({ join: { soloTimeMs: 500_000 } });
-    await expect.poll(() => fresh.latestSession()).toMatchObject({ mode: 1, gameTimeMs: 500_000 });
-    expect(fresh.latestSession()?.epoch).not.toBe(epoch);
-    for (const peer of [first, second, third, replacement]) {
-      const sequences = peer.frames.flatMap((frame) => frame.session === undefined ? [] : [frame.session.sequence]);
+    const fresh = await open(fixture, { ...SEED, soloTimeMs: 500_000 });
+    await expect.poll(() => latestSession(fresh)).toMatchObject({ mode: 1, gameTimeMs: 500_000 });
+    expect(latestSession(fresh)?.epoch).not.toBe(epoch);
+    for (const peer of [first, second, third, replacement, fresh]) {
+      const sequences = authorityFrames(peer).flatMap((frame) => frame.session === undefined ? [] : [frame.session.sequence]);
       expect(sequences.every((value, index) => Number.isSafeInteger(value) && value > (sequences[index - 1] ?? 0))).toBe(true);
       expect(peer.errors).toEqual([]);
     }
@@ -195,34 +190,38 @@ describe('real Go binary sessions', () => {
   });
 
   it('bounds public peers to seven reciprocal edges and separates different places', async () => {
+    const enterCorridor = async (peer: Peer): Promise<void> => {
+      await through(production, peer, 'toiletDoor', 'toilet');
+      await useTarget(production, peer, 'wardrobe');
+      await useTarget(production, peer, 'kimono');
+      await through(production, peer, 'leftDoor', 'bedroom');
+      await through(production, peer, 'door', 'hall');
+      await through(production, peer, 'door', 'kitchen');
+      await through(production, peer, 'door', 'corridor');
+    };
     const peers: Peer[] = [];
     for (let index = 0; index < 9; index += 1) {
-      const peer = await fixture.connect();
-      peer.send({ join: { soloTimeMs: 480_000 } });
-      peer.send({ here: { place: 'club', character: { ...CHARACTER, x: index / 10 } } });
+      const peer = await publicOpen(production, { age: 10 + index });
+      await enterCorridor(peer);
       peers.push(peer);
     }
     await expect.poll(() => {
-      const snapshots = peers.map((peer) => peer.latestPlayers()?.players ?? []);
-      const ids = peers.map((_, index) => snapshots.flat().find(({ character }) => character.x === index / 10)?.id);
+      const snapshots = peers.map((peer) => snapshot(peer)?.players ?? []);
+      const ids = peers.map((_, index) => snapshots.flat().find(({ character }) => character.age === 10 + index)?.id);
       return {
-        counts: snapshots.map((players) => players.length),
+        counts: snapshots.map((players) => players.length).sort((a, b) => a - b),
         currentIdentities: ids.every((id) => id !== undefined && Number.isSafeInteger(id) && id > 0) && new Set(ids).size === peers.length,
         reciprocal: snapshots.every((players, index) => new Set(players.map(({ id }) => id)).size === players.length && players.every((other) => {
           const otherIndex = ids.indexOf(other.id);
-          return otherIndex >= 0 && otherIndex !== index && other.character.x === otherIndex / 10 &&
-            snapshots[otherIndex]?.some((remote) => remote.id === ids[index] && remote.character.x === index / 10);
+          return otherIndex >= 0 && otherIndex !== index && other.character.age === 10 + otherIndex &&
+            snapshots[otherIndex]?.some((remote) => remote.id === ids[index] && remote.character.age === 10 + index);
         })),
       };
-    }, { timeout: 2_000 }).toEqual({ counts: [6, 7, 7, 7, 7, 7, 7, 7, 7], currentIdentities: true, reciprocal: true });
-    for (const [index, peer] of peers.entries()) {
-      for (const other of peer.latestPlayers()?.players ?? []) {
-        const otherIndex = Math.round(other.character.x * 10);
-        expect(peers[otherIndex]?.latestPlayers()?.players?.some((remote) => remote.character.x === index / 10)).toBe(true);
-      }
-    }
-    peers[0]?.send({ here: { place: 'bedroom', character: CHARACTER } });
-    await expect.poll(() => peers[0]?.latestPlayers()?.players ?? []).toEqual([]);
+    }, { timeout: 2_000, interval: 10 }).toEqual({ counts: [6, 7, 7, 7, 7, 7, 7, 7, 7], currentIdentities: true, reciprocal: true });
+    const departing = peers[0];
+    assert(departing !== undefined);
+    await through(production, departing, 'leftDoor', 'kitchen');
+    await expect.poll(() => snapshot(departing)?.players ?? [], { timeout: 2_000, interval: 10 }).toEqual([]);
   });
 
   it.each([
