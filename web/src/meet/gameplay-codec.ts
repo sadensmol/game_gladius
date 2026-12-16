@@ -1,18 +1,19 @@
 import { create } from '@bufbuild/protobuf';
 import * as wire from './gen/gladius/meet/v2/meet_pb';
 import * as common from './gen/gladius/meet/v2/common_pb';
+import { WholeBottleSchema, KitchenWaterSeedSchema } from './gen/gladius/meet/v2/hydration_pb';
 import { BELTS, HOME_STOPS, KIMONO_COLORS } from '../character';
 import type { Inventory, InventoryEntry, InventorySlot } from '../inventory';
 import { matchesItemSource } from '../item-sources';
 import { DISHES } from '../mcdonalds-order';
 import { BJJ_CHOICES, type BjjPractice } from '../bjj-training';
 import type { OtherPlayer } from './wire';
-import type { ActorState, Anchor, BootstrapSeed, CoreItem, CoreState, GameplayIntent, GameplayProfile, HolderID, IntentHeader, IntentResult, OpenResult, OwnerEntry, OwnerInventory, OwnerSnapshot, PlaceState, PublicMotion, PublicSnapshot, RestKind, TrainSeat } from './gameplay';
+import type { ActorState, Anchor, BootstrapSeed, CoreItem, CoreState, DomainState, GameplayIntent, GameplayProfile, HolderID, IntentHeader, IntentResult, OpenResult, OwnerEntry, OwnerInventory, OwnerSnapshot, PlaceState, PublicMotion, PublicSnapshot, RestKind, TrainSeat } from './gameplay';
 
 const SEATS = ['seat1', 'seat2', 'seat3', 'seat4'] as const;
 const HOLDERS = ['bedsideTable', 'wardrobe', 'fridge', 'wallCabinet', 'baseCabinet', 'washCabinet'] as const;
 const RESTS = ['none', 'bed', 'sofa', 'toilet', 'bath', 'chair1', 'chair2', 'chair3'] as const;
-const CORE_ITEMS = ['plate', 'mug', 'pasta', 'apple', 'milk', 'cookies', 'jam', 'pie', 'cake', 'cookedPasta', 'soap', 'shampoo', 'towel'] as const;
+const CORE_ITEMS = ['plate', 'mug', 'pasta', 'apple', 'milk', 'cookies', 'jam', 'pie', 'cake', 'cookedPasta', 'soap', 'shampoo', 'towel', 'phone', 'toothbrush'] as const;
 
 function safe(value: bigint, positive = false): boolean { return value >= (positive ? 1n : 0n) && value <= BigInt(Number.MAX_SAFE_INTEGER); }
 function identifier(value: string, limit: number): boolean { return value.length > 0 && value.length <= limit && /^[A-Za-z0-9_.-]+$/.test(value); }
@@ -102,6 +103,14 @@ export function toWireCreate(seed: BootstrapSeed, startNonce: Uint8Array): wire.
   const sources = new Set<string>();
   for (const [index, entry] of seed.inventory.slots.entries()) {
     if (entry === undefined) continue;
+    if (entry.item === 'waterBottle') {
+      if (entry.sourceId === undefined || !identifier(entry.sourceId, 40) || sources.has(entry.sourceId) || !matchesItemSource('waterBottle', entry.sourceId) ||
+        !Number.isInteger(entry.remainingSips) || entry.remainingSips < 0 || entry.remainingSips > 12) return undefined;
+      sources.add(entry.sourceId);
+      slots.push(create(wire.InventorySlotSchema, { index, item: 'waterBottle', sourceId: entry.sourceId,
+        details: { case: 'waterBottle', value: create(WholeBottleSchema, { remainingSips: entry.remainingSips }) } }));
+      continue;
+    }
     const item = coreItem(entry.item);
     if (item === undefined || (entry.sourceId !== undefined && (!identifier(entry.sourceId, 40) || sources.has(entry.sourceId) || !CORE_ITEMS.some((kind) => kind === item && matchesItemSource(kind, entry.sourceId ?? ''))))) return undefined;
     if (entry.sourceId !== undefined) sources.add(entry.sourceId);
@@ -111,8 +120,11 @@ export function toWireCreate(seed: BootstrapSeed, startNonce: Uint8Array): wire.
   const using = seed.inventory.using;
   if (selected !== undefined && (!Number.isInteger(selected) || selected < 0 || selected > 3 || seed.inventory.slots[selected] === undefined)) return undefined;
   if (using !== undefined && (using.slot !== selected || !Number.isInteger(using.elapsedMs) || using.elapsedMs < 0 || using.elapsedMs >= 1500)) return undefined;
+  const kitchenWater = seed.inventory.storedWaterSips;
+  if (kitchenWater !== undefined && (!Number.isInteger(kitchenWater) || kitchenWater < 0 || kitchenWater > 11 || sources.has('kitchen.fridge.waterBottle'))) return undefined;
   return create(wire.OpenGameSchema, { request: { case: 'create', value: { soloTimeMs: seed.soloTimeMs, profile,
-    inventory: { slots, ...(selected === undefined ? {} : { selected }), ...(using === undefined ? {} : { using }) }, startNonce } } });
+    inventory: { slots, ...(selected === undefined ? {} : { selected }), ...(using === undefined ? {} : { using }),
+      ...(kitchenWater === undefined ? {} : { kitchenWater: create(KitchenWaterSeedSchema, { remainingSips: kitchenWater }) }) }, startNonce } } });
 }
 
 function toAppPlace(value: wire.PlaceState | undefined): PlaceState | undefined {
@@ -222,8 +234,77 @@ function toAppCore(value: wire.CoreState | undefined): CoreState | undefined {
   };
 }
 
+function toAppDomain(entry: wire.DomainState): DomainState | undefined {
+  switch (entry.value.case) {
+    case 'hydration': {
+      const h = entry.value.value;
+      const phase = h.phase === 1 ? 'training' : h.phase === 2 ? 'recovering' : undefined;
+      if (phase === undefined || h.sips > 3 || !safe(h.illnessSequence)) return undefined;
+      if (h.elapsedGameMs !== undefined && (!Number.isFinite(h.elapsedGameMs) || h.elapsedGameMs < 0)) return undefined;
+      if (h.remainingGameMs !== undefined && (!Number.isFinite(h.remainingGameMs) || h.remainingGameMs < 0)) return undefined;
+      if (h.kitchenReturnedSips !== undefined && h.kitchenReturnedSips > 11) return undefined;
+      return {
+        domain: 'hydration',
+        value: {
+          phase,
+          ...(h.elapsedGameMs === undefined ? {} : { elapsedGameMs: h.elapsedGameMs }),
+          sips: h.sips,
+          ...(h.remainingGameMs === undefined ? {} : { remainingGameMs: h.remainingGameMs }),
+          ...(h.kitchenReturnedSips === undefined ? {} : { kitchenReturnedSips: h.kitchenReturnedSips }),
+          viewSuspended: h.viewSuspended,
+          illnessSequence: Number(h.illnessSequence),
+        },
+      };
+    }
+    case 'school': {
+      const s = entry.value.value;
+      const arrival = (['unrecorded', 'onTime', 'late'] as const)[s.arrival - 1];
+      const area = (['outside', 'hall', 'classroomA', 'classroomB', 'cafe'] as const)[s.area - 1];
+      const returnRoute = (['none', 'homeStreet', 'visitorStreet'] as const)[s.returnRoute - 1];
+      const entryArea = (['none', 'hall', 'classroomA', 'classroomB', 'cafe'] as const)[s.entryArea - 1];
+      const phase = (['idle', 'question', 'feedback', 'demonstrating', 'choosing', 'moving', 'complete'] as const)[s.phase - 1];
+      const move = s.move === undefined ? undefined : BJJ_CHOICES[s.move - 1];
+      if (!safe(s.revision, true) || arrival === undefined || area === undefined || returnRoute === undefined || entryArea === undefined || phase === undefined) return undefined;
+      if ((s.programmeDay !== undefined && !safe(s.programmeDay)) || (s.completed !== undefined && s.completed > 5) ||
+        (s.lessonIndex !== undefined && s.lessonIndex > 4) || (s.answerIndex !== undefined && s.answerIndex > 2) ||
+        (s.correctCount !== undefined && s.correctCount > 3) || (s.move !== undefined && move === undefined) ||
+        (s.elapsedMs !== undefined && (!Number.isFinite(s.elapsedMs) || s.elapsedMs < 0))) return undefined;
+      return {
+        domain: 'school',
+        value: {
+          revision: Number(s.revision),
+          ...(s.programmeDay === undefined ? {} : { programmeDay: Number(s.programmeDay) }),
+          arrival,
+          ...(s.completed === undefined ? {} : { completed: s.completed }),
+          area,
+          returnRoute,
+          entryArea,
+          phase,
+          ...(s.lessonIndex === undefined ? {} : { lessonIndex: s.lessonIndex }),
+          ...(s.answerIndex === undefined ? {} : { answerIndex: s.answerIndex }),
+          ...(s.correctCount === undefined ? {} : { correctCount: s.correctCount }),
+          ...(move === undefined ? {} : { move }),
+          ...(s.elapsedMs === undefined ? {} : { elapsedMs: s.elapsedMs }),
+          revisionMode: s.revisionMode,
+          serving: s.serving,
+        },
+      };
+    }
+    default:
+      return undefined;
+  }
+}
+
 export function toAppOwner(value: wire.OwnerSnapshot): OwnerSnapshot | undefined {
-  if (!safe(value.generation, true) || !safe(value.sequence, true) || !safe(value.appliedRequest) || !safe(value.entry) || !Number.isFinite(value.gameTimeMs) || value.gameTimeMs < 480000 || value.gameTimeMs > Number.MAX_SAFE_INTEGER || value.inventory === undefined || value.domains.length !== 0 || value.sources.length > 8 || value.activities.length > 4) return undefined;
+  if (!safe(value.generation, true) || !safe(value.sequence, true) || !safe(value.appliedRequest) || !safe(value.entry) || !Number.isFinite(value.gameTimeMs) || value.gameTimeMs < 480000 || value.gameTimeMs > Number.MAX_SAFE_INTEGER || value.inventory === undefined || value.domains.length > 3 || value.sources.length > 8 || value.activities.length > 4) return undefined;
+  const domains: DomainState[] = [];
+  const seenDomains = new Set<string>();
+  for (const raw of value.domains) {
+    const parsed = toAppDomain(raw);
+    if (parsed === undefined || seenDomains.has(parsed.domain)) return undefined;
+    seenDomains.add(parsed.domain);
+    domains.push(parsed);
+  }
   const profile = toAppProfile(value.profile);
   const place = toAppPlace(value.place);
   const core = toAppCore(value.core);
@@ -235,8 +316,15 @@ export function toAppOwner(value: wire.OwnerSnapshot): OwnerSnapshot | undefined
   const slots: [OwnerEntry | undefined, OwnerEntry | undefined, OwnerEntry | undefined, OwnerEntry | undefined] = [undefined, undefined, undefined, undefined];
   const sources = new Set<string>();
   for (const slot of value.inventory.slots) {
+    if (slot.index > 3 || slots[slot.index] !== undefined) return undefined;
+    if (slot.item === 'waterBottle') {
+      if (slot.details.case !== 'waterBottle' || slot.sourceId === undefined || !identifier(slot.sourceId, 40) || sources.has(slot.sourceId) || !matchesItemSource('waterBottle', slot.sourceId) || slot.details.value.remainingSips > 12) return undefined;
+      sources.add(slot.sourceId);
+      slots[slot.index] = { item: 'waterBottle', sourceId: slot.sourceId, details: { remainingSips: slot.details.value.remainingSips } };
+      continue;
+    }
     const item = coreItem(slot.item);
-    if (slot.index > 3 || slots[slot.index] !== undefined || item === undefined || slot.details.case !== undefined ||
+    if (item === undefined || slot.details.case !== undefined ||
       (slot.sourceId !== undefined && (!identifier(slot.sourceId, 40) || sources.has(slot.sourceId) || !CORE_ITEMS.some((kind) => kind === item && matchesItemSource(kind, slot.sourceId ?? ''))))) return undefined;
     if (slot.sourceId !== undefined) sources.add(slot.sourceId);
     slots[slot.index] = { item, ...(slot.sourceId === undefined ? {} : { sourceId: slot.sourceId }) };
@@ -252,7 +340,7 @@ export function toAppOwner(value: wire.OwnerSnapshot): OwnerSnapshot | undefined
   if (value.sources.some((source, index) => !identifier(source.sourceId, 40) || value.sources.findIndex((other) => other.sourceId === source.sourceId) !== index || (source.readyAtGameMs !== undefined && !Number.isFinite(source.readyAtGameMs)))) return undefined;
   if (value.activities.some((activity) => !identifier(activity.id, 16) || activity.elapsedMs > 604800000 || activity.phase > 65535 || activity.progress > 65535)) return undefined;
   return freeze({ generation: Number(value.generation), sequence: Number(value.sequence), appliedRequest: Number(value.appliedRequest), entry: Number(value.entry), gameTimeMs: value.gameTimeMs,
-    profile, place, core, paused: value.paused, domains: [], sources: value.sources.map((source) => ({ sourceId: source.sourceId, owned: source.owned, open: source.open, ...(source.readyAtGameMs === undefined ? {} : { readyAtGameMs: source.readyAtGameMs }) })),
+    profile, place, core, paused: value.paused, domains, sources: value.sources.map((source) => ({ sourceId: source.sourceId, owned: source.owned, open: source.open, ...(source.readyAtGameMs === undefined ? {} : { readyAtGameMs: source.readyAtGameMs }) })),
     activities: value.activities.map((activity) => ({ id: activity.id, elapsedMs: activity.elapsedMs, phase: activity.phase, progress: activity.progress })),
     actor: { worldX: actor.worldX, floorY: actor.floorY, pose: actor.pose === 1 ? 'stand' : actor.pose === 2 ? 'jump' : actor.pose === 3 ? 'pushUp' : 'sit', direction: actor.direction === -1 ? -1 : actor.direction === 1 ? 1 : 0, jumpMs: actor.jumpMs, pushUpMs: actor.pushUpMs, kimonoOn: actor.kimonoOn, ...(seat === undefined ? {} : { seat }) },
     inventory: { slots, ...(selected === undefined ? {} : { selected }), ...(using === undefined ? {} : { using }) } });
@@ -289,11 +377,22 @@ export function toAppPlayers(value: wire.Players): PublicSnapshot | undefined {
 }
 
 export function toInventoryView(value: OwnerSnapshot): Inventory | undefined {
-  if (value.domains.length !== 0) return undefined;
   const slots: Inventory['slots'] = [toSavedEntry(value.inventory.slots[0]), toSavedEntry(value.inventory.slots[1]), toSavedEntry(value.inventory.slots[2]), toSavedEntry(value.inventory.slots[3])];
-  return { slots, ...(value.inventory.selected === undefined ? {} : { selected: value.inventory.selected }), ...(value.inventory.using === undefined ? {} : { using: { ...value.inventory.using } }) };
+  const hydration = value.domains.find((entry) => entry.domain === 'hydration');
+  const storedWaterSips = hydration?.domain === 'hydration' ? hydration.value.kitchenReturnedSips : undefined;
+  return {
+    slots,
+    ...(value.inventory.selected === undefined ? {} : { selected: value.inventory.selected }),
+    ...(value.inventory.using === undefined ? {} : { using: { ...value.inventory.using } }),
+    ...(storedWaterSips === undefined ? {} : { storedWaterSips }),
+  };
 }
 
 function toSavedEntry(entry: OwnerEntry | undefined): InventoryEntry | undefined {
-  return entry === undefined ? undefined : { item: entry.item, ...(entry.sourceId === undefined ? {} : { sourceId: entry.sourceId }) };
+  if (entry === undefined) return undefined;
+  if (entry.item === 'waterBottle') {
+    if (entry.sourceId !== 'kitchen.fridge.waterBottle' && entry.sourceId !== 'varketiliShop.water') return undefined;
+    return { item: 'waterBottle', sourceId: entry.sourceId, remainingSips: entry.details.remainingSips };
+  }
+  return { item: entry.item, ...(entry.sourceId === undefined ? {} : { sourceId: entry.sourceId }) };
 }

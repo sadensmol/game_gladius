@@ -65,6 +65,7 @@ type Runtime struct {
 	calendar float64
 	epoch string
 	instances map[PlaceID]*worldInstance
+	lifts map[Station]*liftRecord
 	publicRevision Sequence
 	nextPublicID uint64
 	initErr error
@@ -84,7 +85,7 @@ func NewWithClock(clock IClock) *Runtime {
 	r := &Runtime{clock: clock, regs: map[IntentKind]Registration{}, targets: map[targetKey]TargetRegistration{},
 		sources: map[SourceID]SourceRegistration{}, domains: map[DomainID]DomainRegistration{},
 		connections: map[ConnectionID]*attachment{}, games: map[OwnerID]*gameRecord{},
-		changes: make(chan ConnectionID, 100), done: make(chan struct{}), pending: map[ConnectionID]bool{}, instances: map[PlaceID]*worldInstance{}}
+		changes: make(chan ConnectionID, 100), done: make(chan struct{}), pending: map[ConnectionID]bool{}, instances: map[PlaceID]*worldInstance{}, lifts: map[Station]*liftRecord{}}
 	if clock == nil { r.initErr = ErrInternal; return r }
 	r.last = clock.Now()
 	r.epoch, r.initErr = randomID()
@@ -324,7 +325,11 @@ func (r *Runtime) Open(connection ConnectionID, request OpenRequest) (reply Open
 				Core: CoreState{Rest: RestState{Kind: RestKindNone}, Restaurant: RestaurantState{Step: RestaurantStepNone}, Club: ClubState{Phase: ClubPhaseIdle, Practice: PracticeState{Phase: PracticePhaseIdle}}}}
 			game.state = cloneOwner(game.state)
 			tx := &Transaction{runtime: r, game: game, state: &game.state}
-			for _, reg := range r.domains {
+			domainIDs := make([]DomainID, 0, len(r.domains))
+			for id := range r.domains { domainIDs = append(domainIDs, id) }
+			slices.Sort(domainIDs)
+			for _, domainID := range domainIDs {
+				reg := r.domains[domainID]
 				tx.domain = reg.ID
 				if reg.Initialize != nil {
 					state, initErr := reg.Initialize(tx.Owner()); if initErr != nil { return OpenReply{}, fmt.Errorf("cannot initialize domain: %w", initErr) }
@@ -440,6 +445,7 @@ func (r *Runtime) Submit(connection ConnectionID, envelope IntentEnvelope) (comm
 		if tx.transitionDuration != 0 { game.transitionDuration = tx.transitionDuration }
 		if tx.privatePlaces != nil { game.places = tx.privatePlaces }
 		if tx.instance != nil { if _, exists := r.instances[tx.instance.place.ID]; !exists { r.instances[tx.instance.place.ID] = tx.instance } }
+		if tx.liftCmd != nil { r.applyLiftLocked(*tx.liftCmd) }
 		if tx.preSeat != nil { game.preSeat = *tx.preSeat }
 		if tx.claimSeat != nil {
 			instance := r.instances[game.state.Place.Instance]
@@ -447,8 +453,21 @@ func (r *Runtime) Submit(connection ConnectionID, envelope IntentEnvelope) (comm
 		}
 	}
 	game.state.AppliedRequest = envelope.Request
+	if tx.liftCmd != nil {
+		for _, other := range r.games {
+			if inst := r.instances[other.state.Place.Instance]; inst != nil && inst.place.Lift != nil && inst.place.Lift.Station == tx.liftCmd.station {
+				r.syncPublicPlaceLocked(&other.state.Place, other.state.GameTimeMS)
+				if other != game { other.state.Sequence++ }
+			}
+		}
+	}
 	if instance := r.instances[game.state.Place.Instance]; instance != nil {
-		for _, other := range r.games { if other.state.Place.Instance == game.state.Place.Instance { other.state.Place.Seats = slices.Clone(instance.seats); other.state.Place.NPCs = slices.Clone(instance.npcs); if other != game { other.state.Sequence++ } } }
+		for _, other := range r.games {
+			if other.state.Place.Instance == game.state.Place.Instance {
+				r.syncPublicPlaceLocked(&other.state.Place, other.state.GameTimeMS)
+				if other != game { other.state.Sequence++ }
+			}
+		}
 	}
 	game.state.Sequence++
 	result := IntentResult{Generation: game.state.Generation, Request: envelope.Request, Status: status, OwnerSequence: game.state.Sequence}
@@ -475,7 +494,7 @@ func (r *Runtime) Delivery(connection ConnectionID) (delivery Delivery, err erro
 	if attached == nil || attached.game == nil || attached.game.connection != connection { return Delivery{}, nil }
 	if err := r.advanceLocked(r.clock.Now()); err != nil { return Delivery{}, fmt.Errorf("cannot settle delivery: %w", err) }
 	state := cloneOwner(attached.game.state)
-	if instance := r.instances[state.Place.Instance]; instance != nil { state.Place.Seats = slices.Clone(instance.seats); state.Place.NPCs = slices.Clone(instance.npcs) }
+	r.syncPublicPlaceLocked(&state.Place, state.GameTimeMS)
 	session := r.sessionLocked(attached.game)
 	public := r.publicLocked(attached.game)
 	public.World = nil
@@ -531,6 +550,7 @@ func (r *Runtime) advanceLocked(now time.Time) (err error) {
 		if sleep != nil { calendar = math.Min(calendar, sleep.TargetGameMS) }
 	}
 	if !finite(calendar) || calendar > float64(MaxSafeCounter) { return ErrInternal }
+	r.advanceLiftsLocked(uint32(min(delta.Milliseconds(), int64(604800000))))
 	candidates := map[OwnerID]OwnerSnapshot{}
 	expired := []OwnerID{}
 	for id, game := range r.games {
@@ -575,7 +595,10 @@ func (r *Runtime) advanceLocked(now time.Time) (err error) {
 		if uint64(candidate.Sequence) > MaxSafeCounter { return ErrInternal }
 		candidates[id] = candidate
 	}
-	for id, candidate := range candidates { r.games[id].state = candidate }
+	for id, candidate := range candidates {
+		r.games[id].state = candidate
+		if candidate.Core.Transition == nil { r.games[id].destination = nil; r.games[id].transitionDuration = 0 }
+	}
 	for _, id := range expired { delete(r.games, id) }
 	for id := range r.instances {
 		used := false

@@ -28,9 +28,41 @@ export type BootstrapSeed = Readonly<{ soloTimeMs: number; profile: GameplayProf
 export type IntentHeader = Readonly<{ generation: number; request: number; entry: number }>;
 export type Box = Readonly<{ x: number; y: number; width: number; height: number }>;
 export type CoreItem = 'plate' | 'mug' | 'pasta' | 'apple' | 'milk' | 'cookies' | 'jam'
-  | 'pie' | 'cake' | 'cookedPasta' | 'soap' | 'shampoo' | 'towel' | Dish;
-export interface EntryPayloads {}
-export interface DomainPayloads {}
+  | 'pie' | 'cake' | 'cookedPasta' | 'soap' | 'shampoo' | 'towel' | 'phone' | 'toothbrush' | Dish;
+export type WaterBottleDetails = Readonly<{ remainingSips: number }>;
+export type HydrationDomainState = Readonly<{
+  phase: 'training' | 'recovering';
+  elapsedGameMs?: number;
+  sips: number;
+  remainingGameMs?: number;
+  kitchenReturnedSips?: number;
+  viewSuspended: boolean;
+  illnessSequence: number;
+}>;
+export type SchoolDomainState = Readonly<{
+  revision: number;
+  programmeDay?: number;
+  arrival: 'unrecorded' | 'onTime' | 'late';
+  completed?: number;
+  area: 'outside' | 'hall' | 'classroomA' | 'classroomB' | 'cafe';
+  returnRoute: 'none' | 'homeStreet' | 'visitorStreet';
+  entryArea: 'none' | 'hall' | 'classroomA' | 'classroomB' | 'cafe';
+  phase: 'idle' | 'question' | 'feedback' | 'demonstrating' | 'choosing' | 'moving' | 'complete';
+  lessonIndex?: number;
+  answerIndex?: number;
+  correctCount?: number;
+  move?: BjjMove;
+  elapsedMs?: number;
+  revisionMode: boolean;
+  serving: boolean;
+}>;
+export interface EntryPayloads {
+  readonly waterBottle: WaterBottleDetails;
+}
+export interface DomainPayloads {
+  readonly hydration: HydrationDomainState;
+  readonly school: SchoolDomainState;
+}
 export interface DomainIntents {}
 export type ExtraEntry = { [K in keyof EntryPayloads & string]: Readonly<{ item: K; sourceId: SourceID; details: EntryPayloads[K] }> }[keyof EntryPayloads & string];
 export type DomainState = { [K in keyof DomainPayloads & DomainID]: Readonly<{ domain: K; value: DomainPayloads[K] }> }[keyof DomainPayloads & DomainID];

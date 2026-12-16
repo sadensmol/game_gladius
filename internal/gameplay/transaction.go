@@ -27,6 +27,7 @@ type Transaction struct {
 	fiveTarget *gameRecord
 	calendarJump *float64
 	transitionDuration uint32
+	liftCmd *liftCommand
 }
 
 func (t *Transaction) Owner() OwnerView {
@@ -190,21 +191,35 @@ func (t *Transaction) WashAt(target TargetID, part WashPart) Decision {
 	if t.state.Core.Wash == nil { t.state.Core.Wash = &WashState{Part: part} }
 	return Decision{Applied: true}
 }
-func (t *Transaction) can(operation CoreOperation) bool { return t.domain == DomainIDCore || slices.Contains(t.operations, operation) }
+func (t *Transaction) can(operation CoreOperation) bool {
+	if t.domain == DomainIDCore || slices.Contains(t.operations, operation) { return true }
+	if t.domain == DomainIDSchool && (operation == CoreOperationStopMotion || operation == CoreOperationTransition || operation == CoreOperationRestChair1 || operation == CoreOperationWashSink) { return true }
+	return false
+}
 func (t *Transaction) busy() bool {
 	if t.state.Paused || t.state.Inventory.Using != nil || t.state.Core.Transition != nil || t.state.Core.Restaurant.Step == RestaurantStepChoosing { return true }
 	if t.state.Place.Room == "club" && t.state.Core.Club.Phase != ClubPhaseIdle && t.state.Core.Club.Phase != ClubPhaseReady { return true }
 	return t.runtime.clubPolicy != nil && t.runtime.clubPolicy.Busy(t.Owner())
 }
 func (t *Transaction) reaches(id TargetID) bool {
-	place := t.game.places[t.state.Place.Room]
-	for _, target := range place.Targets {
+	if place, private := t.game.places[t.state.Place.Room]; private {
+		for _, target := range place.Targets {
+			if target.ID == id && target.Enabled { return t.reachesSpec(target) }
+		}
+		for _, source := range coreSources {
+			if source.room == place.Room && source.target == id && t.sourceVisible(source) { return t.reachesSpec(storedTarget(source, place)) }
+		}
+		if id == "waterBottle" && place.Room == "kitchen" && slices.Contains(t.state.Core.Holders, HolderIDFridge) {
+			if _, ok := t.runtime.sources["kitchen.fridge.waterBottle"]; ok {
+				return t.reachesSpec(storedTarget(coreSource{item: "waterBottle", holder: HolderIDFridge, target: "waterBottle"}, place))
+			}
+		}
+		if id == "kimono" && place.Room == "toilet" && slices.Contains(t.state.Core.Holders, HolderIDWardrobe) { return t.reachesSpec(storedTarget(coreSource{item: "kimono", holder: HolderIDWardrobe, target: "kimono"}, place)) }
+		return false
+	}
+	for _, target := range t.state.Place.Targets {
 		if target.ID == id && target.Enabled { return t.reachesSpec(target) }
 	}
-	for _, source := range coreSources {
-		if source.room == place.Room && source.target == id && t.sourceVisible(source) { return t.reachesSpec(storedTarget(source, place)) }
-	}
-	if id == "kimono" && place.Room == "toilet" && slices.Contains(t.state.Core.Holders, HolderIDWardrobe) { return t.reachesSpec(storedTarget(coreSource{item: "kimono", holder: HolderIDWardrobe, target: "kimono"}, place)) }
 	return false
 }
 func (t *Transaction) reachesSpec(target TargetSpec) bool {
@@ -229,8 +244,17 @@ func (t *Transaction) sourceVisible(source coreSource) bool {
 func (t *Transaction) finish() error {
 	if t.err != nil { return t.err }
 	if instance := t.runtime.instances[t.state.Place.Instance]; instance != nil {
-		t.state.Place.Seats = slices.Clone(instance.seats)
-		t.state.Place.NPCs = slices.Clone(instance.npcs)
+		t.runtime.syncPublicPlaceLocked(&t.state.Place, t.state.GameTimeMS)
+		if t.liftCmd != nil && instance.place.Lift != nil && instance.place.Lift.Station == t.liftCmd.station {
+			lift := t.runtime.liftLocked(t.liftCmd.station).state
+			lift.Trip++
+			lift.FromFloor = t.liftCmd.from
+			lift.ToFloor = t.liftCmd.to
+			lift.CurrentFloor = t.liftCmd.from
+			lift.RemainingMS = t.liftCmd.durationMS
+			lift.DoorsOpen = t.liftCmd.durationMS == 0
+			t.state.Place.Lift = &lift
+		}
 		for index := range t.state.Place.Seats {
 			seat := &t.state.Place.Seats[index]
 			if t.releaseSeat && seat.PublicPlayerID != nil && *seat.PublicPlayerID == t.game.publicID { seat.Occupant = OccupantKindEmpty; seat.PublicPlayerID = nil }
@@ -250,6 +274,12 @@ func (t *Transaction) finish() error {
 			if source.room != place.Room || !t.sourceVisible(source) { continue }
 			target := storedTarget(source, place)
 			if t.reachesSpec(target) { targets = append(targets, target) }
+		}
+		if place.Room == "kitchen" && slices.Contains(t.state.Core.Holders, HolderIDFridge) {
+			if _, ok := t.runtime.sources["kitchen.fridge.waterBottle"]; ok {
+				target := storedTarget(coreSource{item: "waterBottle", holder: HolderIDFridge, target: "waterBottle"}, place)
+				if t.reachesSpec(target) { targets = append(targets, target) }
+			}
 		}
 		if place.Room == "toilet" && slices.Contains(t.state.Core.Holders, HolderIDWardrobe) {
 			target := storedTarget(coreSource{item: "kimono", holder: HolderIDWardrobe, target: "kimono"}, place)

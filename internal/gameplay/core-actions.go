@@ -140,7 +140,7 @@ func (t *Transaction) useTarget(id TargetID) Decision {
 	}
 	if !t.reaches(id) { return Decision{Refusal: RefusalOutOfReach} }
 	switch id {
-	case "door", "leftDoor", "toiletDoor": return t.transition(id)
+	case "door", "leftDoor", "toiletDoor", "trainDoor", "restaurant", "school", "shop": return t.transition(id)
 	case "bedsideTable", "wardrobe", "fridge", "wallCabinet", "baseCabinet", "washCabinet":
 		holder := HolderID(id)
 		if slices.Contains(t.state.Core.Holders, holder) { t.state.Core.Holders = slices.DeleteFunc(t.state.Core.Holders, func(value HolderID) bool { return value == holder }) } else { t.state.Core.Holders = append(t.state.Core.Holders, holder) }
@@ -195,6 +195,7 @@ func (t *Transaction) transition(id TargetID) Decision {
 	case room == "hall" && id == "leftDoor": destination = "bedroom"
 	case room == "hall" && id == "door": destination = "kitchen"
 	case room == "kitchen" && id == "leftDoor": destination = "hall"
+	case room == "corridor" && id == "leftDoor": destination = "kitchen"
 	}
 	var place Place
 	arrival := Anchor{FloorY: 580}
@@ -214,11 +215,33 @@ func (t *Transaction) transition(id TargetID) Decision {
 		if room == "kitchen" && id == "door" && !t.state.Actor.KimonoOn { return Decision{Refusal: RefusalBlocked} }
 		if t.runtime.world == nil { return Decision{Refusal: RefusalNotReady} }
 		resolved, err := t.runtime.world.Transition(t.Owner(), id, t.World().Calendar)
-		if err != nil { t.err = fmt.Errorf("cannot resolve world transition: %w", err); return Decision{} }
+		if err != nil {
+			if err == ErrPolicy { return Decision{Refusal: RefusalBlocked} }
+			if err == ErrNotReady { return Decision{Refusal: RefusalNotReady} }
+			t.err = fmt.Errorf("cannot resolve world transition: %w", err)
+			return Decision{}
+		}
 		place, arrival = resolved.Destination, resolved.Arrival
 		kind, duration, origin = resolved.Kind, resolved.DurationMS, resolved.PortalOrigin
 		fromFloor, toFloor = resolved.FromFloor, resolved.ToFloor
-		if kind == DoorKindLift { return Decision{Refusal: RefusalNotReady} }
+		if kind == DoorKindLift {
+			station := t.state.Profile.HomeStop
+			if inst := t.runtime.instances[t.state.Place.Instance]; inst != nil && inst.place.Lift != nil { station = inst.place.Lift.Station }
+			lift := t.runtime.liftLocked(station)
+			if !lift.state.DoorsOpen || lift.state.CurrentFloor != fromFloor {
+				if !lift.state.DoorsOpen {
+					if lift.state.ToFloor == fromFloor { return Decision{Applied: true} }
+					return Decision{Refusal: RefusalBusy}
+				}
+				dist := int(fromFloor) - int(lift.state.CurrentFloor)
+				if dist < 0 { dist = -dist }
+				t.liftCmd = &liftCommand{station: station, from: lift.state.CurrentFloor, to: fromFloor, durationMS: uint32(dist) * 1000}
+				t.state.Actor.Direction = DirectionStill
+				t.lease = time.Time{}
+				return Decision{Applied: true}
+			}
+			t.liftCmd = &liftCommand{station: station, from: fromFloor, to: toFloor, durationMS: duration}
+		}
 		if duration == 0 || duration > 604800000 || kind < DoorKindDoor || kind > DoorKindLift { t.err = ErrInternal; return Decision{} }
 		instance, err := makeInstance(place)
 		if err != nil { t.err = err; return Decision{} }
@@ -264,10 +287,14 @@ func advanceCore(t *Transaction, delta uint32) {
 		if transition.ElapsedMS >= duration && t.game.destination != nil {
 			before := t.Owner()
 			state.Place = projectPlace(*t.game.destination)
+			t.runtime.syncPublicPlaceLocked(&state.Place, state.GameTimeMS)
 			state.Actor.WorldX, state.Actor.FloorY = transition.Arrival.WorldX, transition.Arrival.FloorY
 			state.Actor.Pose = PoseStand
 			state.Actor.Seat = nil
 			state.Entry++
+			if transition.PortalOrigin != nil && *transition.PortalOrigin != PortalOriginNone {
+				state.Core.Navigation = &NavigationState{Origin: *transition.PortalOrigin}
+			}
 			state.Core.Transition = nil
 			state.Core.Holders = nil
 			if state.Place.Room == "club" { phase := ClubPhaseGreeting; if transition.Late { phase = ClubPhasePenalty }; state.Core.Club = ClubState{Phase: phase, FromX: state.Actor.WorldX, Practice: PracticeState{Phase: PracticePhaseIdle}} }

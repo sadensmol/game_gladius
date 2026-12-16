@@ -76,6 +76,7 @@ func storedTarget(source coreSource, place Place) TargetSpec {
 	case ItemKindSoap: x, y = .49, .58
 	case ItemKindShampoo: x, y = .86, .58
 	case ItemKindTowel: x, y = .3, .48
+	case "waterBottle": x, y, size = .5, .34, 44
 	case "kimono": x, y, size = .5, .33, 120
 	}
 	if source.target == "bedsideCookies" { x, y = .65, .5 }

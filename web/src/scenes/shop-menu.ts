@@ -38,7 +38,14 @@ export function shopCatalogueLayout(width: number, height: number): ShopCatalogu
   };
 }
 
-export function addShopCatalogue(scene: Phaser.Scene, texts: ShopTexts, onClose: () => void): {
+export type ShopCatalogueActions = {
+  readonly isOwned: (sku: ShopSku) => boolean;
+  readonly buy: (sku: ShopSku) => boolean;
+  readonly returnItem: (sku: ShopSku) => boolean;
+  readonly unavailable?: boolean;
+};
+
+export function addShopCatalogue(scene: Phaser.Scene, texts: ShopTexts, onClose: () => void, actions?: ShopCatalogueActions): {
   readonly open: () => void;
   readonly close: () => void;
   readonly isOpen: () => boolean;
@@ -48,6 +55,7 @@ export function addShopCatalogue(scene: Phaser.Scene, texts: ShopTexts, onClose:
   let opened = false;
   let retired = false;
   let chosen: ShopSku | undefined;
+  const unavailable = actions === undefined || actions.unavailable === true;
   const backdrop = scene.add.rectangle(0, 0, 1, 1, 0x182b32, 0.55).setDepth(4);
   const board = scene.add.rectangle(0, 0, 1, 1, 0xffffff).setStrokeStyle(3, 0x233f46).setDepth(5);
   const title = scene.add.text(0, 0, texts.name, { fontFamily: 'sans-serif', color: '#000000', fontStyle: 'bold' }).setOrigin(0.5).setDepth(5);
@@ -64,6 +72,11 @@ export function addShopCatalogue(scene: Phaser.Scene, texts: ShopTexts, onClose:
     label: scene.add.text(0, 0, texts[part], { fontFamily: 'sans-serif', color: '#000000' }).setOrigin(0.5).setDepth(5),
   }));
   const objects = [backdrop, board, title, status, ...cards.flatMap(({ hit, picture, label }) => [hit, picture, label]), ...buttons.flatMap(({ hit, label }) => [hit, label])];
+  const buttonActive = (part: 'buy' | 'return' | 'close'): boolean => {
+    if (part === 'close' || unavailable || chosen === undefined) return true;
+    const owned = actions.isOwned(chosen);
+    return part === 'return' ? owned : !owned;
+  };
   const close = (): void => {
     const wasOpen = opened;
     opened = false;
@@ -80,6 +93,7 @@ export function addShopCatalogue(scene: Phaser.Scene, texts: ShopTexts, onClose:
     const visible = width >= 240 && Object.values(layout.goods).every((box) => box.width >= 44 && box.height >= 44);
     if (!visible) { close(); return; }
     for (const object of objects) object.setVisible(visible);
+    status.setVisible(unavailable);
     backdrop.setPosition(width / 2, height / 2).setSize(width, height).setDisplaySize(width, height);
     backdrop.setInteractive();
     board.setPosition(layout.board.x + layout.board.width / 2, layout.board.y + layout.board.height / 2).setSize(layout.board.width, layout.board.height).setDisplaySize(layout.board.width, layout.board.height);
@@ -98,9 +112,10 @@ export function addShopCatalogue(scene: Phaser.Scene, texts: ShopTexts, onClose:
     }
     for (const { part, hit, label } of buttons) {
       const box = layout[part];
-      hit.setPosition(box.x + box.width / 2, box.y + box.height / 2).setSize(box.width, box.height).setDisplaySize(box.width, box.height);
-      hit.setInteractive();
-      label.setPosition(box.x + box.width / 2, box.y + box.height / 2);
+      const active = buttonActive(part);
+      hit.setPosition(box.x + box.width / 2, box.y + box.height / 2).setSize(box.width, box.height).setDisplaySize(box.width, box.height).setVisible(active);
+      if (active) hit.setInteractive(); else hit.disableInteractive();
+      label.setPosition(box.x + box.width / 2, box.y + box.height / 2).setVisible(active);
       fitTextWidth(label, 18, box.width - 12);
     }
   };
@@ -111,9 +126,19 @@ export function addShopCatalogue(scene: Phaser.Scene, texts: ShopTexts, onClose:
   });
   for (const { part, hit } of buttons) hit.on('pointerdown', () => {
     if (retired || !opened || !hit.visible) return;
-    if (part === 'close') close();
-    else if (chosen === undefined) showNotice('chooseShopItem');
-    else showNotice(part === 'return' && chosen === 'waterBottle' ? 'waterReturnRefused' : 'shopUnavailable');
+    if (part === 'close') { close(); return; }
+    if (chosen === undefined) { showNotice('chooseShopItem'); return; }
+    if (unavailable) {
+      showNotice(part === 'return' && chosen === 'waterBottle' ? 'waterReturnRefused' : 'shopUnavailable');
+      return;
+    }
+    if (part === 'buy') {
+      if (actions.buy(chosen)) close();
+      else layOut();
+      return;
+    }
+    if (actions.returnItem(chosen)) close();
+    else layOut();
   });
   close();
   return {

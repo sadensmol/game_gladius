@@ -321,7 +321,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
   let initialSequence = 0;
   const sendIntent = (intent: GameplayIntent): number | undefined => {
     if (state.kind !== 'ready' || view === undefined || destroyed || !running || queue.length + (current === undefined ? 0 : 1) >= 16 || !Number.isSafeInteger(nextRequest) || nextRequest < 1) return undefined;
-    if (view.paused && intent.kind !== 'resume' && intent.kind !== 'edit-profile') return undefined;
+    if (view.paused && intent.kind !== 'pause' && intent.kind !== 'resume' && intent.kind !== 'edit-profile') return undefined;
     const header = { generation: view.generation, request: nextRequest, entry: view.entry };
     const payload = toWireIntent(intent, header);
     if (payload === undefined) return undefined;

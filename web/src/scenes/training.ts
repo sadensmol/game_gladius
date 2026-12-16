@@ -91,7 +91,7 @@ import { BACKGROUND_MUSIC, GAME_AUDIO_KEY, type GameAudio, LOCATION_SOUNDS } fro
 import { loadLanguage } from '../language';
 import { NO_ORDER, type Order, passTime as passOrderTime } from '../mcdonalds-order';
 import { type Meeting, type GameSession, MEETING_KEY } from '../meet/meeting';
-import type { GameplayIntent, OwnerSnapshot, SceneGameplay } from '../meet/gameplay';
+import type { GameplayIntent, OwnerSnapshot, SceneGameplay, ShopSource } from '../meet/gameplay';
 import { toInventoryView } from '../meet/gameplay-codec';
 import type { MeetingPose, SharedAppearance } from '../meet/wire';
 import { type Station, type TrainName, trainRide, trainStations } from '../metro';
@@ -192,7 +192,7 @@ import { CHARACTER_SETUP_SCENE_KEY, GAME_SETTINGS_SCENE_KEY, SCHOOL_GOAL_SCENE_K
 import { schoolDoorBox, schoolLayout, schoolPictures, SCHOOL_SIZE, SCHOOL_SIZES, startSchoolVisit, type SchoolVisit } from './school';
 import { schoolRoomBoxes } from './school-environment';
 import { type SchoolGoalData, SchoolGoalScene } from './school-goal';
-import { shopDoorBox, shopLayout, shopPictures, SHOP_APERTURE, SHOP_GOODS, SHOP_SIZE, SHOP_SIZES, type ShopPart } from './shop';
+import { shopDoorBox, shopLayout, shopPictures, SHOP_APERTURE, SHOP_GOODS, SHOP_SIZE, SHOP_SIZES, type ShopPart, type ShopSku } from './shop';
 import { addShopCatalogue } from './shop-menu';
 import { BUILT_IN, type HolderPart, isBuiltIn, type ItemPart, STORED, STORED_PARTS, type StoredPart } from './storage';
 import { addStreetDogs, STREET_DOGS, STREET_DOG_SIZE } from './street-dogs';
@@ -1292,8 +1292,10 @@ export class TrainingScene extends Phaser.Scene {
     }).setOrigin(0.5, 0).setDepth(2).setVisible(false);
     let waterStatusLayout = '';
     let doors = doorsOf(room, homeStop, { schoolFrom, shopFrom });
+    const shopBlocked = (): boolean => managed === undefined && membership !== undefined;
+    const shopSourceOf = (sku: ShopSku): ShopSource => sku === 'waterBottle' ? 'varketiliShop.water' : `varketiliShop.${sku}`;
     const barredBy = ({ leadsTo, needsKimono = false }: RoomDoor): Notice | undefined => {
-      if (membership !== undefined && (room === 'varketiliShop' || leadsTo === 'varketiliShop')) return 'shopUnavailable';
+      if (shopBlocked() && (room === 'varketiliShop' || leadsTo === 'varketiliShop')) return 'shopUnavailable';
       if (school?.seat !== undefined) return 'getUp';
       if (school?.shown) return 'closePractice';
       if (pushUps !== undefined) {
@@ -1376,11 +1378,39 @@ export class TrainingScene extends Phaser.Scene {
     const shopCatalogue = room === 'varketiliShop' && character !== undefined ? addShopCatalogue(this, TEXTS[language].shop, () => {
       releaseShopInput();
       layOut(this.scale.width, this.scale.height);
+    }, {
+      unavailable: shopBlocked(),
+      isOwned: (sku) => inventory.slots.some((entry) => entry?.sourceId === shopSourceOf(sku)),
+      buy: (sku) => {
+        if (managed !== undefined) {
+          if (!managedReady() || inSettings) return false;
+          return submit({ kind: 'shop-buy', sku }) !== undefined;
+        }
+        if (shopBlocked()) { showNotice('shopUnavailable'); return false; }
+        if (inventory.using !== undefined) { showNotice('inventoryBusy'); return false; }
+        if (sku === 'waterBottle') return acquire({ item: 'waterBottle', sourceId: 'varketiliShop.water', remainingSips: WATER_BOTTLE_SIPS });
+        return acquire({ item: sku, sourceId: shopSourceOf(sku) });
+      },
+      returnItem: (sku) => {
+        const sourceId = shopSourceOf(sku);
+        if (managed !== undefined) {
+          if (!managedReady() || inSettings) return false;
+          if (sku === 'waterBottle') { showNotice('waterReturnRefused'); return false; }
+          return submit({ kind: 'shop-return', sourceId }) !== undefined;
+        }
+        if (shopBlocked()) { showNotice('shopUnavailable'); return false; }
+        if (inventory.using !== undefined) { showNotice('inventoryBusy'); return false; }
+        if (sku === 'waterBottle') { showNotice('waterReturnRefused'); return false; }
+        const next = returnItem(inventory, sourceId);
+        if (next === inventory) return false;
+        changeInventory(next);
+        return true;
+      },
     }) : undefined;
     const bar = character === undefined ? undefined : addInventoryBar(this, TEXTS[language], (slot) => {
       if (shopCatalogue?.isOpen()) return;
       if (managed !== undefined) { if (managedReady() && !inSettings) submit({ kind: 'select-slot', slot }); return; }
-      if (room === 'varketiliShop' && membership !== undefined) return;
+      if (room === 'varketiliShop' && shopBlocked()) return;
       if (meetingSuspended || opened !== undefined) return;
       if (phoneMove !== undefined) { showNotice('closePhone'); return; }
       if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
@@ -1460,7 +1490,7 @@ export class TrainingScene extends Phaser.Scene {
 
     // from the first push-up to the end of the last one
     const isInPushUp = (): boolean => pushUps !== undefined && pushUps.done > 0;
-    const isBusy = (): boolean => meetingSuspended || phoneMove !== undefined || isInPushUp() || isWarmingUp() || lesson?.active === true || (room === 'club' && hydration.phase === 'recovering') || visit?.isMenuOpen() === true || shopCatalogue?.isOpen() === true || (room === 'varketiliShop' && membership !== undefined) || school?.shown === true || school?.seat !== undefined || schoolTransition !== undefined;
+    const isBusy = (): boolean => meetingSuspended || phoneMove !== undefined || isInPushUp() || isWarmingUp() || lesson?.active === true || (room === 'club' && hydration.phase === 'recovering') || visit?.isMenuOpen() === true || shopCatalogue?.isOpen() === true || (room === 'varketiliShop' && shopBlocked()) || school?.shown === true || school?.seat !== undefined || schoolTransition !== undefined;
     const jump = (): boolean => {
       if (managed !== undefined) { if (managedReady() && !inSettings) submit({ kind: 'jump' }); return false; }
       if (rest !== undefined || isBusy()) return false;
@@ -1494,7 +1524,7 @@ export class TrainingScene extends Phaser.Scene {
         return Math.abs(managedOwner.actor.worldX - target.centerX) < target.reach;
       }
       if (phoneMove !== undefined) return false;
-      if (part === 'shopCounter' && membership !== undefined) return false;
+      if (part === 'shopCounter' && shopBlocked()) return false;
       if (room === 'school98' && (schoolArea !== 'hall' || school?.shown)) return false;
       if (rest !== undefined) {
         return part === rest;
@@ -1592,7 +1622,7 @@ export class TrainingScene extends Phaser.Scene {
     };
     // for each button and key that moves the character
     const explainBlockedMove = (): void => {
-      if (room === 'varketiliShop' && membership !== undefined) { showNotice('shopUnavailable'); return; }
+      if (room === 'varketiliShop' && shopBlocked()) { showNotice('shopUnavailable'); return; }
       if (shopCatalogue?.isOpen()) { showNotice('shopCloseFirst'); return; }
       if (phoneMove !== undefined) {
         showNotice('closePhone');
@@ -1782,7 +1812,7 @@ export class TrainingScene extends Phaser.Scene {
     // what a tap on the button would eat
     const foodToEat = (): Food | undefined => {
       if (!managedReady()) return undefined;
-      if (shopCatalogue?.isOpen() || (room === 'varketiliShop' && membership !== undefined)) return undefined;
+      if (shopCatalogue?.isOpen() || (room === 'varketiliShop' && shopBlocked())) return undefined;
       if (inSettings || meetingSuspended || phoneMove !== undefined) return undefined;
       const isButtonFree = pushUps === undefined && !isWarmingUp() && !lesson?.active && !(room === 'club' && hydration.phase === 'recovering') && !school?.shown && schoolTransition === undefined && (visit === undefined || visit.isFoodButtonFree());
       return carried !== undefined && isFood(carried) && eatenMs === undefined && isButtonFree && !isCovered(rest) ? carried : undefined;
@@ -1821,7 +1851,7 @@ export class TrainingScene extends Phaser.Scene {
       layOut(this.scale.width, this.scale.height);
     };
     const canUseHousehold = (): boolean => !inSettings && !meetingSuspended && phoneMove === undefined && rest === undefined && opened === undefined && wash === undefined
-      && !shopCatalogue?.isOpen() && !(room === 'varketiliShop' && membership !== undefined)
+      && !shopCatalogue?.isOpen() && !(room === 'varketiliShop' && shopBlocked())
       && pushUps === undefined && !isWarmingUp() && !lesson?.active && !school?.shown && school?.seat === undefined && !school?.washing
       && !(room === 'club' && hydration.phase === 'recovering') && schoolTransition === undefined && (visit === undefined || visit.isFoodButtonFree());
     const useHousehold = (): void => {
@@ -1845,7 +1875,7 @@ export class TrainingScene extends Phaser.Scene {
       }
     };
     const waterSlot = (): InventorySlot | undefined => {
-      if (shopCatalogue?.isOpen() || (room === 'varketiliShop' && membership !== undefined)) return undefined;
+      if (shopCatalogue?.isOpen() || (room === 'varketiliShop' && shopBlocked())) return undefined;
       if (inSettings || meetingSuspended || phoneMove !== undefined || opened !== undefined || this.scale.width <= 0 || this.scale.height <= 0 || isCovered(rest) || visit?.isMenuOpen() || school?.shown || schoolTransition !== undefined) return undefined;
       if ((pushUps !== undefined || isWarmingUp()) && !(room === 'club' && hydration.phase === 'recovering')) return undefined;
       if (trainingActivity()) return ([0, 1, 2, 3] as const).find((slot) => inventory.slots[slot]?.item === 'waterBottle');
@@ -2028,7 +2058,7 @@ export class TrainingScene extends Phaser.Scene {
       shop: () => openDoor(doorOf('shop')),
       shopCounter: () => {
         if (inSettings || meetingSuspended || opened !== undefined || shopCatalogue?.isOpen()) return;
-        if (membership !== undefined) { showNotice('shopUnavailable'); return; }
+        if (shopBlocked()) { showNotice('shopUnavailable'); return; }
         if (rest !== undefined) { showNotice('getUp'); return; }
         if (!isHandShown('shopCounter')) { showNotice('comeCloser'); return; }
         if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
@@ -2094,6 +2124,13 @@ export class TrainingScene extends Phaser.Scene {
       if (managed === undefined) { uses[part](); return; }
       if (!managedReady()) return;
       if (part === 'pet') { if (managedOwner?.core.rest.kind === 'none' && managedOwner.core.transition === undefined) strokePet(); return; }
+      if (part === 'shopCounter') {
+        if (managedOwner?.inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
+        releaseShopInput();
+        shopCatalogue?.open();
+        layOut(this.scale.width, this.scale.height);
+        return;
+      }
       if (isTrainSeat(part)) submit(managedOwner?.actor.seat === part ? { kind: 'stand' } : { kind: 'sit', seat: part });
       else submit({ kind: 'use-target', targetId: part });
     };
@@ -2129,7 +2166,7 @@ export class TrainingScene extends Phaser.Scene {
       nearestTarget()?.use();
     };
     // the menu covers the buttons
-    const areKeysOff = (): boolean => inSettings || meetingSuspended || visit?.isMenuOpen() === true || shopCatalogue?.isOpen() === true || (room === 'varketiliShop' && membership !== undefined);
+    const areKeysOff = (): boolean => inSettings || meetingSuspended || visit?.isMenuOpen() === true || shopCatalogue?.isOpen() === true || (room === 'varketiliShop' && shopBlocked());
     this.onKeyPress = (key) => {
       if (!managedReady()) return;
       if (areKeysOff()) {
@@ -2490,7 +2527,7 @@ export class TrainingScene extends Phaser.Scene {
       } };
       if (managed === undefined && canUsePhone()) action = { label: TEXTS[language].phone.use, use: openPhone };
       bar?.show(inventory, {
-        slotsVisible: managedReady() && !meetingSuspended && !lesson?.active && !school?.shown && !(room === 'club' && hydration.phase === 'recovering') && (meal.order.step !== 'choosing') && !shopCatalogue?.isOpen() && !(room === 'varketiliShop' && membership !== undefined),
+        slotsVisible: managedReady() && !meetingSuspended && !lesson?.active && !school?.shown && !(room === 'club' && hydration.phase === 'recovering') && (meal.order.step !== 'choosing') && !shopCatalogue?.isOpen() && !(room === 'varketiliShop' && shopBlocked()),
         ...(room === 'school98' && width < 600 ? { raiseBy: (inventoryLayout(width, height)[0]?.y ?? 0) - (height < 420 ? height - 64 : clockStripHeight(width, height) + 82) } : {}),
         actionX, actionY, actionWidth, action,
       });
@@ -2758,7 +2795,7 @@ export class TrainingScene extends Phaser.Scene {
       this.scene.launch(SCHOOL_GOAL_SCENE_KEY, { language, isOrdinary: () => !lesson?.active && phoneMove === undefined && !meetingSuspended } satisfies SchoolGoalData);
     }
     layOut(this.scale.width, this.scale.height);
-    if (room === 'varketiliShop' && membership !== undefined) showNotice('shopUnavailable');
+    if (room === 'varketiliShop' && shopBlocked()) showNotice('shopUnavailable');
     watchDoors();
     watchStove();
     if (speech !== undefined && character !== undefined) {
@@ -2832,7 +2869,7 @@ export class TrainingScene extends Phaser.Scene {
       if (inSettings || meetingSuspended || ((exterior || room === 'club' || room === 'school98') && (this.scale.width <= 0 || this.scale.height <= 0))) {
         return;
       }
-      if (room === 'varketiliShop' && membership !== undefined) {
+      if (room === 'varketiliShop' && shopBlocked()) {
         releaseShopInput();
         shopCatalogue?.close();
         layOut(this.scale.width, this.scale.height);
