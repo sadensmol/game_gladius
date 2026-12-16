@@ -7,8 +7,11 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf16"
 
 	"github.com/coder/websocket"
 	"github.com/rs/zerolog/log"
@@ -282,10 +285,34 @@ func (h *gameplayHandler) ServeHTTP(w http.ResponseWriter, request *http.Request
 				if err := write(&meetv2.ServerFrame{Version: 2, Payload: &meetv2.ServerFrame_IntentResult{IntentResult: result}}); err != nil { return }
 			case *meetv2.ClientFrame_OwnerAck:
 				if err := h.options.Gameplay.Ack(id, gameplay.Generation(value.OwnerAck.Generation), gameplay.Sequence(value.OwnerAck.Sequence)); err != nil { fail(err); return }
+			case *meetv2.ClientFrame_Profile:
+				if !opened || value.Profile == nil { fail(gameplay.ErrPolicy); return }
+				name, nameErr := parseRosterName(value.Profile.Name)
+				if nameErr != nil { fail(nameErr); return }
+				if err := h.options.Gameplay.SetRosterName(id, gameplay.Generation(value.Profile.Generation), name); err != nil { fail(err); return }
+			case *meetv2.ClientFrame_RosterRequest:
+				if !opened || value.RosterRequest == nil { fail(gameplay.ErrPolicy); return }
+				page, pageErr := h.options.Gameplay.RosterPage(id, gameplay.Generation(value.RosterRequest.Generation), value.RosterRequest.RequestId, value.RosterRequest.AfterId)
+				if pageErr != nil { fail(pageErr); return }
+				roster := &meetv2.Roster{RequestId: page.RequestID, Generation: uint64(page.Generation), Players: make([]*meetv2.RosterPlayer, 0, len(page.Players))}
+				for _, member := range page.Players {
+					roster.Players = append(roster.Players, &meetv2.RosterPlayer{Id: member.ID, Name: member.Name})
+				}
+				if page.NextAfterID > 0 {
+					next := page.NextAfterID
+					roster.NextAfterId = &next
+				}
+				if err := write(&meetv2.ServerFrame{Version: 2, Payload: &meetv2.ServerFrame_Roster{Roster: roster}}); err != nil { return }
 			default: fail(gameplay.ErrPolicy); return
 			}
 		}
 	}
+}
+
+func parseRosterName(raw string) (string, error) {
+	name := strings.TrimFunc(raw, func(r rune) bool { return (unicode.IsSpace(r) && r != '\u0085') || r == '\uFEFF' })
+	if name == "" || len(name) > 80 || len(utf16.Encode([]rune(name))) > 20 { return "", gameplay.ErrPolicy }
+	return name, nil
 }
 
 type unavailableIntent struct { kind gameplay.IntentKind; Fingerprint [32]byte }

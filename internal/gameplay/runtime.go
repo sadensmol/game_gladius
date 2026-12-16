@@ -1,6 +1,7 @@
 package gameplay
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -33,6 +34,7 @@ type gameRecord struct {
 	lastResult IntentResult
 	destination *Place
 	publicID uint64
+	rosterName string
 	preSeat float64
 	lastFive time.Time
 	fives []FiveEvent
@@ -249,6 +251,7 @@ func (r *Runtime) Disconnect(connection ConnectionID) {
 		r.releaseSeatLocked(game)
 		if game.state.Actor.Seat != nil { game.state.Actor.WorldX = game.preSeat; game.state.Actor.Seat = nil; game.state.Actor.Pose = PoseStand }
 		game.connection = 0
+		game.rosterName = ""
 		game.detached = r.last
 		game.state.Actor.Direction = DirectionStill
 		game.lease = time.Time{}
@@ -508,6 +511,31 @@ func (r *Runtime) Ack(connection ConnectionID, generation Generation, sequence S
 	attached := r.connections[connection]
 	if attached == nil || attached.game == nil || attached.game.connection != connection || attached.game.state.Generation != generation || sequence == 0 || sequence > attached.game.state.Sequence { return ErrPolicy }
 	return nil
+}
+func (r *Runtime) SetRosterName(connection ConnectionID, generation Generation, name string) error {
+	r.mu.Lock(); defer r.mu.Unlock()
+	attached := r.connections[connection]
+	if attached == nil || attached.game == nil || attached.game.connection != connection || attached.game.state.Generation != generation || name == "" || len(name) > 80 { return ErrPolicy }
+	attached.game.rosterName = name
+	return nil
+}
+func (r *Runtime) RosterPage(connection ConnectionID, generation Generation, requestID, afterID uint64) (RosterPage, error) {
+	r.mu.Lock(); defer r.mu.Unlock()
+	attached := r.connections[connection]
+	if attached == nil || attached.game == nil || attached.game.connection != connection || attached.game.state.Generation != generation || requestID == 0 || requestID > MaxSafeCounter || afterID > MaxSafeCounter { return RosterPage{}, ErrPolicy }
+	members := make([]*gameRecord, 0, len(r.games))
+	for _, game := range r.games {
+		if game.connection != 0 && game.publicID > afterID { members = append(members, game) }
+	}
+	slices.SortFunc(members, func(a, b *gameRecord) int { return cmp.Compare(a.publicID, b.publicID) })
+	limit := min(20, len(members))
+	players := make([]RosterEntry, 0, limit)
+	for _, member := range members[:limit] {
+		players = append(players, RosterEntry{ID: member.publicID, Name: member.rosterName})
+	}
+	var nextAfter uint64
+	if len(members) > 20 { nextAfter = members[19].publicID }
+	return RosterPage{Generation: generation, RequestID: requestID, Players: players, NextAfterID: nextAfter}, nil
 }
 func (r *Runtime) Changes() <-chan ConnectionID { return r.changes }
 func (r *Runtime) Now() time.Time { return r.clock.Now() }

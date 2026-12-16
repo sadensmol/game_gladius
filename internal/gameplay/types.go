@@ -577,3 +577,5 @@ type OpenReply struct { Result OpenResult; Session *SessionView; Owner *OwnerSna
 type FiveEvent struct { Entry Entry; From uint64; Generation Generation; PublicSequence Sequence }
 type Delivery struct { Session *SessionView; Owner *OwnerSnapshot; Public *PublicSnapshot; Fives []FiveEvent }
 type Commit struct { Result IntentResult; Owner OwnerSnapshot; Notify []ConnectionID }
+type RosterEntry struct { ID uint64; Name string }
+type RosterPage struct { Generation Generation; RequestID uint64; Players []RosterEntry; NextAfterID uint64 }
