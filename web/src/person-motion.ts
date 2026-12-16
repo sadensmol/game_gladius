@@ -53,6 +53,7 @@ export const SHIN = 58;
 
 // of a grown man
 const WALK_SPEED = 240;
+export const RUN_SPEED_MULTIPLIER = 1.75;
 const JUMP_HEIGHT = 120;
 // a jump of 100 takes 600 ms; every other one falls as fast
 const JUMP_MS_PER_ROOT_HEIGHT = 60;
@@ -99,6 +100,14 @@ export function personGait(gender: Gender, age: number): PersonGait {
     jumpMs: JUMP_MS_PER_ROOT_HEIGHT * Math.sqrt(jumpHeight),
     stepMs: (1000 * stepLength) / walkSpeed,
     stepSwing,
+  };
+}
+
+export function runningGait(gait: PersonGait): PersonGait {
+  return {
+    ...gait,
+    walkSpeed: gait.walkSpeed * RUN_SPEED_MULTIPLIER,
+    stepMs: gait.stepMs / RUN_SPEED_MULTIPLIER,
   };
 }
 

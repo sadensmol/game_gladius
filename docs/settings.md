@@ -3,7 +3,7 @@
 The existing person-and-gear button at the top-left opens character settings.
 The plain gear at the top-right opens game settings.
 Both screens keep the clock visible and use the chosen game language.
-An open restaurant menu captures all taps. Close that menu before opening settings.
+An open restaurant menu or shopping catalogue captures all taps. Close it before opening settings.
 
 ## Character settings
 
@@ -27,8 +27,9 @@ Shared server time and world-calendar schedules continue; settings never pause a
 Inventory use and restaurant preparation/table eating remain local paused activities. Their real-time counters do not borrow shared world duration.
 The stove follows shared calendar advancement; calendar-source corrections preserve remaining preparation through timestamp rebasing.
 A sleeping solo character keeps the same sleep endpoint. A seated solo train passenger keeps the faster clock pace.
-The controls release held movement fingers. A jump keeps its elapsed time instead of restarting.
-Held desktop keys also clear on entry and return, so an unobserved release cannot resume a walk.
+The controls release held movement fingers and touch running state. A jump keeps its elapsed time instead of restarting.
+Held desktop keys and Ctrl running state also clear on entry and return, so an unobserved release cannot resume a walk or run.
+Both settings screens retain the Isani shopping centre room, possessions and unfinished item use without restarting.
 
 Valid edits update the character's appearance and movement, the bedroom, the hall pet and wardrobe colors.
 The character keeps its horizontal center and floor anchor. A larger body moves inward only when an edge requires it.

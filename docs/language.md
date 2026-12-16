@@ -140,6 +140,15 @@ Inventory texts use the same four-language rule. Existing restaurant dish names 
 | Full inventory | ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე. | Инвентарь полон. Сначала верни вещь на её место. | Інвентар повний. Спочатку поверни річ на її місце. | Inventory is full. Return an item to its original place first. |
 | Busy item | ჯერ დაასრულე ნივთის გამოყენება. | Сначала закончи использовать вещь. | Спочатку закінчи використовувати річ. | Finish using the current item first. |
 
+## Shopping centre
+
+The Isani shopping centre catalogue reuses the four-language inventory names for Apple and Milk alongside its own heading and Take action.
+
+| Text | Georgian | Russian | Ukrainian | English |
+|---|---|---|---|---|
+| Title | ისანი | Исани | Ісані | Isani |
+| Take | აღება | Взять | Взяти | Take |
+
 ## School texts
 
 The goal, arrival result, lesson counter and completion use the chosen language. Movement names and speech reuse the BJJ texts.
