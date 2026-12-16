@@ -5,8 +5,9 @@ corridor, the lift cabin or the ground floor. Outside the house it shows the pla
 The first setup opens the player's room. Later settings return to the same room and activity: [settings.md](settings.md).
 Its walls, furniture and character are in [character.md](character.md), *Room*.
 
-The school is another room of this screen: [school.md](school.md). Its left door returns to its original Avlabari street.
-An active school lesson uses the existing Close-before-exit and paused-settings rules.
+The school is another room of this screen: [school.md](school.md). Its hall exit returns to its original Avlabari street.
+Two classrooms and a kitchen/café connect through the hall, using nearby doors and small hands.
+An active school question or drill uses Close-before-exit and paused-settings rules. A café seat uses Get up before walking or leaving.
 
 ## Scale
 
@@ -91,10 +92,10 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 
 | Furniture | Thing |
 |---|---|
-| fridge | raw pasta, an apple, milk, a ready-to-eat cake |
+| fridge | raw pasta, an apple, milk, a ready-to-eat cake, drinking-water bottle |
 | kitchen cabinet on the wall | a plate, cookies |
 | kitchen cabinet under the sink | a mug, jam |
-| cabinet under the washbasin | soap, shampoo |
+| cabinet under the washbasin | soap, shampoo, toothbrush |
 | wardrobe, beside the kimono | a towel |
 
 - The thing shows only in open furniture, with its own hand on it. The hand stays on its place while the
@@ -106,7 +107,8 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
   chair, the toilet or a seat in a train the thing lies on its lap; in the bed and in the bath it does not show.
 - Four inventory slots retain the things the player takes. Selecting one supplies the carried thing: [inventory.md](inventory.md).
 - Taking another item never returns a possession automatically. Tap its original source hand for an explicit return.
-- The bedside table opens and closes, and holds cookies. Its kimono remains only in the wardrobe.
+- The bedside table opens and closes, and holds cookies and a small phone with separate nearby hands.
+  The phone uses the same inventory and original-source return: [phone.md](phone.md). The kimono remains only in the wardrobe.
 - Room transitions preserve slots, selection and unfinished use. Both settings screens retain the same scene and open furniture through sleep/wake.
 - Combined inventory/settings verification remains required; the presence of those hooks alone does not complete acceptance.
 
@@ -124,6 +126,10 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 
 ### Eating
 
+Drinking water uses its own contextual action, including during club practice: [hydration.md](hydration.md).
+At the kitchen sink, a selected partial or empty bottle offers explicit Refill while the player stands free of other use.
+The normal sink hand still washes hands and never refills water automatically.
+
 - Food is an apple, milk, cookies, jam, a pie, fridge cake and cooked pasta. Raw pasta is no food.
 - While the character has food in its hand, a round button with a drawing of that food shows left of the up button, in
   every room and place. A tap on it: the food goes to the mouth, gets smaller for a second and a half, and is gone. It is
@@ -132,6 +138,19 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
   is open or food is on the tray: the hand at the table is there.
 - In the club the button also hides during automatic warm-up and active BJJ practice. It returns when the activity ends or practice closes.
 - Takeaway dishes use this same selected-food path. Unfinished use locks its slot until completion: [inventory.md](inventory.md).
+
+### Drying and brushing
+
+- The existing wardrobe towel offers Dry when selected. It moves across the face and upper body for two active seconds.
+- The toothbrush in the open washbasin cabinet has its own nearby pickup and explicit return hand. When selected, it offers Brush teeth.
+- Brushing moves the toothbrush at the mouth for three active seconds. Its picture and inventory icon show a turquoise handle and white bristles.
+- Both actions keep the same selected item and source ownership. Neither item is food, shrinks with use or needs a replacement.
+- The player can walk, jump and change rooms during household use. The item follows the character's position, facing and room scale.
+- Seated or covered rest, hand washing, menus and table meals, push-ups, warm-up, active lessons, settings and opening a door pause household use.
+- The activity resumes its remaining active time afterward. The ordinary hand or lap pose shows while another activity pauses it.
+- Return either item through its original nearby source hand after use. A busy item notice explains refused pickup, selection or return during unfinished use.
+- No washing prerequisite, wetness meter, toothpaste, hygiene score or health effect applies. Use is available in ordinary play in any room.
+- The washbasin cabinet's opening hand sits at its upper-left edge, clear of the toothbrush hand below it and soap and shampoo to its right.
 
 ## Wardrobe
 

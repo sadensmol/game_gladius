@@ -1,8 +1,10 @@
 type Layout = Readonly<Record<number, string>>;
 
 const LAYOUTS: Readonly<Record<string, Layout>> = {
-  ClientFrame: { 1: 'u', 2: 'Join', 3: 'SoloClock', 4: 'Here', 5: 'Away', 6: 'GiveFive' },
-  ServerFrame: { 1: 'u', 2: 'Session', 3: 'Players', 4: 'TakeFive' },
+  ClientFrame: { 1: 'u', 2: 'Join', 3: 'SoloClock', 4: 'Here', 5: 'Away', 6: 'GiveFive', 24: 'Profile', 25: 'RosterRequest' },
+  ServerFrame: { 1: 'u', 2: 'Session', 3: 'Players', 4: 'TakeFive', 24: 'Roster' },
+  Profile: { 1: 's' }, RosterRequest: { 1: 'i', 2: 'i' },
+  Roster: { 1: 'i', 2: 'RosterPlayer', 3: 'i' }, RosterPlayer: { 1: 'i', 2: 's' },
   Join: { 1: 'd' }, SoloClock: { 1: 'd' },
   Session: { 1: 's', 2: 'i', 3: 'u', 4: 'd' },
   Here: { 1: 's', 2: 'i', 3: 'Character' }, Away: {},
@@ -34,7 +36,7 @@ export function validWire(bytes: Uint8Array, name: 'ClientFrame' | 'ServerFrame'
       const wire = Number(tag & 7n);
       const kind = LAYOUTS[message]?.[field];
       if (kind !== undefined) {
-        if (seen.has(field) && !(message === 'Players' && field === 2)) return false;
+        if (seen.has(field) && !((message === 'Players' || message === 'Roster') && field === 2)) return false;
         seen.add(field);
         if ((message === 'ClientFrame' || message === 'ServerFrame') && field !== 1) {
           if (payload) return false;

@@ -6,7 +6,8 @@ import type { OtherPlayer, SessionState, SharedCharacter } from './wire';
 import { toAppOpen, toAppOwner, toAppPlayers, toAppResult, toInventoryView, toWireCreate, toWireIntent } from './gameplay-codec';
 import { readAuthorityFrame, writeAuthorityFrame } from './authority-wire';
 import { savedInventoryIsBound } from './bootstrap';
-import { OwnerAckSchema, ResumeGameSchema, OpenGameSchema, type ClientFrame } from './gen/gladius/meet/v2/meet_pb';
+import { OwnerAckSchema, ResumeGameSchema, OpenGameSchema, ProfileSchema, RosterRequestSchema, type ClientFrame } from './gen/gladius/meet/v2/meet_pb';
+import { rosterName } from './name';
 
 export const MEETING_KEY = 'meeting';
 export type Meeting = {
@@ -17,6 +18,14 @@ export type Meeting = {
   readonly takeFives: () => readonly number[];
 };
 export type MeetingTransport = Meeting & { readonly destroy: () => void };
+
+export type RosterPlayer = { readonly id: number; readonly name?: string };
+
+export type RosterPage = {
+  readonly players: readonly RosterPlayer[];
+  readonly nextAfter?: number;
+};
+
 export type GameSession = MeetingTransport & {
   readonly start: () => void;
   readonly stop: () => void;
@@ -26,6 +35,10 @@ export type GameSession = MeetingTransport & {
   readonly owner: () => OwnerSnapshot | undefined;
   readonly takeResults: () => readonly IntentResult[];
   readonly authority: () => AuthorityState;
+  readonly setName: (name: string) => void;
+  readonly requestRoster: (afterId?: number) => void;
+  readonly roster: () => RosterPage | undefined;
+  readonly rosterCursor: () => number | undefined;
 };
 
 export function canHighFive({ pose, busy }: Pick<OtherPlayer, 'pose' | 'busy'>): boolean {
@@ -80,6 +93,13 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
   let state: AuthorityState = { kind: 'standalone' };
   let socket: WebSocket | undefined;
   let detach: (() => void) | undefined;
+  let name: string | undefined;
+  let sentName: string | undefined;
+  let page: RosterPage | undefined;
+  let acceptedRosterCursor: number | undefined;
+  let rosterRequest: { readonly id: number; readonly after: number } | undefined;
+  let requestId = 0;
+  let rosterTimeout: ReturnType<typeof setTimeout> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let silence: ReturnType<typeof setTimeout> | undefined;
   let resend: ReturnType<typeof setTimeout> | undefined;
@@ -148,6 +168,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
         retryMs = 1000;
       }
       save();
+      if (name !== undefined && name !== sentName && transmit(writeAuthorityFrame({ case: 'profile', value: create(ProfileSchema, { name, generation: BigInt(view.generation) }) }))) sentName = name;
     }
     if (state.kind !== 'ready' || view === undefined) return;
     for (const result of waitingResults) {
@@ -227,6 +248,26 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
         fives = [...fives, Number(value.from)];
         break;
       }
+      case 'roster': {
+        const value = frame.payload.value;
+        const request = rosterRequest;
+        if (state.kind !== 'ready' || view === undefined || request === undefined || value.generation !== BigInt(view.generation) || value.requestId !== BigInt(request.id) || value.players.length > 20) return;
+        const players: RosterPlayer[] = [];
+        let previous = request.after;
+        for (const player of value.players) {
+          const id = Number(player.id);
+          if (!Number.isSafeInteger(id) || id <= previous || (player.name !== '' && rosterName(player.name) !== player.name)) return;
+          players.push({ id, ...(player.name === '' ? {} : { name: player.name }) });
+          previous = id;
+        }
+        const next = Number(value.nextAfterId ?? 0n);
+        if (!Number.isSafeInteger(next) || next < 0 || (next !== 0 && (players.length === 0 || next !== previous))) return;
+        page = { players, ...(next === 0 ? {} : { nextAfter: next }) };
+        acceptedRosterCursor = request.after;
+        rosterRequest = undefined;
+        clearTimeout(rosterTimeout); rosterTimeout = undefined;
+        break;
+      }
     }
   };
   const disconnect = (): void => {
@@ -237,6 +278,12 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
     silence = undefined; resend = undefined; ack = undefined;
     session = undefined; opened = undefined; receivedCapability = false;
     peers = []; fives = []; queue = []; current = undefined; waitingResults = []; publicSequence = 0;
+    page = undefined;
+    acceptedRosterCursor = undefined;
+    rosterRequest = undefined;
+    clearTimeout(rosterTimeout);
+    rosterTimeout = undefined;
+    sentName = undefined;
     clock.disconnect();
     if (managed && state.kind !== 'refused') state = { kind: 'recovering' };
     if (previous !== undefined && previous.readyState !== WebSocket.CLOSED) previous.close();
@@ -307,6 +354,23 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
     stop: () => { running = false; clearTimeout(retryTimer); retryTimer = undefined; disconnect(); },
     destroy: () => { destroyed = true; running = false; clearTimeout(retryTimer); retryTimer = undefined; disconnect(); },
     session: () => session === undefined ? undefined : { epoch: session.epoch, sequence: session.sequence, mode: session.mode, gameTimeMs: session.gameTimeMs },
+    setName: (value) => {
+      if (destroyed) return;
+      const accepted = rosterName(value);
+      if (accepted === undefined || accepted === name) return;
+      name = accepted;
+      reconcile();
+    },
+    requestRoster: (afterId = 0) => {
+      if (destroyed || !running || state.kind !== 'ready' || view === undefined || rosterRequest !== undefined || !Number.isSafeInteger(afterId) || afterId < 0 || requestId === Number.MAX_SAFE_INTEGER) return;
+      const id = requestId + 1;
+      if (!transmit(writeAuthorityFrame({ case: 'rosterRequest', value: create(RosterRequestSchema, { generation: BigInt(view.generation), requestId: BigInt(id), afterId: BigInt(afterId) }) }))) return;
+      requestId = id;
+      rosterRequest = { id, after: afterId };
+      rosterTimeout = setTimeout(() => { rosterRequest = undefined; page = undefined; acceptedRosterCursor = undefined; rosterTimeout = undefined; }, 3000);
+    },
+    roster: () => page === undefined ? undefined : { players: page.players.map((player) => ({ ...player })), ...(page.nextAfter === undefined ? {} : { nextAfter: page.nextAfter }) },
+    rosterCursor: () => acceptedRosterCursor,
     owner: () => view,
     authority: () => ({ ...state }),
     sendIntent,

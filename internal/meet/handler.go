@@ -124,6 +124,11 @@ func (h *hub) listen(ctx context.Context, conn *websocket.Conn, p *player) error
 			h.away(p)
 		case giveFiveMessage:
 			h.giveFive(p, message.To)
+		case profileMessage:
+			h.setName(p, message)
+		case rosterRequestMessage:
+			select { case <-p.rosters: default: }
+			select { case p.rosters <- message: default: }
 		}
 	}
 }
@@ -144,6 +149,8 @@ func (h *hub) tell(ctx context.Context, conn *websocket.Conn, p *player) error {
 			return ctx.Err()
 		case <-p.sessionChanged:
 			if session := h.session(p); session != nil { err = send(ctx, conn, session) }
+		case request := <-p.rosters:
+			err = send(ctx, conn, h.roster(request))
 		case <-clock.C:
 			if session := h.session(p); session != nil && session.Mode == meetv1.ClockMode_CLOCK_MODE_SHARED { err = send(ctx, conn, session) }
 		case <-changed:
@@ -187,6 +194,8 @@ func send(ctx context.Context, conn *websocket.Conn, message any) error {
 		frame.Payload = &meetv1.ServerFrame_Players{Players: players}
 	case takeFiveMessage:
 		frame.Payload = &meetv1.ServerFrame_Five{Five: &meetv1.TakeFive{Entry: uint64(value.Entry), From: uint64(value.From)}}
+	case *meetv1.Roster:
+		frame.Payload = &meetv1.ServerFrame_Roster{Roster: value}
 	default: return errWrongMessage
 	}
 	text, err := proto.Marshal(frame)

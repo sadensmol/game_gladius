@@ -19,6 +19,7 @@ It does not implement hydration eligibility or alter existing solo behavior.
 School No. 98 uses this same registry clock through readSchoolTime: [school.md](school.md).
 Its 14:20 arrival/opening goal reads totalMs; elapsedMs separates natural midnight from a calendar-source correction.
 School answers, speech and lesson participation remain local real-time activities, without ticking or accelerating shared world time.
+Its five 50-game-minute slots derive from that same calendar. Breaks and released catch-up work do not create a second timer or cancel an attempt.
 
 ## Stable read API
 
@@ -58,10 +59,11 @@ For a world-duration rule, compare two elapsedMs samples from the same GameClock
 Do not use totalMs differences across a join or reconnect: the authoritative calendar may change in either direction.
 Do not use a paused animation's real-millisecond counter as game time.
 
-TECH-144 decides which world-duration intervals count toward hydration.
-If its activity policy excludes a pause, it owns the local checkpoint on pause/resume and excludes that interval.
+Club hydration counts active practice and its local recovery, excluding warm-up, school, travel, settings and zero-size pauses.
+The consumer checkpoints the duration on settings entry and resets its sample on return or visibility changes.
+It retains sip credit and remaining recovery without crediting the excluded shared-time span: [hydration.md](hydration.md).
 The world API still advances; it never applies that player's eligibility to the common clock.
-TECH-140 does not decide hydration catch-up, rounding, sip distribution or bottle capacity.
+The common clock does not decide hydration catch-up, rounding, sip distribution or bottle capacity.
 
 ## Source transitions and duration safety
 

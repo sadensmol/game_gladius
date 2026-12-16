@@ -1,4 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="400" height="280" viewBox="0 0 400 280">
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="420" viewBox="0 0 800 420">
+  <path d="M154 310L240 252L328 276L432 230L534 266L630 250L716 318Z" fill="#A9C6D6"/>
+  <path d="M172 342V238H226V342Z" fill="#CAB9B5"/>
+  <path d="M226 238L242 252V348L226 342Z" fill="#AE9C9B"/>
+  <path d="M166 238L196 218L232 238Z" fill="#8A7A80"/>
+  <path d="M182 256H194V280H182ZM208 256H220V280H208ZM182 298H194V322H182ZM208 298H220V322H208Z" fill="#A2BDC8"/>
+  <path d="M640 346V246H698V346Z" fill="#D8C8AD"/>
+  <path d="M698 246L714 262V352L698 346Z" fill="#B5AA98"/>
+  <path d="M634 246L666 226L704 246Z" fill="#8D8981"/>
+  <path d="M650 264H664V286H650ZM678 264H690V286H678ZM650 304H664V326H650ZM678 304H690V326H678Z" fill="#9EBBC6"/>
+  <path d="M0 420L182 340H664L800 420Z" fill="#CFC8BB"/>
+  <path d="M156 408L272 348H574L688 408Z" fill="#DDD1C4"/>
+  <path d="M204 386H644M246 366H606M286 420L360 348M554 420L486 348" fill="none" stroke="#C1B5AB" stroke-width="2"/>
+  <ellipse cx="420" cy="380" rx="204" ry="12" fill="#8A756D" opacity=".17"/>
+  <g transform="translate(220 104)">
   <rect x="0" y="272" width="400" height="8" fill="#A8A294"/>
   <rect x="16" y="124" width="368" height="148" fill="#E6C7BD"/>
   <rect x="10" y="116" width="380" height="10" fill="#C9988B"/>
@@ -89,4 +103,8 @@
   <rect x="310" y="194" width="4" height="80" fill="#4A5560"/>
   <rect x="304" y="190" width="16" height="5" rx="2" fill="#4A5560"/>
   <rect x="306" y="177" width="12" height="13" rx="3" fill="#FFF3C4"/>
+  </g>
+  <path d="M302 384H538L558 394H282Z" fill="#C2BBAA"/>
+  <path d="M282 394H558L602 420H238Z" fill="#D8CDB8"/>
+  <path d="M0 418H800V420H0Z" fill="#B9B2A6"/>
 </svg>

@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file gladius/meet/v1/meet.proto.
  */
 export const file_gladius_meet_v1_meet: GenFile = /*@__PURE__*/
-  fileDesc("ChpnbGFkaXVzL21lZXQvdjEvbWVldC5wcm90bxIPZ2xhZGl1cy5tZWV0LnYxIvsBCgtDbGllbnRGcmFtZRIPCgd2ZXJzaW9uGAEgASgNEiUKBGpvaW4YAiABKAsyFS5nbGFkaXVzLm1lZXQudjEuSm9pbkgAEjAKCnNvbG9fY2xvY2sYAyABKAsyGi5nbGFkaXVzLm1lZXQudjEuU29sb0Nsb2NrSAASJQoEaGVyZRgEIAEoCzIVLmdsYWRpdXMubWVldC52MS5IZXJlSAASJQoEYXdheRgFIAEoCzIVLmdsYWRpdXMubWVldC52MS5Bd2F5SAASKQoEZml2ZRgGIAEoCzIZLmdsYWRpdXMubWVldC52MS5HaXZlRml2ZUgAQgkKB3BheWxvYWQirgEKC1NlcnZlckZyYW1lEg8KB3ZlcnNpb24YASABKA0SKwoHc2Vzc2lvbhgCIAEoCzIYLmdsYWRpdXMubWVldC52MS5TZXNzaW9uSAASKwoHcGxheWVycxgDIAEoCzIYLmdsYWRpdXMubWVldC52MS5QbGF5ZXJzSAASKQoEZml2ZRgEIAEoCzIZLmdsYWRpdXMubWVldC52MS5UYWtlRml2ZUgAQgkKB3BheWxvYWQiMgoESm9pbhIZCgxzb2xvX3RpbWVfbXMYASABKAFIAIgBAUIPCg1fc29sb190aW1lX21zIjcKCVNvbG9DbG9jaxIZCgxnYW1lX3RpbWVfbXMYASABKAFIAIgBAUIPCg1fZ2FtZV90aW1lX21zIoABCgdTZXNzaW9uEg0KBWVwb2NoGAEgASgJEhAKCHNlcXVlbmNlGAIgASgEEigKBG1vZGUYAyABKA4yGi5nbGFkaXVzLm1lZXQudjEuQ2xvY2tNb2RlEhkKDGdhbWVfdGltZV9tcxgEIAEoAUgAiAEBQg8KDV9nYW1lX3RpbWVfbXMiUwoESGVyZRINCgVwbGFjZRgBIAEoCRINCgVlbnRyeRgCIAEoBBItCgljaGFyYWN0ZXIYAyABKAsyGi5nbGFkaXVzLm1lZXQudjEuQ2hhcmFjdGVyIgYKBEF3YXkimQIKCUNoYXJhY3RlchIOCgF4GAEgASgBSACIAQESIwoEcG9zZRgCIAEoDjIVLmdsYWRpdXMubWVldC52MS5Qb3NlEicKBmdlbmRlchgDIAEoDjIXLmdsYWRpdXMubWVldC52MS5HZW5kZXISCwoDYWdlGAQgASgNEg4KBmtpbW9ubxgFIAEoCRISCgpwdXNoX3VwX21zGAYgASgNEgwKBGJ1c3kYByABKAgSKAoEYmVsdBgIIAEoDjIVLmdsYWRpdXMubWVldC52MS5CZWx0SAGIAQESLQoEc2VhdBgJIAEoDjIaLmdsYWRpdXMubWVldC52MS5UcmFpblNlYXRIAogBAUIECgJfeEIHCgVfYmVsdEIHCgVfc2VhdCJICgtPdGhlclBsYXllchIKCgJpZBgBIAEoBBItCgljaGFyYWN0ZXIYAiABKAsyGi5nbGFkaXVzLm1lZXQudjEuQ2hhcmFjdGVyIkcKB1BsYXllcnMSDQoFZW50cnkYASABKAQSLQoHcGxheWVycxgCIAMoCzIcLmdsYWRpdXMubWVldC52MS5PdGhlclBsYXllciIWCghHaXZlRml2ZRIKCgJ0bxgBIAEoBCInCghUYWtlRml2ZRINCgVlbnRyeRgBIAEoBBIMCgRmcm9tGAIgASgEKlMKCUNsb2NrTW9kZRIaChZDTE9DS19NT0RFX1VOU1BFQ0lGSUVEEAASEwoPQ0xPQ0tfTU9ERV9TT0xPEAESFQoRQ0xPQ0tfTU9ERV9TSEFSRUQQAipbCgRQb3NlEhQKEFBPU0VfVU5TUEVDSUZJRUQQABIOCgpQT1NFX1NUQU5EEAESDQoJUE9TRV9KVU1QEAISEAoMUE9TRV9QVVNIX1VQEAMSDAoIUE9TRV9TSVQQBCp6CglUcmFpblNlYXQSGgoWVFJBSU5fU0VBVF9VTlNQRUNJRklFRBAAEhIKDlRSQUlOX1NFQVRfT05FEAESEgoOVFJBSU5fU0VBVF9UV08QAhIUChBUUkFJTl9TRUFUX1RIUkVFEAMSEwoPVFJBSU5fU0VBVF9GT1VSEAQqQQoGR2VuZGVyEhYKEkdFTkRFUl9VTlNQRUNJRklFRBAAEg8KC0dFTkRFUl9HSVJMEAESDgoKR0VOREVSX0JPWRACKlAKBEJlbHQSFAoQQkVMVF9VTlNQRUNJRklFRBAAEg0KCUJFTFRfTk9ORRABEg4KCkJFTFRfV0hJVEUQAhITCg9CRUxUX0dSRVlfV0hJVEUQA0I/Wj1naXRodWIuY29tL3NhZGVuc21vbC9nYW1lX2dsYWRpdXMvaW50ZXJuYWwvbWVldC9tZWV0djE7bWVldHYxYgZwcm90bzM");
+  fileDesc("ChpnbGFkaXVzL21lZXQvdjEvbWVldC5wcm90bxIPZ2xhZGl1cy5tZWV0LnYxIuICCgtDbGllbnRGcmFtZRIPCgd2ZXJzaW9uGAEgASgNEiUKBGpvaW4YAiABKAsyFS5nbGFkaXVzLm1lZXQudjEuSm9pbkgAEjAKCnNvbG9fY2xvY2sYAyABKAsyGi5nbGFkaXVzLm1lZXQudjEuU29sb0Nsb2NrSAASJQoEaGVyZRgEIAEoCzIVLmdsYWRpdXMubWVldC52MS5IZXJlSAASJQoEYXdheRgFIAEoCzIVLmdsYWRpdXMubWVldC52MS5Bd2F5SAASKQoEZml2ZRgGIAEoCzIZLmdsYWRpdXMubWVldC52MS5HaXZlRml2ZUgAEisKB3Byb2ZpbGUYGCABKAsyGC5nbGFkaXVzLm1lZXQudjEuUHJvZmlsZUgAEjgKDnJvc3Rlcl9yZXF1ZXN0GBkgASgLMh4uZ2xhZGl1cy5tZWV0LnYxLlJvc3RlclJlcXVlc3RIAEIJCgdwYXlsb2FkItkBCgtTZXJ2ZXJGcmFtZRIPCgd2ZXJzaW9uGAEgASgNEisKB3Nlc3Npb24YAiABKAsyGC5nbGFkaXVzLm1lZXQudjEuU2Vzc2lvbkgAEisKB3BsYXllcnMYAyABKAsyGC5nbGFkaXVzLm1lZXQudjEuUGxheWVyc0gAEikKBGZpdmUYBCABKAsyGS5nbGFkaXVzLm1lZXQudjEuVGFrZUZpdmVIABIpCgZyb3N0ZXIYGCABKAsyFy5nbGFkaXVzLm1lZXQudjEuUm9zdGVySABCCQoHcGF5bG9hZCIyCgRKb2luEhkKDHNvbG9fdGltZV9tcxgBIAEoAUgAiAEBQg8KDV9zb2xvX3RpbWVfbXMiNwoJU29sb0Nsb2NrEhkKDGdhbWVfdGltZV9tcxgBIAEoAUgAiAEBQg8KDV9nYW1lX3RpbWVfbXMigAEKB1Nlc3Npb24SDQoFZXBvY2gYASABKAkSEAoIc2VxdWVuY2UYAiABKAQSKAoEbW9kZRgDIAEoDjIaLmdsYWRpdXMubWVldC52MS5DbG9ja01vZGUSGQoMZ2FtZV90aW1lX21zGAQgASgBSACIAQFCDwoNX2dhbWVfdGltZV9tcyJTCgRIZXJlEg0KBXBsYWNlGAEgASgJEg0KBWVudHJ5GAIgASgEEi0KCWNoYXJhY3RlchgDIAEoCzIaLmdsYWRpdXMubWVldC52MS5DaGFyYWN0ZXIiBgoEQXdheSKZAgoJQ2hhcmFjdGVyEg4KAXgYASABKAFIAIgBARIjCgRwb3NlGAIgASgOMhUuZ2xhZGl1cy5tZWV0LnYxLlBvc2USJwoGZ2VuZGVyGAMgASgOMhcuZ2xhZGl1cy5tZWV0LnYxLkdlbmRlchILCgNhZ2UYBCABKA0SDgoGa2ltb25vGAUgASgJEhIKCnB1c2hfdXBfbXMYBiABKA0SDAoEYnVzeRgHIAEoCBIoCgRiZWx0GAggASgOMhUuZ2xhZGl1cy5tZWV0LnYxLkJlbHRIAYgBARItCgRzZWF0GAkgASgOMhouZ2xhZGl1cy5tZWV0LnYxLlRyYWluU2VhdEgCiAEBQgQKAl94QgcKBV9iZWx0QgcKBV9zZWF0IkgKC090aGVyUGxheWVyEgoKAmlkGAEgASgEEi0KCWNoYXJhY3RlchgCIAEoCzIaLmdsYWRpdXMubWVldC52MS5DaGFyYWN0ZXIiRwoHUGxheWVycxINCgVlbnRyeRgBIAEoBBItCgdwbGF5ZXJzGAIgAygLMhwuZ2xhZGl1cy5tZWV0LnYxLk90aGVyUGxheWVyIhYKCEdpdmVGaXZlEgoKAnRvGAEgASgEIicKCFRha2VGaXZlEg0KBWVudHJ5GAEgASgEEgwKBGZyb20YAiABKAQiFwoHUHJvZmlsZRIMCgRuYW1lGAEgASgJIjUKDVJvc3RlclJlcXVlc3QSEgoKcmVxdWVzdF9pZBgBIAEoBBIQCghhZnRlcl9pZBgCIAEoBCI2CgxSb3N0ZXJQbGF5ZXISCgoCaWQYASABKAQSEQoEbmFtZRgCIAEoCUgAiAEBQgcKBV9uYW1lImMKBlJvc3RlchISCgpyZXF1ZXN0X2lkGAEgASgEEi4KB3BsYXllcnMYAiADKAsyHS5nbGFkaXVzLm1lZXQudjEuUm9zdGVyUGxheWVyEhUKDW5leHRfYWZ0ZXJfaWQYAyABKAQqUwoJQ2xvY2tNb2RlEhoKFkNMT0NLX01PREVfVU5TUEVDSUZJRUQQABITCg9DTE9DS19NT0RFX1NPTE8QARIVChFDTE9DS19NT0RFX1NIQVJFRBACKlsKBFBvc2USFAoQUE9TRV9VTlNQRUNJRklFRBAAEg4KClBPU0VfU1RBTkQQARINCglQT1NFX0pVTVAQAhIQCgxQT1NFX1BVU0hfVVAQAxIMCghQT1NFX1NJVBAEKnoKCVRyYWluU2VhdBIaChZUUkFJTl9TRUFUX1VOU1BFQ0lGSUVEEAASEgoOVFJBSU5fU0VBVF9PTkUQARISCg5UUkFJTl9TRUFUX1RXTxACEhQKEFRSQUlOX1NFQVRfVEhSRUUQAxITCg9UUkFJTl9TRUFUX0ZPVVIQBCpBCgZHZW5kZXISFgoSR0VOREVSX1VOU1BFQ0lGSUVEEAASDwoLR0VOREVSX0dJUkwQARIOCgpHRU5ERVJfQk9ZEAIqUAoEQmVsdBIUChBCRUxUX1VOU1BFQ0lGSUVEEAASDQoJQkVMVF9OT05FEAESDgoKQkVMVF9XSElURRACEhMKD0JFTFRfR1JFWV9XSElURRADQj9aPWdpdGh1Yi5jb20vc2FkZW5zbW9sL2dhbWVfZ2xhZGl1cy9pbnRlcm5hbC9tZWV0L21lZXR2MTttZWV0djFiBnByb3RvMw");
 
 /**
  * @generated from message gladius.meet.v1.ClientFrame
@@ -54,6 +54,18 @@ export type ClientFrame = Message<"gladius.meet.v1.ClientFrame"> & {
      */
     value: GiveFive;
     case: "five";
+  } | {
+    /**
+     * @generated from field: gladius.meet.v1.Profile profile = 24;
+     */
+    value: Profile;
+    case: "profile";
+  } | {
+    /**
+     * @generated from field: gladius.meet.v1.RosterRequest roster_request = 25;
+     */
+    value: RosterRequest;
+    case: "rosterRequest";
   } | { case: undefined; value?: undefined };
 };
 
@@ -94,6 +106,12 @@ export type ServerFrame = Message<"gladius.meet.v1.ServerFrame"> & {
      */
     value: TakeFive;
     case: "five";
+  } | {
+    /**
+     * @generated from field: gladius.meet.v1.Roster roster = 24;
+     */
+    value: Roster;
+    case: "roster";
   } | { case: undefined; value?: undefined };
 };
 
@@ -349,6 +367,94 @@ export type TakeFive = Message<"gladius.meet.v1.TakeFive"> & {
  */
 export const TakeFiveSchema: GenMessage<TakeFive> = /*@__PURE__*/
   messageDesc(file_gladius_meet_v1_meet, 11);
+
+/**
+ * @generated from message gladius.meet.v1.Profile
+ */
+export type Profile = Message<"gladius.meet.v1.Profile"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message gladius.meet.v1.Profile.
+ * Use `create(ProfileSchema)` to create a new message.
+ */
+export const ProfileSchema: GenMessage<Profile> = /*@__PURE__*/
+  messageDesc(file_gladius_meet_v1_meet, 12);
+
+/**
+ * @generated from message gladius.meet.v1.RosterRequest
+ */
+export type RosterRequest = Message<"gladius.meet.v1.RosterRequest"> & {
+  /**
+   * @generated from field: uint64 request_id = 1;
+   */
+  requestId: bigint;
+
+  /**
+   * @generated from field: uint64 after_id = 2;
+   */
+  afterId: bigint;
+};
+
+/**
+ * Describes the message gladius.meet.v1.RosterRequest.
+ * Use `create(RosterRequestSchema)` to create a new message.
+ */
+export const RosterRequestSchema: GenMessage<RosterRequest> = /*@__PURE__*/
+  messageDesc(file_gladius_meet_v1_meet, 13);
+
+/**
+ * @generated from message gladius.meet.v1.RosterPlayer
+ */
+export type RosterPlayer = Message<"gladius.meet.v1.RosterPlayer"> & {
+  /**
+   * @generated from field: uint64 id = 1;
+   */
+  id: bigint;
+
+  /**
+   * @generated from field: optional string name = 2;
+   */
+  name?: string | undefined;
+};
+
+/**
+ * Describes the message gladius.meet.v1.RosterPlayer.
+ * Use `create(RosterPlayerSchema)` to create a new message.
+ */
+export const RosterPlayerSchema: GenMessage<RosterPlayer> = /*@__PURE__*/
+  messageDesc(file_gladius_meet_v1_meet, 14);
+
+/**
+ * @generated from message gladius.meet.v1.Roster
+ */
+export type Roster = Message<"gladius.meet.v1.Roster"> & {
+  /**
+   * @generated from field: uint64 request_id = 1;
+   */
+  requestId: bigint;
+
+  /**
+   * @generated from field: repeated gladius.meet.v1.RosterPlayer players = 2;
+   */
+  players: RosterPlayer[];
+
+  /**
+   * @generated from field: uint64 next_after_id = 3;
+   */
+  nextAfterId: bigint;
+};
+
+/**
+ * Describes the message gladius.meet.v1.Roster.
+ * Use `create(RosterSchema)` to create a new message.
+ */
+export const RosterSchema: GenMessage<Roster> = /*@__PURE__*/
+  messageDesc(file_gladius_meet_v1_meet, 15);
 
 /**
  * @generated from enum gladius.meet.v1.ClockMode

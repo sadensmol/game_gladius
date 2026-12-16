@@ -26,7 +26,19 @@ export class ShallowProtocolFixture {
     this.trace = join(this.root, 'calls.jsonl');
     this.bin = join(this.root, 'bin');
     const remote = join(this.root, 'origin.git');
-    this.head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim();
+    const incoming = spawnSync('git', ['rev-parse', '--verify', 'MERGE_HEAD'], { cwd: REPO, encoding: 'utf8' });
+    this.head = incoming.status === 0 ? incoming.stdout.trim()
+      : execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim();
+    if (incoming.status === 0) {
+      for (const file of [
+        'Makefile', 'buf.yaml', 'buf.gen.yaml', 'proto/gladius/meet/v1/meet.proto',
+        'internal/meet/meetv1/meet.pb.go', 'web/src/meet/gen/gladius/meet/v1/meet_pb.ts',
+      ]) {
+        const committed = spawnSync('git', ['show', `${this.head}:${file}`], { cwd: REPO, encoding: 'utf8' });
+        expect(committed.status, committed.stderr).toBe(0);
+        expect(readFileSync(join(REPO, file), 'utf8'), `${file}: merged protocol input matches the fixture commit`).toBe(committed.stdout);
+      }
+    }
     const cloned = spawnSync('git', ['clone', '--bare', '--shared', '--quiet', REPO, remote], { encoding: 'utf8' });
     expect(cloned.status, cloned.stderr).toBe(0);
     seedProtocolBases(remote);

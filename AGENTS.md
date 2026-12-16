@@ -20,12 +20,15 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - Trainings are on Tuesday and Thursday at 10:00 and on Saturday at 17:00. Rules: [docs/clock.md](docs/clock.md).
 - On training days the top clock HUD reminds the player of that day's BJJ training time, using the existing schedule. Rules: [docs/clock.md](docs/clock.md).
 - Every character with an age and a gender moves by them, on every screen: an adult walks faster and jumps higher than a child, a grandmother barely walks, a boy jumps higher than a girl, and a girl walks faster than a boy. Rules: [docs/character.md](docs/character.md).
-- Players can be children. Gameplay presence sends only what peer screens need to draw; it sends no names or private text. The requested named online roster is a separate exception owned by TECH-141, not implemented by TECH-140. There is no chat. Rules: [docs/together.md](docs/together.md).
+- Players can be children. Gameplay presence sends only what peer screens need to draw; it sends no names or private text. The separate online roster shows character names. There is no chat. Rules: [docs/together.md](docs/together.md).
 - TECH-142 owns selected-belt rendering whenever a character wears the kimono, including remote avatars. The shared appearance contract carries the selected belt; an absent remote value never implies a belt. Rules: [docs/multiplayer-appearance.md](docs/multiplayer-appearance.md).
 - Training hydration defaults to three sips per twelve game minutes. TECH-143/144 own inventory and hydration; bottle contents remain per-player state. Shared world time stays independent of each player's paused activity and presentation. Rules: [docs/world-time.md](docs/world-time.md).
+- The kitchen has a drinking-water bottle that the player can take to BJJ training in the existing private inventory. Its remaining contents persist with the player. Rules: [docs/hydration.md](docs/hydration.md).
+- During BJJ training, missing the required water makes the player unwell and miss part of the training. Rules: [docs/hydration.md](docs/hydration.md).
 
 ## Platform
 
+- Run needed browser checks headlessly in the remote run environment; never use a host session for browser testing.
 - Use existing GitHub permissions and credentials. Never request broader scopes, refresh authorization, switch accounts or create SSH keys for delivery.
 - The game works in Safari on iPad, and its sounds play there on the first tap.
 - Game settings control background music and sound effects independently. Each location has its own fitting sounds. Rules: [docs/audio.md](docs/audio.md).
@@ -54,6 +57,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - On the streets over Samgori, ginger Bukhanka and black Chernops run; over 300 Aragveli, white Bellops runs; over Liberty Square, brown Tatushka runs. Rules: [docs/metro.md](docs/metro.md).
 - A train comes every 10 minutes of the game clock. The first one goes 8 stops to Station Square; there a passage leads to the second one, which goes 2 stops to Technical University. Trains go both ways. Rules: [docs/metro.md](docs/metro.md).
 - At every stop the train opens its doors: the player can get off, walk around the city there, come back and ride on with the next train. Rules: [docs/metro.md](docs/metro.md).
+- Street routes keep spatial direction: the way back uses the opposite direction, never another same-direction passage that immediately returns to the same metro station. A genuine square loop needs three or four consistent turns. Preserve existing destinations. Rules: [docs/metro.md](docs/metro.md).
 - People sit in the metro train. The player can take a free seat with the hand. Alone, sitting accelerates time and the ride; shared online time and rides do not accelerate because one player sits. Rules: [docs/metro.md](docs/metro.md).
 - At metro stops, new passengers enter through the open train doors and walk to free seats. The carriage gives the player enough room and time to reach a free seat. Rules: [docs/metro.md](docs/metro.md).
 - From the Technical University platform stairs lead up to a street. The way to the jiu-jitsu club goes straight along it, then to the left along another street past a McDonald's. Rules: [docs/metro.md](docs/metro.md).
@@ -76,21 +80,30 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - Inventory belongs to the individual player. Its items, amounts, unfinished use and selected slot survive rooms, gameplay pauses and both settings screens. Valid saved inventory returns on this device. Rules: [docs/inventory.md](docs/inventory.md).
 - A full inventory refuses another item with a notification in the chosen language. It never silently replaces, duplicates or loses an item. Rules: [docs/inventory.md](docs/inventory.md).
 - Equipped kimono and the selected worn belt remain clothing, not inventory items. Rules: [docs/inventory.md](docs/inventory.md).
+- A small phone lies in the player's bedside table. The player carries it in the four-slot inventory and can use it while standing in a metro train. Rules: [docs/phone.md](docs/phone.md).
 - The fridge holds raw pasta and cake. The player takes both through the existing nearby item hands into the four-slot inventory. Rules: [docs/inventory.md](docs/inventory.md).
 - Raw pasta cooks on the existing stove. The player takes the cooked pasta and eats it; fridge cake is ready to eat. Rules: [docs/inventory.md](docs/inventory.md).
+- The player can take the bathroom towel, dry themselves with it and put it back through the nearby item interactions. Rules: [docs/rooms.md](docs/rooms.md).
+- Bathroom storage holds a toothbrush that the player can take, use to brush their teeth and put back. Rules: [docs/rooms.md](docs/rooms.md).
+- TECH-148 owns the small phone in the bedroom bedside table, for use while standing in the metro without a seat. Rules: [docs/inventory.md](docs/inventory.md).
 - Two people who play at the same time meet in the metro, on the streets and in the club. They see each other move and can give a high five. Rules: [docs/together.md](docs/together.md).
-- TECH-141 owns the requested online roster with character names and optional rooms, and public meetings in station-qualified house common areas and elevators, streets near metro, trains, platforms, McDonald's and the gym. Apartments remain private per player, even with the same home station and floor. This expansion follows the TECH-140 clock and transport foundation. Rules: [docs/together.md](docs/together.md).
+- During a running game, game settings offers a named list of joined players, including players in private apartments and settings. Players meet in station-qualified house common areas and lifts, home/metro streets, trains, platforms, McDonald's and the gym. House landings also match the floor. Apartments stay private per player, even with the same home station and floor. Rules: [docs/together.md](docs/together.md).
 - In the gym, players and interaction targets use the same world positions on all devices. Scrolling changes only the view. Rules: [docs/together.md](docs/together.md).
 - At Avlabari the character can enter fictional School No. 98, with an after-lunch arrival goal of 14:20 game time and five playable BJJ lessons. Rules: [docs/school.md](docs/school.md).
 - School timing reads the common game clock, including authoritative online time. A school lesson never jumps, speeds up or pauses other players' clocks. Rules: [docs/school.md](docs/school.md).
 - The school is a public school-place type for shared presence. Private apartments stay private. Rules: [docs/school.md](docs/school.md).
 - The ordinary school arrival reminder appears at the top with the clock, in its own HUD layer, separate from room and metro signs, consistently across rooms. Rules: [docs/school.md](docs/school.md).
+- School play includes walkable classrooms, short BJJ questions and answers, breaks and a kitchen/café. Rules: [docs/school.md](docs/school.md).
+- School status, lesson controls and interactions stay readable within the normal game interface, without an opaque dark overlay across the play area. Rules: [docs/school.md](docs/school.md).
 
 ## Style
 
+- Every represented Tbilisi metro station and street entrance has distinct, recognizable architecture and local setting based on public references, in the existing flat-vector style. Keep source URLs and distinguish verified features from artistic choices. Rules: [docs/metro-visuals.md](docs/metro-visuals.md).
+- Every station street extends left and right with real player travel, a following view, sensible world boundaries and room for local buildings, shops and cafes. Existing routes, shared world positions, HUD and mobile controls keep working. Rules: [docs/metro-visuals.md](docs/metro-visuals.md).
 - Every screen looks right in every window, big or small: the walls, the floor, the doors and the things of a room have one scale and stand in their place. The door of a metro train never covers a window. Rules: [docs/rooms.md](docs/rooms.md).
 - The game fills the whole browser window, on a white background with black text. The room of the training screen covers the whole window instead.
 - Pictures are flat vector drawings in the style of the title fighter. New characters and animals use the same style.
+- Metro landmarks form coherent flat vector scenery with their surrounding terrain and houses, using consistent scale, perspective and depth. Never paste rectangular landmark pictures over unrelated buildings. Rules: [docs/metro.md](docs/metro.md).
 - The title fighter wears an orange kimono.
 
 ## Language

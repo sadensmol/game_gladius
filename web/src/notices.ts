@@ -1,8 +1,11 @@
 export type Notice =
+  | 'waterEmpty'
+  | 'dehydrated'
   | 'inventoryFull'
   | 'inventoryBusy'
   | 'schoolWait'
   | 'closePractice'
+  | 'closePhone'
   | 'finishWarmUp'
   | 'putOnKimono'
   | 'noTraining'

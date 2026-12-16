@@ -95,7 +95,7 @@ function bounds(node: Drawn) {
 
 function expectContained(nodes: readonly Drawn[], size: Size): void {
   const controls = nodes.filter(({ interactive }) => interactive);
-  expect(controls, 'two channel switches and Back').toHaveLength(3);
+  expect(controls, 'two channel switches, Online players and Back').toHaveLength(4);
   for (const node of nodes) {
     const box = bounds(node);
     expect(Object.values(box).every(Number.isFinite), `${size.width}x${size.height}: finite ${node.text || node.kind} bounds`).toBe(true);
@@ -124,7 +124,7 @@ describe('TECH-138 settings geometry contracts', () => {
         const game = settingsAt(size, language);
         const texts = TEXTS[language];
         expect(game.nodes().filter(({ kind }) => kind === 'text').map(({ text }) => text)).toEqual([
-          texts.gameSettings, texts.music, texts.on, texts.soundEffects, texts.on, texts.back,
+          texts.gameSettings, texts.music, texts.on, texts.soundEffects, texts.on, texts.back, texts.online.title,
         ]);
         expectContained(game.nodes(), size);
         game.shutdown();
