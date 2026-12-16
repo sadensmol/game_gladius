@@ -1289,11 +1289,12 @@ export class TrainingScene extends Phaser.Scene {
     const activePointers = new Map<unknown, { direction: 'left' | 'right'; downAtMs: number; running: boolean; invalidated: boolean }>();
     let lastTap: { readonly direction: 'left' | 'right'; readonly upAtMs: number } | undefined;
     let isRunning = false;
+    let sceneElapsedMs = 0;
     const pointerNow = (pointer?: Phaser.Input.Pointer): number => {
       if (typeof this.time?.now === 'number') return this.time.now;
       if (typeof pointer?.time === 'number') return pointer.time;
       if (typeof pointer?.event?.timeStamp === 'number') return pointer.event.timeStamp;
-      return Date.now();
+      return sceneElapsedMs;
     };
     const clearPointerMotion = (): void => {
       held.left.clear();
@@ -2524,6 +2525,7 @@ export class TrainingScene extends Phaser.Scene {
         return;
       }
       if (isTrain(room)) gameClock()?.setPace(pace());
+      sceneElapsedMs += deltaMs;
       streetElapsedMs += deltaMs;
       streetDogs.show(streetElapsedMs);
       if (person === undefined) {
