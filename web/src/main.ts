@@ -4,6 +4,7 @@ import { allowSoundInSilentMode, wakeAudio } from './audio';
 import { GAME_AUDIO_KEY, GameAudio } from './game-audio';
 import { loadLanguage } from './language';
 import { GAME_CLOCK_KEY, GameClock } from './game-clock';
+import { SCENE_GAMEPLAY_KEY, type SceneGameplay } from './meet/gameplay';
 import { MEETING_KEY, serverMeeting } from './meet/meeting';
 import { CharacterSetupScene } from './scenes/character-setup';
 import { ClockScene } from './scenes/clock';
@@ -28,11 +29,12 @@ new Phaser.Game({
   input: { activePointers: 4 },
   // the name fields are HTML inputs, so a phone opens its keyboard for them
   dom: { createContainer: true },
-  scene: [TitleScene, CharacterSetupScene, new TrainingScene({ kind: 'managed', session: meeting }), GameSettingsScene],
+  scene: [TitleScene, CharacterSetupScene, TrainingScene, GameSettingsScene],
   callbacks: {
     preBoot: (game) => {
       game.registry.set(GAME_CLOCK_KEY, clock);
       game.registry.set(MEETING_KEY, meeting);
+      game.registry.set(SCENE_GAMEPLAY_KEY, { kind: 'managed', session: meeting } satisfies SceneGameplay);
       game.events.once('destroy', () => meeting.destroy());
       if (game.sound && 'context' in game.sound) {
         const recovery = wakeAudio(game.sound.context, document, game.sound.unlock.bind(game.sound));

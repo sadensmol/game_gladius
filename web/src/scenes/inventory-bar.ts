@@ -28,7 +28,7 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
   const slots = ([0, 1, 2, 3] as const).map((slot) => ({
     hit: scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.9).setDepth(1).setInteractive().on('pointerdown', () => select(slot)),
     icon: scene.add.graphics().setDepth(1),
-    number: scene.add.text(0, 0, String(slot + 1), { fontFamily: 'sans-serif', fontSize: '12px', color: '#000000', backgroundColor: '#ffffff' }).setOrigin(0.5, 0).setDepth(1),
+    number: undefined as Phaser.GameObjects.Text | undefined,
   }));
   const caption = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#000000', backgroundColor: '#ffffff' }).setOrigin(0.5, 1).setDepth(1);
   const actionHit = scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.95).setDepth(2).setVisible(false);
@@ -39,17 +39,20 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
     show: (inventory, view) => {
       const { width, height } = scene.scale;
       const boxes = inventoryLayout(width, height).map((box) => ({ ...box, y: box.y - (view.raiseBy ?? 0) }));
-      const desktop = typeof matchMedia === 'function' ? matchMedia('(pointer: fine)').matches :
-        typeof navigator === 'undefined' || !(navigator.maxTouchPoints > 0);
-      slots.forEach(({ hit, icon, number }, index) => {
+      const desktop = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches && !(typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
+      slots.forEach((slotView, index) => {
+        const { hit, icon } = slotView;
         const box = boxes[index];
         const visible = view.slotsVisible && box !== undefined;
         hit.setVisible(visible);
         icon.setVisible(visible);
-        number.setVisible(visible && desktop);
+        if (desktop && slotView.number === undefined) {
+          slotView.number = scene.add.text(0, 0, String(index + 1), { fontFamily: 'sans-serif', fontSize: '12px', color: '#000000', backgroundColor: '#ffffff' }).setOrigin(0.5, 0).setDepth(1);
+        }
+        slotView.number?.setVisible(visible && desktop);
         if (visible) hit.setInteractive(); else hit.disableInteractive();
         if (box === undefined) return;
-        number.setPosition(box.x + box.width / 2, box.y + box.height + 2);
+        slotView.number?.setPosition(box.x + box.width / 2, box.y + box.height + 2);
         hit.setPosition(box.x + box.width / 2, box.y + box.height / 2).setSize(box.width, box.height)
           .setStrokeStyle(inventory.selected === index ? 4 : 2, inventory.selected === index ? 0x2467a8 : 0x000000);
         icon.clear().setPosition(box.x + box.width / 2, box.y + box.height / 2).setScale(box.width / 80);

@@ -12,6 +12,7 @@ export type AuthorityState =
   | { readonly kind: 'ready'; readonly generation: number }
   | { readonly kind: 'recovering' }
   | { readonly kind: 'refused'; readonly status: 'expired' | 'full' | 'invalidSeed' | 'notReady' };
+export const SCENE_GAMEPLAY_KEY = 'scene-gameplay';
 export type SceneGameplay =
   | { readonly kind: 'standalone' }
   | { readonly kind: 'managed'; readonly session: GameSession };

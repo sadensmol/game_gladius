@@ -91,7 +91,7 @@ import { BACKGROUND_MUSIC, GAME_AUDIO_KEY, type GameAudio, LOCATION_SOUNDS } fro
 import { loadLanguage } from '../language';
 import { NO_ORDER, type Order, passTime as passOrderTime } from '../mcdonalds-order';
 import { type Meeting, type GameSession, MEETING_KEY } from '../meet/meeting';
-import type { GameplayIntent, OwnerSnapshot, SceneGameplay, ShopSource } from '../meet/gameplay';
+import { SCENE_GAMEPLAY_KEY, type GameplayIntent, type OwnerSnapshot, type SceneGameplay, type ShopSource } from '../meet/gameplay';
 import { toInventoryView } from '../meet/gameplay-codec';
 import type { MeetingPose, SharedAppearance } from '../meet/wire';
 import { type Station, type TrainName, trainRide, trainStations } from '../metro';
@@ -1057,7 +1057,7 @@ export class TrainingScene extends Phaser.Scene {
   private readonly heardKeyEvents = new WeakSet<KeyboardEvent>();
   private onKeyPress: (key: GameKey) => void = () => undefined;
 
-  constructor(private readonly gameplay: SceneGameplay = { kind: 'standalone' }) {
+  constructor(private readonly gameplay?: SceneGameplay) {
     super(TRAINING_SCENE_KEY);
   }
 
@@ -1191,7 +1191,8 @@ export class TrainingScene extends Phaser.Scene {
     const schoolFrom = enteredSchoolFrom ?? (from === 'street' ? 'street' : 'avlabariStreet');
     const shopFrom = enteredShopFrom ?? (from === 'street' ? 'street' : 'varketiliStreet');
     let character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
-    const managed = this.gameplay.kind === 'managed' ? this.gameplay.session : undefined;
+    const configured: SceneGameplay | undefined = this.gameplay ?? this.registry.get(SCENE_GAMEPLAY_KEY);
+    const managed = configured?.kind === 'managed' ? configured.session : undefined;
     let managedOwner: OwnerSnapshot | undefined;
     const pendingActions = new Set<number>();
     let lastMoveMs = 0;
@@ -1340,7 +1341,7 @@ export class TrainingScene extends Phaser.Scene {
     // the blanket or the foam, only while the person lies under it
     let cover: Phaser.GameObjects.Image | undefined;
     const openHolders = new Map<HolderPart, OpenHolder>();
-    const itemCues = new Map<HandName, { readonly icon: Phaser.GameObjects.Graphics; readonly button: HandButton; readonly text: Phaser.GameObjects.Text; readonly link: Phaser.GameObjects.Graphics; place: ButtonPlace }>();
+    const itemCues = new Map<HandName, { readonly card: Phaser.GameObjects.Rectangle; readonly icon: Phaser.GameObjects.Graphics; readonly text: Phaser.GameObjects.Text; readonly link: Phaser.GameObjects.Graphics; place: ButtonPlace }>();
     let inventory = broughtInventory ?? (broughtItem === undefined || broughtItem === 'waterBottle' ? emptyInventory() : takeItem(emptyInventory(), { item: broughtItem, ...((broughtItem in ITEM_SOURCES) ? { sourceId: ITEM_SOURCES[broughtItem as ItemPart] } : {}) }).inventory);
     let carried = inventory.selected === undefined ? undefined : inventory.slots[inventory.selected]?.item;
     // only while the character eats the thing in its hand
@@ -1761,7 +1762,7 @@ export class TrainingScene extends Phaser.Scene {
     };
     const removeItem = ({ image, hand }: StoredItem): void => {
       const cue = itemCues.get(hand.part);
-      cue?.icon.destroy(); cue?.button.circle.destroy(); cue?.button.drawing.destroy(); cue?.text.destroy(); cue?.link.destroy(); itemCues.delete(hand.part);
+      cue?.card.destroy(); cue?.icon.destroy(); cue?.text.destroy(); cue?.link.destroy(); itemCues.delete(hand.part);
       image.destroy();
       hand.circle.destroy();
       hand.drawing.destroy();
@@ -1992,7 +1993,7 @@ export class TrainingScene extends Phaser.Scene {
     const storedItems = (): readonly StoredItem[] => [...[...openHolders.values()].flatMap(({ items }) => items), ...(dish === undefined ? [] : [dish]), ...(outdoor === undefined ? [] : [outdoor])];
     const allHands = (): readonly Hand[] => [...hands, ...storedItems().map(({ hand }) => hand)];
     const placeItemCues = (width: number, height: number): void => {
-      for (const cue of itemCues.values()) { cue.icon.setVisible(false); cue.button.circle.setVisible(false); cue.button.drawing.setVisible(false); cue.text.setVisible(false); cue.link.setVisible(false); }
+      for (const cue of itemCues.values()) { cue.card.setVisible(false).disableInteractive(); cue.icon.setVisible(false); cue.text.setVisible(false); cue.link.setVisible(false); }
       if (width <= 0 || height <= 0 || !managedReady() || inSettings || meetingSuspended) return;
       const scale = roomScale(width, height);
       const radius = handRadius(width, height);
@@ -2009,11 +2010,13 @@ export class TrainingScene extends Phaser.Scene {
       for (const { item, hand } of shown) {
         let cue = itemCues.get(hand.part);
         if (cue === undefined) {
-          const button = this.addHandButton();
-          button.circle.on('pointerdown', () => activate(hand.part));
-          cue = { icon: this.add.graphics().setDepth(BUTTON_DEPTH - 0.1), button,
+          cue = {
+            card: this.add.rectangle(0, 0, 1, 1, 0xffffff, 0.92).setStrokeStyle(2, 0x2467a8).setDepth(BUTTON_DEPTH - 0.15).setInteractive().on('pointerdown', () => activate(hand.part)),
+            icon: this.add.graphics().setDepth(BUTTON_DEPTH - 0.1),
             text: this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '13px', color: '#000000', backgroundColor: '#ffffff' }).setOrigin(0.5, 0).setDepth(BUTTON_DEPTH).setInteractive().on('pointerdown', () => activate(hand.part)),
-            link: this.add.graphics().setDepth(BUTTON_DEPTH - 0.2), place: { x: 0, y: 0, radius } };
+            link: this.add.graphics().setDepth(BUTTON_DEPTH - 0.2),
+            place: { x: 0, y: 0, radius },
+          };
           itemCues.set(hand.part, cue);
         }
         const y = topStart + (row % rows) * 66;
@@ -2025,14 +2028,13 @@ export class TrainingScene extends Phaser.Scene {
         const owned = item === 'kimono' ? kimonoOn : inventory.slots.some((entry) => entry?.sourceId === sourceOf(item));
         const name = item === 'kimono' ? words.kimono : TEXTS[language].inventory.items[item];
         const action = item === 'kimono' ? owned ? words.remove : words.wear : owned ? words.giveBack : words.take;
-        cue.place = { x: x + panelWidth / 2 - radius, y: y + 20, radius };
-        cue.icon.setVisible(true).clear().setPosition(x - panelWidth / 4, y + 20).setScale(0.5);
+        cue.place = { x, y: y + 30, radius };
+        cue.card.setVisible(true).setPosition(x, y + 30).setSize(panelWidth, 60).setDisplaySize(panelWidth, 60).setInteractive();
+        cue.icon.setVisible(true).clear().setPosition(x, y + 20).setScale(0.5);
         if (item === 'kimono') cue.icon.fillStyle(kimonoHex(character?.kimono ?? 'none')).fillRect(-30, -30, 60, 60).lineStyle(3, BLACK_COLOR).strokeRect(-30, -30, 60, 60).lineBetween(-20, -30, 0, 0).lineBetween(20, -30, 0, 0);
         else if (isFood(item)) drawFoodIcon(cue.icon, item); else drawObject(cue.icon, item);
-        cue.button.circle.setVisible(true).setPosition(cue.place.x, cue.place.y).setDisplaySize(2 * radius, 2 * radius);
-        cue.button.drawing.setVisible(true).setPosition(cue.place.x, cue.place.y).setScale(radius / BUTTON_RADIUS);
         cue.text.setVisible(true).setPosition(x, y + 43).setText(`${action} · ${name}`);
-        fitTextWidth(cue.text, 13, panelWidth);
+        fitTextWidth(cue.text, 13, panelWidth - 8);
         cue.link.setVisible(true).clear().lineStyle(2, 0x2467a8, 0.7).strokeRect(box.x, box.y, box.width, box.height)
           .lineBetween(cue.place.x, cue.place.y, box.x + box.width / 2, box.y + box.height / 2);
       }
@@ -2143,10 +2145,9 @@ export class TrainingScene extends Phaser.Scene {
       const shown = [
         ...(peer === undefined ? [] : [{ ...peer, part: undefined }]),
         ...(managed === undefined ? school?.targets() ?? [] : []).map(({ box, use }) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2, radius: Math.max(22, handRadius(this.scale.width, this.scale.height)), part: undefined, use })),
-        ...allHands().filter(({ part, circle }) => circle.visible && isHandShown(part)).map(({ part }) => {
-          const cue = itemCues.get(part);
-          return { ...(cue !== undefined && cue.text.visible ? cue.place : shownHandPlace(part, this.scale.width, this.scale.height)), part, use: () => activate(part) };
-        }),
+        ...allHands().filter(({ part, circle }) => circle.visible && isHandShown(part)).map(({ part }) => ({
+          ...shownHandPlace(part, this.scale.width, this.scale.height), part, use: () => activate(part),
+        })),
       ].filter(({ x, y, radius }) => x >= radius && x <= this.scale.width - radius && y >= radius && y <= this.scale.height - radius);
       // at the same place, a thing in open furniture comes after the furniture
       const nearest = shown.reduce<(typeof shown)[number] | undefined>(
