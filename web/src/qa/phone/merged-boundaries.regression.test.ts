@@ -44,8 +44,8 @@ describe('merged phone inventory and membership boundaries', () => {
     const game = ride({ inventory: readSaved(SAVED), hydration: HYDRATION });
     const socket = socketForNewGame(0); sessionFrame(socket, 900_000);
     game.text('Use phone'); game.text('Next'); game.run(20); vi.advanceTimersByTime(100);
-    const busy = socket.frames().filter((frame) => frame.payload.case === 'here').at(-1);
-    assert(busy?.payload.case === 'here'); expect(busy.payload.value.character?.busy).toBe(true);
+    expect(socket.frames()[0]?.payload.case).toBe('openGame');
+    expect(socket.frames().some((frame) => frame.payload.case === 'here')).toBe(false);
     game.button('gameSettings'); game.text('Online players');
     const request = socket.frames().filter((frame) => frame.payload.case === 'rosterRequest').at(-1);
     assert(request?.payload.case === 'rosterRequest'); expect(request.payload.value.requestId).toBeGreaterThan(0);
@@ -58,8 +58,7 @@ describe('merged phone inventory and membership boundaries', () => {
     expect(game.checkpoint()).toEqual(SAVED);
     game.text('Close'); game.text('Back'); expect(game.words()).toContain('Hip escape');
     game.text('Close'); game.run(20); vi.advanceTimersByTime(100);
-    const resumed = socket.frames().filter((frame) => frame.payload.case === 'here').at(-1);
-    assert(resumed?.payload.case === 'here'); expect(resumed.payload.value.character?.busy).toBe(false);
+    expect(socket.frames().some((frame) => frame.payload.case === 'here')).toBe(false);
     expect(network.sessions.size).toBe(1); expect(game.clock().shared()).toBe(true);
     for (const frame of socket.frames()) {
       if (frame.payload.case === 'profile') expect(frame.payload.value).toMatchObject({ name: 'Nika' });

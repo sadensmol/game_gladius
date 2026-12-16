@@ -129,8 +129,8 @@ describe('standing train phone', () => {
     vi.useFakeTimers(); network = installActualSessions();
     const game = ride(); const socket = socketForNewGame(0); sessionFrame(socket, 900_000);
     game.text('Use phone'); game.text('Next'); game.run(20); vi.advanceTimersByTime(100);
-    const here = socket.frames().filter((frame) => frame.payload.case === 'here').at(-1);
-    assert(here?.payload.case === 'here'); expect(here.payload.value.character?.busy).toBe(true);
+    expect(socket.frames()[0]?.payload.case).toBe('openGame');
+    expect(socket.frames().some((frame) => frame.payload.case === 'here')).toBe(false);
     for (const route of ['settings', 'gameSettings'] as const) {
       game.button(route); const time = game.clock().totalMs();
       vi.advanceTimersByTime(900); sessionFrame(socket, time + 300, route === 'settings' ? 2 : 3); game.run(20);
@@ -142,14 +142,9 @@ describe('standing train phone', () => {
     expect(game.clock().rebaseMs()).toBeLessThan(0); expect(game.words()).toContain('Hip escape');
     expect(game.room()).toBe('firstTrain');
     game.text('Close'); game.run(20); vi.advanceTimersByTime(100);
-    const resumed = reconnect.frames().filter((frame) => frame.payload.case === 'here').at(-1);
-    assert(resumed?.payload.case === 'here'); expect(resumed.payload.value.character?.busy).toBe(false);
+    expect(reconnect.frames()[0]?.payload.case).toBe('openGame');
     for (const link of [socket, reconnect]) {
-      for (const frame of link.frames()) if (frame.payload.case === 'here') {
-        expect(Object.keys(frame.payload.value).filter((key) => !['$typeName', 'place', 'entry', 'character'].includes(key))).toEqual([]);
-        const character = frame.payload.value.character; assert(character !== undefined);
-        expect(Object.keys(character).filter((key) => !['$typeName', 'x', 'pose', 'gender', 'age', 'kimono', 'pushUpMs', 'busy', 'belt'].includes(key))).toEqual([]);
-      }
+      expect(link.frames().some((frame) => frame.payload.case === 'here')).toBe(false);
       for (const bytes of link.sent) for (const privateValue of [PHONE.sourceId, 'gladius.inventory', 'Hip escape']) expect(new TextDecoder().decode(bytes)).not.toContain(privateValue);
     }
     expect(game.checkpoint()).toEqual({ slots: [PLATE, null, PHONE, null], selected: 2 });

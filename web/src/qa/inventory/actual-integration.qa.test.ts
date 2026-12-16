@@ -55,7 +55,7 @@ function wornBelt(game: Game, belt: Belt, kimonoOn = true): void {
 
 function connect(game: Game, before: number) {
   const socket = socketForNewGame(before);
-  expect(socket.frames()[0]?.payload.case).toBe('join');
+  expect(socket.frames()[0]?.payload.case).toBe('openGame');
   sessionFrame(socket, 900_000);
   expect(game.clock().worldTime().mode).toBe('shared');
   return socket;
@@ -140,18 +140,18 @@ describe('actual inventory equipment and shared-state integration', () => {
     snapshot(game, inventory); const socket = connect(game, 0); game.run(20); game.text('Eat'); game.run(400); snapshot(game, inventory, 400);
     socket.receive({ payload: { case: 'players', value: { players: [{ id: 7n, character: { x: 0.5, pose: 1, gender: 2, age: 8, kimono: 'black', belt: 3 } }] } } });
     const session = network.sessions.get(game.clock()); assert(session !== undefined); expect(session.others()).toHaveLength(1);
-    const valid = socket.sent.length;
+    const validPeers = session.others();
     socket.receive({ payload: { case: 'players', value: { players: [{ id: 7n, character: { x: Number.NaN, pose: 99 as Pose, gender: 2, age: 8, kimono: 'black' } }] } } });
-    expect(session.others(), 'invalid character records must not enter the peer state').toEqual([]);
+    expect(session.others(), 'invalid character records must not overwrite accepted peer state').toEqual(validPeers);
     const secret = new TextEncoder().encode('inventory=stolen;sourceId=kitchen.fridge.cake;selected=3;using=1499');
-    // Well-formed unknown envelope tag 20: its payload must never become application or local inventory state.
-    socket.receive({ payload: { case: 'players', value: { players: [{ id: 7n, character: { x: 0.5, pose: 1, gender: 2, age: 8, kimono: 'black', belt: 3 } }] } } }, Uint8Array.from([0xa2, 1, secret.length, ...secret]));
+    // Well-formed ignored metadata tag 100: its payload must never become application or local inventory state.
+    socket.receive({ payload: { case: 'players', value: { players: [{ id: 7n, character: { x: 0.5, pose: 1, gender: 2, age: 8, kimono: 'black', belt: 3 } }] } } }, Uint8Array.from([0xa2, 0x06, secret.length, ...secret]));
     socket.raw(Uint8Array.from([0]));
     snapshot(game, inventory, 400); expect(session.others()).toHaveLength(1);
     game.button('settings'); editOutfit(game, 'grey-white'); game.text('Done'); game.run(20); vi.advanceTimersByTime(100);
-    expect(socket.sent.length).toBeGreaterThan(valid);
-    const frame = socket.frames().filter((frame) => frame.payload.case === 'here').at(-1); assert(frame?.payload.case === 'here');
-    expect(frame.payload.value.character?.belt).toBe(3); privateWire(socket);
+    expect(socket.frames().some((frame) => frame.payload.case === 'here')).toBe(false);
+    expect(game.character()).toMatchObject({ belt: 'grey-white' });
+    privateWire(socket);
     snapshot(game, inventory, 420); game.run(1080); snapshot(game, { ...inventory, slots: [PLATE, undefined, PASTA, undefined] });
   });
 

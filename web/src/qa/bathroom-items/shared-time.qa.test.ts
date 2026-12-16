@@ -22,17 +22,8 @@ describe('private household active time', () => {
     expect(game.checkpoint()).toMatchObject({ using: { slot: 0, elapsedMs: 400, kind: 'dry' } });
     game.run(1600); vi.advanceTimersByTime(100);
     expect(game.checkpoint()).toEqual({ slots: [TOWEL, null, null, null], selected: 0 });
-    await vi.waitFor(() => {
-      const frame = socket.frames().find((frame) => frame.payload.case === 'here');
-      assert(frame?.payload.case === 'here' && frame.payload.value.character !== undefined, 'the complete public appearance arrives');
-    });
-    const frames = socket.frames().filter((frame) => frame.payload.case === 'here');
-    expect(frames.length).toBeGreaterThan(0);
-    for (const frame of frames) {
-      assert(frame.payload.case === 'here');
-      const character = frame.payload.value.character; assert(character !== undefined);
-      expect(Object.keys(character).filter((key) => !['$typeName', 'x', 'pose', 'gender', 'age', 'kimono', 'pushUpMs', 'busy', 'belt'].includes(key))).toEqual([]);
-    }
+    expect(socket.frames()[0]?.payload.case).toBe('openGame');
+    expect(socket.frames().some((frame) => frame.payload.case === 'here')).toBe(false);
     for (const bytes of socket.sent) expect(new TextDecoder().decode(bytes)).not.toContain(TOWEL.sourceId);
   });
 

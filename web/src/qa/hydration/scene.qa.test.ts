@@ -203,11 +203,8 @@ describe('hydration gameplay boundaries', () => {
       expect(a.checkpoint()).toEqual({ slots: [APPLE, null, { ...BOTTLE, remainingSips: 6 }, null], selected: 0 });
       expect(b.checkpoint()).toEqual({ slots: [APPLE, null, BOTTLE, null], selected: 0 });
       for (const socket of [socketA, socketB]) {
-        const here = socket.frames().filter((frame) => frame.payload.case === 'here');
-        expect(here.length).toBeGreaterThan(0);
-        for (const frame of here) if (frame.payload.case === 'here') {
-          expect(Object.keys(frame.payload.value.character ?? {}).filter((key) => !['$typeName', 'x', 'pose', 'gender', 'age', 'kimono', 'pushUpMs', 'busy', 'belt'].includes(key))).toEqual([]);
-        }
+        expect(socket.frames()[0]?.payload.case).toBe('openGame');
+        expect(socket.frames().some((frame) => frame.payload.case === 'here')).toBe(false);
         for (const bytes of socket.sent) expect(new TextDecoder().decode(bytes)).not.toContain(BOTTLE.sourceId);
       }
     }, { timeout: 500, interval: 20 });
