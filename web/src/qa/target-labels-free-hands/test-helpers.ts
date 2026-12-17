@@ -139,7 +139,7 @@ export function independentTargetRect(width: number, height: number, id: SchoolT
 }
 
 export function walkToX(game: CombinedGame, targetX: number): void {
-  const tolerance = Math.max(12, 48 * Math.min(game.window.width / ROOM_WIDTH, game.window.height / ROOM_HEIGHT));
+  const tolerance = Math.max(12, 60 * Math.min(game.window.width / ROOM_WIDTH, game.window.height / ROOM_HEIGHT));
   for (let step = 0; step < 500; step += 1) {
     const actor = game.body();
     const middle = actor.x + (0.5 - actor.originX) * actor.displayWidth;
