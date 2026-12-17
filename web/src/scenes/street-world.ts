@@ -29,6 +29,7 @@ export function streetBox(room: string, part: MetroPart | 'streetApple'): Box {
       : { x: 2725, y: 90, width: 150, height: 330 };
     case 'school': return { x: 2000, y: 140, width: 400, height: 280 };
     case 'restaurant': return { x: 1400, y: 140, width: 400, height: 280 };
+    case 'shopping': return { x: 1668, y: 312, width: 104, height: 66 };
     case 'sight': return { x: 1300, y: 0, width: 800, height: 420 };
     case 'emblem': return { x: 355, y: 120, width: 90, height: 90 };
     case 'train': return { x: 0, y: 110, width: 800, height: 310 };

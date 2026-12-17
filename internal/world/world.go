@@ -364,6 +364,12 @@ func (w *World) Resolve(id gameplay.PlaceID) (gameplay.Place, error) {
 			}, nil
 		}
 		if value == fmt.Sprintf("%sSight", station) {
+			targets := []gameplay.TargetSpec{
+				{ID: "leftDoor", Bounds: gameplay.Box{X: 325, Y: 90, Width: 150, Height: 330}, CenterX: 400, CenterY: 255, Reach: 75, ReachKind: gameplay.ReachKindCenter, Enabled: true},
+			}
+			if station == gameplay.StationIsani {
+				targets = append(targets, gameplay.TargetSpec{ID: "shopping", Bounds: gameplay.Box{X: 1668, Y: 312, Width: 104, Height: 66}, CenterX: 1720, CenterY: 345, Reach: 75, ReachKind: gameplay.ReachKindCenter, Enabled: true})
+			}
 			return gameplay.Place{
 				ID:          id,
 				Room:        gameplay.RoomID(value),
@@ -372,11 +378,25 @@ func (w *World) Resolve(id gameplay.PlaceID) (gameplay.Place, error) {
 				FloorY:      floorY,
 				MinX:        streetMinX,
 				MaxX:        streetMaxX,
-				Targets: []gameplay.TargetSpec{
-					{ID: "leftDoor", Bounds: gameplay.Box{X: 325, Y: 90, Width: 150, Height: 330}, CenterX: 400, CenterY: 255, Reach: 75, ReachKind: gameplay.ReachKindCenter, Enabled: true},
-				},
+				Targets:     targets,
 			}, nil
 		}
+	}
+
+	if value == "isaniShopping" {
+		return gameplay.Place{
+			ID:          id,
+			Room:        "isaniShopping",
+			PeerVisible: false,
+			Width:       roomWidth,
+			FloorY:      floorY,
+			MinX:        publicMinX,
+			MaxX:        publicMaxX,
+			Targets: []gameplay.TargetSpec{
+				leftDoorTarget(),
+				{ID: "shopCounter", Bounds: gameplay.Box{X: 190, Y: 280, Width: 320, Height: 270}, CenterX: 350, CenterY: 415, Reach: 75, ReachKind: gameplay.ReachKindCenter, Enabled: true},
+			},
+		}, nil
 	}
 
 	if value == "stationSquare2" || slices.Contains(allStations, gameplay.Station(value)) {
@@ -735,6 +755,21 @@ func (w *World) Transition(owner gameplay.OwnerView, target gameplay.TargetID, c
 			}
 			return doorTransition(dest, 2600), nil
 		}
+	}
+
+	if room == "isaniSight" && target == "shopping" {
+		dest, err := w.Resolve("isaniShopping")
+		if err != nil {
+			return gameplay.WorldTransition{}, err
+		}
+		return doorTransition(dest, 246), nil
+	}
+	if room == "isaniShopping" && target == "leftDoor" {
+		dest, err := w.Resolve("isaniSight")
+		if err != nil {
+			return gameplay.WorldTransition{}, err
+		}
+		return doorTransition(dest, 1575), nil
 	}
 
 	return gameplay.WorldTransition{}, fmt.Errorf("cannot resolve transition from %s via %s: %w", room, target, gameplay.ErrPolicy)

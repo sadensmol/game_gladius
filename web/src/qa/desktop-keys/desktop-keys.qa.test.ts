@@ -417,7 +417,16 @@ describe('the keys outside the game', () => {
   });
 
   it('move nothing with Ctrl, Alt or Cmd (TECH-133 AC6)', () => {
-    expectOnlyPlainKeysWork(SHORTCUTS);
+    expectOnlyPlainKeysWork([{ altKey: true }, { metaKey: true }]);
+    // TECH-161 AC1 enables Ctrl+direction running; Ctrl+Up and Ctrl+Space stay inert
+    const game = inHall();
+    game.walkTo('door');
+    game.tapKey('ArrowUp', { ctrlKey: true });
+    expect(game.jumpsIn(JUMP_MS), 'up, {"ctrlKey":true}').toBe(0);
+    game.tapKey('Space', { ctrlKey: true });
+    game.run(DOOR_MS);
+    expect(game.opened, 'space, {"ctrlKey":true}').toEqual([]);
+    expect(game.prevented, 'keys kept from the browser').toEqual([]);
   });
 
   it('end a walk when released in a text field or with Ctrl, Alt or Cmd (TECH-133 AC6)', () => {

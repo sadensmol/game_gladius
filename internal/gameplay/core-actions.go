@@ -147,7 +147,7 @@ func (t *Transaction) useTarget(id TargetID) Decision {
 	}
 	if !t.reaches(id) { return Decision{Refusal: RefusalOutOfReach} }
 	switch id {
-	case "door", "leftDoor", "toiletDoor", "trainDoor", "restaurant", "school", "shop": return t.transition(id)
+	case "door", "leftDoor", "toiletDoor", "trainDoor", "restaurant", "school", "shop", "shopping": return t.transition(id)
 	case "bedsideTable", "wardrobe", "fridge", "wallCabinet", "baseCabinet", "washCabinet":
 		holder := HolderID(id)
 		if slices.Contains(t.state.Core.Holders, holder) { t.state.Core.Holders = slices.DeleteFunc(t.state.Core.Holders, func(value HolderID) bool { return value == holder }) } else { t.state.Core.Holders = append(t.state.Core.Holders, holder) }

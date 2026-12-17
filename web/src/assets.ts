@@ -134,6 +134,9 @@ import roomFloorUrl from './assets/images/room-floor.svg';
 import roomWallpaperBlueUrl from './assets/images/room-wallpaper-blue.svg';
 import roomWallpaperUrl from './assets/images/room-wallpaper.svg';
 import shampooUrl from './assets/images/shampoo.svg';
+import shoppingCounterUrl from './assets/images/shopping-counter.svg';
+import shoppingFloorUrl from './assets/images/shopping-floor.svg';
+import shoppingWallpaperUrl from './assets/images/shopping-wallpaper.svg';
 import sight300AragveliUrl from './assets/images/sight-300-aragveli.svg';
 import sightAvlabariUrl from './assets/images/sight-avlabari.svg';
 import sightIsaniUrl from './assets/images/sight-isani.svg';
@@ -553,6 +556,10 @@ export const CLUB_FLOOR: { readonly key: string; readonly url: string } = { key:
 export const SCHOOL_BUILDING = { key: 'school98', url: school98Url };
 export const SCHOOL_BUILDING_OPEN = { key: 'school98-open', url: school98OpenUrl };
 export const SCHOOL_WALLPAPER = { key: 'school98-wallpaper', url: school98WallpaperUrl };
+
+export const SHOPPING_WALLPAPER = { key: 'shopping-wallpaper', url: shoppingWallpaperUrl };
+export const SHOPPING_FLOOR = { key: 'shopping-floor', url: shoppingFloorUrl };
+export const SHOPPING_COUNTER = { key: 'shopping-counter', url: shoppingCounterUrl };
 
 export type Sound = { readonly key: string; readonly url: string };
 

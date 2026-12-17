@@ -9,6 +9,7 @@ const GAME_KEYS: ReadonlyMap<string, GameKey> = new Map([
   ['Space', 'use'],
 ]);
 
+const CONTROL_KEYS: ReadonlySet<string> = new Set(['ControlLeft', 'ControlRight']);
 const TEXT_FIELDS: readonly unknown[] = ['INPUT', 'TEXTAREA'];
 
 export function gameKey({ code }: KeyboardEvent): GameKey | undefined {
@@ -16,9 +17,29 @@ export function gameKey({ code }: KeyboardEvent): GameKey | undefined {
   return digit === undefined ? GAME_KEYS.get(code) : SLOT_KEYS[digit === '0' ? 9 : Number(digit) - 1];
 }
 
-// false for typing and for a shortcut of the browser
-export function isGameKeyPress({ altKey, ctrlKey, metaKey, target }: KeyboardEvent): boolean {
-  const isTyping = target !== null && (('tagName' in target && TEXT_FIELDS.includes(target.tagName)) ||
-    ('isContentEditable' in target && target.isContentEditable === true));
-  return !altKey && !ctrlKey && !metaKey && !isTyping;
+export function isControlKey({ code, key }: KeyboardEvent): boolean {
+  return CONTROL_KEYS.has(code) || key === 'Control';
+}
+
+export function isTypingTarget(target: EventTarget | null): boolean {
+  if (target === null) {
+    return false;
+  }
+  if ('tagName' in target && TEXT_FIELDS.includes(target.tagName)) {
+    return true;
+  }
+  return 'isContentEditable' in target && target.isContentEditable === true;
+}
+
+// false for typing and for browser shortcuts except Ctrl with horizontal arrows
+export function isGameKeyPress(event: KeyboardEvent): boolean {
+  const { altKey, ctrlKey, metaKey, target } = event;
+  if (altKey || metaKey || isTypingTarget(target)) {
+    return false;
+  }
+  if (!ctrlKey) {
+    return true;
+  }
+  const key = gameKey(event);
+  return key === 'left' || key === 'right';
 }

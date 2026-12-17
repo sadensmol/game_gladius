@@ -6,8 +6,7 @@ Both screens keep the clock visible and use the chosen game language.
 In managed play, settings queues explicit server Pause. Returning queues valid EditProfile and Resume against the retained owner.
 Only confirmed owner state changes gameplay, position, inventory and activities. Opening/recovering/refused transport never enables local mutation.
 Descriptions of local activity counters below apply to independent standalone scenes; managed counters belong to the server.
-An open restaurant menu captures all taps. Close that menu before opening settings.
-The shop catalogue also captures taps and keys. Close it before either settings screen opens.
+An open restaurant menu or shopping catalogue captures all taps and keys. Close it before either settings screen opens.
 Returning retains the shop origin, actor and inventory; a home-stop edit keeps the original street-room identity on exit.
 
 ## Character settings
@@ -36,8 +35,9 @@ Club hydration checkpoints the actual world duration before settings and adopts 
 Shared time spent in settings cannot advance that player's hydration interval or recovery. Bottle contents and earned sips remain intact: [hydration.md](hydration.md).
 The stove follows shared calendar advancement; calendar-source corrections preserve remaining preparation through timestamp rebasing.
 A sleeping solo character keeps the same sleep endpoint. A seated solo train passenger keeps the faster clock pace.
-The controls release held movement fingers. A jump keeps its elapsed time instead of restarting.
-Held desktop keys also clear on entry and return, so an unobserved release cannot resume a walk.
+The controls release held movement fingers and touch running state. A jump keeps its elapsed time instead of restarting.
+Held desktop keys and Ctrl running state also clear on entry and return, so an unobserved release cannot resume a walk or run.
+Both settings screens retain the Isani shopping centre room, possessions and unfinished item use without restarting.
 
 Valid edits update the character's appearance and movement, the bedroom, the hall pet and wardrobe colors.
 The character keeps its horizontal center and floor anchor. A larger body moves inward only when an edge requires it.

@@ -72,6 +72,13 @@ The ordinary save decoder already accepts these entries; no field, source identi
 School food can be eaten while walking or seated, outside active questions/drills and the serving tray.
 An unfinished portion refuses a teacher start. School never replicates food, selection or partial use to another player.
 
+## Isani shopping centre
+
+Inside the Isani shopping centre (`isaniShopping`), the nearby counter opens a localized catalogue offering source-less apple and milk portions without prices or currency.
+Choosing an item and confirming Take runs the same `takeItem` transaction, granting one portion per activation into the first free slot and selecting it.
+Full-inventory and unfinished-use refusals show the ordinary localized notice without mutating any slot.
+Received items stay private to the player, survive exit and both settings screens (including unfinished consumption), and can be carried and eaten outside.
+
 ## Device save and lifecycle
 
 The browser stores belongings under `gladius.inventory`, separately from character answers, language and audio settings.
