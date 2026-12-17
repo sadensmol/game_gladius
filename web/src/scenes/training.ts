@@ -1396,7 +1396,12 @@ export class TrainingScene extends Phaser.Scene {
       if (meetingSuspended || opened !== undefined) return;
       if (phoneMove !== undefined) { showNotice('closePhone'); return; }
       if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
-      changeInventory(selectInventorySlot(inventory, slot));
+      if (inventory.selected === slot && inventory.slots[slot] !== undefined) {
+        const { selected: _selected, ...retained } = inventory;
+        changeInventory(retained);
+      } else {
+        changeInventory(selectInventorySlot(inventory, slot));
+      }
       layOut(this.scale.width, this.scale.height);
     });
     const outdoor = room === 'street' && character !== undefined ? {
@@ -2447,7 +2452,7 @@ export class TrainingScene extends Phaser.Scene {
       if (canUsePhone()) action = { label: TEXTS[language].phone.use, use: openPhone };
       bar?.show(inventory, {
         slotsVisible: !meetingSuspended && !lesson?.active && !school?.shown && !(room === 'club' && hydration.phase === 'recovering') && (meal.order.step !== 'choosing') && shop?.isOpen() !== true,
-        ...(room === 'school98' && width < 600 ? { raiseBy: (inventoryLayout(width, height)[0]?.y ?? 0) - (height < 420 ? height - 64 : clockStripHeight(width, height) + 82) } : {}),
+        ...(room === 'school98' && width < 600 ? { raiseBy: (inventoryLayout(width, height)[0]?.y ?? 0) - (height < 420 ? height - 64 : clockStripHeight(width, height) + 76) } : {}),
         actionX, actionY, actionWidth, action,
       });
       phone?.show(inSettings || meetingSuspended ? undefined : phoneMove);

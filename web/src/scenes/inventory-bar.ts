@@ -30,6 +30,7 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
     icon: scene.add.graphics().setDepth(1),
   }));
   const caption = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#000000', backgroundColor: '#ffffff' }).setOrigin(0.5, 1).setDepth(1);
+  let hint: Phaser.GameObjects.Text | undefined;
   const actionHit = scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.95).setDepth(2).setVisible(false);
   const actionText = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#000000' }).setOrigin(0.5).setDepth(2).setVisible(false);
   let action: ContextualItemAction | undefined;
@@ -65,10 +66,41 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
       fitTextWidth(caption, 16, Math.min(280, width - 16));
       action = view.action;
       const actionVisible = action !== undefined && width > 0 && height > 0;
-      actionHit.setVisible(actionVisible).setPosition(view.actionX ?? width / 2, view.actionY ?? top - 48).setSize(Math.min(view.actionWidth ?? 160, width - 16), 44).setStrokeStyle(2, 0x000000);
-      actionText.setVisible(actionVisible).setText(action?.label ?? '').setPosition(view.actionX ?? width / 2, view.actionY ?? top - 48);
+      const actionX = view.actionX ?? width / 2;
+      const actionY = view.actionY ?? top - 48;
+      const actionWidth = Math.min(view.actionWidth ?? 160, width - 16);
+      actionHit.setVisible(actionVisible).setPosition(actionX, actionY).setSize(actionWidth, 44).setStrokeStyle(2, 0x000000);
+      actionText.setVisible(actionVisible).setText(action?.label ?? '').setPosition(actionX, actionY);
       fitTextWidth(actionText, 18, Math.min((view.actionWidth ?? 160) - 16, width - 32));
       if (actionVisible) actionHit.setInteractive(); else actionHit.disableInteractive();
+      const hintVisible = view.slotsVisible && entry !== undefined && width > 0 && height > 0;
+      if (!hintVisible) {
+        hint?.setVisible(false);
+      } else {
+        hint ??= scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#172334', backgroundColor: 'rgba(255,255,255,0.9)', align: 'center' }).setOrigin(0.5, 1).setDepth(1);
+        hint.setVisible(true);
+        const maxHintWidth = Math.max(1, Math.min(300, width - 16));
+        hint.setText(texts.inventory.freeHandsHint);
+        fitTextWidth(hint, 12, maxHintWidth);
+        const captionHeight = Number.isFinite(caption.displayHeight) ? caption.displayHeight : 20;
+        const hintHeight = Number.isFinite(hint.displayHeight) ? hint.displayHeight : 16;
+        const hintWidth = Number.isFinite(hint.displayWidth) ? hint.displayWidth : maxHintWidth;
+        const firstBox = boxes[0];
+        const belowSlots = firstBox !== undefined && firstBox.y + firstBox.height + 4 + hintHeight <= height - 4;
+        let originY = belowSlots ? 0 : 1;
+        let hintY = belowSlots ? firstBox.y + firstBox.height + 4 : top - 5 - captionHeight - 4;
+        const hintTop = originY === 0 ? hintY : hintY - hintHeight;
+        const hintBottom = originY === 0 ? hintY + hintHeight : hintY;
+        const overlapsAction = actionVisible
+          && Math.abs(width / 2 - actionX) < (hintWidth + actionWidth) / 2
+          && hintTop < actionY + 22
+          && hintBottom > actionY - 22;
+        if (overlapsAction) {
+          originY = 1;
+          hintY = actionY - 22 - 4;
+        }
+        hint.setOrigin(0.5, originY).setPosition(width / 2, hintY);
+      }
     },
     targets: () => [...slots.map(({ hit }) => hit), actionHit].filter((hit) => hit.visible).map((hit) => ({
       x: hit.x, y: hit.y, radius: Math.hypot(hit.displayWidth, hit.displayHeight) / 2,

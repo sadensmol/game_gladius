@@ -24,6 +24,7 @@ The intro remains the first screen. School adds no character field or saved atte
 - Classroom A has a book board and blue mat. Classroom B uses a yellow mat. Both have a BJJ teacher.
 - Internal doors return to the hall. The hall's left exit returns to the original street.
 - Walk to a door or object to reveal its small translucent hand. Space uses the nearest available school or ordinary hand.
+- Door and object captions stay anchored at the upper edge of their own doors or objects (at or above target midpoints) with matching native tap areas, clear of the character's standing area, nearby hands, top controls and competing targets across rotations.
 - A distant tap explains Come closer. Actions recheck distance when used, including an old hand callback.
 - Internal transitions take half a real second and ignore repeated taps. Arrival spawns beside the destination door, outside return-hand reach.
 - The exit returns to the original street, including after character settings. The kimono and carried item remain with the character.
