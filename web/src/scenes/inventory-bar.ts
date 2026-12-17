@@ -82,9 +82,9 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
         const maxHintWidth = Math.max(1, Math.min(300, width - 16));
         hint.setText(texts.inventory.freeHandsHint);
         fitTextWidth(hint, 12, maxHintWidth);
-        const captionHeight = typeof caption.displayHeight === 'number' && Number.isFinite(caption.displayHeight) ? caption.displayHeight : 20;
-        const hintHeight = typeof hint.displayHeight === 'number' && Number.isFinite(hint.displayHeight) ? hint.displayHeight : 16;
-        const hintWidth = typeof hint.displayWidth === 'number' && Number.isFinite(hint.displayWidth) ? hint.displayWidth : maxHintWidth;
+        const captionHeight = Number.isFinite(caption.displayHeight) ? caption.displayHeight : 20;
+        const hintHeight = Number.isFinite(hint.displayHeight) ? hint.displayHeight : 16;
+        const hintWidth = Number.isFinite(hint.displayWidth) ? hint.displayWidth : maxHintWidth;
         const firstBox = boxes[0];
         const belowSlots = firstBox !== undefined && firstBox.y + firstBox.height + 4 + hintHeight <= height - 4;
         let originY = belowSlots ? 0 : 1;

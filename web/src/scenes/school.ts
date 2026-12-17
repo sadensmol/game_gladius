@@ -273,25 +273,40 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     if (wanted === laidOut) { if (washMs !== undefined) environment.show(normal, washMs); return; }
     laidOut = wanted;
     environment.show(normal, washMs);
+    const scale = roomScale(width, height);
+    const settingsBottom = (BUTTON_INSET + BUTTON_RADIUS) * scale + CAFE_ACTION_GAP;
+    const hallLabelWidth = Math.max(44, Math.min(140, boxes.hall.width));
+    const hallRight = Math.max(8, Math.min(width - 8 - hallLabelWidth, boxes.hall.x + boxes.hall.width / 2 - hallLabelWidth / 2)) + hallLabelWidth;
     const compact = width < 600 || height < 420;
     const arrival = day.phase === 'travelling' ? texts.arriveBy : texts[day.arrival];
+    const landscapeStatusLeft = area === 'hall' ? (top < settingsBottom ? settingsBottom : 8) : hallRight + CAFE_ACTION_GAP;
+    const landscapeStatusMaxW = Math.max(80, width - 168 - CAFE_ACTION_GAP - landscapeStatusLeft);
     status.setText(refusal?.text ?? (day.phase === 'complete' ? texts.complete : `${compact ? arrival : `${texts.areas[area]} · ${arrival} · ${currentSlot?.phase === 'break' ? texts.break : texts.lessons}`} ${completed} / 5\n${time.totalMs % DAY_MS >= SCHOOL_OPEN_MS + 250 * MINUTE_MS ? texts.catchUp : `${texts.nextAt} ${timeText(clockTime(next.startsAtMs))} · ${compact ? texts.areas[next.classroom].split(' ').at(-1) : texts.areas[next.classroom]}`}`))
       .setBackgroundColor(refusal === undefined ? 'rgba(255,255,255,0.9)' : '#fff1a8')
-      .setPosition(height < 420 ? width * 0.27 : width / 2, top).setFontSize(14).setWordWrapWidth(Math.max(1, height < 420 ? width * 0.44 : width - 24), true).setVisible(normal && !serving);
+      .setPosition(height < 420 ? landscapeStatusLeft + landscapeStatusMaxW / 2 : width / 2, top)
+      .setFontSize(height < 420 ? 12 : 14)
+      .setWordWrapWidth(Math.max(1, height < 420 ? landscapeStatusMaxW - 12 : width - 24), true)
+      .setVisible(normal && !serving);
+    if (height < 420) fitTextWidth(status, 12, Math.max(1, landscapeStatusMaxW - 1));
+    const portraitRowY = clockStripHeight(width, height) + 76 + Math.max(44, Math.min(56, width / 10)) + 27;
+    const classroomAWidth = Math.max(44, Math.min(150, boxes.classroomA.width + 20, 200 * scale - CAFE_ACTION_GAP));
+    const classroomALeft = Math.max(8, Math.min(width - 8 - classroomAWidth, boxes.classroomA.x + boxes.classroomA.width / 2 - classroomAWidth / 2));
+    const landscapeBoardMaxW = Math.max(60, classroomALeft - CAFE_ACTION_GAP - 8);
     board.setText(`${texts.timetable}${width < 600 || height < 420 ? ' · ' : '\n'}${([0, 1, 2, 3, 4] as const).map((index) => {
       const slot = schoolSlotAt(time, index);
       return width < 600 || height < 420 ? `${timeText(clockTime(slot.startsAtMs))} ${texts.areas[slot.classroom].split(' ').at(-1)}`
         : `${index < completed ? '✓' : index + 1} · ${timeText(clockTime(slot.startsAtMs))} · ${texts.areas[slot.classroom]}`;
     }).join(width < 600 || height < 420 ? ' · ' : '\n')}`)
-      .setPosition(width / 2, top + (height < 420 ? 72 : width < 600 ? 126 : 50)).setFontSize(14).setWordWrapWidth(Math.max(1, width < 600 || height < 420 ? width - 24 : width - 130), true).setVisible(normal && area === 'hall');
+      .setPosition(height < 420 ? 8 + landscapeBoardMaxW / 2 : width / 2, height < 420 ? top + 46 : width < 600 ? portraitRowY : top + 50)
+      .setFontSize(height < 420 ? 11 : compact ? 12 : 14)
+      .setWordWrapWidth(Math.max(1, height < 420 ? landscapeBoardMaxW - 12 : width < 600 ? width - 24 : width - 130), true)
+      .setVisible(normal && area === 'hall');
     handDrawing.clear().setVisible(normal && !paused);
     for (const { id, hit } of worldHits) {
       const box = boxes[id];
       hit.setPosition(box.x + box.width / 2, box.y + box.height / 2).setSize(Math.max(44, box.width), Math.max(44, box.height)).setDisplaySize(Math.max(44, box.width), Math.max(44, box.height)).setVisible(normal && !serving);
       if (normal && !serving && ready()) hit.setInteractive(); else hit.disableInteractive();
     }
-    const scale = roomScale(width, height);
-    const settingsBottom = (BUTTON_INSET + BUTTON_RADIUS) * scale + CAFE_ACTION_GAP;
     for (const { id, button, handHit } of worldHits) {
       const box = boxes[id];
       if (id === 'seat') button.label.setText(seated ? texts.getUp : texts.sit);
@@ -305,13 +320,14 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
         : Math.max(60, Math.min(140, box.width + 20));
       const labelX = Math.max(8, Math.min(width - 8 - labelWidth, box.x + box.width / 2 - labelWidth / 2));
       const targetMidTop = box.y + box.height / 2 - labelHeight;
+      const landscapeCafeTop = height - 115 - labelHeight;
       let labelTop = id === 'hall'
         ? Math.min(targetMidTop, Math.max(settingsBottom, box.y + 8 * scale))
         : id === 'counter' || id === 'sink'
-          ? (height < 420 ? targetMidTop : box.y - labelHeight)
+          ? (height < 420 ? Math.min(targetMidTop, landscapeCafeTop) : box.y - labelHeight)
           : id === 'seat'
-            ? targetMidTop
-            : id === 'teacher' && height < 420
+            ? (height < 420 ? Math.min(targetMidTop, landscapeCafeTop) : targetMidTop)
+            : height < 420
               ? targetMidTop
               : Math.min(targetMidTop, box.y + 8 * scale);
       labelTop = Math.max(0, Math.min(height - labelHeight, labelTop));
@@ -333,7 +349,10 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
         button.label.setFontSize(fontSize).setWordWrapWidth(Math.max(1, labelWidth - 8), true);
       }
       const x = box.x + box.width / 2;
-      const y = Math.min(height - HAND_TARGET_SIZE / 2 - 4, Math.max(labelTop + labelHeight + HAND_TARGET_SIZE / 2 + 4, box.y + box.height * 0.65));
+      const handAbove = height < 420 && (id === 'counter' || id === 'seat' || id === 'sink');
+      const y = handAbove
+        ? Math.max(HAND_TARGET_SIZE / 2 + 4, labelTop - HAND_TARGET_SIZE / 2 - 4)
+        : Math.min(height - HAND_TARGET_SIZE / 2 - 4, Math.max(labelTop + labelHeight + HAND_TARGET_SIZE / 2 + 4, box.y + box.height * 0.65));
       const showHand = normal && !serving && ready() && (seated ? id === 'seat' : near?.(box) === true);
       handHit.setPosition(x, y).setVisible(showHand);
       if (showHand) handHit.setInteractive(); else handHit.disableInteractive();
@@ -343,8 +362,8 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
       }
     }
     const showReview = normal && !serving && !suspended && refusal === undefined && completed > 0 && area !== 'hall' && area !== 'cafe' && near?.(boxes.teacher) === true;
-    place(review, { x: (height < 420 ? width * 0.27 : width / 2) - 70,
-      y: height < 420 ? top + 50 : width < 600 ? top + 132 : top + 52, width: 140, height: 44 }, showReview, ready());
+    place(review, { x: height < 420 ? hallRight + CAFE_ACTION_GAP : width / 2 - 70,
+      y: height < 420 ? top + 50 : width < 600 ? portraitRowY : top + 52, width: 140, height: 44 }, showReview, ready());
     const commandWidth = Math.min(160, width - 140);
     place(close, { x: width / 2 - commandWidth / 2, y: serving ? height - 60 : top, width: commandWidth, height: 44 }, visible && (question || serving), ready());
     place(advance, { x: width / 2 - 90, y: height - 60, width: 180, height: 48 }, visible && stage.phase === 'feedback', ready() && !suspended);
@@ -386,8 +405,10 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     get summaryTop() { return status.y; },
     get itemActionPlace() {
       const { width, height } = scene.scale;
-      return height < 420 ? { x: width - 88, y: Math.max(clockStripHeight(width, height) + 8, 70) + 32 }
-        : width < 600 ? { x: width / 2, y: clockStripHeight(width, height) + 214 } : { x: width / 2, y: height - 144 };
+      const scale = roomScale(width, height);
+      return height < 420
+        ? { x: width - 88, y: Math.max(clockStripHeight(width, height) + 36, height >= 360 ? (BUTTON_INSET + BUTTON_RADIUS) * scale + CAFE_ACTION_GAP + 22 : 0) }
+        : width < 600 ? { x: width / 2, y: clockStripHeight(width, height) + 76 + Math.max(44, Math.min(56, width / 10)) + 101 } : { x: width / 2, y: height - 144 };
     },
     get state() { return drill?.state ?? { phase: 'idle' }; },
     begin,
