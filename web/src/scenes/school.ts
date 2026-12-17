@@ -85,6 +85,7 @@ export type SchoolVisitParams = Pick<BjjLessonParams, 'language' | 'player' | 'o
 export type SchoolVisit = BjjLesson & {
   readonly area: SchoolArea;
   readonly seat: Box | undefined;
+  readonly washing: boolean;
   readonly targets: () => readonly SchoolInteractionTarget[];
 };
 
@@ -363,6 +364,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
   return {
     area,
     get seat() { return seated ? schoolRoomBoxes(scene.scale.width, scene.scale.height).seat : undefined; },
+    get washing() { return washMs !== undefined; },
     targets,
     get active() { return active(); },
     get shown() { return active() || serving; },

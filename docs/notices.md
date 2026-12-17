@@ -19,6 +19,8 @@ Each one answers a tap that the game refuses. The words are in [language.md](lan
 |---|---|
 | take an item or takeaway into four occupied inventory slots | inventory is full; return an item to its original place |
 | take, select, return or cook while an inventory portion is in use | finish using the current item |
+| a world action or inventory selection while the phone viewer is open | close the phone first |
+| Drink from an empty water bottle | refill at the kitchen sink |
 | the door out of the flat, without the kimono | put on the kimono |
 | the club door, on a day without training | no training today |
 | the door out of the club, during the push-ups | do the push-ups |
@@ -35,6 +37,9 @@ Each one answers a tap that the game refuses. The words are in [language.md](lan
 | "no kimono" on the character setup screen | no kimono is chosen. It stays an answer |
 
 ## A new notification
+
+An unmet twelve-minute club hydration deadline also shows a notification automatically.
+It explains the illness and three-game-minute rest. The persistent water status retains the recovery countdown: [hydration.md](hydration.md).
 
 Wrong-classroom and later early-start school actions use a yellow school-owned status plate below the reserved clock strip.
 It names the localized destination and exact timetable time, and lasts five active real seconds. It never changes the global Notice contract.

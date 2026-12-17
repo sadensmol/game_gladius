@@ -137,8 +137,18 @@ Inventory texts use the same four-language rule. Existing restaurant dish names 
 | Soap | საპონი | Мыло | Мило | Soap |
 | Shampoo | შამპუნი | Шампунь | Шампунь | Shampoo |
 | Towel | პირსახოცი | Полотенце | Рушник | Towel |
+| Phone / viewer title | ტელეფონი | Телефон | Телефон | Phone |
+| Use phone | ტელეფონის გამოყენება | Открыть телефон | Відкрити телефон | Use phone |
+| Phone: Next | შემდეგი | Далее | Далі | Next |
+| Close phone first | ჯერ ტელეფონი დახურე. | Сначала закрой телефон. | Спочатку закрий телефон. | Close the phone first. |
+| Toothbrush | კბილის ჯაგრისი | Зубная щётка | Зубна щітка | Toothbrush |
+| Dry | გამშრალება | Вытереться | Витертися | Dry |
+| Brush teeth | კბილების გახეხვა | Почистить зубы | Почистити зуби | Brush teeth |
 | Full inventory | ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე. | Инвентарь полон. Сначала верни вещь на её место. | Інвентар повний. Спочатку поверни річ на її місце. | Inventory is full. Return an item to its original place first. |
 | Busy item | ჯერ დაასრულე ნივთის გამოყენება. | Сначала закончи использовать вещь. | Спочатку закінчи використовувати річ. | Finish using the current item first. |
+
+The phone viewer reuses the BJJ Close label and all five movement names above.
+Its picture browsing does not start a school or club lesson: [phone.md](phone.md).
 
 ## Shopping centre
 
@@ -148,6 +158,23 @@ The Isani shopping centre catalogue reuses the four-language inventory names for
 |---|---|---|---|---|
 | Title | ისანი | Исани | Ісані | Isani |
 | Take | აღება | Взять | Взяти | Take |
+
+## Water and hydration texts
+
+Water uses text-only status and notifications in the chosen language; it adds no coach recording.
+
+| Text | Georgian | Russian | Ukrainian | English |
+|---|---|---|---|---|
+| Water bottle | წყლის ბოთლი | Бутылка воды | Пляшка води | Water bottle |
+| Drink | დალევა | Пить | Пити | Drink |
+| Refill | შევსება | Наполнить | Наповнити | Refill |
+| Sips left | დარჩენილი ყლუპები | Осталось глотков | Залишилося ковтків | Sips left |
+| Progress | წყალი | Вода | Вода | Water |
+| Reminder | დალიე სამი ყლუპი ყოველ თორმეტ სავარჯიშო წუთში. | Пей три глотка каждые двенадцать минут тренировки. | Пий три ковтки кожні дванадцять хвилин тренування. | Drink three sips every twelve training minutes. |
+| Recovering | ცუდად ხარ. დაისვენე | Тебе плохо. Отдохни | Тобі зле. Відпочинь | You feel unwell. Rest |
+| Minutes | წთ | мин | хв | min |
+| Empty refusal | ბოთლი ცარიელია. შეავსე სამზარეულოს ნიჟარასთან. | Бутылка пуста. Наполни её у кухонной раковины. | Пляшка порожня. Наповни її біля кухонної раковини. | The bottle is empty. Refill it at the kitchen sink. |
+| Illness | წყალი არ დალიე და ცუდად ხარ. ვარჯიშის სამ წუთს გამოტოვებ. | Без воды тебе стало плохо. Пропусти три минуты тренировки и отдохни. | Без води тобі стало зле. Пропусти три хвилини тренування та відпочинь. | You feel unwell without water. Rest and miss three training minutes. |
 
 ## School texts
 

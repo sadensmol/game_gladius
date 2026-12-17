@@ -80,7 +80,17 @@ The correct order is Frame, Hip escape, Technical stand-up.
 The lesson shows progress through three answers. Success follows the third completed correct movement, not its initial tap.
 A wrong movement finishes, gives retry feedback and resets the answer to Frame.
 Taps during a demonstration or an unfinished movement do not queue answers.
-There is no score, penalty or saved lesson record.
+There is no score or saved lesson record. Club hydration can interrupt participation: [hydration.md](hydration.md).
+
+## Water and missed training
+
+The club requires three sips per twelve eligible game minutes of active practice.
+Drink remains separate from Watch again, Close and the movement choices, even with inventory slots hidden.
+The header shows water contents, sip credit and remaining time; an unmet ten-minute count shows a reminder.
+Missing the deadline makes the character sit out for three game minutes with paused lesson poses, answers and owned speech.
+Rest keeps the unfinished lesson and cannot grant success. Close, replay, settings and room visits do not reset hydration.
+Both settings screens and zero-sized views exclude their paused duration without changing shared time.
+School lessons keep their separate timetable and do not acquire mandatory hydration breaks.
 
 ## Replay, settings and exit
 

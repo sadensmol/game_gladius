@@ -139,6 +139,11 @@ Each street visit starts their local movement again; they do not follow the play
 
 ## Seats
 
+A selected bedside phone offers Use phone while the player stands on the floor in any train.
+Its BJJ picture viewer keeps normal train, clock and passenger updates running.
+Close it before sitting or leaving; both settings buttons retain the viewer and current picture.
+Free seats do not block phone use. Full rules: [phone.md](phone.md).
+
 - Each train has four seats, two on each side of the doors. They stand on the floor and fit the window with the
   character. The benches stand farther back, leaving a deeper aisle for walking and waiting passengers.
   The seats keep their full size and horizontal positions; the central doors and movement buttons stay clear.

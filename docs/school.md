@@ -105,6 +105,7 @@ It closes the choice tray once; full or busy refusal leaves belongings unchanged
 The serving tray keeps Close below its choices, clear of top refusal notifications. Movement controls return as soon as the tray closes.
 The selected food uses the ordinary Eat action and 1.5-active-second consumption. Questions, drills and the serving tray hide food actions.
 An unfinished food use refuses a teacher start. No meal is required for arrival, a lesson or school completion.
+An unfinished household use pauses during a lesson instead of blocking the teacher start. The inventory transaction still refuses snack pickup until that use finishes.
 
 The chair hand seats the character, with carried food on its lap. Get up restores its prior standing position.
 Seated arrows, jump and doors explain Get up. Sitting never accelerates the clock or invokes train seating.
