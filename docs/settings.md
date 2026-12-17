@@ -3,7 +3,7 @@
 The existing person-and-gear button at the top-left opens character settings.
 The plain gear at the top-right opens game settings.
 Both screens keep the clock visible and use the chosen game language.
-An open restaurant menu captures all taps. Close that menu before opening settings.
+An open restaurant menu or shopping catalogue captures all taps. Close it before opening settings.
 
 ## Character settings
 
@@ -17,6 +17,8 @@ On the first setup, Done starts the bedroom.
 During a game, Done wakes the same room instead of starting another one.
 The character keeps its reached position, carried item, worn clothes and current activity.
 The four inventory slots, selected slot and unfinished item use stay in the retained scene, even if browser saving fails.
+An open [phone viewer](phone.md) also retains its current picture and standing train position through either settings screen.
+Returning refreshes the character before restoring phone activity; hidden resizes do not enable viewer callbacks.
 Open furniture, orders, passengers, seats, travel time and partial push-ups remain intact.
 The club warm-up also keeps its elapsed course, classmates and completed runs or rolls across either settings screen.
 The BJJ lesson also retains its demonstration time, answer count and unfinished movement.
@@ -29,8 +31,9 @@ Club hydration checkpoints the actual world duration before settings and adopts 
 Shared time spent in settings cannot advance that player's hydration interval or recovery. Bottle contents and earned sips remain intact: [hydration.md](hydration.md).
 The stove follows shared calendar advancement; calendar-source corrections preserve remaining preparation through timestamp rebasing.
 A sleeping solo character keeps the same sleep endpoint. A seated solo train passenger keeps the faster clock pace.
-The controls release held movement fingers. A jump keeps its elapsed time instead of restarting.
-Held desktop keys also clear on entry and return, so an unobserved release cannot resume a walk.
+The controls release held movement fingers and touch running state. A jump keeps its elapsed time instead of restarting.
+Held desktop keys and Ctrl running state also clear on entry and return, so an unobserved release cannot resume a walk or run.
+Both settings screens retain the Isani shopping centre room, possessions and unfinished item use without restarting.
 
 Valid edits update the character's appearance and movement, the bedroom, the hall pet and wardrobe colors.
 The character keeps its horizontal center and floor anchor. A larger body moves inward only when an edge requires it.

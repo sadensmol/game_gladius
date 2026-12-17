@@ -128,11 +128,15 @@ import petDogSittingUrl from './assets/images/pet-dog-sitting.svg';
 import petDogUrl from './assets/images/pet-dog.svg';
 import petRabbitUrl from './assets/images/pet-rabbit.svg';
 import pieUrl from './assets/images/pie.svg';
+import phoneUrl from './assets/images/phone.svg';
 import plateUrl from './assets/images/plate.svg';
 import roomFloorUrl from './assets/images/room-floor.svg';
 import roomWallpaperBlueUrl from './assets/images/room-wallpaper-blue.svg';
 import roomWallpaperUrl from './assets/images/room-wallpaper.svg';
 import shampooUrl from './assets/images/shampoo.svg';
+import shopCounterUrl from './assets/images/shop-counter.svg';
+import shopFloorUrl from './assets/images/shop-floor.svg';
+import shopWallpaperUrl from './assets/images/shop-wallpaper.svg';
 import sight300AragveliUrl from './assets/images/sight-300-aragveli.svg';
 import sightAvlabariUrl from './assets/images/sight-avlabari.svg';
 import sightIsaniUrl from './assets/images/sight-isani.svg';
@@ -352,6 +356,8 @@ export const BELT_GREY_WHITE: { readonly key: string; readonly url: string } = {
 
 export const KIMONO: { readonly key: string; readonly url: string } = { key: 'kimono', url: kimonoUrl };
 
+export const PHONE: { readonly key: string; readonly url: string } = { key: 'phone', url: phoneUrl };
+
 export const ROOM_WALLPAPER: { readonly key: string; readonly url: string } = { key: 'room-wallpaper', url: roomWallpaperUrl };
 
 export const ROOM_WALLPAPER_BLUE: { readonly key: string; readonly url: string } = { key: 'room-wallpaper-blue', url: roomWallpaperBlueUrl };
@@ -543,6 +549,10 @@ export const CLUB_FLOOR: { readonly key: string; readonly url: string } = { key:
 export const SCHOOL_BUILDING = { key: 'school98', url: school98Url };
 export const SCHOOL_BUILDING_OPEN = { key: 'school98-open', url: school98OpenUrl };
 export const SCHOOL_WALLPAPER = { key: 'school98-wallpaper', url: school98WallpaperUrl };
+
+export const SHOP_WALLPAPER = { key: 'shop-wallpaper', url: shopWallpaperUrl };
+export const SHOP_FLOOR = { key: 'shop-floor', url: shopFloorUrl };
+export const SHOP_COUNTER = { key: 'shop-counter', url: shopCounterUrl };
 
 export type Sound = { readonly key: string; readonly url: string };
 

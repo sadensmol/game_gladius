@@ -1,7 +1,8 @@
-import { afterEach, assert, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Inventory } from '../../inventory';
 import type { Language } from '../../language';
+import { onNotice, type Notice } from '../../notices';
 import { TRAINING_SCENE_KEY } from '../../scenes/scene-keys';
 import { TrainingScene } from '../../scenes/training';
 import { TEXTS } from '../../texts';
@@ -31,8 +32,12 @@ const APPLE = { item: 'apple', sourceId: 'kitchen.fridge.apple' } as const;
 const PLATE = { item: 'plate', sourceId: 'kitchen.wallCabinet.plate' } as const;
 const MUG = { item: 'mug', sourceId: 'kitchen.baseCabinet.mug' } as const;
 const BOTTLE = { item: 'waterBottle', sourceId: 'kitchen.fridge.waterBottle', remainingSips: 8 } as const;
+const PHONE = { item: 'phone', sourceId: 'bedroom.bedsideTable.phone' } as const;
 const LANGUAGES: readonly Language[] = ['ka', 'ru', 'uk', 'en'];
+const notices: Notice[] = [];
+onNotice((notice) => { if (notice !== undefined) notices.push(notice); });
 
+beforeEach(() => { notices.length = 0; });
 afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 const wrapWidths = new WeakMap<object, number>();
@@ -405,5 +410,47 @@ describe('school and free-hands hint layout clearance regressions', () => {
       expect(target.labelRect.width, `320x568 "${text}": label width fits inside hit box`).toBeLessThanOrEqual(target.hitRect.width);
       expect(target.labelRect.height, `320x568 "${text}": label height fits inside hit box`).toBeLessThanOrEqual(target.hitRect.height);
     }
+  });
+
+  it('frees hands from a carried phone when closed, refuses while the phone viewer is open, and hides the hint while the Isani shop is open', () => {
+    const trainInventory: Inventory = { slots: [APPLE, PLATE, PHONE, BOTTLE], selected: 2 };
+    const train = startGame({ room: 'firstTrain', from: 'varketili', kimonoOn: true, inventory: trainInventory });
+    expect(train.words()).toContain(TEXTS.en.phone.use);
+    expect(train.words()).toContain(TEXTS.en.inventory.freeHandsHint);
+
+    train.text(TEXTS.en.phone.use);
+    expect(train.words()).toContain(TEXTS.en.bjj.moves.frame);
+    const openPhoneSlot = displayedSlots(train)[2];
+    assert(openPhoneSlot !== undefined);
+    train.tap({ x: openPhoneSlot.x, y: openPhoneSlot.y });
+    expect(notices).toContain('closePhone');
+    expect(train.checkpoint()).toEqual({ slots: [APPLE, PLATE, PHONE, BOTTLE], selected: 2 });
+
+    train.text(TEXTS.en.bjj.close);
+    const closedPhoneSlot = displayedSlots(train)[2];
+    assert(closedPhoneSlot !== undefined);
+    train.tap({ x: closedPhoneSlot.x, y: closedPhoneSlot.y });
+    expect(train.checkpoint()).toEqual({ slots: [APPLE, PLATE, PHONE, BOTTLE] });
+    expect(train.words()).not.toContain(TEXTS.en.phone.use);
+    expect(train.words()).not.toContain(TEXTS.en.inventory.freeHandsHint);
+
+    const reselectSlot = displayedSlots(train)[2];
+    assert(reselectSlot !== undefined);
+    train.tap({ x: reselectSlot.x, y: reselectSlot.y });
+    expect(train.checkpoint()).toEqual({ slots: [APPLE, PLATE, PHONE, BOTTLE], selected: 2 });
+    expect(train.words()).toContain(TEXTS.en.phone.use);
+    expect(train.words()).toContain(TEXTS.en.inventory.freeHandsHint);
+
+    const shopGame = startGame({
+      room: 'isaniShopping',
+      from: 'isaniSight',
+      kimonoOn: true,
+      inventory: { slots: [PLATE, APPLE, MUG, BOTTLE], selected: 0 },
+    });
+    expect(shopGame.words()).toContain(TEXTS.en.inventory.freeHandsHint);
+    shopGame.use('shopCounter');
+    expect(shopGame.words()).not.toContain(TEXTS.en.inventory.freeHandsHint);
+    shopGame.text('×');
+    expect(shopGame.words()).toContain(TEXTS.en.inventory.freeHandsHint);
   });
 });

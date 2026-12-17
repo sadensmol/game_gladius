@@ -13,7 +13,7 @@ During unfinished food, drying or brushing use, tapping the selected slot keeps 
 Open furniture and approach its item hand to take an object.
 The fridge, both kitchen cabinets, washbasin cabinet, wardrobe towel and cooked stove dishes use the same inventory.
 The fridge holds raw pasta, apple, milk and ready-to-eat cake, each with its own source hand.
-The bedside table holds cookies. An apple lies on the home street.
+The bedside table holds cookies and a small phone, each with its own hand. An apple lies on the home street.
 These sources are separate from the kitchen cookies and fridge apple.
 The kimono and belt remain equipment, not inventory entries.
 
@@ -50,7 +50,7 @@ The selected cake finishes once; it does not clear or restart a pending stove di
 Take raw pasta from its fridge hand, select it, use the stove, and take the ready pasta after three game minutes.
 The cooked portion uses `kitchen.stove.cookedPasta`. Eating it leaves an owned cake and every unrelated slot unchanged.
 A full inventory leaves ready pasta on the stove. Cake needs no cooking and is not a new stove recipe.
-The catalogue has fifteen household item kinds, including the reusable toothbrush and finite water bottle, and the six restaurant dishes.
+The catalogue has sixteen household item kinds, including the phone, reusable toothbrush and finite water bottle, and the six restaurant dishes.
 
 ## Restaurant
 
@@ -69,6 +69,13 @@ Each serving uses the current acquisition transaction, selects one free slot, an
 The ordinary save decoder already accepts these entries; no field, source identity or migration changes.
 School food can be eaten while walking or seated, outside active questions/drills and the serving tray.
 An unfinished portion refuses a teacher start. School never replicates food, selection or partial use to another player.
+
+## Isani shopping centre
+
+Inside the Isani shopping centre (`isaniShopping`), the nearby counter opens a localized catalogue offering source-less apple and milk portions without prices or currency.
+Choosing an item and confirming Take runs the same `takeItem` transaction, granting one portion per activation into the first free slot and selecting it.
+Full-inventory and unfinished-use refusals show the ordinary localized notice without mutating any slot.
+Received items stay private to the player, survive exit and both settings screens (including unfinished consumption), and can be carried and eaten outside.
 
 ## Device save and lifecycle
 
@@ -160,17 +167,15 @@ Household actions reuse its viewport target and move above nearby world hands wh
 Food completion still removes only its portion. Household completion never removes its entry.
 Household items, source identities, selection and activity progress remain outside multiplayer presence messages.
 
-## TECH-148 phone handoff
+## Bedside phone
 
-TECH-148 owns a small bedside phone, its item/source, localized presentation and phone activity/UI.
-It uses the same acquisition, selection, explicit source return, save validation and contextual-action interface.
-The current `addOpenHolder` implementation special-cases the bedside table to cookies only.
-TECH-148 must extend that real branch while keeping the cookies and their source hand.
-Setting only a metadata holder to the bedside table does not render a phone today.
-
-The phone action must check actual metro location and standing eligibility, not the food-only availability gate.
-It must keep the phone entry when the activity closes and must not trigger movement, doors or lesson answers.
-TECH-148 must add its own activity state and pause/return guards; the callback adapter alone does not implement them.
-This increment adds no phone kind, screen, passenger or seating behaviour.
-Both household consumers must reuse the actual retained settings and common clock interfaces and prove their own combined activity behaviour.
-Keep their private possessions and activity state outside multiplayer presence messages.
+The phone uses kind `phone` and source `bedroom.bedsideTable.phone`.
+The actual bedside-table branch creates both phone and cookies with independent source hands.
+The phone follows normal acquisition, selection, explicit return and save validation.
+It is not food and never enters the consuming food-use timer.
+Its selected contextual action opens only while grounded and standing in an actual train room.
+Closing its local picture viewer leaves the same phone entry and selection intact.
+Both settings routes retain the same viewer and picture, even if device saving fails.
+The phone adds an allowed kind/source pair, not another inventory field or save version.
+Private belongings and activity details stay outside multiplayer messages; only the existing busy flag changes.
+Full phone rules and human verification: [phone.md](phone.md).

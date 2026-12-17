@@ -56,6 +56,7 @@ const motifs = [
   ['firstTrainBack', 75, 0.052, 0.5, 175, 0.08],
   ['secondTrainBack', 95, 0.048, 0.4, 215, 0.09],
   ['school98', 105, 0.014, 2, 260, 0.12],
+  ['isaniShopping', 98, 0.019, 2, 1620, 0.09],
 ];
 
 function wav(samples) {
