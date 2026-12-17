@@ -130,7 +130,7 @@ Shop bottles keep their canonical remaining amount. They never borrow, overwrite
 The existing acquisition operation keeps complete entries, fills the first hole and selects it after busy/duplicate/full guards.
 Ordinary source returns remove only the exact owned source, even when another slot is selected; unfinished use refuses changes.
 Every shop-water return leaves the complete inventory unchanged. There is no full-bottle exception or shop water cache.
-These are canonical state operations, not connected purchase authority. The shop catalogue still cannot buy or return goods: [shop.md](shop.md).
+In connected managed play, shop purchases (`shop-buy`) and ordinary returns (`shop-return`) run through `internal/shop` on the authoritative server and confirm via owner-private snapshots: [shop.md](shop.md).
 
 ## Household activities
 

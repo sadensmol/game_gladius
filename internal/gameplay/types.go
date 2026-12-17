@@ -114,6 +114,8 @@ const (
 	ItemKindSoap ItemKind = "soap"
 	ItemKindShampoo ItemKind = "shampoo"
 	ItemKindTowel ItemKind = "towel"
+	ItemKindPhone ItemKind = "phone"
+	ItemKindToothbrush ItemKind = "toothbrush"
 	ItemKindBurger ItemKind = "burger"
 	ItemKindFries ItemKind = "fries"
 	ItemKindNuggets ItemKind = "nuggets"

@@ -9,6 +9,7 @@ type coreSource struct { id SourceID; item ItemKind; room RoomID; holder HolderI
 
 var coreSources = []coreSource{
 	{id: "bedroom.bedsideTable.cookies", item: ItemKindCookies, room: "bedroom", holder: HolderIDBedsideTable, target: "bedsideCookies"},
+	{id: "bedroom.bedsideTable.phone", item: ItemKindPhone, room: "bedroom", holder: HolderIDBedsideTable, target: "phone"},
 	{id: "kitchen.wallCabinet.plate", item: ItemKindPlate, room: "kitchen", holder: HolderIDWallCabinet, target: "plate"},
 	{id: "kitchen.baseCabinet.mug", item: ItemKindMug, room: "kitchen", holder: HolderIDBaseCabinet, target: "mug"},
 	{id: "kitchen.fridge.pasta", item: ItemKindPasta, room: "kitchen", holder: HolderIDFridge, target: "pasta"},
@@ -21,6 +22,7 @@ var coreSources = []coreSource{
 	{id: "kitchen.stove.cookedPasta", item: ItemKindCookedPasta, room: "kitchen", target: "cookedPasta"},
 	{id: "toilet.washCabinet.soap", item: ItemKindSoap, room: "toilet", holder: HolderIDWashCabinet, target: "soap"},
 	{id: "toilet.washCabinet.shampoo", item: ItemKindShampoo, room: "toilet", holder: HolderIDWashCabinet, target: "shampoo"},
+	{id: "toilet.washCabinet.toothbrush", item: ItemKindToothbrush, room: "toilet", holder: HolderIDWashCabinet, target: "toothbrush"},
 	{id: "toilet.wardrobe.towel", item: ItemKindTowel, room: "toilet", holder: HolderIDWardrobe, target: "towel"},
 	{id: "street.apple", item: ItemKindApple, room: "street", target: "streetApple"},
 }
@@ -75,7 +77,9 @@ func storedTarget(source coreSource, place Place) TargetSpec {
 	case ItemKindPie, ItemKindCookedPasta: x, y = .5, .1
 	case ItemKindSoap: x, y = .49, .58
 	case ItemKindShampoo: x, y = .86, .58
+	case ItemKindToothbrush: x, y, size = .12, .9, 44
 	case ItemKindTowel: x, y = .3, .48
+	case ItemKindPhone: x, y, size = .35, .77, 40
 	case "waterBottle": x, y, size = .5, .34, 44
 	case "kimono": x, y, size = .5, .33, 120
 	}
@@ -102,7 +106,7 @@ func privatePlace(room RoomID, id PlaceID, owner OwnerID, profile GameplayProfil
 	case "bedroom":
 		place.Targets = []TargetSpec{right, target("toiletDoor", Box{X: 525, Y: 120, Width: 110, Height: 300}), target("bed", Box{X: 195, Y: 280, Width: 540, Height: 270}), target("bedsideTable", Box{X: 24, Y: 370, Width: 165, Height: 180})}
 	case "hall":
-		place.Targets = []TargetSpec{left, right, target("sofa", Box{X: 180, Y: 320, Width: 440, Height: 230})}
+		place.Targets = []TargetSpec{left, right, target("sofa", Box{X: 180, Y: 320, Width: 440, Height: 230}), target("pet", Box{X: 315, Y: 304.1, Width: 170, Height: 170})}
 	case "kitchen":
 		place.Targets = []TargetSpec{left, right,
 			target("fridge", Box{X: 178, Y: 252, Width: 112, Height: 290}),

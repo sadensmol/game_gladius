@@ -10,7 +10,7 @@ Two classrooms and a kitchen/café connect through the hall, using nearby doors 
 An active school question or drill uses Close-before-exit and paused-settings rules. A café seat uses Get up before walking or leaving.
 
 The Varketili shop has shelves and a checkout: [shop.md](shop.md). Its left exit remembers its original street room.
-Its current presentation never finalizes a connected entry, movement, purchase or return without real server support.
+In connected play, shop entry, checkout, purchases and returns run through the authoritative v2 server; peers meet inside the shop while inventory stays owner-private.
 
 ## Scale
 

@@ -697,6 +697,9 @@ func (w *World) Transition(owner gameplay.OwnerView, target gameplay.TargetID, c
 
 	if slices.Contains(allStations, gameplay.Station(room)) && target == "leftDoor" {
 		station := gameplay.Station(room)
+		if station == gameplay.StationTechnicalUniversity && station != home {
+			return gameplay.WorldTransition{}, fmt.Errorf("cannot leave technicalUniversity via leftDoor for non-home player: %w", gameplay.ErrPolicy)
+		}
 		destID := gameplay.PlaceID(fmt.Sprintf("%sStreet", station))
 		if station == home {
 			destID = gameplay.PlaceID(fmt.Sprintf("street-%s", station))

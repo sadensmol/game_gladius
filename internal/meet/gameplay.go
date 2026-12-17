@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -47,9 +48,10 @@ type gameplayHandler struct {
 	regs []gameplay.Registration
 	err error
 	failed bool
+	started bool
+	closed bool
 	ctx context.Context
 	cancel context.CancelFunc
-	once sync.Once
 	wg sync.WaitGroup
 	mu sync.Mutex
 	signals map[gameplay.ConnectionID]chan struct{}
@@ -100,35 +102,42 @@ func HandlerWithOptions(options HandlerOptions) http.Handler {
 	return &gameplayHandler{options: options, regs: regs, ctx: ctx, cancel: cancel, signals: map[gameplay.ConnectionID]chan struct{}{}}
 }
 
-func (h *gameplayHandler) start() {
-	h.once.Do(func() {
-		h.wg.Add(2)
-		go func() {
-			defer h.wg.Done()
-			if err := h.options.Gameplay.Run(h.ctx); err != nil {
-				log.Error().Msg("gameplay clock stopped after an internal error")
-				h.mu.Lock(); h.failed = true; h.mu.Unlock()
-				h.cancel()
+func (h *gameplayHandler) start() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.closed || h.failed || h.ctx.Err() != nil { return false }
+	if h.started { return true }
+	h.started = true
+	h.wg.Add(2)
+	go func() {
+		defer h.wg.Done()
+		if err := h.options.Gameplay.Run(h.ctx); err != nil {
+			log.Error().Msg("gameplay clock stopped after an internal error")
+			h.mu.Lock(); h.failed = true; h.mu.Unlock()
+			h.cancel()
+		}
+	}()
+	go func() {
+		defer h.wg.Done()
+		for {
+			select {
+			case <-h.ctx.Done(): return
+			case id, ok := <-h.options.Gameplay.Changes():
+				if !ok { return }
+				h.mu.Lock()
+				if signal := h.signals[id]; signal != nil { select { case signal <- struct{}{}: default: } }
+				h.mu.Unlock()
 			}
-		}()
-		go func() {
-			defer h.wg.Done()
-			for {
-				select {
-				case <-h.ctx.Done(): return
-				case id, ok := <-h.options.Gameplay.Changes():
-					if !ok { return }
-					h.mu.Lock()
-					if signal := h.signals[id]; signal != nil { select { case signal <- struct{}{}: default: } }
-					h.mu.Unlock()
-				}
-			}
-		}()
-	})
+		}
+	}()
+	return true
 }
 
 func (h *gameplayHandler) Close() error {
+	h.mu.Lock()
+	h.closed = true
 	h.cancel()
+	h.mu.Unlock()
 	if h.options.Gameplay != nil {
 		if err := h.options.Gameplay.Close(); err != nil { return fmt.Errorf("cannot close gameplay: %w", err) }
 	}
@@ -139,8 +148,7 @@ func (h *gameplayHandler) Close() error {
 type incomingFrame struct { kind websocket.MessageType; bytes []byte; err error }
 
 func (h *gameplayHandler) ServeHTTP(w http.ResponseWriter, request *http.Request) {
-	if h.err != nil || h.ctx.Err() != nil { http.Error(w, "gameplay unavailable", http.StatusServiceUnavailable); return }
-	h.start()
+	if h.err != nil || !h.start() { http.Error(w, "gameplay unavailable", http.StatusServiceUnavailable); return }
 	id, err := h.options.Gameplay.ReserveConnection()
 	if err != nil { http.Error(w, "game capacity reached", http.StatusServiceUnavailable); return }
 	defer h.options.Gameplay.Disconnect(id)
@@ -202,6 +210,12 @@ func (h *gameplayHandler) ServeHTTP(w http.ResponseWriter, request *http.Request
 		if !errors.Is(err, gameplay.ErrInternal) && errors.Is(err, gameplay.ErrPolicy) { code = websocket.StatusPolicyViolation } else { log.Ctx(ctx).Error().Msg("gameplay connection ended after an internal error") }
 		if closeErr := conn.Close(code, "gameplay refused"); closeErr != nil && !errors.Is(closeErr, context.Canceled) { log.Ctx(ctx).Debug().Msg("gameplay close acknowledgement unavailable") }
 	}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			log.Ctx(ctx).Error().Msgf("gameplay panic recovered: %v\n%s", recovered, debug.Stack())
+			fail(gameplay.ErrInternal)
+		}
+	}()
 	for {
 		select {
 		case <-ctx.Done():
@@ -230,8 +244,10 @@ func (h *gameplayHandler) ServeHTTP(w http.ResponseWriter, request *http.Request
 			if delivery.Session != nil && delivery.Session.Sequence > sessionSequence { if err := writeSession(*delivery.Session); err != nil { return } }
 			if delivery.Owner != nil && delivery.Owner.Sequence > ownerSequence { if err := writeOwner(*delivery.Owner, nil); err != nil { fail(err); return } }
 			if delivery.Public != nil { pendingPublic = delivery.Public }
-			if len(pendingFives)+len(delivery.Fives) > 8 { fail(gameplay.ErrInternal); return }
-			pendingFives = append(pendingFives, delivery.Fives...)
+			for _, event := range delivery.Fives {
+				if len(pendingFives) >= 8 { break }
+				pendingFives = append(pendingFives, event)
+			}
 		case input := <-input:
 			if input.err != nil { return }
 			if input.kind != websocket.MessageBinary || len(input.bytes) > 512 { fail(gameplay.ErrPolicy); return }

@@ -1,6 +1,7 @@
 package gameplay
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -56,7 +57,13 @@ func ApplyCore(tx *Transaction, intent Intent) Decision {
 		return tx.sit(value.Seat)
 	case StandIntent:
 		if tx.state.Actor.Seat != nil { return tx.stand() }
-		if tx.state.Core.Rest.Kind != RestKindNone { return tx.ToggleRest(restTarget(tx.state.Core.Rest.Kind), tx.state.Core.Rest.Kind) }
+		if tx.state.Core.Rest.Kind != RestKindNone {
+			target := restTarget(tx.state.Core.Rest.Kind)
+			if tx.state.Place.Room == "school98Cafe" && tx.state.Core.Rest.Kind == RestKindChair1 {
+				target = "seat"
+			}
+			return tx.ToggleRest(target, tx.state.Core.Rest.Kind)
+		}
 		return Decision{Applied: true}
 	case SelectSlotIntent:
 		if tx.busy() { return Decision{Refusal: RefusalBusy} }
@@ -216,8 +223,8 @@ func (t *Transaction) transition(id TargetID) Decision {
 		if t.runtime.world == nil { return Decision{Refusal: RefusalNotReady} }
 		resolved, err := t.runtime.world.Transition(t.Owner(), id, t.World().Calendar)
 		if err != nil {
-			if err == ErrPolicy { return Decision{Refusal: RefusalBlocked} }
-			if err == ErrNotReady { return Decision{Refusal: RefusalNotReady} }
+			if errors.Is(err, ErrPolicy) { return Decision{Refusal: RefusalBlocked} }
+			if errors.Is(err, ErrNotReady) { return Decision{Refusal: RefusalNotReady} }
 			t.err = fmt.Errorf("cannot resolve world transition: %w", err)
 			return Decision{}
 		}
@@ -272,9 +279,15 @@ func advanceCore(t *Transaction, delta uint32) {
 	}
 	if use := state.Inventory.Using; use != nil {
 		if uint64(use.ElapsedMS)+uint64(delta) >= 1500 {
+			used := state.Inventory.Slots[use.Slot]
 			state.Inventory.Slots[use.Slot] = nil
 			state.Inventory.Using = nil
 			state.Inventory.Selected = nil
+			if used != nil && state.Core.Cooking != nil &&
+				((used.Item == ItemKindPie && state.Core.Cooking.Dish == CookedDishPie) ||
+					(used.Item == ItemKindCookedPasta && state.Core.Cooking.Dish == CookedDishCookedPasta)) {
+				state.Core.Cooking = nil
+			}
 		} else { use.ElapsedMS += delta }
 	}
 	if wash := state.Core.Wash; wash != nil {

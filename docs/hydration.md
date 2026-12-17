@@ -58,8 +58,8 @@ Scenes carry the current hydration state through room transitions; it is not a w
 A fresh launch starts a new activity sequence but loads the last successfully saved bottle amount.
 Failed writes preserve the running game's memory, not unsaved data after reload.
 
-Inventory, source identities, water amounts and hydration phases never enter multiplayer messages.
-The existing generic busy flag prevents high fives while recovering. It contains no illness details.
+Inventory, source identities, water amounts and hydration phases travel only in owner-private v2 snapshots (`OwnerSnapshot`), never in peer `Players` or roster messages.
+Peers receive only the public pose and generic busy flag while recovering, with no illness details.
 
 ## Save and source contract
 
@@ -80,6 +80,5 @@ The decoder retains the shop source and defaults invalid amounts to zero without
 The existing writer retains each bottle's source and nonzero amount. An omitted zero amount restores as the same empty bottle.
 Taking, drinking and explicit refilling preserve the complete entry and unrelated state, including household use and kitchen returned contents.
 The existing `returnItem` refuses every non-kitchen bottle unchanged, including shop bottles with zero, partial or twelve sips.
-There is no shop returned-water cache or successful water Return. The catalogue's localized refusal remains presentation only.
-Recognized source data does not authorize a purchase. Real shop acquisition and owner-private confirmation still require the managed framework: [shop.md](shop.md).
-This source extension adds no server command or multiplayer message.
+There is no shop returned-water cache or successful water Return; both the catalogue and server (`hydration.WaterSource("varketiliShop.water")` with `Returnable = false` and `shop.Gate`) refuse shop-water returns unchanged.
+Connected play runs server-authoritative hydration via `hydration.Register(runtime)` (`HydrationDrink` 70, `HydrationRefill` 71, `HydrationSuspend` 72, `HydrationContinue` 73) and owner-private `HydrationState` snapshots; shop acquisition uses `shop.Register(runtime)` ([shop.md](shop.md)).

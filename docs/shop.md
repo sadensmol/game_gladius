@@ -47,16 +47,12 @@ Resize and rotation keep the visible labels and hit areas together; very small u
 
 ## Current server boundary
 
-The current production binary session has no implemented managed shop action or authoritative shop-location command.
-This presentation therefore reports purchases and returns as unavailable and never changes inventory for either button.
-A water Return always explains that shop water cannot be returned, even when selected only in the catalogue.
-That message does not prove authoritative return processing for an actual owned bottle.
-
-If the running scene has a multiplayer session object, entry, exit and movement in the shop remain unavailable.
-This includes session join, retry and disconnected-session recovery; it cannot become a local-success fallback.
-Existing routes outside the shop, settings and clock membership remain unchanged.
-Isolated solo scenes without a multiplayer session can show the room, doorway and catalogue presentation.
-They still cannot buy or return goods.
+In production managed play (`app.Handler`), `internal/app/gameplay.go` wires `shop.Register(runtime)` together with `hydration.WaterSource`, `internal/world` shop bindings, and the v2 `ShopBuy` (50) and `ShopReturn` (51) intents.
+Connected shop entry (`shop` doorway -> `varketiliShop`), movement, checkout, purchases and ordinary returns execute authoritatively on the server and update the player's inventory only from confirmed owner-private snapshots.
+`varketiliShop` is peer-visible (`PeerVisible: true`) so players meet inside the shop while their purchases and inventory stay owner-private.
+Every shop-water return is refused both in the catalogue and on the server (`Returnable = false` + `shop.Gate`), leaving inventory unchanged.
+An unmanaged scene that carries a non-managed legacy `membership` transport refuses shop entry and actions with `shopUnavailable` instead of falling back to local mutations.
+Isolated standalone scenes without a multiplayer session run the local room, doorway and catalogue rules.
 
 ## Canonical inventory sources
 
@@ -86,8 +82,8 @@ Register the shop through the actual server validator and browser publication co
 
 Use the actual canonical `waterBottle` and `remainingSips` implementation, not a second bottle model.
 The additive shop source is `varketiliShop.water`; `storedWaterSips` remains kitchen-only.
-Every shop-water return must refuse until a genuine source-preserving return contract exists, including a full bottle.
-Canonical hydration and the additive source/decoder are present. Actual managed authority, hydration-provider and public-shop bindings remain required.
+Every shop-water return refuses unchanged on both client and server, including a full bottle.
+Canonical hydration, `hydration.WaterSource`, `shop.Register(runtime)` and public-shop world bindings are wired in `internal/app/gameplay.go`.
 
 ## Independent server domain and transport
 
@@ -111,12 +107,8 @@ Other intents and unrelated sources impose no shop restriction. Core must invoke
 It deliberately supplies no water source, hydration details, returned-water cache or private Shop DomainState.
 These factories construct candidates only; they do not authorize actions, mutate inventory, initialize an owner or commit a purchase.
 
-The full one-argument `shop.Register(runtime)` binder is not supplied while the real hydration.WaterSource export remains absent.
-It must register the three ordinary sources, both intent registrations and the stateless DomainShop Gate on one Runtime.
-It must also register exactly one unchanged hydration-owned shop WaterSource result, preserving DomainHydration and Returnable=false.
-No fake provider, no-op successful Register, extra water factory or connected local-success path substitutes for that binding.
-Actual Runtime, provider, world/ShopWorld requirements, owner confirmation and production composition remain separate integration duties.
-Compile-only evidence for these building blocks does not establish working authority or purchase acceptance.
+`shop.Register(runtime)` binds the three ordinary sources, both intent registrations, the stateless DomainShop Gate and the single unchanged `hydration.WaterSource("varketiliShop.water")` result (preserving `DomainIDHydration` and `Returnable = false`) on one `gameplay.Runtime`, and enforces the canonical shop world bindings via `runtime.Require(gameplay.Requirement{ShopWorld: ...})`.
+`internal/app/gameplay.go` composes `shop.Register(runtime)` alongside `world`, `school` and `hydration` before sealing the production runtime.
 
 ## Original assets and audio
 

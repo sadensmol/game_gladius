@@ -92,6 +92,38 @@ export function toWireIntent(intent: GameplayIntent, header: IntentHeader): wire
       if (action < 1) return undefined;
       return create(wire.GameplayIntentSchema, { ...base, body: { case: 'club', value: { action, ...(intent.action === 'choose' ? { move: BJJ_CHOICES.indexOf(intent.move) + 1 } : {}) } } });
     }
+    case 'school-use-target':
+      if (!Number.isSafeInteger(intent.expectedRevision) || intent.expectedRevision < 0 || !identifier(intent.targetId, 24)) return undefined;
+      return create(wire.GameplayIntentSchema, { ...base, body: { case: 'schoolUseTarget', value: { expectedRevision: BigInt(intent.expectedRevision), targetId: intent.targetId } } });
+    case 'school-answer':
+      if (!Number.isSafeInteger(intent.expectedRevision) || intent.expectedRevision < 0 || !Number.isInteger(intent.answerIndex) || intent.answerIndex < 0 || intent.answerIndex > 2) return undefined;
+      return create(wire.GameplayIntentSchema, { ...base, body: { case: 'schoolAnswer', value: { expectedRevision: BigInt(intent.expectedRevision), answerIndex: intent.answerIndex } } });
+    case 'school-continue':
+      if (!Number.isSafeInteger(intent.expectedRevision) || intent.expectedRevision < 0) return undefined;
+      return create(wire.GameplayIntentSchema, { ...base, body: { case: 'schoolContinue', value: { expectedRevision: BigInt(intent.expectedRevision) } } });
+    case 'school-choose': {
+      const move = BJJ_CHOICES.indexOf(intent.move) + 1;
+      if (!Number.isSafeInteger(intent.expectedRevision) || intent.expectedRevision < 0 || move < 1) return undefined;
+      return create(wire.GameplayIntentSchema, { ...base, body: { case: 'schoolChoose', value: { expectedRevision: BigInt(intent.expectedRevision), move } } });
+    }
+    case 'school-replay':
+      if (!Number.isSafeInteger(intent.expectedRevision) || intent.expectedRevision < 0) return undefined;
+      return create(wire.GameplayIntentSchema, { ...base, body: { case: 'schoolReplay', value: { expectedRevision: BigInt(intent.expectedRevision) } } });
+    case 'school-close':
+      if (!Number.isSafeInteger(intent.expectedRevision) || intent.expectedRevision < 0) return undefined;
+      return create(wire.GameplayIntentSchema, { ...base, body: { case: 'schoolClose', value: { expectedRevision: BigInt(intent.expectedRevision) } } });
+    case 'school-serve': {
+      const snack = intent.snack === 'apple' ? 1 : intent.snack === 'milk' ? 2 : 0;
+      if (!Number.isSafeInteger(intent.expectedRevision) || intent.expectedRevision < 0 || snack < 1) return undefined;
+      return create(wire.GameplayIntentSchema, { ...base, body: { case: 'schoolServe', value: { expectedRevision: BigInt(intent.expectedRevision), snack } } });
+    }
+    case 'school-review':
+      if (!Number.isSafeInteger(intent.expectedRevision) || intent.expectedRevision < 0) return undefined;
+      return create(wire.GameplayIntentSchema, { ...base, body: { case: 'schoolReview', value: { expectedRevision: BigInt(intent.expectedRevision) } } });
+    case 'hydration-drink': return create(wire.GameplayIntentSchema, { ...base, body: { case: 'hydrationDrink', value: {} } });
+    case 'hydration-refill': return create(wire.GameplayIntentSchema, { ...base, body: { case: 'hydrationRefill', value: {} } });
+    case 'hydration-suspend': return create(wire.GameplayIntentSchema, { ...base, body: { case: 'hydrationSuspend', value: {} } });
+    case 'hydration-continue': return create(wire.GameplayIntentSchema, { ...base, body: { case: 'hydrationContinue', value: {} } });
   }
 }
 
@@ -128,7 +160,7 @@ export function toWireCreate(seed: BootstrapSeed, startNonce: Uint8Array): wire.
 }
 
 function toAppPlace(value: wire.PlaceState | undefined): PlaceState | undefined {
-  if (value === undefined || !identifier(value.room, 32) || !identifier(value.instance, 64) || ![value.width, value.floorY, value.minX, value.maxX].every(Number.isFinite) || value.width < 1 || value.width > 10000 || value.floorY < 0 || value.floorY > 600 || value.minX < 0 || value.maxX > value.width || value.minX >= value.maxX || value.targets.length > 12 || value.seats.length > 4 || value.npcs.length > 5) return undefined;
+  if (value === undefined || !identifier(value.room, 32) || !identifier(value.instance, 64) || ![value.width, value.floorY, value.minX, value.maxX].every(Number.isFinite) || value.width < 1 || value.width > 10000 || value.floorY < 0 || value.floorY > 600 || value.minX < 0 || value.maxX > value.width || value.minX >= value.maxX || value.targets.length > 24 || value.seats.length > 4 || value.npcs.length > 5) return undefined;
   const targets: PlaceState['targets'][number][] = [];
   const seen = new Set<string>();
   for (const target of value.targets) {
@@ -311,7 +343,7 @@ export function toAppOwner(value: wire.OwnerSnapshot): OwnerSnapshot | undefined
   const actor = value.actor;
   if (profile === undefined || place === undefined || core === undefined || actor === undefined || ![actor.worldX, actor.floorY].every(Number.isFinite) || actor.worldX < place.minX || actor.worldX > place.maxX || actor.floorY !== place.floorY || actor.pose < 1 || actor.pose > 4 || actor.direction < -1 || actor.direction > 1 || actor.pushUpMs > 600 || (actor.pose !== 3 && actor.pushUpMs !== 0) || (actor.pose !== 4 && actor.seat !== undefined)) return undefined;
   const seat = actor.seat === undefined ? undefined : SEATS[actor.seat - 1];
-  if ((actor.seat !== undefined && seat === undefined) || (actor.pose === 4 && actor.seat === undefined && core.rest.kind === 'none')) return undefined;
+  if ((actor.seat !== undefined && seat === undefined) || (actor.pose === 4 && actor.seat === undefined && core.rest.kind === 'none' && place.room !== 'club')) return undefined;
   if (seat !== undefined && !place.seats.some((current) => current.seat === seat && current.occupant === 'player' && current.anchor !== undefined)) return undefined;
   const slots: [OwnerEntry | undefined, OwnerEntry | undefined, OwnerEntry | undefined, OwnerEntry | undefined] = [undefined, undefined, undefined, undefined];
   const sources = new Set<string>();
@@ -369,7 +401,7 @@ export function toAppPlayers(value: wire.Players): PublicSnapshot | undefined {
     const profile = toAppProfile(create(wire.GameplayProfileSchema, { gender: character.gender, age: character.age, kimono: character.kimono, ...(character.belt === undefined || character.belt < 1 || character.belt > 3 ? {} : { belt: character.belt }), homeStop: 'varketili', floor: 1 }));
     const seat = character.seat === undefined ? undefined : SEATS[character.seat - 1];
     const motion = toAppMotion(character.motion);
-    if (profile === undefined || (character.pose === 4 && seat === undefined && value.world?.room !== 'club') || (character.seat !== undefined && seat === undefined) || (character.motion !== undefined && motion === undefined)) return undefined;
+    if (profile === undefined || (character.pose === 4 && seat === undefined && value.world?.room !== 'club' && value.world?.room !== 'school98Cafe') || (character.seat !== undefined && seat === undefined) || (character.motion !== undefined && motion === undefined)) return undefined;
     if (seat !== undefined && !world?.seats.some((current) => current.seat === seat && current.occupant === 'player' && current.publicPlayerId === Number(peer.id) && current.anchor !== undefined)) return undefined;
     players.push({ id: Number(peer.id), x: character.x, pose: character.pose === 1 ? 'stand' : character.pose === 2 ? 'jump' : character.pose === 3 ? 'pushUp' : 'sit', gender: profile.gender, age: profile.age, kimono: profile.kimono, ...(profile.belt === undefined ? {} : { belt: profile.belt }), ...(character.pushUpMs === 0 ? {} : { pushUpMs: character.pushUpMs }), ...(character.busy ? { busy: true } : {}), ...(seat === undefined ? {} : { seat }), ...(motion === undefined ? {} : { motion }) });
   }

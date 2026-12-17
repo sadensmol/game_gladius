@@ -1,9 +1,11 @@
 import type * as Phaser from 'phaser';
 
 import { BJJ_MOVE_PICTURES, CLUB_FLOOR, DOOR, SCHOOL_WALLPAPER } from '../assets';
+import type { BjjMove, BjjPractice } from '../bjj-training';
 import { clockTime, timeText, GAME_CLOCK_KEY, MINUTE_MS } from '../game-clock';
 import type { InventoryEntry } from '../inventory';
 import type { Language } from '../language';
+import type { SchoolDomainState } from '../meet/gameplay';
 import { showNotice } from '../notices';
 import { arriveAtSchool, completeSchoolLesson, readSchoolTime, SCHOOL_OPEN_MS, schoolDayAt, schoolSlotAt, type SchoolArea, type SchoolClock, type SchoolLessonIndex } from '../school-day';
 import { answerSchoolQuestion, continueSchoolLesson, schoolLessonAt, startSchoolLesson, type SchoolAnswerIndex, type SchoolLessonStage } from '../school-lesson';
@@ -80,6 +82,16 @@ export type SchoolVisitParams = Pick<BjjLessonParams, 'language' | 'player' | 'o
   readonly acquire?: (entry: InventoryEntry) => boolean;
   readonly itemBusy?: () => boolean;
   readonly onAreaChange?: (area: SchoolArea) => void;
+  readonly managed?: {
+    readonly useTarget: (targetId: SchoolObject) => void;
+    readonly answer: (index: SchoolAnswerIndex) => void;
+    readonly cont: () => void;
+    readonly choose: (move: BjjMove) => void;
+    readonly replay: () => void;
+    readonly close: () => void;
+    readonly serve: (snack: 'apple' | 'milk') => void;
+    readonly review: () => void;
+  };
 };
 
 export type SchoolVisit = BjjLesson & {
@@ -87,9 +99,10 @@ export type SchoolVisit = BjjLesson & {
   readonly seat: Box | undefined;
   readonly washing: boolean;
   readonly targets: () => readonly SchoolInteractionTarget[];
+  readonly syncSchool?: (state: SchoolDomainState, extras: { readonly seated: boolean; readonly washMs?: number; readonly gameTimeMs: number }) => void;
 };
 
-export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStart, area = 'hall', near, acquire, itemBusy, onAreaChange }: SchoolVisitParams): SchoolVisit {
+export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStart, area = 'hall', near, acquire, itemBusy, onAreaChange, managed }: SchoolVisitParams): SchoolVisit {
   const texts = TEXTS[language].school;
   const clock: SchoolClock | undefined = scene.registry.get(GAME_CLOCK_KEY);
   let time = clock === undefined ? MORNING : readSchoolTime(clock);
@@ -126,7 +139,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
   };
   const active = (): boolean => stage.phase === 'question' || stage.phase === 'feedback' || (stage.phase === 'drill' && drill?.active === true);
   const synchronize = (): void => {
-    if (retired) return;
+    if (retired || managed !== undefined) return;
     time = clock === undefined ? MORNING : readSchoolTime(clock);
     const updated = schoolDayAt(time, day);
     day = arriveAtSchool(updated, time);
@@ -176,17 +189,26 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     layOut();
   };
   const begin = (): void => {
+    if (managed !== undefined) {
+      if (guard('teacher')) managed.useTarget('teacher');
+      return;
+    }
     synchronize();
     if (day.phase === 'attending') beginAt(day.completed, false);
   };
   const close = command(TEXTS[language].bjj.close, () => {
     if (!ready()) return;
+    if (managed !== undefined) { managed.close(); return; }
     generation += 1;
     stage = { phase: 'idle' }; serving = false;
     drill?.destroy(); drill = undefined;
     layOut();
   });
   const advance = command(texts.continue, () => {
+    if (managed !== undefined) {
+      if (ready() && !suspended && stage.phase === 'feedback') managed.cont();
+      return;
+    }
     synchronize();
     if (!ready() || suspended || stage.phase !== 'feedback') return;
     stage = continueSchoolLesson(stage);
@@ -210,6 +232,10 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
   });
   const choices = ([0, 1, 2] as const).map((index) => ({
     ...command('', () => {
+      if (managed !== undefined) {
+        if (ready() && !suspended && stage.phase === 'question') managed.answer(index);
+        return;
+      }
       synchronize();
       if (!ready() || suspended || stage.phase !== 'question') return;
       stage = answerSchoolQuestion(stage, index);
@@ -219,6 +245,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
   }));
   const go = (destination: SchoolArea, id: SchoolObject): void => {
     if (!guard(id)) return;
+    if (managed !== undefined) { managed.useTarget(id); return; }
     serving = false;
     leaving = true;
     onAreaChange?.(destination);
@@ -229,18 +256,20 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     : [
       { id: 'hall', button: command(texts.areas.hall, () => go('hall', 'hall')) },
       ...(area === 'cafe' ? [
-        { id: 'counter' as const, button: command(texts.takeSnack, () => { if (guard('counter')) { serving = true; layOut(); } }) },
-        { id: 'seat' as const, button: command(texts.sit, () => { if (guard('seat')) { seated = !seated; serving = false; layOut(); } }) },
-        { id: 'sink' as const, button: command(texts.washHands, () => { if (guard('sink') && washMs === undefined) { washMs = 0; layOut(); } }) },
+        { id: 'counter' as const, button: command(texts.takeSnack, () => { if (guard('counter')) { if (managed !== undefined) managed.useTarget('counter'); else { serving = true; layOut(); } } }) },
+        { id: 'seat' as const, button: command(texts.sit, () => { if (guard('seat')) { if (managed !== undefined) managed.useTarget('seat'); else { seated = !seated; serving = false; layOut(); } } }) },
+        { id: 'sink' as const, button: command(texts.washHands, () => { if (guard('sink') && washMs === undefined) { if (managed !== undefined) managed.useTarget('sink'); else { washMs = 0; layOut(); } } }) },
       ] : [{ id: 'teacher' as const, button: command(texts.teacher, begin) }]),
     ];
   const snacks = (['apple', 'milk'] as const).map((item) => command(TEXTS[language].inventory.items[item], () => {
     if (!serving || !guard('counter')) return;
     if (itemBusy?.()) { showNotice('inventoryBusy'); return; }
+    if (managed !== undefined) { managed.serve(item); return; }
     if (acquire?.({ item })) serving = false;
     layOut();
   }));
   const review = command(texts.review, () => {
+    if (managed !== undefined) { managed.review(); return; }
     const completed = day.phase === 'travelling' ? 0 : day.completed;
     const previous = ([4, 3, 2, 1, 0] as const).find((index) => index < completed && schoolLessonAt(index).classroom === area);
     if (previous !== undefined) beginAt(previous, true);
@@ -375,6 +404,55 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
         : width < 600 ? { x: width / 2, y: clockStripHeight(width, height) + 214 } : { x: width / 2, y: height - 144 };
     },
     get state() { return drill?.state ?? { phase: 'idle' }; },
+    syncSchool: (schoolState, extras) => {
+      if (retired) return;
+      time = { totalMs: extras.gameTimeMs, elapsedMs: Math.max(0, extras.gameTimeMs - MORNING.totalMs), mode: 'shared' };
+      const programmeDay = schoolState.programmeDay ?? Math.floor(extras.gameTimeMs / DAY_MS);
+      const completed = Math.min(5, Math.max(0, schoolState.completed ?? 0));
+      day = schoolState.arrival === 'unrecorded'
+        ? { day: programmeDay, checkpoint: time, phase: 'travelling' }
+        : completed >= 5
+          ? { day: programmeDay, checkpoint: time, phase: 'complete', arrival: schoolState.arrival, completed: 5 }
+          : { day: programmeDay, checkpoint: time, phase: 'attending', arrival: schoolState.arrival, completed: completed as 0 | 1 | 2 | 3 | 4 };
+      seated = extras.seated;
+      serving = schoolState.serving;
+      washMs = extras.washMs;
+      revision = schoolState.revisionMode;
+      suspended = paused || time.totalMs % DAY_MS < SCHOOL_OPEN_MS;
+      const lessonIndex = Math.min(4, Math.max(0, schoolState.lessonIndex ?? 0)) as SchoolLessonIndex;
+      if (schoolState.phase === 'idle') {
+        stage = { phase: 'idle' };
+        drill?.destroy(); drill = undefined;
+      } else if (schoolState.phase === 'question') {
+        stage = { phase: 'question', lessonIndex };
+        drill?.destroy(); drill = undefined;
+      } else if (schoolState.phase === 'feedback') {
+        const answerIndex = Math.min(2, Math.max(0, schoolState.answerIndex ?? 0)) as SchoolAnswerIndex;
+        stage = { phase: 'feedback', lessonIndex, answerIndex, correct: answerIndex === schoolLessonAt(lessonIndex).correctAnswer };
+        drill?.destroy(); drill = undefined;
+      } else if (schoolState.phase === 'demonstrating' || schoolState.phase === 'choosing' || schoolState.phase === 'moving') {
+        const practice: BjjPractice = schoolState.phase === 'demonstrating'
+          ? { phase: 'demonstrating', elapsedMs: schoolState.elapsedMs ?? 0 }
+          : schoolState.phase === 'choosing'
+            ? { phase: 'choosing', correctCount: Math.min(2, Math.max(0, schoolState.correctCount ?? 0)) as 0 | 1 | 2, feedback: 'ready' }
+            : { phase: 'moving', correctCount: Math.min(2, Math.max(0, schoolState.correctCount ?? 0)) as 0 | 1 | 2, move: schoolState.move ?? 'frame', elapsedMs: schoolState.elapsedMs ?? 0 };
+        if (stage.phase !== 'drill' || stage.lessonIndex !== lessonIndex || drill === undefined) {
+          drill?.destroy();
+          drill = startBjjLesson(scene, {
+            language, player, onStart: () => undefined, ready: () => stage.phase === 'drill', sequence: schoolLessonAt(lessonIndex).sequence,
+            lessonLabel: () => `${texts.lesson} ${lessonIndex + 1} / 5`,
+            onComplete: () => undefined,
+            ...(managed === undefined ? {} : { managed: { begin: () => undefined, replay: managed.replay, close: managed.close, choose: managed.choose } }),
+          });
+        }
+        stage = { phase: 'drill', lessonIndex, practice };
+        drill.sync?.(practice);
+      } else if (schoolState.phase === 'complete') {
+        stage = { phase: 'complete', lessonIndex };
+        drill?.destroy(); drill = undefined;
+      }
+      layOut();
+    },
     begin,
     passTime: (ms) => {
       synchronize();

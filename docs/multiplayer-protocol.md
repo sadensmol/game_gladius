@@ -13,28 +13,28 @@ Resume accepts no seed; source factories do not recreate restored held entries. 
 Equal latest requests replay the original result with current confirmed state. Changed duplicates policy-close; gaps resynchronize without mutation.
 Settings sends Pause explicitly and preserves membership. Zero-size geometry alone sends no Pause/Away or public departure.
 
-Handler/HandlerWithClock provide the implemented private-core engine. app.Handler retains strict full-production requirements.
+Handler/HandlerWithClock provide the private-core engine. app.Handler wires the full production bindings: `internal/world`, `internal/hydration`, `internal/school`, and `internal/shop`.
 WithClock configures its one clock once before any request/runtime construction; it cannot replace a running clock.
-Actual public world/transport, hydration, school and shop bindings remain required pending integration. Missing production bindings return notReady.
-There is no permissive test world or connected client-owned fallback. These pending integrations still require real routes, geometry and QA.
+Missing required production bindings return notReady without any permissive fallback or client-owned connected gameplay.
 
 ## Wire and generation
 
 `/meet` is a same-origin WebSocket carrying one standard binary Protobuf envelope per frame.
-The authoritative schema is `proto/gladius/meet/v1/meet.proto`, package `gladius.meet.v1`, version 1.
-Go types live in `internal/meet/meetv1`; ES types live in `web/src/meet/gen/gladius/meet/v1`.
+The authoritative live schema is `proto/gladius/meet/v2/meet.proto` (with `common.proto`, `school.proto`, `hydration.proto`), package `gladius.meet.v2`, version 2.
+Go types live in `internal/meet/meetv2`; ES types live in `web/src/meet/gen/gladius/meet/v2`.
+Historical v1 files (`proto/gladius/meet/v1/meet.proto`, `internal/meet/meetv1`, `web/src/meet/gen/gladius/meet/v1`) remain for pure codec diagnostics only; live `/meet` rejects v1 frames with close 1008.
 `make proto` regenerates both with local pinned tools. `make proto-check` lints and compares generated output.
 It runs FILE breaking checks when PROTO_BASE (default origin/main) contains a schema; initial adoption reports comparison as inapplicable.
 The existing make test entrypoint runs proto-check before frontend tests, without changing the GitHub workflow.
 Only an implicit default in a shallow checkout fetches the fixed origin main branch. Explicit PROTO_BASE inputs never trigger this preparation.
 Every comparison still requires a real resolved commit; missing, empty and noncommit inputs fail, never fall back to HEAD.
 
-ClientFrame tags: version 1, Join 2, SoloClock 3, Here 4, Away 5, GiveFive 6, Profile 24, RosterRequest 25.
-ServerFrame tags: version 1, Session 2, Players 3, TakeFive 4, Roster 24.
-Session contains epoch 1, sequence 2, mode 3 and optional game_time_ms 4.
-Character retains x 1, pose 2, gender 3, age 4, kimono 5, push_up_ms 6 and busy 7; optional belt uses tag 8.
-Keep all existing numbers and meanings. Envelope tags 24/25 hold the roster extension; tag 20 remains unknown.
-Other unused tags 20–39 and Here extension tags remain available for additive dependent work.
+v2 ClientFrame tags: version 1, OpenGame 7, GameplayIntent 8, OwnerAck 9, Profile 24, RosterRequest 25 (legacy v1 tags 2–6 are rejected on live `/meet`).
+v2 ServerFrame tags: version 1, Session 2, Players 3, TakeFive 4, OwnerSnapshot 5, IntentResult 6, OpenResult 7, Roster 24.
+Session contains epoch 1, sequence 2, mode 3, game_time_ms 4 and generation 5.
+Character contains x 1, pose 2, gender 3, age 4, kimono 5, push_up_ms 6, busy 7, optional belt 8, optional seat 9 and optional motion 10.
+Keep all existing numbers and meanings. Envelope tags 24/25 hold the generation-bound roster extension; tag 20 remains unknown.
+Unused client tags 100–127 remain available for additive unknown-field forward compatibility.
 
 Client frames are at most 512 bytes; browser receive frames are at most 4096 bytes.
 Both sides validate version, payload direction, field presence, wire types, canonical varints, booleans, finite numbers and semantic bounds.
@@ -48,8 +48,7 @@ Invalid browser input leaves the last valid state intact. Selected-belt optional
 
 Multiplayer gameplay decisions, including private inventory actions, belong to the server.
 A client's final state or its private recipient does not establish authority.
-The shop presentation sends no unsupported command and cannot finalize session-bound shop entry, movement, purchases or returns.
-Its real intent, owner-private acknowledgement and shared-place integration remain required: [shop.md](shop.md).
+Connected Varketili shop entry, checkout, purchases (`ShopBuy` 50) and returns (`ShopReturn` 51) execute through the server-authoritative `internal/shop`, `internal/hydration` and `internal/world` bindings and confirm via owner-private snapshots: [shop.md](shop.md).
 
 One game-wide GameSession and GameClock live in the existing registry.
 `start()` joins at the first valid Training entry, including a private bedroom. It is idempotent.
@@ -111,14 +110,14 @@ No production configuration, migration, accounts or permanent time store is requ
 
 ## Roster extension
 
-Profile contains name at tag 1. RosterRequest contains request_id at 1 and after_id at 2.
-Roster contains request_id at 1, repeated players at 2 and next_after_id at 3.
-Each RosterPlayer has id at 1 and optional name at 2. A missing name represents an older joined member.
-Only joined sockets can publish or request names. The server trims names and checks UTF-8, 1–20 UTF-16 code units and 80 bytes.
-Request IDs are positive safe integers; cursors are nonnegative safe integers. Invalid input receives policy close 1008.
+Profile contains name at tag 1 and generation at tag 2. RosterRequest contains request_id at 1, after_id at 2 and generation at 3.
+Roster contains request_id at 1, repeated players at 2, next_after_id at 3 and generation at 4.
+Each RosterPlayer has id at 1, name at 2 and optional room at 3 (omitted on the live roster stream). A blank name represents a joined member without a published name.
+Only opened v2 games with a matching generation can publish or request names. The server trims names and checks UTF-8, 1–20 UTF-16 code units and 80 bytes.
+Request IDs and generations are positive safe integers; cursors are nonnegative safe integers. Invalid input or mismatched generation receives policy close 1008.
 Responses contain at most twenty joined members in increasing ID order. Zero next_after_id ends traversal.
 Responses use the existing single connection writer and frame/rate bounds. No names appear in movement frames or logs.
-The browser allows one outstanding request and accepts only its current connection, request ID and valid ordered cursor page.
+The browser allows one outstanding request and accepts only its current connection, generation, request ID and valid ordered cursor page.
 Malformed, duplicate, stale, oversized or invalid pages preserve accepted data. A three-second request timeout clears cached roster data.
 Disconnect, stop and destruction clear pending requests and names; the active local name survives reconnect without durable server identity.
 

@@ -841,8 +841,34 @@ function personPictures(character: PersonLook): readonly Picture[] {
   return [body, bodySitting, clothesSitting, movingFront, movingSide, ...worn, ...personLayers(character).map(({ picture }) => picture)];
 }
 
-function isMeetingPlace(room: RoomName): boolean {
-  return room !== 'bedroom' && room !== 'toilet' && room !== 'hall' && room !== 'kitchen' && room !== 'varketiliShop';
+function toLocalRoom(serverRoom: string): { readonly room: RoomName; readonly schoolArea?: SchoolArea } | undefined {
+  switch (serverRoom) {
+    case 'school98': return { room: 'school98', schoolArea: 'hall' };
+    case 'school98A': return { room: 'school98', schoolArea: 'classroomA' };
+    case 'school98B': return { room: 'school98', schoolArea: 'classroomB' };
+    case 'school98Cafe': return { room: 'school98', schoolArea: 'cafe' };
+    default: {
+      const found = ROOMS.find((candidate) => candidate === serverRoom);
+      return found === undefined ? undefined : { room: found };
+    }
+  }
+}
+
+function toOrder(state: OwnerSnapshot['core']['restaurant']): Order {
+  switch (state.step) {
+    case 'none': return NO_ORDER;
+    case 'choosing': return { step: 'choosing', dishes: state.dishes };
+    case 'cooking': return { step: 'cooking', dishes: state.dishes, leftMs: state.leftMs };
+    case 'served': return {
+      step: 'served',
+      tray: state.eating === undefined ? state.tray : state.tray.slice(1),
+      eating: state.eating === undefined ? undefined : { dish: state.eating.dish, ms: state.eating.elapsedMs },
+    };
+  }
+}
+
+function isMeetingPlace(room: RoomName, isManaged = false): boolean {
+  return room !== 'bedroom' && room !== 'toilet' && room !== 'hall' && room !== 'kitchen' && (isManaged || room !== 'varketiliShop');
 }
 
 // the left edge of the 800x600 room in the middle of the window
@@ -1199,6 +1225,14 @@ export class TrainingScene extends Phaser.Scene {
     let inputMs = 0;
     let lastDirection = 0;
     let lastAuthority: string | undefined;
+    let pendingResume = false;
+    let resumeRequest: number | undefined;
+    let pendingProfileEdit: OwnerSnapshot['profile'] | undefined;
+    let editProfileRequest: number | undefined;
+    let managedHousehold: { readonly slot: InventorySlot; readonly kind: HouseholdActivity; readonly elapsedMs: number } | undefined;
+    let managedHydrationSuspended = false;
+    let lastIllnessSequence = -1;
+    let lastClubPhase: OwnerSnapshot['core']['club']['phase'] | undefined;
     const managedReady = (): boolean => {
       if (managed === undefined) return true;
       const authority = managed.authority();
@@ -1237,7 +1271,7 @@ export class TrainingScene extends Phaser.Scene {
     let streetDogs = addStreetDogs(this, room === 'street' ? homeStop : streetStation(room) ?? sightStation(room));
     let streetElapsedMs = 0;
     const buttons = character === undefined ? [] : BUTTON_NAMES.map((name) => ({ name, ...this.addButton(name) }));
-    const passengers = managed === undefined && isTrain(room) ? addTrainPassengers(this, boardPassengers(Math.random)) : undefined;
+    const passengers = isTrain(room) ? addTrainPassengers(this, managed === undefined ? boardPassengers(Math.random) : new Map()) : undefined;
     // nothing in the cabin takes a tap: its doors open at the end of the ride
     const hasHands = character !== undefined && room !== 'lift';
     const handParts: readonly HandName[] = hasHands
@@ -1365,10 +1399,22 @@ export class TrainingScene extends Phaser.Scene {
     let trip = character === undefined ? undefined : liftTrip(room, from, character.floor);
     const lift = trip === undefined ? undefined : this.addLift(trip);
     const meal = { order: startedOrder ?? NO_ORDER };
-    const visit = managed === undefined && room === 'mcdonalds' && character !== undefined ? startMcDonaldsVisit(this, TEXTS[language].mcdonalds, {
+    const visit = room === 'mcdonalds' && character !== undefined ? startMcDonaldsVisit(this, TEXTS[language].mcdonalds, {
       state: meal,
       accept: (item) => acquire({ item }),
-      nearTable: () => !meetingSuspended && rest === undefined && isAtHand('table', { width: this.scale.width, height: this.scale.height, heightShare, offset: motion.offset }),
+      nearTable: () => !inSettings && !meetingSuspended && rest === undefined && (managed === undefined
+        ? isAtHand('table', { width: this.scale.width, height: this.scale.height, heightShare, offset: motion.offset })
+        : isHandShown('table')),
+      ...(managed === undefined ? {} : {
+        managed: {
+          open: () => { if (managedReady() && !inSettings) submit({ kind: 'restaurant', action: 'open' }); },
+          close: () => { if (managedReady() && !inSettings) submit({ kind: 'restaurant', action: 'close' }); },
+          toggle: (dish) => { if (managedReady() && !inSettings) submit({ kind: 'restaurant', action: 'toggle', dish }); },
+          order: () => { if (managedReady() && !inSettings) submit({ kind: 'restaurant', action: 'order' }); },
+          eatNext: () => { if (managedReady() && !inSettings) submit({ kind: 'restaurant', action: 'eatNext' }); },
+          takeaway: () => { if (managedReady() && !inSettings) submit({ kind: 'restaurant', action: 'takeaway' }); },
+        },
+      }),
     }) : undefined;
     const releaseShopInput = (): void => {
       held.left.clear();
@@ -1441,7 +1487,7 @@ export class TrainingScene extends Phaser.Scene {
     const speech = room === 'club' && character !== undefined ? addSpeech(this, BUTTON_DEPTH) : undefined;
     let shownFood: Food | undefined;
     let foodButton: (Button & { readonly icon: Phaser.GameObjects.Graphics }) | undefined;
-    const pushUpButton = pushUps === undefined || character === undefined ? undefined : this.addPushUpButton();
+    let pushUpButton = pushUps === undefined || character === undefined ? undefined : this.addPushUpButton();
     const imageOf = (part: PicturePart | HolderPart | DoorPart): Phaser.GameObjects.Image | undefined => pictures.find((picture) => picture.part === part)?.image;
     const clubBox = (part: ClubPart, width: number, height: number): Box => {
       const box = clubLayout(width, height)[part];
@@ -1499,8 +1545,8 @@ export class TrainingScene extends Phaser.Scene {
       return true;
     };
     if (character !== undefined) { membership?.setName?.(character.name); membership?.start?.(); }
-    const meeting: Meeting | undefined = isMeetingPlace(room) ? membership : undefined;
-    if (!isMeetingPlace(room)) membership?.away();
+    const meeting: Meeting | undefined = isMeetingPlace(room, managed !== undefined) ? membership : undefined;
+    if (!isMeetingPlace(room, managed !== undefined)) membership?.away();
     const others =
       meeting === undefined
         ? undefined
@@ -1514,8 +1560,19 @@ export class TrainingScene extends Phaser.Scene {
           });
     const isHandShown = (part: HandName): boolean => {
       if (shopCatalogue?.isOpen()) return false;
+      if (phoneMove !== undefined) return false;
       if (managed !== undefined) {
         if (!managedReady() || inSettings || managedOwner === undefined) return false;
+        if (room === 'school98' && (schoolArea !== 'hall' || school?.shown)) return false;
+        if (room === 'mcdonalds' && (part === 'counter' || part === 'table') && visit?.isHandShown(part) !== true) return false;
+        if (isTrainSeat(part)) {
+          const seat = managedOwner.place.seats.find((candidate) => candidate.seat === part);
+          if (seat === undefined || seat.anchor === undefined) return false;
+          if (managedOwner.actor.seat !== undefined) return managedOwner.actor.seat === part;
+          if (managedOwner.core.rest.kind !== 'none' || managedOwner.core.transition !== undefined || managedOwner.inventory.using !== undefined || managedOwner.actor.jumpMs !== 0) return false;
+          if (seat.occupant !== 'empty') return false;
+          return Math.abs(managedOwner.actor.worldX - seat.anchor.worldX) < HAND_REACH;
+        }
         const target = managedOwner.place.targets.find(({ id }) => id === part);
         if (target === undefined || !target.enabled) return false;
         if (target.reachKind === 'drawnEdge') {
@@ -1524,7 +1581,6 @@ export class TrainingScene extends Phaser.Scene {
         }
         return Math.abs(managedOwner.actor.worldX - target.centerX) < target.reach;
       }
-      if (phoneMove !== undefined) return false;
       if (part === 'shopCounter' && shopBlocked()) return false;
       if (room === 'school98' && (schoolArea !== 'hall' || school?.shown)) return false;
       if (rest !== undefined) {
@@ -1830,6 +1886,10 @@ export class TrainingScene extends Phaser.Scene {
       held.right.clear();
       this.heldKeys.clear();
       motion = { ...AT_REST, offset: motion.offset };
+      if (managed !== undefined && lastDirection !== 0) {
+        submit({ kind: 'move', direction: 0 }, true);
+        lastDirection = 0;
+      }
       phoneMove = 'frame';
       phone ??= addPhone(this, TEXTS[language], {
         next: () => {
@@ -1856,14 +1916,20 @@ export class TrainingScene extends Phaser.Scene {
       && pushUps === undefined && !isWarmingUp() && !lesson?.active && !school?.shown && school?.seat === undefined && !school?.washing
       && !(room === 'club' && hydration.phase === 'recovering') && schoolTransition === undefined && (visit === undefined || visit.isFoodButtonFree());
     const useHousehold = (): void => {
-      if (managed !== undefined) return;
       if (inSettings || meetingSuspended) return;
-      if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
+      if (inventory.using !== undefined || managedHousehold !== undefined) { showNotice('inventoryBusy'); return; }
       if (!canUseHousehold()) {
         showNotice(rest !== undefined || school?.seat !== undefined ? 'getUp' : pushUps !== undefined ? 'doPushUps' : isWarmingUp() ? 'finishWarmUp' : lesson?.active ? 'closePractice' : 'inventoryBusy');
         return;
       }
       if (carried !== 'towel' && carried !== 'toothbrush') return;
+      if (managed !== undefined) {
+        if (inventory.selected === undefined) return;
+        managedHousehold = { slot: inventory.selected, kind: carried === 'towel' ? 'dry' : 'brush', elapsedMs: 0 };
+        if (lastDirection !== 0) { submit({ kind: 'move', direction: 0 }, true); lastDirection = 0; }
+        layOut(this.scale.width, this.scale.height);
+        return;
+      }
       changeInventory(startHouseholdUse(inventory, carried === 'towel' ? 'dry' : 'brush'));
       layOut(this.scale.width, this.scale.height);
     };
@@ -1898,7 +1964,8 @@ export class TrainingScene extends Phaser.Scene {
     const canRefill = (): boolean => {
       const slot = waterSlot();
       const bottle = slot === undefined ? undefined : inventory.slots[slot];
-      return room === 'kitchen' && rest === undefined && inventory.using === undefined && bottle?.item === 'waterBottle' && bottle.remainingSips < WATER_BOTTLE_SIPS && isAtHand('sink', personSpot());
+      return room === 'kitchen' && rest === undefined && inventory.using === undefined && bottle?.item === 'waterBottle' && bottle.remainingSips < WATER_BOTTLE_SIPS
+        && (managed === undefined ? isAtHand('sink', personSpot()) : isHandShown('sink'));
     };
     const eat = (deltaMs: number): void => {
       if (eatenMs === undefined) {
@@ -1936,7 +2003,7 @@ export class TrainingScene extends Phaser.Scene {
       if (room !== 'kitchen' || cooking === undefined || dish !== undefined) {
         return;
       }
-      const leftMs = cooking.startedMs + COOKING_MS - clockMs();
+      const leftMs = cooking.startedMs + COOKING_MS - (managedOwner?.gameTimeMs ?? clockMs());
       if (leftMs > 0) {
         const { width, height } = this.scale;
         const scale = roomScale(width, height);
@@ -1950,8 +2017,9 @@ export class TrainingScene extends Phaser.Scene {
       }
       cookingCount?.destroy();
       cookingCount = undefined;
-      dish = this.addStoredItem(cooking.dish, character);
-      dish.hand.circle.on('pointerdown', uses[cooking.dish]);
+      const cooked = cooking.dish;
+      dish = this.addStoredItem(cooked, character);
+      dish.hand.circle.on('pointerdown', () => activate(cooked));
       layOut(this.scale.width, this.scale.height);
     };
     const useToilet = (): void => {
@@ -2126,6 +2194,17 @@ export class TrainingScene extends Phaser.Scene {
       if (managed === undefined) { uses[part](); return; }
       if (!managedReady()) return;
       if (part === 'pet') { if (managedOwner?.core.rest.kind === 'none' && managedOwner.core.transition === undefined) strokePet(); return; }
+      if (room === 'mcdonalds' && part === 'counter') {
+        visit?.openMenu();
+        held.left.clear();
+        held.right.clear();
+        return;
+      }
+      if (room === 'mcdonalds' && part === 'table') {
+        if (managedOwner?.inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
+        visit?.eatNext();
+        return;
+      }
       if (part === 'shopCounter') {
         if (managedOwner?.inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
         releaseShopInput();
@@ -2144,7 +2223,7 @@ export class TrainingScene extends Phaser.Scene {
       const peer = others?.hand();
       const shown = [
         ...(peer === undefined ? [] : [{ ...peer, part: undefined }]),
-        ...(managed === undefined ? school?.targets() ?? [] : []).map(({ box, use }) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2, radius: Math.max(22, handRadius(this.scale.width, this.scale.height)), part: undefined, use })),
+        ...(school?.targets() ?? []).map(({ box, use }) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2, radius: Math.max(22, handRadius(this.scale.width, this.scale.height)), part: undefined, use })),
         ...allHands().filter(({ part, circle }) => circle.visible && isHandShown(part)).map(({ part }) => ({
           ...shownHandPlace(part, this.scale.width, this.scale.height), part, use: () => activate(part),
         })),
@@ -2166,6 +2245,7 @@ export class TrainingScene extends Phaser.Scene {
     const useNearest = (): void => {
       nearestTarget()?.use();
     };
+    const slotsVisible = (): boolean => managedReady() && !meetingSuspended && !lesson?.active && !school?.shown && !(room === 'club' && hydration.phase === 'recovering') && (meal.order.step !== 'choosing') && !shopCatalogue?.isOpen() && !(room === 'varketiliShop' && shopBlocked());
     // the menu covers the buttons
     const areKeysOff = (): boolean => inSettings || meetingSuspended || visit?.isMenuOpen() === true || shopCatalogue?.isOpen() === true || (room === 'varketiliShop' && shopBlocked());
     this.onKeyPress = (key) => {
@@ -2183,7 +2263,7 @@ export class TrainingScene extends Phaser.Scene {
         explainBlockedMove();
       } else if (key.startsWith('slot')) {
         const slot = ([0, 1, 2, 3] as const)[Number(key.slice(4)) - 1];
-        if (slot === undefined || lesson?.active || opened !== undefined) return;
+        if (slot === undefined || opened !== undefined || !slotsVisible()) return;
         if (managed !== undefined) { submit({ kind: 'select-slot', slot }); return; }
         if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
         changeInventory(selectInventorySlot(inventory, slot));
@@ -2219,7 +2299,7 @@ export class TrainingScene extends Phaser.Scene {
             return;
           }
           if (managed === undefined) { synchronizeHydration(); saveInventory(inventory); }
-          else managed.sendIntent({ kind: 'pause' });
+          else { pendingResume = false; resumeRequest = undefined; pendingProfileEdit = undefined; editProfileRequest = undefined; managed.sendIntent({ kind: 'pause' }); }
           inSettings = true;
           meetingSuspended = true;
           meeting?.away();
@@ -2378,7 +2458,9 @@ export class TrainingScene extends Phaser.Scene {
       } else if (!isWarmingUp()) {
         person.show(practicePlace === undefined
           ? { ...place, size: box.width, rest: playerRest, floorPose: pose, carried, eating, kimonoOn,
-            household: canUseHousehold() && inventory.using?.kind !== undefined ? { kind: inventory.using.kind, elapsedMs: inventory.using.elapsedMs } : undefined }
+            household: managed !== undefined
+              ? (managedHousehold === undefined ? undefined : { kind: managedHousehold.kind, elapsedMs: managedHousehold.elapsedMs })
+              : (canUseHousehold() && inventory.using?.kind !== undefined ? { kind: inventory.using.kind, elapsedMs: inventory.using.elapsedMs } : undefined) }
           : { ...practicePlace, rest: undefined, floorPose: practicePlace.pose, carried: undefined, kimonoOn },
         practicePlace === undefined ? motion : AT_REST, scale);
       }
@@ -2517,18 +2599,22 @@ export class TrainingScene extends Phaser.Scene {
         if (managed !== undefined) submit({ kind: 'use-selected', action: coreAction === 'cook' ? 'cook' : 'washHands' });
         else if (coreAction === 'cook') cook(); else startWash(coreAction);
       } };
-      if (managed === undefined && householdAction !== undefined) action = { label: TEXTS[language].inventory[householdAction], use: useHousehold };
-      if (managed === undefined && slot !== undefined) action = { label: TEXTS[language].inventory.drink, use: drink };
-      if (managed === undefined && canRefill()) action = { label: TEXTS[language].inventory.refill, use: () => {
+      if (householdAction !== undefined && managedHousehold === undefined) action = { label: TEXTS[language].inventory[householdAction], use: useHousehold };
+      if (slot !== undefined) action = { label: TEXTS[language].inventory.drink, use: () => {
+        if (managed !== undefined) { if (managedReady() && !inSettings) submit({ kind: 'hydration-drink' }); return; }
+        drink();
+      } };
+      if (canRefill()) action = { label: TEXTS[language].inventory.refill, use: () => {
+        if (managed !== undefined) { if (managedReady() && !inSettings) submit({ kind: 'hydration-refill' }); return; }
         const selected = inventory.selected;
         if (selected !== undefined && canRefill()) {
           changeInventory(refillWaterBottle(inventory, selected));
           layOut(this.scale.width, this.scale.height);
         }
       } };
-      if (managed === undefined && canUsePhone()) action = { label: TEXTS[language].phone.use, use: openPhone };
+      if (canUsePhone()) action = { label: TEXTS[language].phone.use, use: openPhone };
       bar?.show(inventory, {
-        slotsVisible: managedReady() && !meetingSuspended && !lesson?.active && !school?.shown && !(room === 'club' && hydration.phase === 'recovering') && (meal.order.step !== 'choosing') && !shopCatalogue?.isOpen() && !(room === 'varketiliShop' && shopBlocked()),
+        slotsVisible: slotsVisible(),
         ...(room === 'school98' && width < 600 ? { raiseBy: (inventoryLayout(width, height)[0]?.y ?? 0) - (height < 420 ? height - 64 : clockStripHeight(width, height) + 82) } : {}),
         actionX, actionY, actionWidth, action,
       });
@@ -2601,6 +2687,26 @@ export class TrainingScene extends Phaser.Scene {
       }
       const { dayMs } = metroMoment;
       const trainDoors = imageOf('trainDoor');
+      const journey = managedOwner?.place.journey;
+      if (managed !== undefined && journey !== undefined) {
+        hasOpenTrain = journey.doorsOpen;
+        if (isTrain(room)) {
+          trainDoors?.setTexture((hasOpenTrain ? TRAIN_DOORS_OPEN : TRAIN_DOORS).key);
+        } else if (trainDoors !== undefined) {
+          trainDoors.setVisible(hasOpenTrain).setTexture((hasOpenTrain ? TRAIN_DOORS_OPEN : TRAIN_DOORS).key);
+          const doorBox = metroLayout(width, height).trainDoor;
+          trainDoors.setPosition(doorBox.x, doorBox.y);
+          const box = metroLayout(width, height).train;
+          imageOf('train')?.setVisible(hasOpenTrain).setPosition(box.x, box.y);
+        }
+        tunnel?.show(isTrain(room) && isTrainBack(room) ? -rideMs : rideMs, width, height);
+        const words = TEXTS[language].stations[journey.currentStop];
+        if (words !== undefined) {
+          sign ??= this.addMetroSign();
+          sign.show(words, width, height);
+        }
+        return;
+      }
       if (isTrain(room)) {
         hasOpenTrain = isArrivalOpen({ train: room, rideMs: metroMoment.rideMs, boardedAt, originStop });
         trainDoors?.setTexture((hasOpenTrain ? TRAIN_DOORS_OPEN : TRAIN_DOORS).key);
@@ -2749,7 +2855,7 @@ export class TrainingScene extends Phaser.Scene {
       meetOthers(deltaMs);
       imageOf('trainer')?.setVisible(!lesson?.active);
     };
-    if (managed === undefined && room === 'club' && character !== undefined) {
+    if (room === 'club' && character !== undefined) {
       const player = character;
       lesson = startBjjLesson(this, {
         language,
@@ -2766,9 +2872,21 @@ export class TrainingScene extends Phaser.Scene {
           held.right.clear();
           motion = { ...AT_REST, offset: motion.offset };
         },
+        ...(managed === undefined ? {} : {
+          managed: {
+            begin: () => { if (managedReady() && !inSettings) submit({ kind: 'club', action: 'begin' }); },
+            replay: () => { if (managedReady() && !inSettings) submit({ kind: 'club', action: 'replay' }); },
+            close: () => { if (managedReady() && !inSettings) submit({ kind: 'club', action: 'close' }); },
+            choose: (move) => { if (managedReady() && !inSettings) submit({ kind: 'club', action: 'choose', move }); },
+          },
+        }),
       });
-    } else if (managed === undefined && room === 'school98' && character !== undefined) {
+    } else if (room === 'school98' && character !== undefined) {
       const player = character;
+      const schoolRevision = (): number => {
+        const domain = managedOwner?.domains.find((entry) => entry.domain === 'school');
+        return domain?.domain === 'school' ? domain.value.revision : 0;
+      };
       lesson = school = startSchoolVisit(this, {
         language,
         player: () => character ?? player,
@@ -2789,6 +2907,18 @@ export class TrainingScene extends Phaser.Scene {
           this.heldKeys.clear();
           motion = { ...AT_REST, offset: motion.offset };
         },
+        ...(managed === undefined ? {} : {
+          managed: {
+            useTarget: (targetId) => { if (managedReady() && !inSettings) submit({ kind: 'school-use-target', expectedRevision: schoolRevision(), targetId }); },
+            answer: (answerIndex) => { if (managedReady() && !inSettings) submit({ kind: 'school-answer', expectedRevision: schoolRevision(), answerIndex }); },
+            cont: () => { if (managedReady() && !inSettings) submit({ kind: 'school-continue', expectedRevision: schoolRevision() }); },
+            choose: (move) => { if (managedReady() && !inSettings) submit({ kind: 'school-choose', expectedRevision: schoolRevision(), move }); },
+            replay: () => { if (managedReady() && !inSettings) submit({ kind: 'school-replay', expectedRevision: schoolRevision() }); },
+            close: () => { if (managedReady() && !inSettings) submit({ kind: 'school-close', expectedRevision: schoolRevision() }); },
+            serve: (snack) => { if (managedReady() && !inSettings) submit({ kind: 'school-serve', expectedRevision: schoolRevision(), snack }); },
+            review: () => { if (managedReady() && !inSettings) submit({ kind: 'school-review', expectedRevision: schoolRevision() }); },
+          },
+        }),
       });
     }
     if (character !== undefined) {
@@ -2799,7 +2929,7 @@ export class TrainingScene extends Phaser.Scene {
     if (room === 'varketiliShop' && shopBlocked()) showNotice('shopUnavailable');
     watchDoors();
     watchStove();
-    if (speech !== undefined && character !== undefined) {
+    if (managed === undefined && speech !== undefined && character !== undefined) {
       if (pushUps === undefined) {
         greet();
       } else {
@@ -2812,6 +2942,8 @@ export class TrainingScene extends Phaser.Scene {
         inputMs += deltaMs;
         for (const result of managed.takeResults()) {
           pendingActions.delete(result.request);
+          if (result.request === resumeRequest) resumeRequest = undefined;
+          if (result.request === editProfileRequest) { editProfileRequest = undefined; if (result.status === 'applied') pendingProfileEdit = undefined; }
           if (result.refusal === 'notReady') showAuthorityUnavailable();
           else if (result.status === 'refused' || result.status === 'unsupported') showNotice(result.refusal === 'full' ? 'inventoryFull' : result.refusal === 'outOfReach' ? 'comeCloser' : 'inventoryBusy');
         }
@@ -2822,47 +2954,203 @@ export class TrainingScene extends Phaser.Scene {
           lastAuthority = authority.kind;
         }
         if (owner === undefined || authority.kind !== 'ready' || owner.generation !== authority.generation) { layOut(this.scale.width, this.scale.height); return; }
-        if (managedOwner?.generation !== owner.generation || managedOwner.entry !== owner.entry) pendingActions.clear();
+        if (managedOwner?.generation !== owner.generation || managedOwner.entry !== owner.entry) {
+          pendingActions.clear();
+          resumeRequest = undefined;
+          editProfileRequest = undefined;
+        }
         managedOwner = owner;
-        const nextRoom = ROOMS.find((candidate) => candidate === owner.place.room);
-        if (nextRoom === undefined) { showAuthorityUnavailable(); return; }
-        if (nextRoom !== room) { this.scene.restart({ room: nextRoom, from: room }); return; }
+        if (pendingProfileEdit !== undefined && editProfileRequest === undefined) {
+          const req = managed.sendIntent({ kind: 'edit-profile', profile: pendingProfileEdit });
+          if (req !== undefined) { pendingActions.add(req); editProfileRequest = req; }
+        }
+        if (pendingResume) {
+          if (!owner.paused) {
+            pendingResume = false;
+            resumeRequest = undefined;
+            inSettings = false;
+          } else if (resumeRequest === undefined) {
+            const req = managed.sendIntent({ kind: 'resume' });
+            if (req !== undefined) { pendingActions.add(req); resumeRequest = req; inSettings = false; }
+          }
+        }
+        const nextLocation = toLocalRoom(owner.place.room);
+        if (nextLocation === undefined) { showAuthorityUnavailable(); return; }
+        if (nextLocation.room !== room || (nextLocation.room === 'school98' && nextLocation.schoolArea !== schoolArea)) {
+          this.scene.restart({ room: nextLocation.room, from: room, ...(nextLocation.schoolArea === undefined ? {} : { schoolArea: nextLocation.schoolArea, schoolEntry: schoolArea }) });
+          return;
+        }
         const confirmed = toInventoryView(owner);
         if (confirmed === undefined) { showAuthorityUnavailable(); return; }
         changeInventory(confirmed, false);
         authorityNoticeMs = Math.max(0, authorityNoticeMs - deltaMs);
         authorityNotice?.setVisible(authorityNoticeMs > 0);
         kimonoOn = owner.actor.kimonoOn;
-        if (character !== undefined && (character.gender !== owner.profile.gender || character.age !== owner.profile.age || character.kimono !== owner.profile.kimono || character.belt !== owner.profile.belt)) {
-          const updated = { ...character, ...owner.profile, belt: owner.profile.belt ?? 'none' };
-          if (this.otherPersonLoader()(updated)) {
-            person?.destroy(); person = this.addPerson(updated); character = updated;
-            heightShare = characterLook(updated.gender, updated).heightShare;
+        if (character !== undefined) {
+          const ownerBelt = owner.profile.belt ?? 'none';
+          const currentBelt = character.belt ?? 'none';
+          if (character.gender !== owner.profile.gender || character.age !== owner.profile.age || character.kimono !== owner.profile.kimono || currentBelt !== ownerBelt || homeStopOf(character) !== owner.profile.homeStop || character.floor !== owner.profile.floor) {
+            const updated: Character = { ...character, gender: owner.profile.gender, age: owner.profile.age, kimono: owner.profile.kimono, belt: ownerBelt, homeStop: owner.profile.homeStop, floor: owner.profile.floor };
+            if (this.otherPersonLoader()(updated)) syncCharacter(updated, true);
+          }
+        }
+        const hydrationDomain = owner.domains.find((entry) => entry.domain === 'hydration');
+        if (hydrationDomain?.domain === 'hydration') {
+          const sips = Math.min(3, Math.max(0, hydrationDomain.value.sips)) as 0 | 1 | 2 | 3;
+          hydration = hydrationDomain.value.phase === 'recovering'
+            ? { phase: 'recovering', remainingMs: hydrationDomain.value.remainingGameMs ?? 0, sips }
+            : { phase: 'training', elapsedMs: hydrationDomain.value.elapsedGameMs ?? 0, sips };
+          if (hydrationDomain.value.illnessSequence > lastIllnessSequence) {
+            if (lastIllnessSequence >= 0) showNotice('dehydrated');
+            lastIllnessSequence = hydrationDomain.value.illnessSequence;
           }
         }
         const scale = roomScale(this.scale.width, this.scale.height);
         if (scale <= 0) {
           held.left.clear(); held.right.clear(); this.heldKeys.clear();
           if (lastDirection !== 0) { submit({ kind: 'move', direction: 0 }, true); lastDirection = 0; }
+          if (room === 'club' && !managedHydrationSuspended) {
+            if (managed.sendIntent({ kind: 'hydration-suspend' }) !== undefined) managedHydrationSuspended = true;
+          }
           return;
+        }
+        if (room === 'club' && (managedHydrationSuspended || (hydrationDomain?.domain === 'hydration' && hydrationDomain.value.viewSuspended))) {
+          if (managed.sendIntent({ kind: 'hydration-continue' }) !== undefined) managedHydrationSuspended = false;
         }
         const base = personMiddle({ width: this.scale.width, height: this.scale.height, heightShare, offset: 0 });
         motion = { ...motion, offset: exterior || room === 'club' ? owner.actor.worldX : (roomLeft(this.scale.width, this.scale.height) + owner.actor.worldX * scale - base) / scale,
           direction: owner.actor.direction, walkedMs: owner.actor.direction === 0 ? 0 : motion.walkedMs + deltaMs, jumpedMs: owner.actor.pose === 'jump' ? owner.actor.jumpMs : undefined };
-        rest = owner.actor.seat ?? (owner.core.rest.kind === 'none' ? undefined : owner.core.rest.kind);
+        const nextRest: RestPart | undefined = owner.actor.seat ?? (owner.core.rest.kind === 'none' ? undefined : owner.core.rest.kind);
+        if (nextRest !== rest) {
+          rest = nextRest;
+          cover?.destroy();
+          cover = isCovered(rest) && character !== undefined
+            ? this.add.image(0, 0, (rest === 'bath' ? BATH_FRONT : bedPictures(character).blanket).key).setOrigin(0).setDepth(BEHIND_PET_DEPTH)
+            : undefined;
+          orderPerson();
+        }
+        if (room === 'toilet') {
+          if (owner.core.rest.toiletOpen && toiletOpen === undefined) {
+            toiletOpen = this.add.image(0, 0, TOILET_OPEN.key).setOrigin(0).setDepth(DEPTHS.furniture);
+          } else if (!owner.core.rest.toiletOpen && toiletOpen !== undefined) {
+            toiletOpen.destroy();
+            toiletOpen = undefined;
+          }
+        }
         for (const holder of [...openHolders.keys()]) { if (!owner.core.holders.includes(holder)) toggleHolder(holder); }
         for (const holder of owner.core.holders) { if (!openHolders.has(holder)) toggleHolder(holder); }
         if (owner.core.wash === undefined) { wash?.drawing.destroy(); wash = undefined; }
         else { wash ??= { part: owner.core.wash.part, ms: owner.core.wash.elapsedMs, drawing: this.add.graphics().setDepth(WASH_DEPTH) }; wash = { ...wash, ms: owner.core.wash.elapsedMs }; runWash(0); }
-        cooking = owner.core.cooking === undefined ? undefined : { dish: owner.core.cooking.dish, startedMs: owner.core.cooking.readyAtGameMs - COOKING_MS, rebaseMs: gameClock()?.rebaseMs() ?? 0 };
-        if (inSettings || owner.paused) { layOut(this.scale.width, this.scale.height); return; }
-        const left = held.left.size > 0 || this.heldKeys.has('left');
-        const right = held.right.size > 0 || this.heldKeys.has('right');
+        if (owner.core.cooking === undefined) {
+          cooking = undefined;
+          cookingCount?.destroy();
+          cookingCount = undefined;
+          if (dish !== undefined) {
+            removeItem(dish);
+            dish = undefined;
+          }
+        } else {
+          if (dish !== undefined && dish.item !== owner.core.cooking.dish) {
+            removeItem(dish);
+            dish = undefined;
+          }
+          cooking = { dish: owner.core.cooking.dish, startedMs: owner.core.cooking.readyAtGameMs - COOKING_MS, rebaseMs: gameClock()?.rebaseMs() ?? 0 };
+          watchStove();
+        }
+        if (room === 'mcdonalds') {
+          visit?.sync?.(toOrder(owner.core.restaurant));
+        }
+        if (room === 'club') {
+          const club = owner.core.club;
+          if (club.phase === 'penalty') {
+            pushUps = { done: club.pushUps, movedMs: club.repeatMs, endMs: club.repeatMs };
+            if (pushUpButton === undefined && character !== undefined) {
+              pushUpButton = this.addPushUpButton();
+              pushUpButton.circle.on('pointerdown', () => { if (managedReady() && !inSettings) submit({ kind: 'club', action: 'pushUp' }); });
+            }
+          } else {
+            if (pushUpButton !== undefined) {
+              pushUpButton.circle.destroy();
+              pushUpButton.icon.destroy();
+              pushUpButton.counter.destroy();
+              pushUpButton = undefined;
+            }
+            pushUps = undefined;
+          }
+          if (club.phase !== lastClubPhase && character !== undefined) {
+            if (club.phase === 'penalty') say(TEXTS[language].trainerLate[character.gender], TRAINER_LATE[language][character.gender]);
+            else if (club.phase === 'greeting') say(TEXTS[language].trainerHello, TRAINER_HELLO[language]);
+            else if (club.phase === 'gathering') say(TEXTS[language].trainerStart, TRAINER_START[language]);
+            lastClubPhase = club.phase;
+          }
+          if (club.phase === 'warmup') {
+            warmUp = { ms: club.warmUpMs, fromOffset: club.fromX, start: warmUp?.start, isOver: false };
+            practiceReady = false;
+          } else if (club.phase === 'gathering') {
+            warmUp = { ms: club.warmUpMs, fromOffset: club.fromX, start: warmUp?.start, isOver: true };
+            gatheringMs = club.gatherMs;
+            practiceReady = false;
+          } else if (club.phase === 'ready' || club.phase === 'practice') {
+            warmUp = { ms: club.warmUpMs, fromOffset: club.fromX, start: warmUp?.start, isOver: true };
+            gatheringMs = club.gatherMs;
+            practiceReady = true;
+            lessonPresentationMs = club.phase === 'practice' ? lessonPresentationMs + deltaMs : 0;
+          } else {
+            warmUp = undefined;
+            practiceReady = false;
+          }
+          lesson?.sync?.(club.practice);
+        }
+        if (room === 'school98') {
+          const schoolDomain = owner.domains.find((entry) => entry.domain === 'school');
+          if (schoolDomain?.domain === 'school') {
+            school?.syncSchool?.(schoolDomain.value, { seated: owner.core.rest.kind !== 'none', washMs: owner.core.wash?.elapsedMs, gameTimeMs: owner.gameTimeMs });
+          }
+        }
+        if (isTrain(room)) {
+          passengers?.sync(owner.place.npcs);
+          if (owner.place.journey !== undefined && !owner.place.journey.doorsOpen) rideMs += deltaMs;
+        }
+        if (owner.place.lift !== undefined) {
+          const liftState = owner.place.lift;
+          trip = { from: liftState.fromFloor, to: liftState.toFloor };
+          rideMs = Math.max(0, Math.abs(liftState.toFloor - liftState.fromFloor) * 1000 - liftState.remainingMs);
+        } else if (owner.core.transition?.kind === 'lift') {
+          trip = { from: owner.core.transition.fromFloor, to: owner.core.transition.toFloor };
+          rideMs = owner.core.transition.elapsedMs;
+        }
+        if (strokedMs !== undefined) {
+          strokedMs += deltaMs;
+          if (strokedMs >= STROKE_MS) {
+            strokedMs = undefined;
+            orderPerson();
+            for (const heart of hearts) heart.destroy();
+            hearts = [];
+          }
+          placePet(this.scale.width, this.scale.height);
+        }
+        if (managedHousehold !== undefined) {
+          if (inventory.selected !== managedHousehold.slot || !canUseHousehold()) {
+            managedHousehold = undefined;
+          } else {
+            const elapsedMs = managedHousehold.elapsedMs + deltaMs;
+            managedHousehold = elapsedMs >= 1500 ? undefined : { ...managedHousehold, elapsedMs };
+          }
+        }
+        if (phoneMove !== undefined && (!isTrain(room) || carried !== 'phone' || rest !== undefined)) {
+          phoneMove = undefined;
+        }
+        streetElapsedMs += deltaMs;
+        streetDogs.show(streetElapsedMs);
+        watchDoors();
+        if (inSettings || owner.paused) { layOut(this.scale.width, this.scale.height, deltaMs); return; }
+        const left = phoneMove === undefined && !areKeysOff() && (held.left.size > 0 || this.heldKeys.has('left'));
+        const right = phoneMove === undefined && !areKeysOff() && (held.right.size > 0 || this.heldKeys.has('right'));
         const direction = left === right ? 0 : right ? 1 : -1;
         if (direction !== lastDirection || (direction !== 0 && inputMs - lastMoveMs >= 100)) {
           if (submit({ kind: 'move', direction }, true) !== undefined) { lastDirection = direction; lastMoveMs = inputMs; }
         }
-        layOut(this.scale.width, this.scale.height);
+        layOut(this.scale.width, this.scale.height, deltaMs);
         return;
       }
       rebaseProgress();
@@ -2992,112 +3280,130 @@ export class TrainingScene extends Phaser.Scene {
     };
     globalThis.addEventListener?.('pagehide', checkpoint);
     this.events.once('destroy', retireCheckpoint);
+    const syncCharacter = (updated: Character, keepOffset = false): void => {
+      if (character === undefined) return;
+      const { width, height } = this.scale;
+      const oldBox = personBox(width, height, heightShare);
+      const homeChanged = homeStopOf(updated) !== homeStop;
+      const changed = updated.gender !== character.gender || updated.age !== character.age || updated.kimono !== character.kimono || (updated.belt ?? 'none') !== (character.belt ?? 'none') || updated.pet !== character.pet || homeChanged;
+      if (updated.pet !== character.pet) {
+        strokedMs = undefined;
+        for (const heart of hearts) {
+          heart.destroy();
+        }
+        hearts = [];
+      }
+      character = updated;
+      membership?.setName?.(updated.name);
+      homeStop = homeStopOf(updated);
+      doors = doorsOf(room, homeStop, { schoolFrom, shopFrom });
+      if (homeChanged && room === 'street') {
+        streetDogs.destroy();
+        streetDogs = addStreetDogs(this, homeStop);
+      }
+      if (room === 'corridor') {
+        trip = liftTrip(room, from, updated.floor);
+      }
+      if (changed) {
+        person?.destroy();
+        person = this.addPerson(updated);
+        heightShare = characterLook(updated.gender, updated).heightShare;
+        const newBox = personBox(width, height, heightShare);
+        const scale = roomScale(width, height);
+        if (!keepOffset && scale > 0 && room !== 'club' && !exterior) {
+          motion = { ...motion, offset: motion.offset + (oldBox.x + oldBox.width / 2 - newBox.x - newBox.width / 2) / scale };
+        }
+        const fresh = roomPictures(room, updated);
+        for (let index = pictures.length - 1; index >= 0; index -= 1) {
+          const picture = pictures[index];
+          if (picture !== undefined && !fresh.some(({ part }) => part === picture.part)) {
+            picture.image.destroy();
+            for (const tile of picture.tiles) {
+              tile.destroy();
+            }
+            pictures.splice(index, 1);
+          }
+        }
+        for (const { part, asset, place } of fresh) {
+          const old = pictures.find((picture) => picture.part === part);
+          if (old === undefined) {
+            const image = this.add.image(0, 0, asset.key).setOrigin(0).setDepth(DEPTHS[part]);
+            if (part !== 'shop' && doors.some((door) => door.part === part)) {
+              const door = doors.find((door) => door.part === part);
+              if (exterior && door !== undefined) {
+                const facade = streetBox(room, door.part === 'toiletDoor' ? 'leftDoor' : door.part);
+                const aperture = shownDoorBox(door.part, 800, 600);
+                image.setInteractive({ x: (aperture.x + viewOffset - facade.x) * RASTER_SCALE, y: (aperture.y - facade.y) * RASTER_SCALE,
+                  width: aperture.width * RASTER_SCALE, height: aperture.height * RASTER_SCALE },
+                (area: Box, x: number, y: number) => x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height);
+              } else image.setInteractive();
+              image.on('pointerdown', () => {
+                const door = doors.find((door) => door.part === part);
+                if (door !== undefined) tapDoor(door);
+              });
+            }
+            pictures.push({ part, asset, place, image, tiles: [] });
+          } else if (old.asset.key !== asset.key) {
+            old.asset = asset;
+            old.image.setTexture(asset.key);
+            old.place = place;
+          }
+        }
+        const wantedHands: readonly HandName[] = hasHands ? [...fresh.map(({ part }) => part).filter(isHandPart), ...(FURNITURE_HANDS[room] ?? []), ...(isTrain(room) ? TRAIN_SEATS : [])] : [];
+        for (const hand of [...hands]) {
+          if (!wantedHands.includes(hand.part)) {
+            hand.circle.destroy();
+            hand.drawing.destroy();
+            hands.splice(hands.indexOf(hand), 1);
+          }
+        }
+        for (const part of wantedHands) {
+          if (!hands.some((hand) => hand.part === part)) {
+            const hand = { part, ...this.addHandButton(isPartBarred(part)) };
+            hand.circle.on('pointerdown', () => activate(part));
+            hands.push(hand);
+          }
+        }
+        for (const { item, image } of storedItems()) {
+          image.setTint(itemTint(item, updated.kimono));
+        }
+        if (rest === 'bed') cover?.setTexture(bedPictures(updated).blanket.key);
+        orderPerson();
+      }
+    };
     const onWake = (): void => {
       if (managed !== undefined) {
         const updated: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
         if (updated !== undefined) {
-          const request = managed.sendIntent({ kind: 'edit-profile', profile: { gender: updated.gender, age: updated.age, kimono: updated.kimono, belt: updated.belt, homeStop: homeStopOf(updated), floor: updated.floor } });
-          if (request !== undefined) pendingActions.add(request);
+          membership?.setName?.(updated.name);
+          if (character !== undefined) {
+            const decorative: Character = updated.pet === 'none'
+              ? { ...character, name: updated.name, pet: 'none' }
+              : { ...character, name: updated.name, pet: updated.pet, petName: updated.petName };
+            syncCharacter(decorative, true);
+          }
+          pendingProfileEdit = { gender: updated.gender, age: updated.age, kimono: updated.kimono, belt: updated.belt, homeStop: homeStopOf(updated), floor: updated.floor };
+          const editReq = managed.sendIntent({ kind: 'edit-profile', profile: pendingProfileEdit });
+          if (editReq !== undefined) { pendingActions.add(editReq); editProfileRequest = editReq; }
         }
-        const request = managed.sendIntent({ kind: 'resume' });
-        if (request !== undefined) pendingActions.add(request);
-        inSettings = false; meetingSuspended = false;
+        pendingResume = true;
+        resumeRequest = managed.sendIntent({ kind: 'resume' });
+        if (resumeRequest !== undefined) {
+          pendingActions.add(resumeRequest);
+          inSettings = false;
+        }
+        meetingSuspended = false;
         this.heldKeys.clear(); held.left.clear(); held.right.clear();
         gameClock()?.setPaused(false); audio?.resumeRoom(room);
+        layOut(this.scale.width, this.scale.height);
+        watchDoors();
         return;
       }
       rebaseProgress();
       hydrationSample = gameClock()?.worldTime().elapsedMs;
       const updated: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
       if (updated !== undefined && character !== undefined) {
-        const { width, height } = this.scale;
-        const oldBox = personBox(width, height, heightShare);
-        const homeChanged = homeStopOf(updated) !== homeStop;
-        const changed = updated.gender !== character.gender || updated.age !== character.age || updated.kimono !== character.kimono || updated.belt !== character.belt || updated.pet !== character.pet || homeChanged;
-        if (updated.pet !== character.pet) {
-          strokedMs = undefined;
-          for (const heart of hearts) {
-            heart.destroy();
-          }
-          hearts = [];
-        }
-        character = updated;
-        membership?.setName?.(updated.name);
-        homeStop = homeStopOf(updated);
-        doors = doorsOf(room, homeStop, { schoolFrom, shopFrom });
-        if (homeChanged && room === 'street') {
-          streetDogs.destroy();
-          streetDogs = addStreetDogs(this, homeStop);
-        }
-        if (room === 'corridor') {
-          trip = liftTrip(room, from, updated.floor);
-        }
-        if (changed) {
-          person?.destroy();
-          person = this.addPerson(updated);
-          heightShare = characterLook(updated.gender, updated).heightShare;
-          const newBox = personBox(width, height, heightShare);
-          const scale = roomScale(width, height);
-          if (scale > 0 && room !== 'club' && !exterior) {
-            motion = { ...motion, offset: motion.offset + (oldBox.x + oldBox.width / 2 - newBox.x - newBox.width / 2) / scale };
-          }
-          const fresh = roomPictures(room, updated);
-          for (let index = pictures.length - 1; index >= 0; index -= 1) {
-            const picture = pictures[index];
-            if (picture !== undefined && !fresh.some(({ part }) => part === picture.part)) {
-              picture.image.destroy();
-              for (const tile of picture.tiles) {
-                tile.destroy();
-              }
-              pictures.splice(index, 1);
-            }
-          }
-          for (const { part, asset, place } of fresh) {
-            const old = pictures.find((picture) => picture.part === part);
-            if (old === undefined) {
-              const image = this.add.image(0, 0, asset.key).setOrigin(0).setDepth(DEPTHS[part]);
-              if (part !== 'shop' && doors.some((door) => door.part === part)) {
-                const door = doors.find((door) => door.part === part);
-                if (exterior && door !== undefined) {
-                  const facade = streetBox(room, door.part === 'toiletDoor' ? 'leftDoor' : door.part);
-                  const aperture = shownDoorBox(door.part, 800, 600);
-                  image.setInteractive({ x: (aperture.x + viewOffset - facade.x) * RASTER_SCALE, y: (aperture.y - facade.y) * RASTER_SCALE,
-                    width: aperture.width * RASTER_SCALE, height: aperture.height * RASTER_SCALE },
-                  (area: Box, x: number, y: number) => x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height);
-                } else image.setInteractive();
-                image.on('pointerdown', () => {
-                  const door = doors.find((door) => door.part === part);
-                  if (door !== undefined) tapDoor(door);
-                });
-              }
-              pictures.push({ part, asset, place, image, tiles: [] });
-            } else if (old.asset.key !== asset.key) {
-              old.asset = asset;
-              old.image.setTexture(asset.key);
-              old.place = place;
-            }
-          }
-          const wantedHands: readonly HandName[] = hasHands ? [...fresh.map(({ part }) => part).filter(isHandPart), ...(FURNITURE_HANDS[room] ?? []), ...(isTrain(room) ? TRAIN_SEATS : [])] : [];
-          for (const hand of [...hands]) {
-            if (!wantedHands.includes(hand.part)) {
-              hand.circle.destroy();
-              hand.drawing.destroy();
-              hands.splice(hands.indexOf(hand), 1);
-            }
-          }
-          for (const part of wantedHands) {
-            if (!hands.some((hand) => hand.part === part)) {
-              const hand = { part, ...this.addHandButton(isPartBarred(part)) };
-              hand.circle.on('pointerdown', () => activate(part));
-              hands.push(hand);
-            }
-          }
-          for (const { item, image } of storedItems()) {
-            image.setTint(itemTint(item, updated.kimono));
-          }
-          if (rest === 'bed') cover?.setTexture(bedPictures(updated).blanket.key);
-          orderPerson();
-        }
+        syncCharacter(updated);
       }
       inSettings = false;
       this.heldKeys.clear();
@@ -3112,7 +3418,15 @@ export class TrainingScene extends Phaser.Scene {
     const onResize = (gameSize: Phaser.Structs.Size): void => {
       const visible = gameSize.width > 0 && gameSize.height > 0;
       if (visible !== hydrationViewVisible) {
-        if (hydrationViewVisible) synchronizeHydration();
+        if (managed !== undefined && room === 'club') {
+          if (!visible && !managedHydrationSuspended) {
+            if (managed.sendIntent({ kind: 'hydration-suspend' }) !== undefined) managedHydrationSuspended = true;
+          } else if (visible && managedHydrationSuspended) {
+            if (managed.sendIntent({ kind: 'hydration-continue' }) !== undefined) managedHydrationSuspended = false;
+          }
+        } else if (hydrationViewVisible) {
+          synchronizeHydration();
+        }
         hydrationSample = gameClock()?.worldTime().elapsedMs;
       }
       hydrationViewVisible = visible;

@@ -57,7 +57,6 @@ func TestWorldResolveAndTransitions(t *testing.T) {
 		}
 	}
 
-	// test key transitions across the world graph
 	cases := []struct {
 		from     gameplay.PlaceID
 		home     gameplay.Station
@@ -105,7 +104,6 @@ func TestWorldResolveAndTransitions(t *testing.T) {
 			t.Fatalf("transition %s -[%s]-> want %s, got %+v err=%v", tc.from, tc.target, tc.wantRoom, tr.Destination.Room, err)
 		}
 	}
-	// kitchen -> corridor transition
 	kitchenOwner := gameplay.OwnerView{
 		Profile: gameplay.GameplayProfile{HomeStop: gameplay.StationVarketili, Floor: 3},
 		Place:   gameplay.Place{ID: "pr-1", Room: "kitchen"},
@@ -113,8 +111,13 @@ func TestWorldResolveAndTransitions(t *testing.T) {
 	if tr, err := w.Transition(kitchenOwner, "door", cal); err != nil || tr.Destination.Room != "corridor" {
 		t.Fatalf("kitchen->corridor failed: %+v %v", tr, err)
 	}
-	// unknown transition errors
 	if _, err := w.Transition(ownerAt("passage", gameplay.StationVarketili, gameplay.PortalOriginNone), "shop", cal); err == nil {
 		t.Fatalf("expected error on invalid transition")
+	}
+	if _, err := w.Transition(ownerAt("technicalUniversity", gameplay.StationVarketili, gameplay.PortalOriginNone), "leftDoor", cal); err == nil {
+		t.Fatalf("expected error leaving technicalUniversity via leftDoor for non-home player")
+	}
+	if tr, err := w.Transition(ownerAt("technicalUniversity", gameplay.StationTechnicalUniversity, gameplay.PortalOriginNone), "leftDoor", cal); err != nil || tr.Destination.Room != "street" {
+		t.Fatalf("technicalUniversity home leftDoor failed: %+v %v", tr, err)
 	}
 }

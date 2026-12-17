@@ -79,7 +79,6 @@ func TestV2RosterProfileAndPagination(t *testing.T) {
 
 	first, gen1 := openPeer(1)
 	_, _ = openPeer(2)
-	// incomplete handshake excluded
 	_ = dial()
 
 	sendFrame(first, &meetv2.ClientFrame{Version: 2, Payload: &meetv2.ClientFrame_Profile{Profile: &meetv2.Profile{Name: "  Nika  ", Generation: gen1}}})
@@ -90,7 +89,6 @@ func TestV2RosterProfileAndPagination(t *testing.T) {
 		t.Fatalf("unexpected roster: %+v", roster)
 	}
 
-	// wrong generation closes with policy violation
 	bad, genBad := openPeer(3)
 	sendFrame(bad, &meetv2.ClientFrame{Version: 2, Payload: &meetv2.ClientFrame_Profile{Profile: &meetv2.Profile{Name: "BadGen", Generation: genBad + 1}}})
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

@@ -1,7 +1,6 @@
 package shop
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/sadensmol/game_gladius/internal/gameplay"
@@ -31,18 +30,18 @@ func Registrations() []gameplay.Registration {
 
 func DecodeBuy(body []byte) (gameplay.Intent, error) {
 	if len(body) != maxBuyPayload || body[0] != 0x08 {
-		return nil, errors.New("cannot decode shop buy: expected one canonical SKU field")
+		return nil, fmt.Errorf("cannot decode shop buy: expected one canonical SKU field: %w", gameplay.ErrPolicy)
 	}
 	var value meetv2.ShopBuy
 	if err := proto.Unmarshal(body, &value); err != nil {
-		return nil, fmt.Errorf("cannot decode shop buy: %w", err)
+		return nil, fmt.Errorf("cannot decode shop buy: %w", gameplay.ErrPolicy)
 	}
 	return toBuyIntent(&value)
 }
 
 func toBuyIntent(value *meetv2.ShopBuy) (BuyIntent, error) {
 	if value == nil {
-		return BuyIntent{}, errors.New("cannot map shop buy: missing payload")
+		return BuyIntent{}, fmt.Errorf("cannot map shop buy: missing payload: %w", gameplay.ErrPolicy)
 	}
 	switch value.Sku {
 	case meetv2.ShopSku_SHOP_SKU_WATER_BOTTLE:
@@ -54,23 +53,23 @@ func toBuyIntent(value *meetv2.ShopBuy) (BuyIntent, error) {
 	case meetv2.ShopSku_SHOP_SKU_SOAP:
 		return BuyIntent{SKU: SKUSoap}, nil
 	}
-	return BuyIntent{}, errors.New("cannot map shop buy: unknown SKU")
+	return BuyIntent{}, fmt.Errorf("cannot map shop buy: unknown SKU: %w", gameplay.ErrPolicy)
 }
 
 func DecodeReturn(body []byte) (gameplay.Intent, error) {
 	if len(body) < 2 || len(body) > maxReturnPayload || body[0] != 0x0a || int(body[1]) != len(body)-2 {
-		return nil, errors.New("cannot decode shop return: expected one canonical source field")
+		return nil, fmt.Errorf("cannot decode shop return: expected one canonical source field: %w", gameplay.ErrPolicy)
 	}
 	var value meetv2.ShopReturn
 	if err := proto.Unmarshal(body, &value); err != nil {
-		return nil, fmt.Errorf("cannot decode shop return: %w", err)
+		return nil, fmt.Errorf("cannot decode shop return: %w", gameplay.ErrPolicy)
 	}
 	return toReturnIntent(&value)
 }
 
 func toReturnIntent(value *meetv2.ShopReturn) (ReturnIntent, error) {
 	if value == nil {
-		return ReturnIntent{}, errors.New("cannot map shop return: missing payload")
+		return ReturnIntent{}, fmt.Errorf("cannot map shop return: missing payload: %w", gameplay.ErrPolicy)
 	}
 	switch value.SourceId {
 	case "varketiliShop.water":
@@ -82,5 +81,5 @@ func toReturnIntent(value *meetv2.ShopReturn) (ReturnIntent, error) {
 	case "varketiliShop.soap":
 		return ReturnIntent{SourceID: SourceSoap}, nil
 	}
-	return ReturnIntent{}, errors.New("cannot map shop return: unknown source")
+	return ReturnIntent{}, fmt.Errorf("cannot map shop return: unknown source: %w", gameplay.ErrPolicy)
 }

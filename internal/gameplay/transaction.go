@@ -285,8 +285,9 @@ func (t *Transaction) finish() error {
 			target := storedTarget(coreSource{item: "kimono", holder: HolderIDWardrobe, target: "kimono"}, place)
 			if t.reachesSpec(target) { targets = append(targets, target) }
 		}
-		if len(targets) > 12 { return ErrInternal }
-		for _, target := range place.Targets { if len(targets) < 12 && !t.reachesSpec(target) { targets = append(targets, target) } }
+		const maxPrivateTargets = 24
+		if len(targets) > maxPrivateTargets { targets = targets[:maxPrivateTargets] }
+		for _, target := range place.Targets { if len(targets) < maxPrivateTargets && !t.reachesSpec(target) { targets = append(targets, target) } }
 		t.state.Place.Targets = targets
 	}
 	t.state.Sources = nil

@@ -49,6 +49,17 @@ func baseProfile() gameplay.GameplayProfile {
 	}
 }
 
+func hydrationStateOf(t *testing.T, owner gameplay.OwnerSnapshot) hydration.State {
+	t.Helper()
+	for _, d := range owner.Domains {
+		if h, ok := d.(hydration.State); ok {
+			return h
+		}
+	}
+	t.Fatal("hydration state missing")
+	return hydration.State{}
+}
+
 func openHydrationRuntime(t *testing.T, seed gameplay.BootstrapSeed) (*gameplay.Runtime, *testClock, gameplay.ConnectionID, gameplay.OwnerSnapshot) {
 	t.Helper()
 	clock := newTestClock()
@@ -94,9 +105,18 @@ func submit(t *testing.T, rt *gameplay.Runtime, conn gameplay.ConnectionID, owne
 	return commit.Result
 }
 
+func deliver(t *testing.T, rt *gameplay.Runtime, conn gameplay.ConnectionID, owner *gameplay.OwnerSnapshot) {
+	t.Helper()
+	del, err := rt.Delivery(conn)
+	if err != nil || del.Owner == nil {
+		t.Fatalf("delivery failed: del=%+v err=%v", del, err)
+	}
+	*owner = *del.Owner
+}
+
 func walkTo(t *testing.T, rt *gameplay.Runtime, clock *testClock, conn gameplay.ConnectionID, owner *gameplay.OwnerSnapshot, targetX float64) {
 	t.Helper()
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		diff := targetX - owner.Actor.WorldX
 		if diff > -60 && diff < 60 {
 			submit(t, rt, conn, owner, gameplay.MoveIntent{Direction: gameplay.DirectionStill})
@@ -132,11 +152,7 @@ func enterDoor(t *testing.T, rt *gameplay.Runtime, clock *testClock, conn gamepl
 		t.Fatalf("use door %s refused: %+v", id, res)
 	}
 	clock.Advance(wait)
-	del, err := rt.Delivery(conn)
-	if err != nil || del.Owner == nil {
-		t.Fatalf("delivery after door %s: %v", id, err)
-	}
-	*owner = *del.Owner
+	deliver(t, rt, conn, owner)
 }
 
 func TestWaterSourceAndCodecs(t *testing.T) {
@@ -186,9 +202,30 @@ func TestWaterSourceAndCodecs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode state: %v", err)
 	}
-	if decodedState.Domain() != gameplay.DomainIDHydration {
-		t.Fatalf("wrong decoded domain: %s", decodedState.Domain())
+	got, ok := decodedState.(hydration.State)
+	if !ok || got.Domain() != gameplay.DomainIDHydration || got.Phase != st.Phase ||
+		got.ElapsedGameMS == nil || *got.ElapsedGameMS != elapsed ||
+		got.Sips != st.Sips || got.RemainingGameMS != nil ||
+		got.KitchenReturnedSips == nil || *got.KitchenReturnedSips != returned ||
+		!got.ViewSuspended || got.IllnessSequence != st.IllnessSequence {
+		t.Fatalf("round-trip training state mismatch: got %+v want %+v", got, st)
 	}
+
+	rem := 1800.0
+	recSt := hydration.State{Phase: hydration.PhaseRecovering, Sips: 1, RemainingGameMS: &rem, ViewSuspended: false, IllnessSequence: 2}
+	wireRec, err := codec.Encode(recSt)
+	if err != nil {
+		t.Fatalf("encode recovering state: %v", err)
+	}
+	decRec, err := codec.Decode(wireRec)
+	if err != nil {
+		t.Fatalf("decode recovering state: %v", err)
+	}
+	gotRec, ok := decRec.(hydration.State)
+	if !ok || gotRec.Phase != hydration.PhaseRecovering || gotRec.RemainingGameMS == nil || *gotRec.RemainingGameMS != rem || gotRec.Sips != 1 || gotRec.IllnessSequence != 2 {
+		t.Fatalf("round-trip recovering state mismatch: got %+v", gotRec)
+	}
+
 	if _, err := codec.Decode(nil); !errors.Is(err, gameplay.ErrPolicy) {
 		t.Fatalf("expected ErrPolicy on nil state, got %v", err)
 	}
@@ -219,6 +256,41 @@ func TestWaterSourceAndCodecs(t *testing.T) {
 	if _, err := codec.DecodeEntry(overSlot); !errors.Is(err, gameplay.ErrInvalidSeed) {
 		t.Fatalf("expected ErrInvalidSeed on 13 sips, got %v", err)
 	}
+
+	rt := gameplay.NewWithClock(newTestClock())
+	t.Cleanup(func() { _ = rt.Close() })
+	if err := hydration.Register(rt); err != nil {
+		t.Fatalf("register hydration: %v", err)
+	}
+	regs := map[gameplay.IntentKind]gameplay.Registration{}
+	for _, r := range rt.Registrations() {
+		regs[r.Kind] = r
+	}
+	intentCases := []struct {
+		kind gameplay.IntentKind
+		want gameplay.Intent
+	}{
+		{gameplay.IntentKindHydrationDrink, hydration.DrinkIntent{}},
+		{gameplay.IntentKindHydrationRefill, hydration.RefillIntent{}},
+		{gameplay.IntentKindHydrationSuspend, hydration.SuspendIntent{}},
+		{gameplay.IntentKindHydrationContinue, hydration.ContinueIntent{}},
+	}
+	for _, tc := range intentCases {
+		reg, ok := regs[tc.kind]
+		if !ok {
+			t.Fatalf("missing registration for intent kind %d", tc.kind)
+		}
+		gotIntent, err := reg.Decode(nil)
+		if err != nil {
+			t.Fatalf("decode kind %d empty body: %v", tc.kind, err)
+		}
+		if gotIntent != tc.want {
+			t.Fatalf("decoded kind %d mismatch: got %#v want %#v", tc.kind, gotIntent, tc.want)
+		}
+		if _, err := reg.Decode([]byte{0x08, 0x01}); !errors.Is(err, gameplay.ErrPolicy) {
+			t.Fatalf("expected ErrPolicy for non-empty body on kind %d, got %v", tc.kind, err)
+		}
+	}
 }
 
 func TestKitchenPickupDrinkRefillReturnAndRestore(t *testing.T) {
@@ -234,8 +306,14 @@ func TestKitchenPickupDrinkRefillReturnAndRestore(t *testing.T) {
 	if res := submit(t, rt, conn, &owner, hydration.SuspendIntent{}); res.Status != gameplay.IntentStatusApplied {
 		t.Fatalf("suspend failed: %+v", res)
 	}
+	if !hydrationStateOf(t, owner).ViewSuspended {
+		t.Fatalf("expected ViewSuspended=true after SuspendIntent")
+	}
 	if res := submit(t, rt, conn, &owner, hydration.ContinueIntent{}); res.Status != gameplay.IntentStatusApplied {
 		t.Fatalf("continue failed: %+v", res)
+	}
+	if hydrationStateOf(t, owner).ViewSuspended {
+		t.Fatalf("expected ViewSuspended=false after ContinueIntent")
 	}
 
 	enterDoor(t, rt, clock, conn, &owner, "door", 500*time.Millisecond)
@@ -258,7 +336,6 @@ func TestKitchenPickupDrinkRefillReturnAndRestore(t *testing.T) {
 		t.Fatalf("expected 11 sips")
 	}
 
-	// return partial bottle to fridge, then re-take preserves 11 sips
 	if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "waterBottle"}); res.Status != gameplay.IntentStatusApplied {
 		t.Fatalf("return waterBottle: %+v", res)
 	}
@@ -269,7 +346,6 @@ func TestKitchenPickupDrinkRefillReturnAndRestore(t *testing.T) {
 		t.Fatalf("expected persisted 11 sips after return/retake")
 	}
 
-	// refill out of reach refused, then approach sink and refill
 	if res := submit(t, rt, conn, &owner, hydration.RefillIntent{}); res.Status != gameplay.IntentStatusRefused || *res.Refusal != gameplay.RefusalOutOfReach {
 		t.Fatalf("expected OutOfReach refill, got %+v", res)
 	}
@@ -280,12 +356,10 @@ func TestKitchenPickupDrinkRefillReturnAndRestore(t *testing.T) {
 	if owner.Inventory.Slots[0].Details.(hydration.BottleDetails).RemainingSips != 12 {
 		t.Fatalf("expected 12 sips after refill")
 	}
-	// refill already full refused
 	if res := submit(t, rt, conn, &owner, hydration.RefillIntent{}); res.Status != gameplay.IntentStatusRefused || *res.Refusal != gameplay.RefusalBlocked {
 		t.Fatalf("expected Blocked full refill, got %+v", res)
 	}
 
-	// test returned-source bootstrap restore
 	src := hydration.KitchenWaterSource
 	seedReturned := gameplay.BootstrapSeed{
 		SoloTimeMS:      480_000,
@@ -293,14 +367,9 @@ func TestKitchenPickupDrinkRefillReturnAndRestore(t *testing.T) {
 		ReturnedSources: []gameplay.InventoryEntry{{Item: hydration.WaterBottleItem, SourceID: &src, Details: hydration.BottleDetails{RemainingSips: 4}}},
 	}
 	_, _, _, owner2 := openHydrationRuntime(t, seedReturned)
-	foundCache := false
-	for _, d := range owner2.Domains {
-		if h, ok := d.(hydration.State); ok && h.KitchenReturnedSips != nil && *h.KitchenReturnedSips == 4 {
-			foundCache = true
-		}
-	}
-	if !foundCache {
-		t.Fatalf("expected restored KitchenReturnedSips=4")
+	restored := hydrationStateOf(t, owner2)
+	if restored.KitchenReturnedSips == nil || *restored.KitchenReturnedSips != 4 {
+		t.Fatalf("expected restored KitchenReturnedSips=4, got %+v", restored)
 	}
 }
 
@@ -319,25 +388,29 @@ func TestClubHydrationDehydrationAndRecovery(t *testing.T) {
 	}
 	rt, clock, conn, owner := openHydrationRuntime(t, seed)
 
-	// put on kimono and travel to club
 	enterDoor(t, rt, clock, conn, &owner, "toiletDoor", 500*time.Millisecond)
 	walkTo(t, rt, clock, conn, &owner, 662)
-	submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "wardrobe"})
-	submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "kimono"})
+	if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "wardrobe"}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("wardrobe: %+v", res)
+	}
+	if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "kimono"}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("kimono: %+v", res)
+	}
 	enterDoor(t, rt, clock, conn, &owner, "leftDoor", 500*time.Millisecond)
 	enterDoor(t, rt, clock, conn, &owner, "door", 500*time.Millisecond)
 	enterDoor(t, rt, clock, conn, &owner, "door", 500*time.Millisecond)
 	enterDoor(t, rt, clock, conn, &owner, "door", 500*time.Millisecond)
-	// corridor -> summon lift -> ride down to ground
 	walkTo(t, rt, clock, conn, &owner, 662)
-	submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "door"})
+	if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "door"}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("summon lift: %+v", res)
+	}
 	clock.Advance(1000 * time.Millisecond)
-	del, _ := rt.Delivery(conn)
-	owner = *del.Owner
-	submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "door"})
+	deliver(t, rt, conn, &owner)
+	if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "door"}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("ride lift: %+v", res)
+	}
 	clock.Advance(1500 * time.Millisecond)
-	del, _ = rt.Delivery(conn)
-	owner = *del.Owner
+	deliver(t, rt, conn, &owner)
 	enterDoor(t, rt, clock, conn, &owner, "leftDoor", 500*time.Millisecond)
 	enterDoor(t, rt, clock, conn, &owner, "door", 500*time.Millisecond)
 	enterDoor(t, rt, clock, conn, &owner, "door", 500*time.Millisecond)
@@ -346,45 +419,43 @@ func TestClubHydrationDehydrationAndRecovery(t *testing.T) {
 	if owner.Place.Room != "club" {
 		t.Fatalf("expected club, got %s", owner.Place.Room)
 	}
-	// finish warmup/gathering to ClubPhaseReady
 	clock.Advance(60 * time.Second)
-	del, _ = rt.Delivery(conn)
-	owner = *del.Owner
+	deliver(t, rt, conn, &owner)
 	if owner.Core.Club.Phase != gameplay.ClubPhaseReady {
 		t.Fatalf("expected ClubPhaseReady, got %d", owner.Core.Club.Phase)
 	}
-	// start practice, drink one sip, then advance 36 real seconds (12 game minutes) to trigger dehydration
 	if res := submit(t, rt, conn, &owner, gameplay.ClubIntent{Action: gameplay.ClubActionBegin}); res.Status != gameplay.IntentStatusApplied {
 		t.Fatalf("club begin: %+v", res)
 	}
 	if res := submit(t, rt, conn, &owner, hydration.DrinkIntent{}); res.Status != gameplay.IntentStatusApplied {
 		t.Fatalf("club drink: %+v", res)
 	}
-	clock.Advance(37 * time.Second)
-	del, _ = rt.Delivery(conn)
-	owner = *del.Owner
-	var hState hydration.State
-	for _, d := range owner.Domains {
-		if h, ok := d.(hydration.State); ok {
-			hState = h
-		}
+	if res := submit(t, rt, conn, &owner, hydration.SuspendIntent{}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("club suspend: %+v", res)
 	}
+	if !hydrationStateOf(t, owner).ViewSuspended {
+		t.Fatalf("expected ViewSuspended=true during club suspend")
+	}
+	clock.Advance(40 * time.Second)
+	deliver(t, rt, conn, &owner)
+	if st := hydrationStateOf(t, owner); st.Phase != hydration.PhaseTraining || st.IllnessSequence != 0 {
+		t.Fatalf("expected suspended view to pause dehydration, got %+v", st)
+	}
+	if res := submit(t, rt, conn, &owner, hydration.ContinueIntent{}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("club continue: %+v", res)
+	}
+	clock.Advance(37 * time.Second)
+	deliver(t, rt, conn, &owner)
+	hState := hydrationStateOf(t, owner)
 	if hState.Phase != hydration.PhaseRecovering || hState.IllnessSequence == 0 {
 		t.Fatalf("expected dehydration recovering phase, got %+v", hState)
 	}
-	// club actions refused while recovering
 	if res := submit(t, rt, conn, &owner, gameplay.ClubIntent{Action: gameplay.ClubActionReplay}); res.Status != gameplay.IntentStatusRefused {
 		t.Fatalf("expected refusal while recovering, got %+v", res)
 	}
-	// advance 10 real seconds (>3 game minutes) to recover back to training
 	clock.Advance(10 * time.Second)
-	del, _ = rt.Delivery(conn)
-	owner = *del.Owner
-	for _, d := range owner.Domains {
-		if h, ok := d.(hydration.State); ok {
-			hState = h
-		}
-	}
+	deliver(t, rt, conn, &owner)
+	hState = hydrationStateOf(t, owner)
 	if hState.Phase != hydration.PhaseTraining {
 		t.Fatalf("expected recovered training phase, got %+v", hState)
 	}

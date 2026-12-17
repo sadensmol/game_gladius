@@ -81,6 +81,10 @@ function storeRecovery(value: Recovery): void {
   try { globalThis.sessionStorage?.setItem('gladius.authority', JSON.stringify(value)); }
   catch { console.warn('cannot checkpoint game recovery'); }
 }
+function clearRecovery(): void {
+  try { globalThis.sessionStorage?.removeItem('gladius.authority'); }
+  catch { console.warn('cannot clear game recovery'); }
+}
 
 export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
   let managed = false;
@@ -119,6 +123,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
   let suppressed = false;
   let sentTimes: number[] = [];
   let savedInventory: string | undefined;
+  let joinedCalendarMs: number | undefined;
 
   const transmit = (bytes: Uint8Array | undefined): boolean => {
     if (bytes === undefined || bytes.length > 512 || socket?.readyState !== WebSocket.OPEN) return false;
@@ -196,7 +201,8 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
         if (session !== undefined && (generation !== session.generation || value.epoch !== session.epoch || Number(value.sequence) <= session.sequence)) return;
         if (view !== undefined && generation < view.generation) return;
         session = { generation, epoch: value.epoch, sequence: Number(value.sequence), gameTimeMs: value.gameTimeMs, mode: value.mode === 1 ? 'solo' : 'shared' };
-        clock.applySession(session);
+        clock.applySession(session, joinedCalendarMs);
+        joinedCalendarMs = undefined;
         armSilence();
         reconcile();
         break;
@@ -217,6 +223,11 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
         const value = toAppOpen(frame.payload.value);
         if (value === undefined) return;
         if (value.status !== 'created' && value.status !== 'resumed') {
+          if (value.status === 'expired' || (value.status === 'invalidSeed' && credential === undefined)) {
+            clearRecovery();
+            credential = undefined;
+            nonce = undefined;
+          }
           state = { kind: 'refused', status: value.status };
           queue = []; current = undefined; peers = []; fives = [];
           clearTimeout(silence); clearTimeout(resend);
@@ -276,7 +287,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
     detach?.(); detach = undefined;
     clearTimeout(silence); clearTimeout(resend); clearTimeout(ack);
     silence = undefined; resend = undefined; ack = undefined;
-    session = undefined; opened = undefined; receivedCapability = false;
+    session = undefined; opened = undefined; receivedCapability = false; joinedCalendarMs = undefined;
     peers = []; fives = []; queue = []; current = undefined; waitingResults = []; publicSequence = 0;
     page = undefined;
     acceptedRosterCursor = undefined;
@@ -303,8 +314,13 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
     const onOpen = (): void => {
       if (socket !== openedSocket || !running || destroyed) return;
       let open;
-      if (credential !== undefined) open = create(OpenGameSchema, { request: { case: 'resume', value: create(ResumeGameSchema, { credential, confirmedSequence: BigInt(view?.sequence ?? initialSequence) }) } });
-      else if (seed !== undefined && nonce !== undefined) open = toWireCreate(seed, nonce);
+      if (credential !== undefined) {
+        joinedCalendarMs = undefined;
+        open = create(OpenGameSchema, { request: { case: 'resume', value: create(ResumeGameSchema, { credential, confirmedSequence: BigInt(view?.sequence ?? initialSequence) }) } });
+      } else if (seed !== undefined && nonce !== undefined) {
+        joinedCalendarMs = seed.soloTimeMs;
+        open = toWireCreate(seed, nonce);
+      }
       if (open === undefined || !transmit(writeAuthorityFrame({ case: 'openGame', value: open }))) { disconnect(); return; }
       armSilence();
     };
@@ -321,7 +337,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
   let initialSequence = 0;
   const sendIntent = (intent: GameplayIntent): number | undefined => {
     if (state.kind !== 'ready' || view === undefined || destroyed || !running || queue.length + (current === undefined ? 0 : 1) >= 16 || !Number.isSafeInteger(nextRequest) || nextRequest < 1) return undefined;
-    if (view.paused && intent.kind !== 'pause' && intent.kind !== 'resume' && intent.kind !== 'edit-profile') return undefined;
+    if (view.paused && intent.kind !== 'pause' && intent.kind !== 'resume' && intent.kind !== 'edit-profile' && intent.kind !== 'hydration-suspend' && intent.kind !== 'hydration-continue') return undefined;
     const header = { generation: view.generation, request: nextRequest, entry: view.entry };
     const payload = toWireIntent(intent, header);
     if (payload === undefined) return undefined;
@@ -339,13 +355,13 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
       const record = recovery();
       if (record?.kind === 'attached') { credential = decodeCapability(record.credential); initialSequence = record.confirmedSequence; }
       else {
-        if (!savedInventoryIsBound()) { state = { kind: 'refused', status: 'invalidSeed' }; return; }
+        if (!savedInventoryIsBound()) { clearRecovery(); state = { kind: 'refused', status: 'invalidSeed' }; return; }
         nonce = record?.kind === 'creating' ? decodeCapability(record.startNonce) : undefined;
         if (nonce === undefined) {
           try { nonce = crypto.getRandomValues(new Uint8Array(32)); }
           catch { state = { kind: 'refused', status: 'notReady' }; return; }
         }
-        if (toWireCreate(value, nonce) === undefined) { state = { kind: 'refused', status: 'invalidSeed' }; return; }
+        if (toWireCreate(value, nonce) === undefined) { clearRecovery(); nonce = undefined; state = { kind: 'refused', status: 'invalidSeed' }; return; }
         storeRecovery({ format: 1, kind: 'creating', startNonce: encodeCapability(nonce) });
       }
       connect();

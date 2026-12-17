@@ -94,7 +94,16 @@ export type AdditionalCoreIntent =
   | Readonly<{ kind: 'restaurant'; action: 'open' | 'close' | 'order' | 'eatNext' | 'takeaway' }>
   | Readonly<{ kind: 'restaurant'; action: 'toggle'; dish: Dish }>
   | Readonly<{ kind: 'club'; action: 'pushUp' | 'begin' | 'replay' | 'close' }>
-  | Readonly<{ kind: 'club'; action: 'choose'; move: BjjMove }>;
+  | Readonly<{ kind: 'club'; action: 'choose'; move: BjjMove }>
+  | Readonly<{ kind: 'school-use-target'; expectedRevision: number; targetId: TargetID }>
+  | Readonly<{ kind: 'school-answer'; expectedRevision: number; answerIndex: number }>
+  | Readonly<{ kind: 'school-continue'; expectedRevision: number }>
+  | Readonly<{ kind: 'school-choose'; expectedRevision: number; move: BjjMove }>
+  | Readonly<{ kind: 'school-replay'; expectedRevision: number }>
+  | Readonly<{ kind: 'school-close'; expectedRevision: number }>
+  | Readonly<{ kind: 'school-serve'; expectedRevision: number; snack: 'apple' | 'milk' }>
+  | Readonly<{ kind: 'school-review'; expectedRevision: number }>
+  | Readonly<{ kind: 'hydration-drink' | 'hydration-refill' | 'hydration-suspend' | 'hydration-continue' }>;
 export type Refusal = 'notReady' | 'wrongPlace' | 'outOfReach' | 'busy' | 'full' | 'notOwned' | 'occupied' | 'blocked' | 'expired' | 'stale';
 export type IntentStatus = 'applied' | 'refused' | 'resync' | 'unsupported';
 export type IntentResult = Readonly<{ generation: number; request: number; status: IntentStatus; refusal?: Refusal; ownerSequence: number }>;

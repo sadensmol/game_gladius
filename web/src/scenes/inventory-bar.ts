@@ -39,7 +39,7 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
     show: (inventory, view) => {
       const { width, height } = scene.scale;
       const boxes = inventoryLayout(width, height).map((box) => ({ ...box, y: box.y - (view.raiseBy ?? 0) }));
-      const desktop = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches && !(typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
+      const desktop = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
       slots.forEach((slotView, index) => {
         const { hit, icon } = slotView;
         const box = boxes[index];
