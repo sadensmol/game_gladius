@@ -37,6 +37,7 @@ type gameRecord struct {
 	rosterName string
 	preSeat float64
 	lastFive time.Time
+	lastFiveReceived time.Time
 	fives []FiveEvent
 	transitionDuration uint32
 	fault error
@@ -489,6 +490,7 @@ func (r *Runtime) Submit(connection ConnectionID, envelope IntentEnvelope) (Comm
 		other.state.Actor.Pose, other.state.Actor.JumpMS = PoseJump, 1
 		other.state.Sequence++
 		game.lastFive = r.last
+		other.lastFiveReceived = r.last
 		game.fives = append(game.fives, FiveEvent{Entry: game.state.Entry, Generation: game.state.Generation, From: other.publicID, PublicSequence: r.publicRevision})
 		other.fives = append(other.fives, FiveEvent{Entry: other.state.Entry, Generation: other.state.Generation, From: game.publicID, PublicSequence: r.publicRevision})
 	}

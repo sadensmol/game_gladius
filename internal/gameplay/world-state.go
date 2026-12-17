@@ -271,7 +271,7 @@ func (r *Runtime) publicLocked(game *gameRecord) PublicSnapshot {
 		if other.state.Actor.Seat != nil { x = other.preSeat }
 		x /= other.state.Place.Width
 		snapshot.Players = append(snapshot.Players, PublicPlayer{ID: other.publicID, X: math.Max(0, math.Min(1, x)), Pose: other.state.Actor.Pose, PushUpMS: other.state.Actor.PushUpMS,
-			Gender: other.state.Profile.Gender, Age: other.state.Profile.Age, Kimono: other.state.Profile.Kimono, Belt: copyValue(other.state.Profile.Belt), Seat: copyValue(other.state.Actor.Seat), Busy: other.state.Actor.Seat != nil || other.state.Core.Rest.Kind != RestKindNone || other.state.Inventory.Using != nil || other.state.Core.Transition != nil})
+			Gender: other.state.Profile.Gender, Age: other.state.Profile.Age, Kimono: other.state.Profile.Kimono, Belt: copyValue(other.state.Profile.Belt), Seat: copyValue(other.state.Actor.Seat), Busy: r.playerBusyLocked(other)})
 	}
 	return snapshot
 }
@@ -281,14 +281,55 @@ func (r *Runtime) visibleLocked(game *gameRecord) bool {
 	return game.connection != 0 && !game.state.Paused && instance != nil && instance.place.PrivateOwner == nil && instance.place.PeerVisible
 }
 
+func (r *Runtime) ownerViewLocked(game *gameRecord) OwnerView {
+	state := cloneOwner(game.state)
+	place := game.places[state.Place.Room]
+	if instance := r.instances[state.Place.Instance]; instance != nil { place = instance.place }
+	if place.ID == "" && r.world != nil {
+		if resolved, err := r.world.Resolve(state.Place.Instance); err == nil { place = resolved }
+	}
+	place.Targets = slices.Clone(place.Targets)
+	place.SeatAnchors = slices.Clone(place.SeatAnchors)
+	place.NpcPrototypes = slices.Clone(place.NpcPrototypes)
+	place.PrivateOwner = copyValue(place.PrivateOwner)
+	place.Train = copyValue(place.Train)
+	place.Lift = copyValue(place.Lift)
+	return OwnerView{ID: game.id, Profile: state.Profile, Place: place, Actor: state.Actor, Inventory: state.Inventory, Sources: state.Sources, Activities: state.Activities, Paused: state.Paused, Core: state.Core, Domains: state.Domains}
+}
+
+func (r *Runtime) playerBusyLocked(game *gameRecord) bool {
+	if game.state.Paused || game.state.Actor.Seat != nil || game.state.Actor.Pose == PoseSit || game.state.Actor.Pose == PosePushUp || game.state.Actor.JumpMS != 0 ||
+		game.state.Core.Rest.Kind != RestKindNone || game.state.Inventory.Using != nil || game.state.Core.Transition != nil ||
+		game.state.Core.Restaurant.Step == RestaurantStepChoosing {
+		return true
+	}
+	if game.state.Place.Room == "club" && game.state.Core.Club.Phase != ClubPhaseIdle && game.state.Core.Club.Phase != ClubPhaseReady {
+		return true
+	}
+	if r.clubPolicy != nil || len(r.domains) > 0 {
+		view := r.ownerViewLocked(game)
+		if r.clubPolicy != nil && r.clubPolicy.Busy(view) {
+			return true
+		}
+		world := WorldView{Now: r.last, Calendar: WorldTime{GameTimeMS: game.state.GameTimeMS, Shared: r.activeLocked() >= 2}, Place: view.Place}
+		for _, reg := range r.domains {
+			if reg.Gate != nil && reg.Gate(view, world, GiveFiveIntent{}) != RefusalNone {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (t *Transaction) five(to uint64) Decision {
 	if !t.runtime.visibleLocked(t.game) { return Decision{Refusal: RefusalWrongPlace} }
-	if t.busy() || t.state.Actor.Seat != nil || t.state.Core.Rest.Kind != RestKindNone || t.state.Actor.Pose == PosePushUp { return Decision{Refusal: RefusalBusy} }
+	if t.busy() || t.state.Actor.Seat != nil || t.state.Core.Rest.Kind != RestKindNone || t.state.Actor.Pose == PosePushUp || t.state.Actor.Pose == PoseSit || t.state.Actor.JumpMS != 0 { return Decision{Refusal: RefusalBusy} }
 	for _, other := range t.runtime.games {
 		if other.publicID != to || other == t.game || other.state.Place.Instance != t.state.Place.Instance || !t.runtime.visibleLocked(other) { continue }
-		if other.state.Paused || other.state.Actor.Seat != nil || other.state.Actor.Pose == PosePushUp || other.state.Core.Rest.Kind != RestKindNone || other.state.Inventory.Using != nil || other.state.Core.Transition != nil { return Decision{Refusal: RefusalBusy} }
+		if t.runtime.playerBusyLocked(other) { return Decision{Refusal: RefusalBusy} }
 		if math.Abs(other.state.Actor.WorldX-t.state.Actor.WorldX) >= 75 { return Decision{Refusal: RefusalOutOfReach} }
-		if !t.game.lastFive.IsZero() && t.runtime.last.Sub(t.game.lastFive) < time.Second { return Decision{Refusal: RefusalBusy} }
+		if (!t.game.lastFive.IsZero() && t.runtime.last.Sub(t.game.lastFive) < time.Second) ||
+			(!other.lastFiveReceived.IsZero() && t.runtime.last.Sub(other.lastFiveReceived) < time.Second) { return Decision{Refusal: RefusalBusy} }
 		if len(t.game.fives) >= 8 || len(other.fives) >= 8 { return Decision{Refusal: RefusalBusy} }
 		peers := t.runtime.publicLocked(t.game)
 		if !slices.ContainsFunc(peers.Players, func(player PublicPlayer) bool { return player.ID == to }) { return Decision{Refusal: RefusalBlocked} }

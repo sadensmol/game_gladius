@@ -228,6 +228,12 @@ func gateSchool(owner gameplay.OwnerView, _ gameplay.WorldView, intent gameplay.
 	if use, ok := intent.(gameplay.UseTargetIntent); ok && isSchoolRoom(owner.Place.Room) && isInteriorTarget(use.TargetID) {
 		return gameplay.RefusalBlocked
 	}
+	if _, ok := intent.(gameplay.GiveFiveIntent); ok && isSchoolRoom(owner.Place.Room) {
+		current := stateOf(owner)
+		if current.Phase != uint32(meetv2.SchoolPhase_SCHOOL_PHASE_IDLE) || current.Serving {
+			return gameplay.RefusalBusy
+		}
+	}
 	return gameplay.RefusalNone
 }
 

@@ -52,7 +52,7 @@ Connected Varketili shop entry, checkout, purchases (`ShopBuy` 50) and returns (
 
 One game-wide GameSession and GameClock live in the existing registry.
 `start()` joins at the first valid Training entry, including a private bedroom. It is idempotent.
-The first binary message is Join with the game's solo calendar. It must arrive within ten seconds of upgrade.
+The first binary message is OpenGame (create with the game's bootstrap seed and solo calendar, or resume with its transport credential). It must arrive within ten seconds of upgrade.
 `away()` clears scene visibility, peers and high fives, but never leaves clock membership.
 Private rooms, settings and room restarts keep membership. `stop()` or socket closure ends it.
 `destroy()` permanently retires the game-owned transport, cancels batching/retry/clock timers and detaches socket callbacks.
@@ -62,7 +62,7 @@ Physical connection capacity stays 100, including incomplete handshakes; only va
 Zero-to-one membership accepts the first solo calendar and creates a 32-lowercase-hex epoch.
 One-to-two promotes the incumbent's latest acknowledged solo calendar. A newcomer cannot replace it.
 Two or more members share server monotonic time at one game minute per three real seconds.
-During shared mode, queued SoloClock reports cannot change time.
+During shared mode, client snapshots or open seeds cannot change server monotonic time.
 Two-to-one emits the sampled final shared instant as solo mode. Later solo checkpoints cannot rewind that instant.
 One-to-zero retires the epoch; another game creates a fresh one. The server stores no durable identity or calendar.
 
@@ -96,11 +96,11 @@ The named roster and public-place matching include station/floor/train context a
 Names belong only to Profile/Roster, never Character or chat. Add new messages/fields instead of repurposing current tags.
 The integrated gym uses the existing 2400-unit room and clubView projection. x is its normalized world center, never camera/viewport position.
 Street scenes use x as the normalized center in their fixed 3200-unit world, through worldView projection.
-Only the remaining window-bound rooms retain their existing normalized walk-limit position.
+Non-scrolling rooms project x from their centered placeState.width world coordinate rather than window walk limits.
 Camera offsets stay local presentation; neither mapping adds a wire field or changes the existing place/privacy filters.
-TECH-142 owns selected-belt scene publication/rendering. TECH-143/144 own inventory and hydration, not network bottle state.
+TECH-142 owns selected-belt scene publication/rendering. Hydration and inventory run through server-authoritative owner-private snapshots (proto/gladius/meet/v2/hydration.proto) without leaking private bottle state to peers.
 School No. 98 reads the same GameClock.worldTime boundary for its calendar and correction-safe daily progress.
-School participation never changes shared pace; lessons, answers and credits stay local. Its public peer identity is school98.
+School participation never changes shared pace; lessons, answers, cafe snacks and credits run through server-authoritative owner-private snapshots (proto/gladius/meet/v2/school.proto). Its public peer places are avlabari.school98.hall, avlabari.school98.classroomA, avlabari.school98.classroomB and avlabari.school98.cafe.
 TECH-133/138 retain keyboard and settings/audio ownership; their hooks must preserve membership, explicit resume and local activity state.
 
 `make acceptance` runs the protected cross-language tests in `web/src/qa/shared-time/**` against a real Go handler.
@@ -121,6 +121,6 @@ The browser allows one outstanding request and accepts only its current connecti
 Malformed, duplicate, stale, oversized or invalid pages preserve accepted data. A three-second request timeout clears cached roster data.
 Disconnect, stop and destruction clear pending requests and names; the active local name survives reconnect without durable server identity.
 
-Public examples: corridor-samgori-3, ground-samgori, lift-samgori, samgoriStreet, school98, mcdonalds and ft-480000.
+Public examples: corridor-samgori-3, ground-samgori, lift-samgori, samgoriStreet, avlabari.school98.hall, avlabari.school98.classroomA, avlabari.school98.classroomB, avlabari.school98.cafe, varketiliShop, mcdonalds and ft-480000.
 Shared train prefixes are ft, ftb, st and stb. Origins use full ten-minute calendar boundaries, offset five minutes for reverse trains.
 Unsupported, private, malformed station/floor/run identities cannot form peer edges. Legacy opaque train names do not identify scheduled runs.

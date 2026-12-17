@@ -1231,6 +1231,7 @@ export class TrainingScene extends Phaser.Scene {
     let editProfileRequest: number | undefined;
     let managedHousehold: { readonly slot: InventorySlot; readonly kind: HouseholdActivity; readonly elapsedMs: number } | undefined;
     let managedHydrationSuspended = false;
+    let hydrationContinueRequest: number | undefined;
     let lastIllnessSequence = -1;
     let lastClubPhase: OwnerSnapshot['core']['club']['phase'] | undefined;
     const managedReady = (): boolean => {
@@ -1564,12 +1565,14 @@ export class TrainingScene extends Phaser.Scene {
       if (managed !== undefined) {
         if (!managedReady() || inSettings || managedOwner === undefined) return false;
         if (room === 'school98' && (schoolArea !== 'hall' || school?.shown)) return false;
+        if (managedOwner.actor.seat !== undefined) return part === managedOwner.actor.seat;
+        if (managedOwner.core.rest.kind !== 'none') return part === managedOwner.core.rest.kind;
+        if (part === 'stove' && managedOwner.core.cooking !== undefined) return false;
         if (room === 'mcdonalds' && (part === 'counter' || part === 'table') && visit?.isHandShown(part) !== true) return false;
         if (isTrainSeat(part)) {
           const seat = managedOwner.place.seats.find((candidate) => candidate.seat === part);
           if (seat === undefined || seat.anchor === undefined) return false;
-          if (managedOwner.actor.seat !== undefined) return managedOwner.actor.seat === part;
-          if (managedOwner.core.rest.kind !== 'none' || managedOwner.core.transition !== undefined || managedOwner.inventory.using !== undefined || managedOwner.actor.jumpMs !== 0) return false;
+          if (managedOwner.core.transition !== undefined || managedOwner.inventory.using !== undefined || managedOwner.actor.jumpMs !== 0) return false;
           if (seat.occupant !== 'empty') return false;
           return Math.abs(managedOwner.actor.worldX - seat.anchor.worldX) < HAND_REACH;
         }
@@ -2942,8 +2945,17 @@ export class TrainingScene extends Phaser.Scene {
         inputMs += deltaMs;
         for (const result of managed.takeResults()) {
           pendingActions.delete(result.request);
-          if (result.request === resumeRequest) resumeRequest = undefined;
-          if (result.request === editProfileRequest) { editProfileRequest = undefined; if (result.status === 'applied') pendingProfileEdit = undefined; }
+          if (result.request === resumeRequest) {
+            resumeRequest = undefined;
+            if (result.status !== 'resync') { pendingResume = false; inSettings = false; }
+          }
+          if (result.request === editProfileRequest) {
+            editProfileRequest = undefined;
+            if (result.status !== 'resync') pendingProfileEdit = undefined;
+          }
+          if (result.request === hydrationContinueRequest && result.status === 'resync') {
+            hydrationContinueRequest = undefined;
+          }
           if (result.refusal === 'notReady') showAuthorityUnavailable();
           else if (result.status === 'refused' || result.status === 'unsupported') showNotice(result.refusal === 'full' ? 'inventoryFull' : result.refusal === 'outOfReach' ? 'comeCloser' : 'inventoryBusy');
         }
@@ -2958,6 +2970,7 @@ export class TrainingScene extends Phaser.Scene {
           pendingActions.clear();
           resumeRequest = undefined;
           editProfileRequest = undefined;
+          hydrationContinueRequest = undefined;
         }
         managedOwner = owner;
         if (pendingProfileEdit !== undefined && editProfileRequest === undefined) {
@@ -3010,12 +3023,24 @@ export class TrainingScene extends Phaser.Scene {
           held.left.clear(); held.right.clear(); this.heldKeys.clear();
           if (lastDirection !== 0) { submit({ kind: 'move', direction: 0 }, true); lastDirection = 0; }
           if (room === 'club' && !managedHydrationSuspended) {
-            if (managed.sendIntent({ kind: 'hydration-suspend' }) !== undefined) managedHydrationSuspended = true;
+            if (managed.sendIntent({ kind: 'hydration-suspend' }) !== undefined) {
+              managedHydrationSuspended = true;
+              hydrationContinueRequest = undefined;
+            }
           }
           return;
         }
-        if (room === 'club' && (managedHydrationSuspended || (hydrationDomain?.domain === 'hydration' && hydrationDomain.value.viewSuspended))) {
-          if (managed.sendIntent({ kind: 'hydration-continue' }) !== undefined) managedHydrationSuspended = false;
+        const viewSuspended = hydrationDomain?.domain === 'hydration' && hydrationDomain.value.viewSuspended;
+        if (room === 'club' && (managedHydrationSuspended || viewSuspended)) {
+          if (hydrationContinueRequest === undefined) {
+            const req = managed.sendIntent({ kind: 'hydration-continue' });
+            if (req !== undefined) {
+              hydrationContinueRequest = req;
+              managedHydrationSuspended = false;
+            }
+          }
+        } else if (!viewSuspended && !managedHydrationSuspended) {
+          hydrationContinueRequest = undefined;
         }
         const base = personMiddle({ width: this.scale.width, height: this.scale.height, heightShare, offset: 0 });
         motion = { ...motion, offset: exterior || room === 'club' ? owner.actor.worldX : (roomLeft(this.scale.width, this.scale.height) + owner.actor.worldX * scale - base) / scale,
@@ -3039,7 +3064,7 @@ export class TrainingScene extends Phaser.Scene {
         }
         for (const holder of [...openHolders.keys()]) { if (!owner.core.holders.includes(holder)) toggleHolder(holder); }
         for (const holder of owner.core.holders) { if (!openHolders.has(holder)) toggleHolder(holder); }
-        if (owner.core.wash === undefined) { wash?.drawing.destroy(); wash = undefined; }
+        if (owner.core.wash === undefined || room === 'school98') { wash?.drawing.destroy(); wash = undefined; }
         else { wash ??= { part: owner.core.wash.part, ms: owner.core.wash.elapsedMs, drawing: this.add.graphics().setDepth(WASH_DEPTH) }; wash = { ...wash, ms: owner.core.wash.elapsedMs }; runWash(0); }
         if (owner.core.cooking === undefined) {
           cooking = undefined;
@@ -3394,7 +3419,7 @@ export class TrainingScene extends Phaser.Scene {
         }
         meetingSuspended = false;
         this.heldKeys.clear(); held.left.clear(); held.right.clear();
-        gameClock()?.setPaused(false); audio?.resumeRoom(room);
+        gameClock()?.setPaused(false); audio?.resumeRoom(room); lesson?.resume();
         layOut(this.scale.width, this.scale.height);
         watchDoors();
         return;
@@ -3420,9 +3445,16 @@ export class TrainingScene extends Phaser.Scene {
       if (visible !== hydrationViewVisible) {
         if (managed !== undefined && room === 'club') {
           if (!visible && !managedHydrationSuspended) {
-            if (managed.sendIntent({ kind: 'hydration-suspend' }) !== undefined) managedHydrationSuspended = true;
-          } else if (visible && managedHydrationSuspended) {
-            if (managed.sendIntent({ kind: 'hydration-continue' }) !== undefined) managedHydrationSuspended = false;
+            if (managed.sendIntent({ kind: 'hydration-suspend' }) !== undefined) {
+              managedHydrationSuspended = true;
+              hydrationContinueRequest = undefined;
+            }
+          } else if (visible && managedHydrationSuspended && hydrationContinueRequest === undefined) {
+            const req = managed.sendIntent({ kind: 'hydration-continue' });
+            if (req !== undefined) {
+              hydrationContinueRequest = req;
+              managedHydrationSuspended = false;
+            }
           }
         } else if (hydrationViewVisible) {
           synchronizeHydration();

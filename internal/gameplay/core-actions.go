@@ -319,7 +319,17 @@ func advanceCore(t *Transaction, delta uint32) {
 		if state.Core.Restaurant.LeftMS == 0 { state.Core.Restaurant.Step = RestaurantStepServed }
 	}
 	if eating := state.Core.Restaurant.Eating; eating != nil {
-		if uint64(eating.ElapsedMS)+uint64(delta) >= 1500 { state.Core.Restaurant.Eating = nil; if len(state.Core.Restaurant.Dishes) > 0 { state.Core.Restaurant.Dishes = state.Core.Restaurant.Dishes[1:] } } else { eating.ElapsedMS += delta }
+		if uint64(eating.ElapsedMS)+uint64(delta) >= 1500 {
+			state.Core.Restaurant.Eating = nil
+			if len(state.Core.Restaurant.Dishes) > 0 {
+				state.Core.Restaurant.Dishes = state.Core.Restaurant.Dishes[1:]
+			}
+			if len(state.Core.Restaurant.Dishes) == 0 {
+				state.Core.Restaurant = RestaurantState{Step: RestaurantStepNone}
+			}
+		} else {
+			eating.ElapsedMS += delta
+		}
 	}
 	advanceClub(t, uint32(min(t.clubReal.Milliseconds(), int64(604800000))))
 	if state.Actor.Pose == PoseJump && state.Actor.JumpMS == 0 { state.Actor.Pose = PoseStand }

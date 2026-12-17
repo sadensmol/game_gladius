@@ -107,8 +107,8 @@ Other intents and unrelated sources impose no shop restriction. Core must invoke
 It deliberately supplies no water source, hydration details, returned-water cache or private Shop DomainState.
 These factories construct candidates only; they do not authorize actions, mutate inventory, initialize an owner or commit a purchase.
 
-`shop.Register(runtime)` binds the three ordinary sources, both intent registrations, the stateless DomainShop Gate and the single unchanged `hydration.WaterSource("varketiliShop.water")` result (preserving `DomainIDHydration` and `Returnable = false`) on one `gameplay.Runtime`, and enforces the canonical shop world bindings via `runtime.Require(gameplay.Requirement{ShopWorld: ...})`.
-`internal/app/gameplay.go` composes `shop.Register(runtime)` alongside `world`, `school` and `hydration` before sealing the production runtime.
+`shop.Register(runtime)` binds the three ordinary sources, both intent registrations, the stateless DomainShop Gate and the single unchanged `hydration.WaterSource("varketiliShop.water")` result (preserving `DomainIDHydration` and `Returnable = false`) on one `gameplay.Runtime`.
+`internal/app/gameplay.go` composes `shop.Register(runtime)` alongside `world`, `school` and `hydration` and enforces the canonical shop world bindings via `runtime.Require(gameplay.Requirements{ShopWorld: &shopWorld, ...})` before sealing the production runtime.
 
 ## Original assets and audio
 

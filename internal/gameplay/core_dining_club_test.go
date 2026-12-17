@@ -256,6 +256,21 @@ func TestRestaurantIntentLifecycleAndFullBagRefusal(t *testing.T) {
 	if len(owner.Core.Restaurant.Dishes) != 1 || owner.Core.Restaurant.Dishes[0] != cola {
 		t.Fatalf("expected cola kept on tray after full refusal, got %+v", owner.Core.Restaurant.Dishes)
 	}
+	if res := submit(t, rt, conn, &owner, gameplay.RestaurantIntent{Action: gameplay.RestaurantActionEatNext}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("eat last dish: %+v", res)
+	}
+	clock.Advance(1500 * time.Millisecond)
+	deliver(t, rt, conn, &owner)
+	if owner.Core.Restaurant.Step != gameplay.RestaurantStepNone || len(owner.Core.Restaurant.Dishes) != 0 || owner.Core.Restaurant.Eating != nil {
+		t.Fatalf("expected restaurant reset after eating last dish, got %+v", owner.Core.Restaurant)
+	}
+	walkTo(t, rt, clock, conn, &owner, 400)
+	if res := submit(t, rt, conn, &owner, gameplay.RestaurantIntent{Action: gameplay.RestaurantActionOpen}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("reopen menu after last dish: %+v", res)
+	}
+	if owner.Core.Restaurant.Step != gameplay.RestaurantStepChoosing {
+		t.Fatalf("expected choosing step after reopen, got %d", owner.Core.Restaurant.Step)
+	}
 }
 
 func TestClubLatePenaltyPushUpsAndPracticeLifecycle(t *testing.T) {

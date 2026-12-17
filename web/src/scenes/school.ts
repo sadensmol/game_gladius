@@ -279,7 +279,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     handHit: scene.add.rectangle(0, 0, HAND_TARGET_SIZE, HAND_TARGET_SIZE, 0xffffff, 0.001).setDepth(2).on('pointerdown', button.use),
   }));
   const targets = (): readonly SchoolInteractionTarget[] => {
-    if (!ready() || active() || serving) return [];
+    if (!ready() || active() || serving || (managed !== undefined && stage.phase === 'complete')) return [];
     const boxes = schoolRoomBoxes(scene.scale.width, scene.scale.height);
     return objects.filter(({ id }) => seated ? id === 'seat' : near?.(boxes[id])).map(({ id, button }) => ({
       id, box: boxes[id], use: button.use,
@@ -294,6 +294,8 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     const next = schoolSlotAt(time, day.phase === 'attending' ? day.completed : 4);
     const currentSlot = ([4, 3, 2, 1, 0] as const).map((index) => schoolSlotAt(time, index)).find((slot) => slot.phase !== 'before');
     const question = stage.phase === 'question' || stage.phase === 'feedback';
+    const completeClose = managed !== undefined && stage.phase === 'complete';
+    const overlay = serving || completeClose;
     const normal = visible && !active();
     const wanted = JSON.stringify([width, height, stage.phase, stage.phase === 'feedback' ? stage.answerIndex : '', 'lessonIndex' in stage ? stage.lessonIndex : '',
       day.day, day.phase, completed, Math.floor(time.totalMs / MINUTE_MS), paused, suspended, seated, serving, leaving, washMs !== undefined, refusal?.text,
@@ -315,8 +317,8 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     handDrawing.clear().setVisible(normal && !paused);
     for (const { id, hit } of worldHits) {
       const box = boxes[id];
-      hit.setPosition(box.x + box.width / 2, box.y + box.height / 2).setSize(Math.max(44, box.width), Math.max(44, box.height)).setDisplaySize(Math.max(44, box.width), Math.max(44, box.height)).setVisible(normal && !serving);
-      if (normal && !serving && ready()) hit.setInteractive(); else hit.disableInteractive();
+      hit.setPosition(box.x + box.width / 2, box.y + box.height / 2).setSize(Math.max(44, box.width), Math.max(44, box.height)).setDisplaySize(Math.max(44, box.width), Math.max(44, box.height)).setVisible(normal && !overlay);
+      if (normal && !overlay && ready()) hit.setInteractive(); else hit.disableInteractive();
     }
     for (const { id, button, handHit } of worldHits) {
       const box = boxes[id];
@@ -345,10 +347,10 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
           labelY = y - HAND_TARGET_SIZE / 2 - CAFE_ACTION_GAP - labelHeight / 2;
         }
       }
-      place(button, { x: labelX, y: labelY - labelHeight / 2, width: labelWidth, height: labelHeight }, normal && !serving, ready());
+      place(button, { x: labelX, y: labelY - labelHeight / 2, width: labelWidth, height: labelHeight }, normal && !overlay, ready());
       button.label.setWordWrapWidth(labelWidth - 4, true);
       const x = box.x + box.width / 2;
-      const showHand = normal && !serving && ready() && (seated ? id === 'seat' : near?.(box) === true);
+      const showHand = normal && !overlay && ready() && (seated ? id === 'seat' : near?.(box) === true);
       handHit.setPosition(x, y).setVisible(showHand);
       if (showHand) handHit.setInteractive(); else handHit.disableInteractive();
       if (showHand) {
@@ -356,11 +358,11 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
           .strokeRoundedRect(x - 5, y - 4, 10, 13, 3).lineBetween(x - 4, y - 4, x - 4, y - 10).lineBetween(x, y - 4, x, y - 11).lineBetween(x + 4, y - 4, x + 4, y - 8);
       }
     }
-    const showReview = normal && !serving && !suspended && refusal === undefined && completed > 0 && area !== 'hall' && area !== 'cafe' && near?.(boxes.teacher) === true;
+    const showReview = normal && !overlay && !suspended && refusal === undefined && completed > 0 && area !== 'hall' && area !== 'cafe' && near?.(boxes.teacher) === true;
     place(review, { x: (height < 420 ? width * 0.27 : width / 2) - 70,
       y: height < 420 ? top + 50 : width < 600 ? top + 132 : top + 52, width: 140, height: 44 }, showReview, ready());
     const commandWidth = Math.min(160, width - 140);
-    place(close, { x: width / 2 - commandWidth / 2, y: serving ? height - 60 : top, width: commandWidth, height: 44 }, visible && (question || serving), ready());
+    place(close, { x: width / 2 - commandWidth / 2, y: overlay ? height - 60 : top, width: commandWidth, height: 44 }, visible && (question || overlay), ready());
     place(advance, { x: width / 2 - 90, y: height - 60, width: 180, height: 48 }, visible && stage.phase === 'feedback', ready() && !suspended);
     if (stage.phase === 'feedback') advance.label.setText(stage.correct ? texts.continue : texts.tryAgain);
     const shortQuestion = height < 420 && stage.phase === 'question';
@@ -396,7 +398,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     get washing() { return washMs !== undefined; },
     targets,
     get active() { return active(); },
-    get shown() { return active() || serving; },
+    get shown() { return active() || serving || (managed !== undefined && stage.phase === 'complete'); },
     get summaryTop() { return status.y; },
     get itemActionPlace() {
       const { width, height } = scene.scale;
