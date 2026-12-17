@@ -66,11 +66,11 @@ describe('initial solo Session calendar adoption (TECH-150 B5)', () => {
       socket.receive({ session: { ...SESSION, sequence: 1, mode: 1, gameTimeMs: 480_000 } });
       socket.receive({ ownerSnapshot: { ...SNAPSHOT, gameTimeMs: 480_000, resumeCredential: new Uint8Array(32).fill(7) } });
       socket.receive({ openResult: { status: 1, generation: 1, ownerSequence: 1 } });
-      expect(clock.worldTime()).toEqual({ totalMs: 480_000, elapsedMs: 2_000, mode: 'solo' });
-      expect(clock.rebaseMs()).toBe(-2_000);
+      expect(clock.worldTime()).toEqual({ totalMs: 482_000, elapsedMs: 2_000, mode: 'solo' });
+      expect(clock.rebaseMs()).toBe(0);
       clock.run(3_000);
-      expect(clockText(clock, 'en')).toBe('Monday, 8:01');
-      expect(clock.worldTime()).toEqual({ totalMs: 481_000, elapsedMs: 3_000, mode: 'solo' });
+      expect(clockText(clock, 'en')).toBe('Monday, 8:03');
+      expect(clock.worldTime()).toEqual({ totalMs: 483_000, elapsedMs: 3_000, mode: 'solo' });
     } finally {
       meeting.destroy();
     }

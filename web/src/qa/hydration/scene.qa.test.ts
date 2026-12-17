@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Inventory } from '../../inventory';
 import { onNotice } from '../../notices';
@@ -193,19 +193,35 @@ describe('hydration gameplay boundaries', () => {
   });
 
   it('isolates two connected players drinking and settings while sending only allowed presence fields', async () => {
-    vi.useFakeTimers(); network = installActualSessions();
+    vi.useFakeTimers(); network = installActualSessions({ seedFromScene: true });
     const a = practice(); const socketA = connect(a, 0);
     const b = practice(); const socketB = connect(b, 1);
+    const sessionB = network.sessions.get(b.clock()); assert(sessionB !== undefined);
     action(a, 'Drink'); a.button('gameSettings');
     sessionFrame(socketA, 2106000, 2); sessionFrame(socketB, 2106000, 2); a.run(20); b.run(20);
+    vi.advanceTimersByTime(1000);
+    const secret = new TextEncoder().encode(`sourceId=${BOTTLE.sourceId};remainingSips=6`);
+    socketB.receive({ payload: { case: 'players', value: { players: [{ id: 11n, character: { x: 0.5, pose: 1, gender: 1, age: 30, kimono: 'blue', belt: 2, busy: true } }] } } }, Uint8Array.from([0xa2, 0x06, secret.length, ...secret]));
     await vi.waitFor(() => {
       expect(a.clock().totalMs()).toBe(b.clock().totalMs());
       expect(a.checkpoint()).toEqual({ slots: [APPLE, null, { ...BOTTLE, remainingSips: 6 }, null], selected: 0 });
       expect(b.checkpoint()).toEqual({ slots: [APPLE, null, BOTTLE, null], selected: 0 });
+      expect(sessionB.others()).toEqual([{ id: 11, x: 0.5, pose: 'stand', gender: 'girl', age: 30, kimono: 'blue', belt: 'white', busy: true }]);
       for (const socket of [socketA, socketB]) {
-        expect(socket.frames()[0]?.payload.case).toBe('openGame');
-        expect(socket.frames().some((frame) => frame.payload.case === 'here')).toBe(false);
-        for (const bytes of socket.sent) expect(new TextDecoder().decode(bytes)).not.toContain(BOTTLE.sourceId);
+        const frames = socket.frames();
+        expect(frames[0]?.payload.case).toBe('openGame');
+        assert(frames[0]?.payload.case === 'openGame' && frames[0].payload.value.request.case === 'create');
+        expect(frames[0].payload.value.request.value.inventory?.slots).toMatchObject([
+          { index: 0, item: 'apple', sourceId: APPLE.sourceId },
+          { index: 2, item: 'waterBottle', sourceId: BOTTLE.sourceId, details: { case: 'waterBottle', value: { remainingSips: 7 } } },
+        ]);
+        expect(frames.slice(1).length).toBeGreaterThan(0);
+        expect(frames.some((frame) => frame.payload.case === 'here')).toBe(false);
+        for (const bytes of socket.sent.slice(1)) {
+          const text = new TextDecoder().decode(bytes);
+          expect(text).not.toContain(BOTTLE.sourceId);
+          expect(text).not.toContain('remainingSips');
+        }
       }
     }, { timeout: 500, interval: 20 });
   });

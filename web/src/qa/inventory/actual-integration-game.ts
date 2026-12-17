@@ -1,7 +1,9 @@
 import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf';
 import { assert, vi } from 'vitest';
 
+import { CHARACTER_REGISTRY_KEY, type Character } from '../../character';
 import { GAME_CLOCK_KEY, type GameClock } from '../../game-clock';
+import type { Inventory } from '../../inventory';
 import type { Order } from '../../mcdonalds-order';
 import { MEETING_KEY, serverMeeting, type GameSession } from '../../meet/meeting';
 import type { ServerFrameSchema as V1ServerFrameSchema } from '../../meet/gen/gladius/meet/v1/meet_pb';
@@ -129,8 +131,14 @@ export function sessionFrame(socket: BufferedSocket, time: number, sequence = 1,
   }
 }
 
-export function installActualSessions() {
+export function installActualSessions(options?: { readonly seedFromScene?: boolean }) {
   BufferedSocket.all = [];
+  const sessionStore = new Map<string, string>();
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => sessionStore.get(key) ?? null,
+    setItem: (key: string, value: string) => { sessionStore.set(key, value); },
+    removeItem: (key: string) => { sessionStore.delete(key); },
+  });
   vi.stubGlobal('location', new URL('https://game.test/'));
   vi.stubGlobal('WebSocket', BufferedSocket);
   const sessions = new Map<GameClock, GameSession>();
@@ -139,11 +147,21 @@ export function installActualSessions() {
     const clock: GameClock = this.registry.get(GAME_CLOCK_KEY);
     let session = sessions.get(clock);
     if (session === undefined) {
+      sessionStore.delete('gladius.authority');
       session = serverMeeting(clock);
+      const character = options?.seedFromScene ? (this.registry.get(CHARACTER_REGISTRY_KEY) as Character | undefined) : undefined;
+      const brought: Inventory | undefined = options?.seedFromScene ? args[0]?.inventory : undefined;
+      const inventory: Inventory = brought === undefined
+        ? { slots: [undefined, undefined, undefined, undefined] }
+        : brought.using?.kind !== undefined
+          ? { slots: brought.slots, ...(brought.selected === undefined ? {} : { selected: brought.selected }), ...(brought.storedWaterSips === undefined ? {} : { storedWaterSips: brought.storedWaterSips }) }
+          : brought;
       session.initialize({
         soloTimeMs: clock.totalMs(),
-        profile: { gender: 'girl', age: 8, kimono: 'black', belt: 'white', homeStop: 'varketili', floor: 1 },
-        inventory: { slots: [undefined, undefined, undefined, undefined] },
+        profile: character === undefined
+          ? { gender: 'girl', age: 8, kimono: 'black', belt: 'white', homeStop: 'varketili', floor: 1 }
+          : { gender: character.gender, age: character.age, kimono: character.kimono, belt: character.belt, homeStop: character.homeStop ?? 'varketili', floor: character.floor },
+        inventory,
       });
       sessions.set(clock, session);
     }

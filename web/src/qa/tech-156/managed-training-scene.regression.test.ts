@@ -1,0 +1,564 @@
+import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { PASSENGERS } from '../../assets';
+import { GAME_CLOCK_KEY, type GameClock } from '../../game-clock';
+import { SCENE_GAMEPLAY_KEY, type SceneGameplay } from '../../meet/gameplay';
+import { HydrationStateSchema, WholeBottleSchema } from '../../meet/gen/gladius/meet/v2/hydration_pb';
+import { ClientFrameSchema, ServerFrameSchema, type OwnerSnapshotSchema } from '../../meet/gen/gladius/meet/v2/meet_pb';
+import { SchoolStateSchema } from '../../meet/gen/gladius/meet/v2/school_pb';
+import { MEETING_KEY, serverMeeting, type GameSession } from '../../meet/meeting';
+import { showNotice } from '../../notices';
+import { AUTHORITY_UNAVAILABLE } from '../../scenes/item-cue-texts';
+import { handPlace, TrainingScene } from '../../scenes/training';
+import { TEXTS } from '../../texts';
+import { openCombinedGame } from '../inventory/combined-game';
+
+vi.mock('phaser', () => ({
+  Scene: class {},
+  Scale: { Events: { RESIZE: 'resize' } },
+  Scenes: { Events: { SHUTDOWN: 'shutdown' } },
+  Math: { Clamp: (value: number, min: number, max: number) => Math.max(min, Math.min(max, value)) },
+}));
+vi.mock('../../notices', async (original) => ({ ...await original<typeof import('../../notices')>(), showNotice: vi.fn() }));
+
+const EPOCH = '0123456789abcdef0123456789abcdef';
+const CREDENTIAL = new Uint8Array(32).fill(9);
+
+class ManagedSocket extends EventTarget {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSED = 3;
+  static all: ManagedSocket[] = [];
+  readyState = ManagedSocket.CONNECTING;
+  binaryType = 'blob';
+  readonly sent: Uint8Array[] = [];
+
+  constructor(readonly url: string) {
+    super();
+    ManagedSocket.all.push(this);
+  }
+
+  send(value: Uint8Array): void {
+    assert(this.readyState === ManagedSocket.OPEN);
+    this.sent.push(Uint8Array.from(value));
+  }
+
+  open(): void {
+    this.readyState = ManagedSocket.OPEN;
+    this.dispatchEvent(new Event('open'));
+  }
+
+  close(): void {
+    this.readyState = ManagedSocket.CLOSED;
+    this.dispatchEvent(new Event('close'));
+  }
+
+  receive(payload: MessageInitShape<typeof ServerFrameSchema>['payload']): void {
+    const bytes = toBinary(ServerFrameSchema, create(ServerFrameSchema, { version: 2, payload }));
+    this.dispatchEvent(new MessageEvent('message', { data: Uint8Array.from(bytes).buffer }));
+  }
+
+  frames() {
+    return this.sent.map((bytes) => fromBinary(ClientFrameSchema, bytes));
+  }
+
+  intents() {
+    return this.frames()
+      .filter((frame) => frame.payload.case === 'intent')
+      .map((frame) => (frame.payload.case === 'intent' ? frame.payload.value : undefined))
+      .filter((intent) => intent !== undefined);
+  }
+}
+
+type OwnerInit = Exclude<MessageInitShape<typeof OwnerSnapshotSchema>, { readonly $typeName: string }>;
+
+const BASE_CORE: NonNullable<OwnerInit['core']> = {
+  rest: { kind: 1, preRestX: 400, toiletOpen: false },
+  holders: [],
+  restaurant: { step: 1, dishes: [] },
+  club: { phase: 1, pushUps: 0, repeatMs: 0, warmUpMs: 0, fromX: 0, gatherMs: 0, greetingMs: 0, practice: { phase: 1 } },
+};
+
+function ownerInit(overrides: OwnerInit = {}): OwnerInit {
+  return {
+    generation: 1n,
+    sequence: 1n,
+    appliedRequest: 0n,
+    entry: 0n,
+    gameTimeMs: 480_000,
+    place: {
+      room: 'bedroom',
+      instance: 'bedroom-1',
+      width: 800,
+      floorY: 580,
+      minX: 100,
+      maxX: 700,
+      targets: [],
+      seats: [],
+      npcs: [],
+    },
+    actor: { worldX: 400, floorY: 580, pose: 1, direction: 0, kimonoOn: true },
+    inventory: { slots: [] },
+    profile: { gender: 1, age: 30, kimono: 'blue', belt: 2, homeStop: 'varketili', floor: 3 },
+    core: BASE_CORE,
+    paused: false,
+    domains: [],
+    sources: [],
+    activities: [],
+    ...overrides,
+  };
+}
+
+function attach(socket: ManagedSocket, snapshot: OwnerInit, status: 1 | 2 = 1): void {
+  const generation = snapshot.generation ?? 1n;
+  const sequence = snapshot.sequence ?? 1n;
+  socket.receive({ case: 'session', value: { epoch: EPOCH, sequence, mode: 2, gameTimeMs: snapshot.gameTimeMs ?? 480_000, generation } });
+  socket.receive({ case: 'ownerSnapshot', value: { ...snapshot, resumeCredential: CREDENTIAL } });
+  socket.receive({ case: 'openResult', value: { status, generation, ownerSequence: sequence } });
+}
+
+function target(id: string, centerX: number, reach = 140) {
+  return { id, bounds: { x: centerX - 40, y: 360, width: 80, height: 180 }, centerX, centerY: 450, reach, reachKind: 1, enabled: true };
+}
+
+let activeSessions: GameSession[] = [];
+let sessionStore = new Map<string, string>();
+
+function startManaged(data: Parameters<typeof openCombinedGame>[0]) {
+  ManagedSocket.all = [];
+  sessionStore = new Map<string, string>();
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => sessionStore.get(key) ?? null,
+    setItem: (key: string, value: string) => { sessionStore.set(key, value); },
+    removeItem: (key: string) => { sessionStore.delete(key); },
+  });
+  vi.stubGlobal('location', new URL('https://game.test/'));
+  vi.stubGlobal('WebSocket', ManagedSocket);
+
+  const sessions = new Map<GameClock, GameSession>();
+  const createScene = TrainingScene.prototype.create;
+  vi.spyOn(TrainingScene.prototype, 'create').mockImplementation(function (this: TrainingScene, ...args) {
+    const clock: GameClock = this.registry.get(GAME_CLOCK_KEY);
+    let session = sessions.get(clock);
+    if (session === undefined) {
+      session = serverMeeting(clock);
+      sessions.set(clock, session);
+      activeSessions.push(session);
+    }
+    this.registry.set(MEETING_KEY, session);
+    this.registry.set(SCENE_GAMEPLAY_KEY, { kind: 'managed', session } satisfies SceneGameplay);
+    return createScene.apply(this, args);
+  });
+
+  const game = openCombinedGame(data);
+  for (const [key, value] of Object.entries(game.device)) vi.stubGlobal(key, value);
+  game.start();
+  const socket = ManagedSocket.all[0];
+  assert(socket !== undefined);
+  socket.open();
+  const session = sessions.get(game.clock());
+  assert(session !== undefined);
+  return { game, socket, session };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  for (const session of activeSessions.splice(0)) session.destroy();
+  vi.clearAllTimers();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('managed-mode TrainingScene integration', () => {
+  it('reconciles snapshots, beltless profile stability, covers, toiletOpen, room restarts, and refusal notices', () => {
+    const { game, socket } = startManaged({ room: 'bedroom' });
+    expect(socket.frames()[0]?.payload.case).toBe('openGame');
+
+    const initial = ownerInit({
+      sequence: 1n,
+      profile: { gender: 1, age: 30, kimono: 'blue', homeStop: 'varketili', floor: 3 },
+      inventory: {
+        slots: [
+          { index: 0, item: 'apple', sourceId: 'kitchen.fridge.apple' },
+          { index: 1, item: 'plate', sourceId: 'kitchen.wallCabinet.plate' },
+        ],
+        selected: 0,
+      },
+      core: {
+        ...BASE_CORE,
+        rest: { kind: 2, preRestX: 400, toiletOpen: false },
+        holders: [1],
+      },
+    });
+    attach(socket, initial);
+    game.run(40);
+
+    const bodyAfterSync = game.body();
+    game.run(60);
+    expect(game.body()).toBe(bodyAfterSync);
+    expect(game.pictures('bed-blanket')).toHaveLength(1);
+    expect(game.pictures('bedside-table-open')).toHaveLength(1);
+
+    const toiletSnapshot = ownerInit({
+      sequence: 2n,
+      entry: 1n,
+      place: {
+        room: 'toilet',
+        instance: 'toilet-1',
+        width: 800,
+        floorY: 580,
+        minX: 100,
+        maxX: 700,
+        targets: [target('toilet', 400)],
+        seats: [],
+        npcs: [],
+      },
+      inventory: initial.inventory,
+      core: {
+        ...BASE_CORE,
+        rest: { kind: 5, preRestX: 400, toiletOpen: true },
+      },
+    });
+    socket.receive({ case: 'ownerSnapshot', value: toiletSnapshot });
+    game.run(40);
+    expect(game.room()).toBe('toilet');
+    expect(game.pictures('toilet-open')).toHaveLength(1);
+    expect(game.pictures('bath-front')).toHaveLength(1);
+
+    let seq = 3n;
+    let req = 1n;
+    for (const [refusal, expectedNotice] of [[5, 'inventoryFull'], [3, 'comeCloser'], [4, 'inventoryBusy']] as const) {
+      game.key('Digit2');
+      expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'selectSlot', value: { slot: 1 } });
+      socket.receive({ case: 'ownerSnapshot', value: { ...toiletSnapshot, sequence: seq, appliedRequest: req } });
+      socket.receive({ case: 'intentResult', value: { generation: 1n, request: req, status: 2, refusal, ownerSequence: seq } });
+      game.run(20);
+      expect(showNotice).toHaveBeenCalledWith(expectedNotice);
+      seq += 1n;
+      req += 1n;
+    }
+
+    game.key('Digit2');
+    socket.receive({ case: 'ownerSnapshot', value: { ...toiletSnapshot, sequence: seq, appliedRequest: req } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: req, status: 2, refusal: 1, ownerSequence: seq } });
+    game.run(20);
+    expect(game.words()).toContain(AUTHORITY_UNAVAILABLE.en);
+  });
+
+  it('shows managed train seat hands, sends sit and stand intents, syncs train NPCs, and keeps varketiliShop peers visible', () => {
+    const { game, socket, session } = startManaged({ room: 'firstTrain', from: 'varketili', kimonoOn: true });
+    const seats = [
+      { seat: 1, occupant: 0, anchor: { worldX: 220, floorY: 580 } },
+      { seat: 2, occupant: 2, npc: 1, anchor: { worldX: 300, floorY: 580 } },
+      { seat: 3, occupant: 0, anchor: { worldX: 500, floorY: 580 } },
+      { seat: 4, occupant: 0, anchor: { worldX: 580, floorY: 580 } },
+    ];
+    const trainPlace = {
+      room: 'firstTrain',
+      instance: 'train-first-480000',
+      width: 800,
+      floorY: 580,
+      minX: 140,
+      maxX: 660,
+      targets: [],
+      seats,
+      npcs: [{ id: 1, picture: PASSENGERS[0]!.key, worldX: 300, seat: 2 }],
+      journey: { train: 'firstTrain', currentStop: 'varketili', doorsOpen: false, nextEventGameMs: 500_000 },
+    };
+    const trainSnapshot = ownerInit({
+      sequence: 1n,
+      place: trainPlace,
+      actor: { worldX: 220, floorY: 580, pose: 1, direction: 0, kimonoOn: true },
+    });
+    attach(socket, trainSnapshot);
+    game.run(40);
+
+    expect(game.pictures(PASSENGERS[0]!.key)).toHaveLength(1);
+    const seat1Hand = handPlace('seat1', game.window.width, game.window.height);
+    expect(game.shown().some((node) => node.kind === 'circle' && node.interactive && Math.hypot(node.x - seat1Hand.x, node.y - seat1Hand.y) < 1)).toBe(true);
+
+    game.key('Space');
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'sit', value: { seat: 1 } });
+
+    const seatedSnapshot = ownerInit({
+      sequence: 2n,
+      appliedRequest: 1n,
+      place: {
+        ...trainPlace,
+        seats: seats.map((entry) => entry.seat === 1 ? { ...entry, occupant: 1, publicPlayerId: 1n } : entry),
+      },
+      actor: { worldX: 220, floorY: 580, pose: 4, seat: 1, direction: 0, kimonoOn: true },
+    });
+    socket.receive({ case: 'ownerSnapshot', value: seatedSnapshot });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 1n, status: 1, ownerSequence: 2n } });
+    game.run(40);
+
+    game.key('Space');
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'stand', value: {} });
+
+    const shopSnapshot = ownerInit({
+      sequence: 3n,
+      appliedRequest: 2n,
+      entry: 1n,
+      place: {
+        room: 'varketiliShop',
+        instance: 'varketili-shop',
+        width: 800,
+        floorY: 580,
+        minX: 100,
+        maxX: 700,
+        targets: [target('shopCounter', 400)],
+        seats: [],
+        npcs: [],
+      },
+      actor: { worldX: 400, floorY: 580, pose: 1, direction: 0, kimonoOn: true },
+    });
+    socket.receive({ case: 'ownerSnapshot', value: shopSnapshot });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 2n, status: 1, ownerSequence: 3n } });
+    game.run(40);
+    expect(game.room()).toBe('varketiliShop');
+
+    socket.receive({
+      case: 'players',
+      value: {
+        generation: 1n,
+        sequence: 1n,
+        entry: 1n,
+        players: [{ id: 9n, character: { x: 0.4, pose: 1, gender: 2, age: 25, kimono: 'red', belt: 2 } }],
+      },
+    });
+    game.run(40);
+    expect(session.others()).toMatchObject([{ id: 9, gender: 'boy', kimono: 'red' }]);
+    expect(game.pictures('room-boy-gi')).toHaveLength(1);
+
+    game.key('Space');
+    expect(game.words()).toContain(TEXTS.en.shop.buy);
+    game.text(TEXTS.en.shop.items.apple);
+    game.text(TEXTS.en.shop.buy);
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'shopBuy', value: { sku: 2 } });
+  });
+
+  it('runs watchStove countdown in managed mode and submits use-target when collecting the cooked dish', () => {
+    const { game, socket } = startManaged({ room: 'kitchen', from: 'hall' });
+    const cookingSnapshot = ownerInit({
+      sequence: 1n,
+      gameTimeMs: 480_000,
+      place: {
+        room: 'kitchen',
+        instance: 'kitchen-1',
+        width: 800,
+        floorY: 580,
+        minX: 100,
+        maxX: 700,
+        targets: [target('cookedPasta', 400)],
+        seats: [],
+        npcs: [],
+      },
+      core: {
+        ...BASE_CORE,
+        cooking: { dish: 2, readyAtGameMs: 485_000 },
+      },
+    });
+    attach(socket, cookingSnapshot);
+    game.run(40);
+    expect(game.words()).toContain('5');
+
+    socket.receive({ case: 'ownerSnapshot', value: { ...cookingSnapshot, sequence: 2n, gameTimeMs: 485_000 } });
+    game.run(40);
+    expect(game.words()).not.toContain('5');
+    expect(game.words()).toContain('Take · Cooked pasta');
+    game.text('Take · Cooked pasta');
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'useTarget', value: { targetId: 'cookedPasta' } });
+  });
+
+  it('sends pause, setName, edit-profile, and resume onWake, retries resume after recovery, and clears authority on expired open', () => {
+    const { game, socket } = startManaged({ room: 'bedroom' });
+    const base = ownerInit({ sequence: 1n });
+    attach(socket, base);
+    game.run(40);
+
+    game.button('settings');
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'pause', value: {} });
+    socket.receive({ case: 'ownerSnapshot', value: { ...base, sequence: 2n, appliedRequest: 1n, paused: true } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 1n, status: 1, ownerSequence: 2n } });
+
+    game.field(0, 'Luka');
+    game.text('Done');
+    expect(socket.frames().some((frame) => frame.payload.case === 'profile' && frame.payload.value.name === 'Luka')).toBe(true);
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'editProfile' });
+
+    socket.receive({ case: 'ownerSnapshot', value: { ...base, sequence: 3n, appliedRequest: 2n, paused: true } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 2n, status: 1, ownerSequence: 3n } });
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'resume', value: {} });
+
+    socket.receive({ case: 'ownerSnapshot', value: { ...base, sequence: 4n, appliedRequest: 3n, paused: false } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 3n, status: 1, ownerSequence: 4n } });
+    game.run(40);
+
+    game.button('gameSettings');
+    socket.receive({ case: 'ownerSnapshot', value: { ...base, sequence: 5n, appliedRequest: 4n, paused: true } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 4n, status: 1, ownerSequence: 5n } });
+
+    socket.close();
+    game.text('Back');
+    vi.advanceTimersByTime(1000);
+    const reconnected = ManagedSocket.all[1];
+    assert(reconnected !== undefined);
+    reconnected.open();
+    attach(reconnected, { ...base, generation: 2n, sequence: 6n, appliedRequest: 0n, paused: true }, 2);
+    game.run(40);
+    expect(reconnected.intents().at(-1)?.body).toMatchObject({ case: 'editProfile' });
+    reconnected.receive({ case: 'ownerSnapshot', value: { ...base, generation: 2n, sequence: 7n, appliedRequest: 1n, paused: true } });
+    reconnected.receive({ case: 'intentResult', value: { generation: 2n, request: 1n, status: 1, ownerSequence: 7n } });
+    expect(reconnected.intents().at(-1)?.body).toMatchObject({ case: 'resume', value: {} });
+
+    expect(sessionStore.get('gladius.authority')).toBeDefined();
+    reconnected.close();
+    vi.advanceTimersByTime(1000);
+    const expiredSocket = ManagedSocket.all[2];
+    assert(expiredSocket !== undefined);
+    expiredSocket.open();
+    expiredSocket.receive({ case: 'openResult', value: { status: 3, generation: 0n, ownerSequence: 0n } });
+    expect(sessionStore.get('gladius.authority')).toBeUndefined();
+  });
+
+  it('wires managed McDonald\'s menu open and dish toggle intents', () => {
+    const { game, socket } = startManaged({ room: 'mcdonalds', from: 'clubStreet', kimonoOn: true });
+    const restaurantBase = ownerInit({
+      sequence: 1n,
+      place: {
+        room: 'mcdonalds',
+        instance: 'mcdonalds-1',
+        width: 800,
+        floorY: 580,
+        minX: 100,
+        maxX: 700,
+        targets: [target('counter', 400)],
+        seats: [],
+        npcs: [],
+      },
+    });
+    attach(socket, restaurantBase);
+    game.run(40);
+    game.key('Space');
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'restaurant', value: { action: 1 } });
+
+    socket.receive({
+      case: 'ownerSnapshot',
+      value: {
+        ...restaurantBase,
+        sequence: 2n,
+        appliedRequest: 1n,
+        core: { ...BASE_CORE, restaurant: { step: 2, dishes: [] } },
+      },
+    });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 1n, status: 1, ownerSequence: 2n } });
+    game.run(40);
+    game.text(TEXTS.en.mcdonalds.dishes.burger);
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'restaurant', value: { action: 3, dish: 1 } });
+  });
+
+  it('accepts managed club hydration recovery pose without seat and sends drink, suspend, and continue intents', () => {
+    const { game, socket, session } = startManaged({ room: 'club', from: 'clubStreet', kimonoOn: true });
+    const clubBase = ownerInit({
+      sequence: 1n,
+      place: {
+        room: 'club',
+        instance: 'club-1',
+        width: 2400,
+        floorY: 580,
+        minX: 100,
+        maxX: 2300,
+        targets: [],
+        seats: [],
+        npcs: [],
+      },
+      actor: { worldX: 1200, floorY: 580, pose: 4, direction: 0, kimonoOn: true },
+      inventory: {
+        slots: [{
+          index: 0,
+          item: 'waterBottle',
+          sourceId: 'kitchen.fridge.waterBottle',
+          details: { case: 'waterBottle', value: create(WholeBottleSchema, { remainingSips: 5 }) },
+        }],
+        selected: 0,
+      },
+      core: {
+        ...BASE_CORE,
+        club: { phase: 7, pushUps: 0, repeatMs: 0, warmUpMs: 6000, fromX: 1200, gatherMs: 1000, greetingMs: 1800, practice: { phase: 3, correctCount: 0, feedback: 1 } },
+      },
+      domains: [{
+        value: {
+          case: 'hydration',
+          value: create(HydrationStateSchema, { phase: 2, remainingGameMs: 3000, sips: 1, viewSuspended: false, illnessSequence: 1n }),
+        },
+      }],
+    });
+    attach(socket, clubBase);
+    game.run(40);
+    expect(session.owner()?.actor.pose).toBe('sit');
+    expect(session.owner()?.actor.seat).toBeUndefined();
+    expect(game.words()).toContain('Drink');
+
+    game.text('Drink');
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'hydrationDrink', value: {} });
+    socket.receive({ case: 'ownerSnapshot', value: { ...clubBase, sequence: 2n, appliedRequest: 1n } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 1n, status: 1, ownerSequence: 2n } });
+
+    game.resize({ width: 0, height: 0 });
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'hydrationSuspend', value: {} });
+    socket.receive({ case: 'ownerSnapshot', value: { ...clubBase, sequence: 3n, appliedRequest: 2n } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 2n, status: 1, ownerSequence: 3n } });
+
+    game.resize({ width: 1180, height: 820 });
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'hydrationContinue', value: {} });
+  });
+
+  it('reconciles School No. 98 classroom rooms and submits fenced schoolAnswer intents', () => {
+    const { game, socket } = startManaged({ room: 'school98', from: 'avlabariStreet', schoolArea: 'hall', kimonoOn: true });
+    const schoolBase = ownerInit({
+      sequence: 1n,
+      gameTimeMs: 860_000,
+      place: {
+        room: 'school98A',
+        instance: 'school98-a',
+        width: 800,
+        floorY: 580,
+        minX: 100,
+        maxX: 700,
+        targets: [],
+        seats: [],
+        npcs: [],
+      },
+      domains: [{
+        value: {
+          case: 'school',
+          value: create(SchoolStateSchema, {
+            revision: 3n,
+            arrival: 2,
+            area: 3,
+            returnRoute: 3,
+            entryArea: 2,
+            phase: 2,
+            lessonIndex: 0,
+            revisionMode: false,
+            serving: false,
+          }),
+        },
+      }],
+    });
+    attach(socket, schoolBase);
+    game.run(40);
+    expect(game.words()).not.toContain(AUTHORITY_UNAVAILABLE.en);
+    expect(game.words().some((word) => word.includes(TEXTS.en.school.activities[0].question))).toBe(true);
+    game.text(TEXTS.en.bjj.moves.frame);
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'schoolAnswer', value: { expectedRevision: 3n, answerIndex: 0 } });
+  });
+});

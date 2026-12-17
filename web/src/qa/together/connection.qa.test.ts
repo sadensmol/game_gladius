@@ -1,8 +1,8 @@
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { BootstrapSeed } from '../../meet/gameplay';
+import type { BootstrapSeed, GameplayProfile } from '../../meet/gameplay';
 import { serverMeeting } from '../../meet/meeting';
-import type { SharedCharacter } from '../../meet/wire';
+import { encode } from '../tech-156/authority-codec';
 import { AuthoritySocket, PUBLIC_PEER, ready } from '../tech-156/authority-client';
 
 const APP_SEED: BootstrapSeed = {
@@ -18,10 +18,14 @@ vi.mock('phaser', () => ({
   Scene: class {},
 }));
 
-const ME: SharedCharacter = { x: 0.42, pose: 'stand', gender: 'girl', age: 8, kimono: 'black' };
-
 function openPage(url: string): void {
   AuthoritySocket.all = [];
+  const store = new Map<string, string>();
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => { store.set(key, value); },
+    removeItem: (key: string) => { store.delete(key); },
+  });
   vi.stubGlobal('location', new URL(url));
   vi.stubGlobal('WebSocket', AuthoritySocket);
 }
@@ -138,14 +142,29 @@ describe('the messages of this player', () => {
   it('hold only the place, the position, the movement and the look (TECH-129 together AC24)', () => {
     const { meeting, socket } = connect();
     try {
-      const whole = { ...ME, name: 'Nika', petName: 'Rex', floor: 3, belt: 'white', homeStop: 'isani' };
-      meeting.here('samgori', whole);
+      const before = socket.sent.length;
+      const polluted = {
+        gender: 'girl', age: 8, kimono: 'black', belt: 'white', homeStop: 'isani', floor: 3,
+        name: 'Nika', petName: 'Rex',
+      } as unknown as GameplayProfile;
+      expect(meeting.sendIntent({ kind: 'edit-profile', profile: polluted })).toBe(1);
+      expect(socket.sent).toHaveLength(before + 1);
+      const sent = socket.messages();
+      expect(sent[0]).toMatchObject({ version: 2, openGame: { create: { soloTimeMs: 480_000 } } });
+      expect(sent.at(-1)?.intent).toMatchObject({
+        generation: 1, request: 1,
+        editProfile: { profile: { gender: 1, age: 8, kimono: 'black', belt: 2, homeStop: 'isani', floor: 3 } },
+      });
+      expect(sent.some((frame) => 'here' in frame)).toBe(false);
       for (const bytes of socket.sent) {
         const text = new TextDecoder().decode(bytes);
         expect(text).not.toContain('Nika');
         expect(text).not.toContain('Rex');
       }
-      expect(socket.messages().some((frame) => 'here' in frame)).toBe(false);
+      const secret = new TextEncoder().encode('name=Nika;petName=Rex');
+      const playersFrame = encode('Server', { players: { generation: 1, sequence: 1, players: [PUBLIC_PEER] } });
+      socket.raw(Uint8Array.from([...playersFrame, 0xa2, 0x06, secret.length, ...secret]));
+      expect(meeting.others()).toEqual([{ id: 7, x: 0.25, pose: 'stand', gender: 'girl', age: 30, kimono: 'black', belt: 'white' }]);
     } finally { meeting.destroy(); }
   });
 });
