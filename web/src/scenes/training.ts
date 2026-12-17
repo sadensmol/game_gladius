@@ -1308,7 +1308,12 @@ export class TrainingScene extends Phaser.Scene {
     const bar = character === undefined ? undefined : addInventoryBar(this, TEXTS[language], (slot) => {
       if (meetingSuspended || opened !== undefined) return;
       if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
-      changeInventory(selectInventorySlot(inventory, slot));
+      if (inventory.selected === slot && inventory.slots[slot] !== undefined) {
+        const { selected: _selected, ...retained } = inventory;
+        changeInventory(retained);
+      } else {
+        changeInventory(selectInventorySlot(inventory, slot));
+      }
       layOut(this.scale.width, this.scale.height);
     });
     const outdoor = room === 'street' && character !== undefined ? {

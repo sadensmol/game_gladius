@@ -3,7 +3,10 @@
 The player has four fixed slots. Each slot holds one object or food portion.
 There are no automatic stacks. Two apples from different sources use two slots.
 A blue frame marks the selected slot. Its object follows the character's hand or lap.
-Tapping an empty slot clears the hand without removing any belongings.
+Tapping the selected occupied slot again clears the hand without removing any belongings or changing water amounts, even when all four slots are occupied.
+Tapping an empty slot also clears the hand without removing any belongings.
+While slots are visible and an occupied slot is selected, a non-interactive localized hint near the bar explains the selected-slot gesture.
+During unfinished food, drying or brushing use, tapping the selected slot keeps selection and progress and shows the busy notice.
 
 ## Sources and returns
 

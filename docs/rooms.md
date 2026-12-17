@@ -66,6 +66,7 @@ A round button with a hand and no text. It lies right on the thing that it uses.
 - In the scrolling gym, Space compares the projected on-screen hands with the player's projected world center.
   It cannot select an offscreen hand. The same blocked-action rules still apply.
 - On a door that the character cannot enter, a red line crosses the hand out: *Doors*.
+- Interaction labels (such as school door and object captions) stay on or directly above the upper edge of their own doors or target objects, with matching tap areas, never anchored to the character.
 
 | Thing | Tap | Next tap |
 |---|---|---|

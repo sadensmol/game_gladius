@@ -142,6 +142,7 @@ Inventory texts use the same four-language rule. Existing restaurant dish names 
 | Brush teeth | კბილების გახეხვა | Почистить зубы | Почистити зуби | Brush teeth |
 | Full inventory | ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე. | Инвентарь полон. Сначала верни вещь на её место. | Інвентар повний. Спочатку поверни річ на її місце. | Inventory is full. Return an item to its original place first. |
 | Busy item | ჯერ დაასრულე ნივთის გამოყენება. | Сначала закончи использовать вещь. | Спочатку закінчи використовувати річ. | Finish using the current item first. |
+| Free hands hint | ხელების გასათავისუფლებლად კიდევ დააჭირე არჩეულ ნივთს. | Нажми на выбранную вещь ещё раз, чтобы освободить руки. | Натисни на вибрану річ ще раз, щоб звільнити руки. | Tap the selected item again to free your hands. |
 
 ## Water and hydration texts
 

@@ -9,6 +9,7 @@ import { arriveAtSchool, completeSchoolLesson, readSchoolTime, SCHOOL_OPEN_MS, s
 import { answerSchoolQuestion, continueSchoolLesson, schoolLessonAt, startSchoolLesson, type SchoolAnswerIndex, type SchoolLessonStage } from '../school-lesson';
 import { fitTextWidth, TEXTS } from '../texts';
 import { type BjjLesson, type BjjLessonParams, startBjjLesson } from './bjj-training';
+import { BUTTON_INSET, BUTTON_RADIUS } from './button-place';
 import { clockPlace, clockStripHeight } from './clock-place';
 import { pushUpButtonPlace } from './club';
 import { bjjActorPlace, addBjjCoach } from './bjj-movement';
@@ -289,36 +290,50 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
       hit.setPosition(box.x + box.width / 2, box.y + box.height / 2).setSize(Math.max(44, box.width), Math.max(44, box.height)).setDisplaySize(Math.max(44, box.width), Math.max(44, box.height)).setVisible(normal && !serving);
       if (normal && !serving && ready()) hit.setInteractive(); else hit.disableInteractive();
     }
+    const scale = roomScale(width, height);
+    const settingsBottom = (BUTTON_INSET + BUTTON_RADIUS) * scale + CAFE_ACTION_GAP;
     for (const { id, button, handHit } of worldHits) {
       const box = boxes[id];
-      const objectLabelY = height < 420 ? height * 0.7 - 24 : id === 'hall' ? box.y + box.height * 0.75 : box.y + box.height / 2;
-      let labelY = objectLabelY;
-      let labelWidth = Math.max(72, Math.min(150, box.width + 20));
-      const labelHeight = height < 420 ? 44 : width < 600 ? 64 : 52;
-      const y = objectLabelY - (height < 420 ? labelHeight / 2 + 16 : 48);
-      if (area === 'cafe' && width < 600 && height >= 420 && (id === 'counter' || id === 'sink')) {
-        if (id === 'counter') {
-          labelY = y + HAND_TARGET_SIZE / 2 + CAFE_ACTION_GAP + labelHeight / 2;
-          labelWidth = Math.max(44, Math.min(labelWidth, 2 * (boxes.seat.x + boxes.seat.width / 2
-            - Math.max(72, Math.min(150, boxes.seat.width + 20)) / 2 - CAFE_ACTION_GAP - (box.x + box.width / 2))));
-        } else {
-          labelY = y - HAND_TARGET_SIZE / 2 - CAFE_ACTION_GAP - labelHeight / 2;
-          labelWidth = Math.max(44, Math.min(labelWidth, width - 8 - (boxes.seat.x + boxes.seat.width / 2 + HAND_TARGET_SIZE / 2 + CAFE_ACTION_GAP)));
-        }
-      }
       if (id === 'seat') button.label.setText(seated ? texts.getUp : texts.sit);
-      const hallShift = area === 'hall' ? Math.min(0, width - 8 - boxes.cafe.x - boxes.cafe.width / 2 - Math.max(72, Math.min(150, boxes.cafe.width + 20)) / 2) : 0;
-      const labelX = Math.max(8, Math.min(width - 8 - labelWidth, box.x + box.width / 2 - labelWidth / 2 + hallShift));
+      const labelHeight = compact ? 44 : 52;
+      const labelWidth = area === 'hall'
+        ? Math.max(44, Math.min(150, box.width + 20, 200 * scale - CAFE_ACTION_GAP))
+        : id === 'hall' ? Math.max(44, Math.min(140, box.width))
+        : id === 'teacher' ? Math.max(72, Math.min(160, box.width))
+        : id === 'counter' ? Math.max(64, Math.min(150, box.width + 16))
+        : id === 'seat' ? Math.max(60, Math.min(120, box.width + 20))
+        : Math.max(60, Math.min(140, box.width + 20));
+      const labelX = Math.max(8, Math.min(width - 8 - labelWidth, box.x + box.width / 2 - labelWidth / 2));
+      const targetMidTop = box.y + box.height / 2 - labelHeight;
+      let labelTop = id === 'hall'
+        ? Math.min(targetMidTop, Math.max(settingsBottom, box.y + 8 * scale))
+        : id === 'counter' || id === 'sink'
+          ? (height < 420 ? targetMidTop : box.y - labelHeight)
+          : id === 'seat'
+            ? targetMidTop
+            : id === 'teacher' && height < 420
+              ? targetMidTop
+              : Math.min(targetMidTop, box.y + 8 * scale);
+      labelTop = Math.max(0, Math.min(height - labelHeight, labelTop));
       if (area === 'cafe' && id === 'seat') {
         const food = pushUpButtonPlace(width, height);
-        if (Math.hypot(food.x - Math.max(labelX, Math.min(food.x, labelX + labelWidth)),
-          food.y - Math.max(labelY - labelHeight / 2, Math.min(food.y, labelY + labelHeight / 2))) < food.radius + CAFE_ACTION_GAP) {
-          labelY = y - HAND_TARGET_SIZE / 2 - CAFE_ACTION_GAP - labelHeight / 2;
+        const nearestX = Math.max(labelX, Math.min(food.x, labelX + labelWidth));
+        const nearestY = Math.max(labelTop, Math.min(food.y, labelTop + labelHeight));
+        if (Math.hypot(food.x - nearestX, food.y - nearestY) < food.radius + CAFE_ACTION_GAP) {
+          const dx = food.x - nearestX;
+          const dy = Math.sqrt(Math.max(0, (food.radius + CAFE_ACTION_GAP) ** 2 - dx * dx));
+          labelTop = Math.max(0, Math.min(labelTop, food.y - dy - labelHeight));
         }
       }
-      place(button, { x: labelX, y: labelY - labelHeight / 2, width: labelWidth, height: labelHeight }, normal && !serving, ready());
-      button.label.setWordWrapWidth(labelWidth - 4, true);
+      place(button, { x: labelX, y: labelTop, width: labelWidth, height: labelHeight }, normal && !serving, ready());
+      let fontSize = compact ? 12 : 14;
+      button.label.setFontSize(fontSize).setWordWrapWidth(Math.max(1, labelWidth - 8), true);
+      while (fontSize > 9 && (button.label.displayWidth > labelWidth - 4 || button.label.displayHeight > labelHeight - 4)) {
+        fontSize -= 1;
+        button.label.setFontSize(fontSize).setWordWrapWidth(Math.max(1, labelWidth - 8), true);
+      }
       const x = box.x + box.width / 2;
+      const y = Math.min(height - HAND_TARGET_SIZE / 2 - 4, Math.max(labelTop + labelHeight + HAND_TARGET_SIZE / 2 + 4, box.y + box.height * 0.65));
       const showHand = normal && !serving && ready() && (seated ? id === 'seat' : near?.(box) === true);
       handHit.setPosition(x, y).setVisible(showHand);
       if (showHand) handHit.setInteractive(); else handHit.disableInteractive();
@@ -371,7 +386,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     get summaryTop() { return status.y; },
     get itemActionPlace() {
       const { width, height } = scene.scale;
-      return height < 420 ? { x: width - 88, y: Math.max(clockStripHeight(width, height) + 8, 70) + 40 }
+      return height < 420 ? { x: width - 88, y: Math.max(clockStripHeight(width, height) + 8, 70) + 32 }
         : width < 600 ? { x: width / 2, y: clockStripHeight(width, height) + 214 } : { x: width / 2, y: height - 144 };
     },
     get state() { return drill?.state ?? { phase: 'idle' }; },
