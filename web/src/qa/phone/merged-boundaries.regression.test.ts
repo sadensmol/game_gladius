@@ -40,11 +40,16 @@ describe('merged phone inventory and membership boundaries', () => {
   });
 
   it('keeps phone and water private while the settings roster uses the same live shared membership', () => {
-    vi.useFakeTimers(); network = installActualSessions({ seedFromScene: true });
+    vi.useFakeTimers(); network = installActualSessions({ managed: true });
     const game = ride({ inventory: readSaved(SAVED), hydration: HYDRATION });
     const socket = socketForNewGame(0); sessionFrame(socket, 900_000);
     const session = network.sessions.get(game.clock()); assert(session !== undefined);
-    game.text('Use phone'); game.text('Next'); game.run(20); vi.advanceTimersByTime(1000);
+    game.run(20);
+    game.key('ArrowRight'); game.run(40);
+    expect(socket.ackIntent().body).toMatchObject({ case: 'move', value: { direction: 1 } });
+    game.text('Use phone'); game.key('ArrowRight', 'keyup');
+    expect(socket.ackIntent().body).toMatchObject({ case: 'move', value: { direction: 0 } });
+    game.text('Next'); game.run(20);
     const initial = socket.frames()[0];
     assert(initial?.payload.case === 'openGame' && initial.payload.value.request.case === 'create');
     expect(initial.payload.value.request.value.inventory?.slots).toMatchObject([
@@ -52,7 +57,9 @@ describe('merged phone inventory and membership boundaries', () => {
       { index: 1, item: 'waterBottle', sourceId: BOTTLE.sourceId, details: { case: 'waterBottle', value: { remainingSips: 3 } } },
       { index: 2, item: 'phone', sourceId: PHONE.sourceId },
     ]);
-    game.button('gameSettings'); game.text('Online players');
+    game.button('gameSettings');
+    expect(socket.ackIntent({ paused: true }).body).toMatchObject({ case: 'pause' });
+    game.text('Online players');
     const request = socket.frames().filter((frame) => frame.payload.case === 'rosterRequest').at(-1);
     assert(request?.payload.case === 'rosterRequest'); expect(request.payload.value.requestId).toBeGreaterThan(0);
     socket.receive({ payload: { case: 'roster', value: { requestId: request.payload.value.requestId, players: [{ id: 7n, name: 'Mariam' }] } } });
@@ -62,10 +69,14 @@ describe('merged phone inventory and membership boundaries', () => {
     vi.advanceTimersByTime(900); sessionFrame(socket, time + 300, 2); game.run(20);
     expect(game.clock().totalMs()).toBeGreaterThan(time);
     expect(game.checkpoint()).toEqual(SAVED);
-    game.text('Close'); game.text('Back'); expect(game.words()).toContain('Hip escape');
-    game.text('Close'); game.run(20); vi.advanceTimersByTime(100);
+    game.text('Close'); game.text('Back');
+    expect(socket.ackIntent({ paused: true }).body).toMatchObject({ case: 'editProfile' });
+    expect(socket.ackIntent({ paused: false }).body).toMatchObject({ case: 'resume' });
+    game.run(20);
+    expect(game.words()).toContain('Hip escape');
+    game.text('Close'); game.run(20);
     const frames = socket.frames();
-    expect(frames.slice(1).length).toBeGreaterThan(0);
+    expect(socket.intents().map((intent) => intent.body.case)).toEqual(['move', 'move', 'pause', 'editProfile', 'resume']);
     expect(frames.some((frame) => frame.payload.case === 'here')).toBe(false);
     expect(frames.some((frame) => frame.payload.case === 'profile')).toBe(true);
     expect(frames.some((frame) => frame.payload.case === 'rosterRequest')).toBe(true);

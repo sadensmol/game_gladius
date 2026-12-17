@@ -561,4 +561,216 @@ describe('managed-mode TrainingScene integration', () => {
     game.text(TEXTS.en.bjj.moves.frame);
     expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'schoolAnswer', value: { expectedRevision: 3n, answerIndex: 0 } });
   });
+
+  it('resumes club practice after managed settings onWake and guards hydration-continue against per-frame flooding', () => {
+    const { game, socket } = startManaged({ room: 'club', from: 'clubStreet', kimonoOn: true });
+    const clubBase = ownerInit({
+      sequence: 1n,
+      place: {
+        room: 'club',
+        instance: 'club-1',
+        width: 2400,
+        floorY: 580,
+        minX: 100,
+        maxX: 2300,
+        targets: [],
+        seats: [],
+        npcs: [],
+      },
+      actor: { worldX: 1200, floorY: 580, pose: 1, direction: 0, kimonoOn: true },
+      core: {
+        ...BASE_CORE,
+        club: { phase: 7, pushUps: 0, repeatMs: 0, warmUpMs: 6000, fromX: 1200, gatherMs: 1000, greetingMs: 1800, practice: { phase: 3, correctCount: 0, feedback: 1 } },
+      },
+      domains: [{
+        value: {
+          case: 'hydration',
+          value: create(HydrationStateSchema, { phase: 1, elapsedGameMs: 1000, sips: 1, viewSuspended: false, illnessSequence: 0n }),
+        },
+      }],
+    });
+    attach(socket, clubBase);
+    game.run(40);
+
+    game.button('gameSettings');
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'pause' });
+    socket.receive({ case: 'ownerSnapshot', value: { ...clubBase, sequence: 2n, appliedRequest: 1n, paused: true } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 1n, status: 1, ownerSequence: 2n } });
+
+    game.text('Back');
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'editProfile' });
+    socket.receive({ case: 'ownerSnapshot', value: { ...clubBase, sequence: 3n, appliedRequest: 2n, paused: true } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 2n, status: 1, ownerSequence: 3n } });
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'resume' });
+    socket.receive({ case: 'ownerSnapshot', value: { ...clubBase, sequence: 4n, appliedRequest: 3n, paused: false } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 3n, status: 1, ownerSequence: 4n } });
+    game.run(40);
+
+    game.text(TEXTS.en.bjj.moves.frame);
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'club', value: { action: 5, move: 1 } });
+    socket.receive({ case: 'ownerSnapshot', value: { ...clubBase, sequence: 5n, appliedRequest: 4n } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 4n, status: 1, ownerSequence: 5n } });
+
+    game.resize({ width: 0, height: 0 });
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'hydrationSuspend' });
+    const suspendedDomain = [{
+      value: {
+        case: 'hydration' as const,
+        value: create(HydrationStateSchema, { phase: 1, elapsedGameMs: 1000, sips: 1, viewSuspended: true, illnessSequence: 0n }),
+      },
+    }];
+    socket.receive({ case: 'ownerSnapshot', value: { ...clubBase, sequence: 6n, appliedRequest: 5n, domains: suspendedDomain } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 5n, status: 1, ownerSequence: 6n } });
+
+    game.resize({ width: 1180, height: 820 });
+    game.run(200);
+    expect(socket.intents().filter((intent) => intent.body.case === 'hydrationContinue')).toHaveLength(1);
+  });
+
+  it('shows managed School No. 98 complete close control and deduplicates cafe wash rendering', () => {
+    const { game, socket } = startManaged({ room: 'school98', from: 'avlabariStreet', schoolArea: 'classroomA', kimonoOn: true });
+    const completeSnapshot = ownerInit({
+      sequence: 1n,
+      gameTimeMs: 860_000,
+      place: {
+        room: 'school98A',
+        instance: 'school98-a',
+        width: 800,
+        floorY: 580,
+        minX: 100,
+        maxX: 700,
+        targets: [],
+        seats: [],
+        npcs: [],
+      },
+      domains: [{
+        value: {
+          case: 'school',
+          value: create(SchoolStateSchema, {
+            revision: 5n,
+            arrival: 2,
+            area: 3,
+            returnRoute: 3,
+            entryArea: 2,
+            phase: 7,
+            lessonIndex: 0,
+            completed: 1,
+            revisionMode: false,
+            serving: false,
+          }),
+        },
+      }],
+    });
+    attach(socket, completeSnapshot);
+    game.run(40);
+    expect(game.words()).toContain(TEXTS.en.bjj.close);
+    game.text(TEXTS.en.bjj.close);
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'schoolClose', value: { expectedRevision: 5n } });
+
+    const cafeBase = ownerInit({
+      sequence: 2n,
+      appliedRequest: 1n,
+      entry: 1n,
+      gameTimeMs: 860_000,
+      place: {
+        room: 'school98Cafe',
+        instance: 'school98-cafe',
+        width: 800,
+        floorY: 580,
+        minX: 100,
+        maxX: 700,
+        targets: [],
+        seats: [],
+        npcs: [],
+      },
+      core: { ...BASE_CORE, wash: { part: 1, elapsedMs: 500 } },
+      domains: [{
+        value: {
+          case: 'school',
+          value: create(SchoolStateSchema, {
+            revision: 6n,
+            arrival: 2,
+            area: 5,
+            returnRoute: 3,
+            entryArea: 2,
+            phase: 1,
+            completed: 1,
+            revisionMode: false,
+            serving: false,
+          }),
+        },
+      }],
+    });
+    socket.receive({ case: 'ownerSnapshot', value: cafeBase });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 1n, status: 1, ownerSequence: 2n } });
+    game.run(40);
+    expect(game.shown().filter((node) => node.kind === 'graphics' && node.depth === 0.5)).toHaveLength(1);
+    socket.receive({ case: 'ownerSnapshot', value: { ...cafeBase, sequence: 3n, core: { ...BASE_CORE, wash: undefined } } });
+    game.run(40);
+    expect(game.shown().filter((node) => node.kind === 'graphics' && node.depth === 0.5)).toHaveLength(0);
+  });
+
+  it('restricts managed hands to active rest target, hides cooking stove hand, and stops retrying refused edit-profile and resume', () => {
+    const { game, socket } = startManaged({ room: 'bedroom' });
+    const restingSnapshot = ownerInit({
+      sequence: 1n,
+      place: {
+        room: 'bedroom',
+        instance: 'bedroom-1',
+        width: 800,
+        floorY: 580,
+        minX: 100,
+        maxX: 700,
+        targets: [target('bed', 360), target('door', 400)],
+        seats: [],
+        npcs: [],
+      },
+      actor: { worldX: 400, floorY: 580, pose: 1, direction: 0, kimonoOn: true },
+      core: { ...BASE_CORE, rest: { kind: 2, preRestX: 400, toiletOpen: false } },
+    });
+    attach(socket, restingSnapshot);
+    game.run(40);
+    const doorHand = handPlace('door', game.window.width, game.window.height);
+    expect(game.shown().some((node) => node.kind === 'circle' && node.interactive && Math.hypot(node.x - doorHand.x, node.y - doorHand.y) < 1)).toBe(false);
+    game.key('Space');
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'useTarget', value: { targetId: 'bed' } });
+
+    const kitchenCooking = ownerInit({
+      sequence: 2n,
+      appliedRequest: 1n,
+      entry: 1n,
+      gameTimeMs: 480_000,
+      place: {
+        room: 'kitchen',
+        instance: 'kitchen-1',
+        width: 800,
+        floorY: 580,
+        minX: 100,
+        maxX: 700,
+        targets: [target('stove', 400)],
+        seats: [],
+        npcs: [],
+      },
+      core: { ...BASE_CORE, cooking: { dish: 2, readyAtGameMs: 485_000 } },
+    });
+    socket.receive({ case: 'ownerSnapshot', value: kitchenCooking });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 1n, status: 1, ownerSequence: 2n } });
+    game.run(40);
+    const stoveHand = handPlace('stove', game.window.width, game.window.height);
+    expect(game.shown().some((node) => node.kind === 'circle' && node.interactive && Math.hypot(node.x - stoveHand.x, node.y - stoveHand.y) < 1)).toBe(false);
+
+    game.button('settings');
+    socket.receive({ case: 'ownerSnapshot', value: { ...kitchenCooking, sequence: 3n, appliedRequest: 2n, paused: true } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 2n, status: 1, ownerSequence: 3n } });
+    game.text('Done');
+    expect(socket.intents().filter((intent) => intent.body.case === 'editProfile')).toHaveLength(1);
+    socket.receive({ case: 'ownerSnapshot', value: { ...kitchenCooking, sequence: 4n, appliedRequest: 3n, paused: true } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 3n, status: 2, refusal: 8, ownerSequence: 4n } });
+    expect(socket.intents().filter((intent) => intent.body.case === 'resume')).toHaveLength(1);
+    socket.receive({ case: 'ownerSnapshot', value: { ...kitchenCooking, sequence: 5n, appliedRequest: 4n, paused: true } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 4n, status: 2, refusal: 8, ownerSequence: 5n } });
+    game.run(120);
+    expect(socket.intents().filter((intent) => intent.body.case === 'editProfile')).toHaveLength(1);
+    expect(socket.intents().filter((intent) => intent.body.case === 'resume')).toHaveLength(1);
+  });
 });

@@ -126,10 +126,15 @@ describe('standing train phone', () => {
   });
 
   it('publishes only busy eligibility while shared settings and reconnect retain the private viewer', () => {
-    vi.useFakeTimers(); network = installActualSessions({ seedFromScene: true });
+    vi.useFakeTimers(); network = installActualSessions({ managed: true });
     const game = ride(); const socket = socketForNewGame(0); sessionFrame(socket, 900_000);
     const session = network.sessions.get(game.clock()); assert(session !== undefined);
-    game.text('Use phone'); game.text('Next'); game.run(20); vi.advanceTimersByTime(1000);
+    game.run(20);
+    game.key('ArrowRight'); game.run(40);
+    expect(socket.ackIntent().body).toMatchObject({ case: 'move', value: { direction: 1 } });
+    game.text('Use phone'); game.key('ArrowRight', 'keyup');
+    expect(socket.ackIntent().body).toMatchObject({ case: 'move', value: { direction: 0 } });
+    game.text('Next'); game.run(20);
     const initialFrames = socket.frames();
     expect(initialFrames[0]?.payload.case).toBe('openGame');
     assert(initialFrames[0]?.payload.case === 'openGame' && initialFrames[0].payload.value.request.case === 'create');
@@ -137,23 +142,30 @@ describe('standing train phone', () => {
       { index: 0, item: 'plate', sourceId: PLATE.sourceId },
       { index: 2, item: 'phone', sourceId: PHONE.sourceId },
     ]);
-    expect(initialFrames.slice(1).length).toBeGreaterThan(0);
     expect(initialFrames.some((frame) => frame.payload.case === 'here')).toBe(false);
     for (const route of ['settings', 'gameSettings'] as const) {
       game.button(route); const time = game.clock().totalMs();
+      expect(socket.ackIntent({ paused: true }).body).toMatchObject({ case: 'pause' });
       vi.advanceTimersByTime(900); sessionFrame(socket, time + 300, route === 'settings' ? 2 : 3); game.run(20);
       expect(game.clock().totalMs()).toBeGreaterThan(time);
-      game.text(route === 'settings' ? 'Done' : 'Back'); expect(game.words()).toContain('Hip escape');
+      game.text(route === 'settings' ? 'Done' : 'Back');
+      expect(socket.ackIntent({ paused: true }).body).toMatchObject({ case: 'editProfile' });
+      expect(socket.ackIntent({ paused: false }).body).toMatchObject({ case: 'resume' });
+      game.run(20);
+      expect(game.words()).toContain('Hip escape');
     }
     socket.close(); vi.advanceTimersByTime(1000); const reconnect = socketForNewGame(1);
     sessionFrame(reconnect, 480_000, 1, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'); game.run(20);
     expect(game.clock().rebaseMs()).toBeLessThan(0); expect(game.words()).toContain('Hip escape');
     expect(game.room()).toBe('firstTrain');
-    game.text('Close'); game.run(20); vi.advanceTimersByTime(1000);
+    game.text('Close'); game.run(20);
+    game.key('Digit3');
+    expect(reconnect.ackIntent().body).toMatchObject({ case: 'selectSlot', value: { slot: 2 } });
+    expect(socket.intents().map((intent) => intent.body.case)).toEqual(['move', 'move', 'pause', 'editProfile', 'resume', 'pause', 'editProfile', 'resume']);
     const reconnectFrames = reconnect.frames();
     expect(reconnectFrames[0]?.payload.case).toBe('openGame');
     assert(reconnectFrames[0]?.payload.case === 'openGame' && reconnectFrames[0].payload.value.request.case === 'resume');
-    expect(reconnectFrames.slice(1).length).toBeGreaterThan(0);
+    expect(reconnect.intents().map((intent) => intent.body.case)).toEqual(['selectSlot']);
     for (const bytes of socket.sent.slice(1)) for (const privateValue of [PHONE.sourceId, 'gladius.inventory', 'Hip escape']) expect(new TextDecoder().decode(bytes)).not.toContain(privateValue);
     for (const bytes of reconnect.sent) for (const privateValue of [PHONE.sourceId, 'gladius.inventory', 'Hip escape']) expect(new TextDecoder().decode(bytes)).not.toContain(privateValue);
     expect(reconnectFrames.some((frame) => frame.payload.case === 'here')).toBe(false);
