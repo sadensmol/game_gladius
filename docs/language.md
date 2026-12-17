@@ -150,6 +150,15 @@ Inventory texts use the same four-language rule. Existing restaurant dish names 
 The phone viewer reuses the BJJ Close label and all five movement names above.
 Its picture browsing does not start a school or club lesson: [phone.md](phone.md).
 
+## Shopping centre
+
+The Isani shopping centre catalogue reuses the four-language inventory names for Apple and Milk alongside its own heading and Take action.
+
+| Text | Georgian | Russian | Ukrainian | English |
+|---|---|---|---|---|
+| Title | ისანი | Исани | Ісані | Isani |
+| Take | აღება | Взять | Взяти | Take |
+
 ## Water and hydration texts
 
 Water uses text-only status and notifications in the chosen language; it adds no coach recording.

@@ -35,7 +35,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - New music and sounds are generated originally or come from compatible free libraries, with source attribution and reuse terms. Rules: [docs/audio.md](docs/audio.md).
 - On a phone or tablet the on-screen keyboard opens only for a text field. A tap on anything else closes it.
 - The browser and server use a validated, versioned binary Protobuf multiplayer contract. Running game membership stays connected independently of public-scene visibility. Rules: [docs/multiplayer-protocol.md](docs/multiplayer-protocol.md).
-- On a desktop the keyboard works too: the left and right arrows walk, the up arrow jumps and space uses the thing with the hand, on every screen with these buttons, also a new one. Keys typed into a text field move nothing. Rules: [docs/character.md](docs/character.md).
+- On a desktop, left and right arrows walk, Ctrl with a direction runs, up jumps and space uses the nearby hand; every screen with these controls follows the same rules, and typing moves nothing. Rules: [docs/character.md](docs/character.md).
+- On touch devices, one held direction walks; tap and release, then press and hold the same direction to run until release. Rules: [docs/character.md](docs/character.md).
 
 ## Flow
 
@@ -60,6 +61,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - At metro stops, new passengers enter through the open train doors and walk to free seats. The carriage gives the player enough room and time to reach a free seat. Rules: [docs/metro.md](docs/metro.md).
 - From the Technical University platform stairs lead up to a street. The way to the jiu-jitsu club goes straight along it, then to the left along another street past a McDonald's. Rules: [docs/metro.md](docs/metro.md).
 - On the second street to the club the character can go into the McDonald's. At the counter the player chooses dishes from a menu and orders them, waits, and the character eats them at the table. Rules: [docs/mcdonalds.md](docs/mcdonalds.md).
+- A retained shopping centre has a nearby usable entrance and lets the character go inside, choose goods and leave with them. Rules: [docs/metro.md](docs/metro.md).
 - On a training day the club door is open before the training. The trainer, the fighter in the orange kimono, meets the player inside and says hello, come to training. Rules: [docs/metro.md](docs/metro.md).
 - After the start of the training the club door is closed and the player must knock. The trainer says that the player is late, and the player does 100 push-ups with a push-up button. Rules: [docs/metro.md](docs/metro.md).
 - The Gladius emblem hangs outside the club, over its door. Rules: [docs/metro.md](docs/metro.md).
@@ -96,6 +98,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 
 - Every represented Tbilisi metro station and street entrance has distinct, recognizable architecture and local setting based on public references, in the existing flat-vector style. Keep source URLs and distinguish verified features from artistic choices. Rules: [docs/metro-visuals.md](docs/metro-visuals.md).
 - Every station street extends left and right with real player travel, a following view, sensible world boundaries and room for local buildings, shops and cafes. Existing routes, shared world positions, HUD and mobile controls keep working. Rules: [docs/metro-visuals.md](docs/metro-visuals.md).
+- Varketili keeps substantial multi-storey residential buildings and its playground, not shed-like substitutes. Rules: [docs/metro-visuals.md](docs/metro-visuals.md).
+- Every location keeps coherent, varied scenery; street buildings reduce excessive empty sky, and internal scenery joins never cut neighboring buildings. Rules: [docs/metro-visuals.md](docs/metro-visuals.md).
 - Every screen looks right in every window, big or small: the walls, the floor, the doors and the things of a room have one scale and stand in their place. The door of a metro train never covers a window. Rules: [docs/rooms.md](docs/rooms.md).
 - The game fills the whole browser window, on a white background with black text. The room of the training screen covers the whole window instead.
 - Pictures are flat vector drawings in the style of the title fighter. New characters and animals use the same style.

@@ -38,6 +38,11 @@ export type McDonaldsTexts = {
   readonly takeaway: string;
 };
 
+export type ShopTexts = {
+  readonly title: string;
+  readonly take: string;
+};
+
 export type BjjTexts = {
   readonly practice: string;
   readonly replay: string;
@@ -121,6 +126,7 @@ export type Texts = {
   readonly train: string;
   readonly stations: Readonly<Record<Station, string>>;
   readonly mcdonalds: McDonaldsTexts;
+  readonly shop: ShopTexts;
   readonly bjj: BjjTexts;
   readonly school: SchoolTexts;
   readonly trainerHello: string;
@@ -195,6 +201,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       enjoy: 'გემრიელად მიირთვით!',
       takeaway: 'თან წაღება',
     },
+    shop: { title: 'ისანი', take: 'აღება' },
     bjj: {
       practice: 'ვარჯიში', replay: 'კიდევ მაჩვენე', close: 'დახურვა',
       moves: { frame: 'წინამხრებით დაცვა', 'hip-escape': 'თეძოს გაწევა', 'technical-stand-up': 'ტექნიკურად წამოდგომა', bridge: 'ხიდი', 'hip-switch': 'თეძოს შემობრუნება' },
@@ -289,6 +296,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       enjoy: 'Приятного аппетита!',
       takeaway: 'Взять с собой',
     },
+    shop: { title: 'Исани', take: 'Взять' },
     bjj: {
       practice: 'Тренироваться', replay: 'Показать ещё раз', close: 'Закрыть',
       moves: { frame: 'Защита предплечьями', 'hip-escape': 'Уход бёдрами', 'technical-stand-up': 'Технический подъём', bridge: 'Мост', 'hip-switch': 'Смена положения бёдер' },
@@ -383,6 +391,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       enjoy: 'Смачного!',
       takeaway: 'Взяти з собою',
     },
+    shop: { title: 'Ісані', take: 'Взяти' },
     bjj: {
       practice: 'Тренуватися', replay: 'Показати ще раз', close: 'Закрити',
       moves: { frame: 'Захист передпліччями', 'hip-escape': 'Відхід стегнами', 'technical-stand-up': 'Технічний підйом', bridge: 'Міст', 'hip-switch': 'Зміна положення стегон' },
@@ -477,6 +486,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       enjoy: 'Enjoy your meal!',
       takeaway: 'Take away',
     },
+    shop: { title: 'Isani', take: 'Take' },
     bjj: {
       practice: 'Practice', replay: 'Watch again', close: 'Close',
       moves: { frame: 'Frame', 'hip-escape': 'Hip escape', 'technical-stand-up': 'Technical stand-up', bridge: 'Bridge', 'hip-switch': 'Hip switch' },

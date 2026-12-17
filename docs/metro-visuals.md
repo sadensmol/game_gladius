@@ -46,9 +46,11 @@ School and restaurant exits return beside their actual exterior portal, clear of
 Exterior arrivals leave ten reference units between the drawn body and the actual aperture edge.
 The restaurant return uses the aperture's left side. School returns retain their original street identity.
 Pavement and landmark-backdrop tiles preserve source aspect and repeat to cover wide or portrait views.
-New shop windows, stalls and cafes are noninteractive scenery. They add no menu, prices or new room.
+Decorative shop windows, stalls and cafes in street frontage are noninteractive scenery; they add no menu, prices or new room. Retained shopping centres such as Isani's landmark are interactive through their nearby entrance doorway and walkable interior: [metro.md](metro.md).
 Existing sights use the incoming complete scenery and backdrop around their world anchor, without overlapping generic foreground houses.
-Landmark streets also select their station's local frontage. Native source crops draw its left x=0–1300 and right x=2100–3200 spans.
+Landmark streets select station-specific sight frontage (`tbilisi-frontage-<station>-sight.svg`), and the club street selects `tbilisi-frontage-clubStreet.svg`, so every room respects its reserved apertures (metro entrances, School No. 98, McDonald's, club door and street corners) without leaving large empty-sky gaps or slicing neighboring buildings across internal seams (`x=1300` and `x=2100`).
+Native source crops draw the landmark frontage's left `x=0–1300` and right `x=2100–3200` spans; every local building group, roof, window and stroke stays complete on one side of every internal seam.
+Varketili retains substantial multi-storey residential blocks alongside its playground rather than low shed-like substitutes; Isani pairs its shopping centre with complete multi-storey glazed and residential neighbors on both sides. Added neighborhood housing, balconies, canopies and park greenery across all eleven station contexts are artistic choices in the existing flat-vector style, below the top HUD strip.
 Both cropped drawings share the same world origin and scale, behind the single central landmark setting.
 The central 800-unit setting remains untouched; neither its artwork nor its houses repeat or mirror.
 The landmark street keeps its own finite world-end walls. Its setting appears once without mirroring or tiling.
