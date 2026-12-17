@@ -1985,10 +1985,13 @@ export class TrainingScene extends Phaser.Scene {
       const cancelPointer = (pointer?: Phaser.Input.Pointer): void => {
         const id = pointerIdOf(pointer);
         fingers.delete(id);
-        if (activePointers.get(id)?.direction === name) {
+        const wasActive = activePointers.get(id)?.direction === name;
+        if (wasActive) {
           activePointers.delete(id);
         }
-        lastTap = undefined;
+        if (wasActive || pointer?.wasCanceled === true) {
+          lastTap = undefined;
+        }
       };
       const releasePointer = (pointer?: Phaser.Input.Pointer): void => {
         const id = pointerIdOf(pointer);
@@ -1997,6 +2000,9 @@ export class TrainingScene extends Phaser.Scene {
           lastTap = undefined;
           return;
         }
+        if (pointer.wasCanceled) {
+          lastTap = undefined;
+        }
         const entry = activePointers.get(id);
         if (entry === undefined || entry.direction !== name) {
           return;
@@ -2004,7 +2010,7 @@ export class TrainingScene extends Phaser.Scene {
         activePointers.delete(id);
         const now = pointerNow(pointer);
         const blocked = rest !== undefined || isBusy() || inSettings || meetingSuspended;
-        if (!blocked && !entry.invalidated && !entry.running && now - entry.downAtMs <= TOUCH_TAP_MAX_MS) {
+        if (!pointer.wasCanceled && !blocked && !entry.invalidated && !entry.running && now - entry.downAtMs <= TOUCH_TAP_MAX_MS) {
           lastTap = { direction: name, upAtMs: now };
         } else {
           lastTap = undefined;
@@ -2033,7 +2039,7 @@ export class TrainingScene extends Phaser.Scene {
             return;
           }
           const gap = lastTap === undefined ? Infinity : now - lastTap.upAtMs;
-          const qualifies = !blocked && lastTap !== undefined && lastTap.direction === name && gap > 0 && gap <= TOUCH_GAP_MAX_MS;
+          const qualifies = !blocked && lastTap !== undefined && lastTap.direction === name && gap >= 0 && gap <= TOUCH_GAP_MAX_MS;
           lastTap = undefined;
           activePointers.set(id, {
             direction: name,
@@ -2044,11 +2050,13 @@ export class TrainingScene extends Phaser.Scene {
           fingers.add(id);
         })
         .on('pointerup', releasePointer)
-        .on('pointerout', cancelPointer)
-        .on('pointercancel', cancelPointer);
+        .on('pointerout', cancelPointer);
     }
     const onGlobalPointerUp = (pointer?: Phaser.Input.Pointer): void => {
       if (pointer === undefined) return;
+      if (pointer.wasCanceled) {
+        lastTap = undefined;
+      }
       const id = pointer.id ?? pointer;
       const entry = activePointers.get(id);
       if (entry === undefined) return;
@@ -2057,7 +2065,7 @@ export class TrainingScene extends Phaser.Scene {
       lastTap = undefined;
     };
     this.input?.on?.('pointerup', onGlobalPointerUp);
-    this.input?.on?.('pointercancel', clearPointerMotion);
+    this.input?.on?.('pointerupoutside', onGlobalPointerUp);
     this.input?.on?.('gameout', clearPointerMotion);
     this.game?.events?.on?.('blur', clearAllMotion);
 
@@ -2765,7 +2773,7 @@ export class TrainingScene extends Phaser.Scene {
       saveInventory(inventory);
       clearPointerMotion();
       this.input?.off?.('pointerup', onGlobalPointerUp);
-      this.input?.off?.('pointercancel', clearPointerMotion);
+      this.input?.off?.('pointerupoutside', onGlobalPointerUp);
       this.input?.off?.('gameout', clearPointerMotion);
       this.game?.events?.off?.('blur', clearAllMotion);
       this.events.off('wake', onWake);
