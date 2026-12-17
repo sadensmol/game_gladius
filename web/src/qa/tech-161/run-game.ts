@@ -87,6 +87,7 @@ export type SyntheticPointer = {
   readonly id: number;
   readonly pointerId: number;
   readonly wasTouch: boolean;
+  wasCanceled: boolean;
   downTime: number;
   upTime: number;
   time: number;
@@ -425,9 +426,10 @@ export class FakeRunGame {
     }
   }
 
-  private pointerFor(pointerId: number, down: boolean): SyntheticPointer {
+  private pointerFor(pointerId: number, down: boolean, canceled = false): SyntheticPointer {
     const existing = this.pointers.get(pointerId);
     if (existing !== undefined) {
+      existing.wasCanceled = canceled;
       existing.time = this.passedMs;
       existing.event = { timeStamp: this.passedMs };
       if (down) existing.downTime = this.passedMs;
@@ -438,6 +440,7 @@ export class FakeRunGame {
       id: pointerId,
       pointerId,
       wasTouch: true,
+      wasCanceled: canceled,
       downTime: this.passedMs,
       upTime: down ? 0 : this.passedMs,
       time: this.passedMs,
@@ -492,8 +495,15 @@ export class FakeRunGame {
   buttonUp(name: 'left' | 'right' | 'up', pointerId = 1): void {
     const point = this.buttonCenter(name);
     const pointer = this.pointerFor(pointerId, false);
-    this.dispatchOn(this.targetAt(point), 'pointerup', pointer);
+    const target = this.targetAt(point);
+    this.dispatchOn(target, 'pointerup', pointer);
     this.inputEvents.emit('pointerup', pointer);
+    this.dispatchOn(target, 'pointerout', pointer);
+  }
+
+  buttonUpOutside(pointerId = 1): void {
+    const pointer = this.pointerFor(pointerId, false);
+    this.inputEvents.emit('pointerupoutside', pointer);
   }
 
   buttonOut(name: 'left' | 'right' | 'up', pointerId = 1): void {
@@ -504,13 +514,11 @@ export class FakeRunGame {
 
   buttonCancel(name: 'left' | 'right' | 'up', pointerId = 1): void {
     const point = this.buttonCenter(name);
-    const pointer = this.pointerFor(pointerId, false);
+    const pointer = this.pointerFor(pointerId, false, true);
     const target = this.targetAt(point);
-    this.dispatchOn(target, 'pointercancel', pointer);
-    this.dispatchOn(target, 'pointerout', pointer);
-    this.inputEvents.emit('pointercancel', pointer);
+    this.dispatchOn(target, 'pointerup', pointer);
     this.inputEvents.emit('pointerup', pointer);
-    this.inputEvents.emit('gameout', this.passedMs, pointer.event);
+    this.dispatchOn(target, 'pointerout', pointer);
   }
 
   tapPoint(point: Point, pointerId = 1): void {

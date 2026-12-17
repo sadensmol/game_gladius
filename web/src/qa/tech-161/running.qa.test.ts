@@ -14,6 +14,7 @@ vi.mock('phaser', () => ({
 }));
 
 const SAMPLE_MS = 200;
+const TOUCH_COOLDOWN_MS = 400;
 const EXPECTED_RUN_RATIO = 1.75;
 const RATIO_PRECISION = 1;
 
@@ -169,6 +170,7 @@ describe('TECH-161 touch running (AC2)', () => {
     const game = new FakeRunGame({ room: 'samgoriStreet', from: 'samgori', kimonoOn: true });
     const walkRight = measureTouchWalk(game, 'right', 1);
     expect(walkRight).toBeGreaterThan(10);
+    game.run(TOUCH_COOLDOWN_MS);
 
     const runRight = doubleTapHoldTouch(game, 'right', 100, 100, SAMPLE_MS, 2, 3);
     expect(runRight / walkRight, 'touch double-tap-hold right runs').toBeCloseTo(EXPECTED_RUN_RATIO, RATIO_PRECISION);
@@ -180,6 +182,7 @@ describe('TECH-161 touch running (AC2)', () => {
 
     const nextSingle = measureTouchWalk(game, 'right', 4);
     expect(nextSingle / walkRight, 'subsequent single hold only walks').toBeCloseTo(1, RATIO_PRECISION);
+    game.run(TOUCH_COOLDOWN_MS);
 
     const runLeft = doubleTapHoldTouch(game, 'left', 100, 100, SAMPLE_MS, 5, 6);
     game.buttonUp('left', 6);
@@ -189,6 +192,7 @@ describe('TECH-161 touch running (AC2)', () => {
   it('AC2-edge enforces timing limits, opposite-direction rejection, duplicate-down guard, and cancel stop', () => {
     const game = new FakeRunGame({ room: 'samgoriStreet', from: 'samgori', kimonoOn: true });
     const walk = measureTouchWalk(game, 'right', 1);
+    game.run(TOUCH_COOLDOWN_MS);
 
     const withinWindow = doubleTapHoldTouch(game, 'right', 280, 280, SAMPLE_MS, 2, 3);
     expect(withinWindow / walk, '280ms hold and 280ms gap still qualify to run').toBeCloseTo(EXPECTED_RUN_RATIO, RATIO_PRECISION);
@@ -200,10 +204,12 @@ describe('TECH-161 touch running (AC2)', () => {
     const longFirst = doubleTapHoldTouch(game, 'right', 320, 100, SAMPLE_MS, 4, 5);
     game.buttonUp('right', 5);
     expect(longFirst / walk, 'first hold > 300ms walks only').toBeCloseTo(1, RATIO_PRECISION);
+    game.run(TOUCH_COOLDOWN_MS);
 
     const expiredGap = doubleTapHoldTouch(game, 'right', 100, 320, SAMPLE_MS, 6, 7);
     game.buttonUp('right', 7);
     expect(expiredGap / walk, 'gap > 300ms walks only').toBeCloseTo(1, RATIO_PRECISION);
+    game.run(TOUCH_COOLDOWN_MS);
 
     game.buttonDown('left', 8);
     game.run(100);
@@ -214,6 +220,7 @@ describe('TECH-161 touch running (AC2)', () => {
     game.run(SAMPLE_MS);
     game.buttonUp('right', 9);
     expect(Math.abs(streetWorldX(game) - oppositeStart) / walk, 'opposite-direction tap walks only').toBeCloseTo(1, RATIO_PRECISION);
+    game.run(TOUCH_COOLDOWN_MS);
 
     const dupStart = streetWorldX(game);
     game.buttonDown('right', 10);
