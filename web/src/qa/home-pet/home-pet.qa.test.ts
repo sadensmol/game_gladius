@@ -6,11 +6,16 @@ import { bounds, HallGame, type Size } from './scene-game';
 vi.mock('phaser', () => ({ Scene: class {}, Scale: { Events: { RESIZE: 'resize' } } }));
 
 const SPECIES = ['cat', 'dog', 'rabbit'] as const;
+const SITTING_KEYS = { cat: 'pet-cat-sitting', dog: 'pet-dog-sitting', rabbit: 'room-pet-rabbit' } as const;
 const WINDOWS: readonly Size[] = [
   { width: 800, height: 600 }, { width: 390, height: 844 },
   { width: 1180, height: 820 }, { width: 820, height: 1180 },
   { width: 3840, height: 480 }, { width: 320, height: 2160 },
 ];
+
+function walkingLegs(game: HallGame) {
+  return game.shown().filter((node) => node.kind === 'graphics' && (node.depth === -0.21 || node.depth === -0.19));
+}
 
 function expectWalking(game: HallGame): void {
   const start = bounds(game.pet());
@@ -44,23 +49,55 @@ function expectSafe(game: HallGame): void {
 describe('TECH-160 home pet', () => {
   it.each(SPECIES)('%s starts floor travel without input and patrols safely in both directions', (species) => {
     const game = new HallGame(species);
+    expect(game.pet().key, 'starts with sitting artwork on the sofa').toBe(SITTING_KEYS[species]);
+    expect(walkingLegs(game), 'no walking legs while sitting').toHaveLength(0);
     expectWalking(game);
+    expect(game.pet().key, 'switches to walking artwork on the floor').toBe(`pet-${species}-walking`);
+    expect(walkingLegs(game), 'walking leg layers appear during floor travel').toHaveLength(2);
     let previous = bounds(game.pet()).left;
+    let lastDirection = 0;
+    let rightChecks = 0;
+    let leftChecks = 0;
     const directions = new Set<number>();
+    const bottoms: number[] = [];
     for (let frame = 0; frame < 120; frame += 1) {
       game.run(250, 250);
       expectSafe(game);
-      const next = bounds(game.pet()).left;
-      if (Math.abs(next - previous) > 0.1) directions.add(Math.sign(next - previous));
+      const box = bounds(game.pet());
+      if (frame >= 2) bottoms.push(box.top + box.height);
+      const next = box.left;
+      if (Math.abs(next - previous) > 0.1) {
+        const direction = Math.sign(next - previous);
+        directions.add(direction);
+        if (direction === lastDirection) {
+          expect(game.pet().flipX, 'faces travel direction').toBe(direction < 0);
+          if (direction > 0) rightChecks += 1; else leftChecks += 1;
+        }
+        lastDirection = direction;
+      }
       previous = next;
     }
     expect(directions, 'sustained travel and a turn').toEqual(new Set([-1, 1]));
+    expect(rightChecks, 'checked facing on rightward travel').toBeGreaterThan(0);
+    expect(leftChecks, 'checked facing on leftward travel').toBeGreaterThan(0);
+    const verticalSpan = Math.max(...bottoms) - Math.min(...bottoms);
+    if (species === 'rabbit') {
+      expect(verticalSpan, 'rabbit hops vertically during floor travel').toBeGreaterThan(5);
+    } else {
+      expect(verticalSpan, 'cat and dog stay level on the floor').toBeLessThan(0.01);
+    }
   });
 
   it('recovers from zero size and keeps floor travel safe through resizes and a long frame', () => {
     const game = new HallGame('rabbit', { width: 0, height: 0 });
+    const fresh = new HallGame('rabbit', WINDOWS[0]!);
     game.run(30_000, 1_000);
     game.resize(WINDOWS[0]!);
+    expect(game.pet().key, 'remains sitting on sofa after zero-size frames').toBe(SITTING_KEYS.rabbit);
+    expect(bounds(game.pet()).top + bounds(game.pet()).height, 'remains at initial sofa seat height').toBeCloseTo(
+      bounds(fresh.pet()).top + bounds(fresh.pet()).height,
+      4,
+    );
     expectWalking(game);
     for (const size of [...WINDOWS, ...[...WINDOWS].reverse()]) {
       game.resize(size);
@@ -130,16 +167,36 @@ describe('TECH-160 home pet', () => {
       expect(bounds(game.pet())).toEqual(bounds(control.pet()));
     }
     expect(game.launches).toEqual(['character-setup', 'game-settings']);
+    game.approach();
+    const petBox = bounds(game.pet());
+    const liveHand = game.shown().find((node) => node.kind === 'circle' && node.interactive && Math.abs(node.x - (petBox.left + petBox.width / 2)) < 2)
+      ?? expect.fail('live pet hand for partial-stroke pause');
+    game.tap(liveHand);
+    game.run(300);
+    const strokePos = bounds(game.pet());
+    expect(game.hearts()).toHaveLength(3);
+    game.settings('settings');
+    game.run(60_000, 1_000);
+    game.wake({ name: 'Renamed during stroke', petName: 'Same pet' });
+    expect(game.hearts(), 'partial stroke survives settings pause without expiring').toHaveLength(3);
+    expect(bounds(game.pet()).left, 'pet stays at stroke position after wake').toBeCloseTo(strokePos.left, 4);
+    game.run(300);
+    expect(game.hearts(), 'partial stroke still active at 600ms').toHaveLength(3);
+    game.run(700);
+    expect(game.hearts(), 'stroke completes after remaining active time').toHaveLength(0);
   });
 
   it('preloads walking species for none-to-pet edits and replaces the old animal on wake', () => {
     const game = new HallGame('none');
     expect(game.pets()).toHaveLength(0);
+    expect(walkingLegs(game)).toHaveLength(0);
     for (const species of SPECIES) {
       game.settings('settings');
       game.wake({ pet: species, petName: 'Edited pet' });
-      expect(game.pet().key).toContain(species);
+      expect(game.pet().key).toBe(SITTING_KEYS[species]);
+      expect(walkingLegs(game), 'old walking legs cleared on species switch').toHaveLength(0);
       expectWalking(game);
+      expect(walkingLegs(game), 'walking legs visible for new species').toHaveLength(2);
       expect(game.pets()).toHaveLength(1);
       expect(game.hearts()).toHaveLength(0);
     }
@@ -148,21 +205,25 @@ describe('TECH-160 home pet', () => {
   it('removes a walking pet and its hand when the existing choice changes to none', () => {
     const game = new HallGame();
     expectWalking(game);
+    expect(walkingLegs(game), 'walking legs visible before removal').toHaveLength(2);
     game.approach();
     const hand = game.petHand() ?? expect.fail('pet hand before removal');
     game.settings('settings');
     game.wake({ pet: 'none' });
     expect(game.pets()).toHaveLength(0);
+    expect(walkingLegs(game), 'walking legs hidden after removal').toHaveLength(0);
     expect(hand.visible).toBe(false);
     expect(hand.interactive).toBe(false);
     game.run(5_000);
     expect(game.pets()).toHaveLength(0);
+    expect(walkingLegs(game)).toHaveLength(0);
     expect(game.hearts()).toHaveLength(0);
   });
 
   it('removes all petting effects on removal during a stroke and permits a fresh pet', () => {
     const game = new HallGame();
     expectWalking(game);
+    expect(walkingLegs(game), 'walking legs visible before stroking removal').toHaveLength(2);
     game.approach();
     game.tap(game.petHand() ?? expect.fail('live pet hand'));
     game.run(300);
@@ -171,12 +232,15 @@ describe('TECH-160 home pet', () => {
     game.settings('settings');
     game.wake({ pet: 'none' });
     expect(game.pets()).toHaveLength(0);
+    expect(walkingLegs(game), 'walking legs hidden on removal during stroke').toHaveLength(0);
     expect(game.hearts()).toHaveLength(0);
     expect(hearts.every((heart) => !heart.visible)).toBe(true);
     game.settings('settings');
     game.wake({ pet: 'dog', petName: 'New dog' });
-    expect(game.pet().key).toContain('dog');
+    expect(game.pet().key).toBe(SITTING_KEYS.dog);
+    expect(walkingLegs(game), 'walking legs cleared for fresh dog on sofa').toHaveLength(0);
     expectWalking(game);
+    expect(walkingLegs(game)).toHaveLength(2);
     expect(game.hearts()).toHaveLength(0);
   });
 });
