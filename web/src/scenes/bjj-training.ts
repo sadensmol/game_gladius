@@ -1,7 +1,7 @@
 import type * as Phaser from 'phaser';
 
 import { BJJ_MOVE_PICTURES, BJJ_SPEECH } from '../assets';
-import { advanceBjjPractice, BJJ_CHOICES, BJJ_SEQUENCE, type BjjPractice, type BjjSequence, chooseBjjMove, startBjjPractice } from '../bjj-training';
+import { advanceBjjPractice, BJJ_CHOICES, BJJ_SEQUENCE, type BjjMove, type BjjPractice, type BjjSequence, chooseBjjMove, startBjjPractice } from '../bjj-training';
 import type { Character } from '../character';
 import { characterAbilities } from '../character-abilities';
 import { characterLook } from '../character-look';
@@ -51,6 +51,7 @@ export type BjjLesson = {
   readonly state: BjjPractice;
   readonly begin: () => void;
   readonly passTime: (ms: number) => void;
+  readonly sync?: (next: BjjPractice) => void;
   readonly layOut: () => void;
   readonly playerPlace: () => BjjActorPlace | undefined;
   readonly pause: () => void;
@@ -70,9 +71,15 @@ export type BjjLessonParams = {
   readonly beforeStart?: () => boolean;
   readonly lessonLabel?: () => string;
   readonly startPlace?: () => Box;
+  readonly managed?: {
+    readonly begin: () => void;
+    readonly replay: () => void;
+    readonly close: () => void;
+    readonly choose: (move: BjjMove) => void;
+  };
 };
 
-export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, onStart, sequence = BJJ_SEQUENCE, onComplete, beforeStart, lessonLabel, startPlace, canParticipate, itemAction = false }: BjjLessonParams): BjjLesson {
+export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, onStart, sequence = BJJ_SEQUENCE, onComplete, beforeStart, lessonLabel, startPlace, canParticipate, itemAction = false, managed }: BjjLessonParams): BjjLesson {
   const texts = TEXTS[language].bjj;
   const audio: GameAudio | undefined = scene.registry.get(GAME_AUDIO_KEY);
   let state: BjjPractice = { phase: 'idle' };
@@ -102,14 +109,29 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
     if (!ready() || paused || canParticipate?.() === false || beforeStart?.() === false) {
       return;
     }
+    if (managed !== undefined) {
+      onStart();
+      managed.begin();
+      return;
+    }
     onStart();
     state = startBjjPractice();
     speak('watch');
     layOut();
   };
   const start = command(texts.practice, begin);
-  const replay = command(texts.replay, begin);
+  const replay = command(texts.replay, () => {
+    if (managed !== undefined) {
+      if (!paused && canParticipate?.() !== false) managed.replay();
+      return;
+    }
+    begin();
+  });
   const close = command(texts.close, () => {
+    if (managed !== undefined) {
+      managed.close();
+      return;
+    }
     canParticipate?.();
     stopSpeech();
     state = { phase: 'idle' };
@@ -119,6 +141,7 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
     move,
     ...command(texts.moves[move], () => {
       if (!paused && canParticipate?.() !== false && scene.scale.width > 0 && scene.scale.height > 0) {
+        if (managed !== undefined) { managed.choose(move); return; }
         state = chooseBjjMove(state, move, sequence);
         layOut();
       }
@@ -224,6 +247,16 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
         speak('success');
         onComplete?.();
       }
+      layOut();
+    },
+    sync: (next) => {
+      const previous = state;
+      state = next;
+      if (state.phase === 'demonstrating' && (previous.phase === 'idle' || previous.phase === 'complete')) speak('watch');
+      if (state.phase === 'choosing' && previous.phase === 'demonstrating') speak('turn');
+      if (state.phase === 'choosing' && state.feedback === 'retry' && previous.phase === 'moving') speak('retry');
+      if (state.phase === 'complete' && previous.phase !== 'complete') speak('success');
+      if (state.phase === 'idle' && previous.phase !== 'idle') stopSpeech();
       layOut();
     },
     layOut,

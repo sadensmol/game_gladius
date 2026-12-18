@@ -10,6 +10,7 @@ import {
   PASSAGE_ARCH,
   SIGHTS,
   SCHOOL_BUILDING,
+  SHOP_BUILDING,
   STREET_CORNER,
   STREET_FLOOR,
   TRAIN,
@@ -45,6 +46,7 @@ import { streetContext } from './street-world';
 import { clockPlace, clockStripHeight } from './clock-place';
 import { type Box, DOOR_BOX, doorBox, FLOOR_BOX, leftDoorBox, ROOM_HEIGHT, roomScale, type Size, WALLPAPER_BOX, wallAndFloorTiles } from './room-geometry';
 import { schoolBuildingBox, SCHOOL_SIZE } from './school';
+import { shopBuildingBox, SHOP_SIZE } from './shop';
 
 // the platform of a station on the way, the two streets over a station, and the trains back
 export type StopRoomName = WayStation | `${CityStation}Street` | `${CityStation}Sight` | 'firstTrainBack' | 'secondTrainBack';
@@ -78,7 +80,7 @@ export type MetroRoomName = (typeof TRIP_ROOMS)[number] | StopRoomName;
 // the streets, the platforms, the passage between the two lines and the trains
 export const METRO_ROOMS: readonly MetroRoomName[] = [...TRIP_ROOMS, ...STOP_ROOMS];
 
-export type MetroPart = 'wallpaper' | 'frontage' | 'architecture' | 'floor' | 'train' | 'trainDoor' | 'benches' | 'restaurant' | 'school' | 'sight' | 'leftDoor' | 'door' | 'emblem';
+export type MetroPart = 'wallpaper' | 'frontage' | 'architecture' | 'floor' | 'train' | 'trainDoor' | 'benches' | 'restaurant' | 'school' | 'shop' | 'shopping' | 'sight' | 'leftDoor' | 'door' | 'emblem';
 
 type Picture = { readonly key: string; readonly url: string };
 
@@ -106,6 +108,8 @@ export const METRO_SIZES: Readonly<Record<MetroPart, Size>> = {
   benches: { width: 680, height: 250 },
   restaurant: { width: 400, height: 280 },
   school: SCHOOL_SIZE,
+  shop: SHOP_SIZE,
+  shopping: { width: 104, height: 66 },
   sight: { width: 800, height: 420 },
   leftDoor: DOOR_BOX,
   door: DOOR_BOX,
@@ -117,6 +121,7 @@ export const METRO_SIZES: Readonly<Record<MetroPart, Size>> = {
 export const TUNNEL_LIGHT = { pitch: 320, y: 168, width: 90, height: 12, speed: 0.8 };
 
 const RESTAURANT_DOORS: Box = { x: 156, y: 178, width: 88, height: 102 };
+const SHOPPING_DOORS: Box = { x: 368, y: 312, width: 104, height: 66 };
 
 // over the glass of the club door, clear of the settings button
 const EMBLEM_SIZE = 90;
@@ -246,7 +251,7 @@ export function metroPictures(room: MetroRoomName, homeStop: Station): readonly 
   ];
   const city: readonly PlacedPicture[] = [
     { part: 'wallpaper', asset: { key: 'tbilisi-sky', url: skyUrl } },
-    { part: 'frontage', asset: tbilisiPicture('frontage', streetContext(room, homeStop) ?? 'technicalUniversity') },
+    { part: 'frontage', asset: tbilisiPicture('frontage', room === 'clubStreet' ? 'clubStreet' : streetContext(room, homeStop) ?? 'technicalUniversity') },
     { part: 'floor', asset: STREET_FLOOR },
     { part: 'door', asset: STREET_CORNER },
   ];
@@ -254,7 +259,7 @@ export function metroPictures(room: MetroRoomName, homeStop: Station): readonly 
   if (sight !== undefined) {
     return [
       { part: 'wallpaper', asset: CITY_SCENERY_BACKDROP },
-      { part: 'frontage', asset: tbilisiPicture('frontage', sight) },
+      { part: 'frontage', asset: tbilisiPicture('frontage', `${sight}-sight`) },
       { part: 'floor', asset: STREET_FLOOR },
       { part: 'sight', asset: SIGHTS[sight] },
       { part: 'leftDoor', asset: STREET_CORNER },
@@ -280,6 +285,7 @@ export function metroPictures(room: MetroRoomName, homeStop: Station): readonly 
         { part: 'leftDoor', asset: HOUSE_DOOR },
         { part: 'door', asset: tbilisiPicture('entrance', homeStop) },
         ...(homeStop === 'avlabari' ? [{ part: 'school', asset: SCHOOL_BUILDING } as const] : []),
+        ...(homeStop === 'varketili' ? [{ part: 'shop', asset: SHOP_BUILDING } as const] : []),
       ];
     case 'stationSquare':
       return [...platform, ...train, { part: 'leftDoor', asset: METRO_STAIRS }, { part: 'door', asset: PASSAGE_ARCH }];
@@ -298,7 +304,7 @@ export function metroPictures(room: MetroRoomName, homeStop: Station): readonly 
       return [...city, { part: 'restaurant', asset: MCDONALDS }, { part: 'leftDoor', asset: CLUB_DOOR }, { part: 'emblem', asset: EMBLEM }];
     // the first streets over the stations
     default:
-      return [...city, { part: 'leftDoor', asset: tbilisiPicture('entrance', streetContext(room, homeStop) ?? 'technicalUniversity') }, ...(room === 'avlabariStreet' ? [{ part: 'school', asset: SCHOOL_BUILDING } as const] : [])];
+      return [...city, { part: 'leftDoor', asset: tbilisiPicture('entrance', streetContext(room, homeStop) ?? 'technicalUniversity') }, ...(room === 'avlabariStreet' ? [{ part: 'school', asset: SCHOOL_BUILDING } as const] : []), ...(room === 'varketiliStreet' ? [{ part: 'shop', asset: SHOP_BUILDING } as const] : [])];
   }
 }
 
@@ -330,6 +336,18 @@ export function restaurantDoorBox(width: number, height: number): Box {
   };
 }
 
+// the central entrance doors of the Isani shopping centre sight
+export function shoppingDoorBox(width: number, height: number): Box {
+  const scale = roomScale(width, height);
+  const sight = inMiddle(METRO_SIZES.sight, width, height);
+  return {
+    x: sight.x + scale * SHOPPING_DOORS.x,
+    y: sight.y + scale * SHOPPING_DOORS.y,
+    width: scale * SHOPPING_DOORS.width,
+    height: scale * SHOPPING_DOORS.height,
+  };
+}
+
 // on the house of the club, in the middle over its door
 function emblemBox(width: number, height: number): Box {
   const scale = roomScale(width, height);
@@ -352,6 +370,8 @@ export function metroLayout(width: number, height: number, train = false): Reado
     benches: { ...benches, y: (height * TRAIN_BENCH_FLOOR_LINE) / ROOM_HEIGHT - benches.height },
     restaurant: inMiddle(METRO_SIZES.restaurant, width, height),
     school: schoolBuildingBox(width, height),
+    shop: shopBuildingBox(width, height),
+    shopping: shoppingDoorBox(width, height),
     sight: inMiddle(METRO_SIZES.sight, width, height),
     leftDoor: leftDoorBox(width, height),
     door: doorBox(width, height),

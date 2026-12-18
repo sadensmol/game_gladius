@@ -8,7 +8,7 @@ const LAYOUTS: Readonly<Record<string, Layout>> = {
   Join: { 1: 'd' }, SoloClock: { 1: 'd' },
   Session: { 1: 's', 2: 'i', 3: 'u', 4: 'd' },
   Here: { 1: 's', 2: 'i', 3: 'Character' }, Away: {},
-  Character: { 1: 'd', 2: 'u', 3: 'u', 4: 'u', 5: 's', 6: 'u', 7: 'b', 8: 'u' },
+  Character: { 1: 'd', 2: 'u', 3: 'u', 4: 'u', 5: 's', 6: 'u', 7: 'b', 8: 'u', 9: 'u' },
   OtherPlayer: { 1: 'i', 2: 'Character' }, Players: { 1: 'i', 2: 'OtherPlayer' },
   GiveFive: { 1: 'i' }, TakeFive: { 1: 'i', 2: 'i' },
 };

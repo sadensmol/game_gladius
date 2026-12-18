@@ -27,6 +27,7 @@ The character wears the kimono in all these places, because the door out of the 
 | second street to the club | the club door, to the club | the corner, to the first street | – |
 | club | – | the club door, to the second street | – |
 | McDonald's | to the second street | – | – |
+| Isani shopping centre | to Isani's second street | – | – |
 
 ## Home stop
 
@@ -64,7 +65,7 @@ Resizing or rotating keeps the whole landmark visible and preserves the ground l
 |---|---|
 | Varketili | tall houses with a playground |
 | Samgori | a market |
-| Isani | a glass shopping centre |
+| Isani | a glass shopping centre (enterable through its nearby central doorway) |
 | 300 Aragveli | the memorial in a park |
 | Avlabari | the cathedral with golden domes |
 | Liberty Square | the column with the golden rider |
@@ -74,9 +75,16 @@ Resizing or rotating keeps the whole landmark visible and preserves the ground l
 | Tsereteli | a garden with a wheel and a little train |
 
 School No. 98 stands on Avlabari's first street, before its cathedral street: [school.md](school.md).
+The large Varketili shop stands on its first street, or its home street for a Varketili resident: [shop.md](shop.md).
+Its aperture is separate from the broad facade. It preserves the metro, house, corner and playground routes.
+Connected shop entry uses the authoritative server world transition from the Varketili street `shop` doorway into the public `varketiliShop` interior.
 For an Avlabari home, the home street has the same school instead. Its door returns to the original street.
 The school adds no train route or replacement landmark. Its facade uses a book symbol and the digits 98, not words.
 The localized school goal belongs to the top game interface, directly below the clock, not to station signs or street scenery.
+
+At Isani's second street, the character can approach the shopping centre's drawn central entrance and enter through its nearby doorway hand.
+Distant taps refuse entry with the ordinary come-closer notice. Inside, the character walks to the counter to choose apple or milk into the four-slot inventory ([inventory.md](inventory.md)), then leaves through the left door beside the same exterior entrance, outside immediate reentry reach.
+The shopping centre is a private local interior (`away` in public presence) while keeping shared clock and online roster membership connected; exiting restores street presence. Existing station routes and landmarks remain unchanged.
 
 ## Roaming dogs
 

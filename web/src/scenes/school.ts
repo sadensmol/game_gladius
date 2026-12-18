@@ -1,14 +1,17 @@
 import type * as Phaser from 'phaser';
 
 import { BJJ_MOVE_PICTURES, CLUB_FLOOR, DOOR, SCHOOL_WALLPAPER } from '../assets';
+import type { BjjMove, BjjPractice } from '../bjj-training';
 import { clockTime, timeText, GAME_CLOCK_KEY, MINUTE_MS } from '../game-clock';
 import type { InventoryEntry } from '../inventory';
 import type { Language } from '../language';
+import type { SchoolDomainState } from '../meet/gameplay';
 import { showNotice } from '../notices';
 import { arriveAtSchool, completeSchoolLesson, readSchoolTime, SCHOOL_OPEN_MS, schoolDayAt, schoolSlotAt, type SchoolArea, type SchoolClock, type SchoolLessonIndex } from '../school-day';
 import { answerSchoolQuestion, continueSchoolLesson, schoolLessonAt, startSchoolLesson, type SchoolAnswerIndex, type SchoolLessonStage } from '../school-lesson';
 import { fitTextWidth, TEXTS } from '../texts';
 import { type BjjLesson, type BjjLessonParams, startBjjLesson } from './bjj-training';
+import { BUTTON_INSET, BUTTON_RADIUS } from './button-place';
 import { clockPlace, clockStripHeight } from './clock-place';
 import { pushUpButtonPlace } from './club';
 import { bjjActorPlace, addBjjCoach } from './bjj-movement';
@@ -80,6 +83,16 @@ export type SchoolVisitParams = Pick<BjjLessonParams, 'language' | 'player' | 'o
   readonly acquire?: (entry: InventoryEntry) => boolean;
   readonly itemBusy?: () => boolean;
   readonly onAreaChange?: (area: SchoolArea) => void;
+  readonly managed?: {
+    readonly useTarget: (targetId: SchoolObject) => void;
+    readonly answer: (index: SchoolAnswerIndex) => void;
+    readonly cont: () => void;
+    readonly choose: (move: BjjMove) => void;
+    readonly replay: () => void;
+    readonly close: () => void;
+    readonly serve: (snack: 'apple' | 'milk') => void;
+    readonly review: () => void;
+  };
 };
 
 export type SchoolVisit = BjjLesson & {
@@ -87,9 +100,10 @@ export type SchoolVisit = BjjLesson & {
   readonly seat: Box | undefined;
   readonly washing: boolean;
   readonly targets: () => readonly SchoolInteractionTarget[];
+  readonly syncSchool?: (state: SchoolDomainState, extras: { readonly seated: boolean; readonly washMs?: number; readonly gameTimeMs: number }) => void;
 };
 
-export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStart, area = 'hall', near, acquire, itemBusy, onAreaChange }: SchoolVisitParams): SchoolVisit {
+export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStart, area = 'hall', near, acquire, itemBusy, onAreaChange, managed }: SchoolVisitParams): SchoolVisit {
   const texts = TEXTS[language].school;
   const clock: SchoolClock | undefined = scene.registry.get(GAME_CLOCK_KEY);
   let time = clock === undefined ? MORNING : readSchoolTime(clock);
@@ -126,7 +140,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
   };
   const active = (): boolean => stage.phase === 'question' || stage.phase === 'feedback' || (stage.phase === 'drill' && drill?.active === true);
   const synchronize = (): void => {
-    if (retired) return;
+    if (retired || managed !== undefined) return;
     time = clock === undefined ? MORNING : readSchoolTime(clock);
     const updated = schoolDayAt(time, day);
     day = arriveAtSchool(updated, time);
@@ -176,17 +190,26 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     layOut();
   };
   const begin = (): void => {
+    if (managed !== undefined) {
+      if (guard('teacher')) managed.useTarget('teacher');
+      return;
+    }
     synchronize();
     if (day.phase === 'attending') beginAt(day.completed, false);
   };
   const close = command(TEXTS[language].bjj.close, () => {
     if (!ready()) return;
+    if (managed !== undefined) { managed.close(); return; }
     generation += 1;
     stage = { phase: 'idle' }; serving = false;
     drill?.destroy(); drill = undefined;
     layOut();
   });
   const advance = command(texts.continue, () => {
+    if (managed !== undefined) {
+      if (ready() && !suspended && stage.phase === 'feedback') managed.cont();
+      return;
+    }
     synchronize();
     if (!ready() || suspended || stage.phase !== 'feedback') return;
     stage = continueSchoolLesson(stage);
@@ -210,6 +233,10 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
   });
   const choices = ([0, 1, 2] as const).map((index) => ({
     ...command('', () => {
+      if (managed !== undefined) {
+        if (ready() && !suspended && stage.phase === 'question') managed.answer(index);
+        return;
+      }
       synchronize();
       if (!ready() || suspended || stage.phase !== 'question') return;
       stage = answerSchoolQuestion(stage, index);
@@ -219,6 +246,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
   }));
   const go = (destination: SchoolArea, id: SchoolObject): void => {
     if (!guard(id)) return;
+    if (managed !== undefined) { managed.useTarget(id); return; }
     serving = false;
     leaving = true;
     onAreaChange?.(destination);
@@ -229,18 +257,20 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     : [
       { id: 'hall', button: command(texts.areas.hall, () => go('hall', 'hall')) },
       ...(area === 'cafe' ? [
-        { id: 'counter' as const, button: command(texts.takeSnack, () => { if (guard('counter')) { serving = true; layOut(); } }) },
-        { id: 'seat' as const, button: command(texts.sit, () => { if (guard('seat')) { seated = !seated; serving = false; layOut(); } }) },
-        { id: 'sink' as const, button: command(texts.washHands, () => { if (guard('sink') && washMs === undefined) { washMs = 0; layOut(); } }) },
+        { id: 'counter' as const, button: command(texts.takeSnack, () => { if (guard('counter')) { if (managed !== undefined) managed.useTarget('counter'); else { serving = true; layOut(); } } }) },
+        { id: 'seat' as const, button: command(texts.sit, () => { if (guard('seat')) { if (managed !== undefined) managed.useTarget('seat'); else { seated = !seated; serving = false; layOut(); } } }) },
+        { id: 'sink' as const, button: command(texts.washHands, () => { if (guard('sink') && washMs === undefined) { if (managed !== undefined) managed.useTarget('sink'); else { washMs = 0; layOut(); } } }) },
       ] : [{ id: 'teacher' as const, button: command(texts.teacher, begin) }]),
     ];
   const snacks = (['apple', 'milk'] as const).map((item) => command(TEXTS[language].inventory.items[item], () => {
     if (!serving || !guard('counter')) return;
     if (itemBusy?.()) { showNotice('inventoryBusy'); return; }
+    if (managed !== undefined) { managed.serve(item); return; }
     if (acquire?.({ item })) serving = false;
     layOut();
   }));
   const review = command(texts.review, () => {
+    if (managed !== undefined) { managed.review(); return; }
     const completed = day.phase === 'travelling' ? 0 : day.completed;
     const previous = ([4, 3, 2, 1, 0] as const).find((index) => index < completed && schoolLessonAt(index).classroom === area);
     if (previous !== undefined) beginAt(previous, true);
@@ -250,7 +280,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     handHit: scene.add.rectangle(0, 0, HAND_TARGET_SIZE, HAND_TARGET_SIZE, 0xffffff, 0.001).setDepth(2).on('pointerdown', button.use),
   }));
   const targets = (): readonly SchoolInteractionTarget[] => {
-    if (!ready() || active() || serving) return [];
+    if (!ready() || active() || serving || (managed !== undefined && stage.phase === 'complete')) return [];
     const boxes = schoolRoomBoxes(scene.scale.width, scene.scale.height);
     return objects.filter(({ id }) => seated ? id === 'seat' : near?.(boxes[id])).map(({ id, button }) => ({
       id, box: boxes[id], use: button.use,
@@ -265,6 +295,8 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     const next = schoolSlotAt(time, day.phase === 'attending' ? day.completed : 4);
     const currentSlot = ([4, 3, 2, 1, 0] as const).map((index) => schoolSlotAt(time, index)).find((slot) => slot.phase !== 'before');
     const question = stage.phase === 'question' || stage.phase === 'feedback';
+    const completeClose = managed !== undefined && stage.phase === 'complete';
+    const overlay = serving || completeClose;
     const normal = visible && !active();
     const wanted = JSON.stringify([width, height, stage.phase, stage.phase === 'feedback' ? stage.answerIndex : '', 'lessonIndex' in stage ? stage.lessonIndex : '',
       day.day, day.phase, completed, Math.floor(time.totalMs / MINUTE_MS), paused, suspended, seated, serving, leaving, washMs !== undefined, refusal?.text,
@@ -272,54 +304,87 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     if (wanted === laidOut) { if (washMs !== undefined) environment.show(normal, washMs); return; }
     laidOut = wanted;
     environment.show(normal, washMs);
+    const scale = roomScale(width, height);
+    const settingsBottom = (BUTTON_INSET + BUTTON_RADIUS) * scale + CAFE_ACTION_GAP;
+    const hallLabelWidth = Math.max(44, Math.min(140, boxes.hall.width));
+    const hallRight = Math.max(8, Math.min(width - 8 - hallLabelWidth, boxes.hall.x + boxes.hall.width / 2 - hallLabelWidth / 2)) + hallLabelWidth;
     const compact = width < 600 || height < 420;
     const arrival = day.phase === 'travelling' ? texts.arriveBy : texts[day.arrival];
+    const landscapeStatusLeft = area === 'hall' ? (top < settingsBottom ? settingsBottom : 8) : hallRight + CAFE_ACTION_GAP;
+    const landscapeStatusMaxW = Math.max(80, width - 168 - CAFE_ACTION_GAP - landscapeStatusLeft);
     status.setText(refusal?.text ?? (day.phase === 'complete' ? texts.complete : `${compact ? arrival : `${texts.areas[area]} · ${arrival} · ${currentSlot?.phase === 'break' ? texts.break : texts.lessons}`} ${completed} / 5\n${time.totalMs % DAY_MS >= SCHOOL_OPEN_MS + 250 * MINUTE_MS ? texts.catchUp : `${texts.nextAt} ${timeText(clockTime(next.startsAtMs))} · ${compact ? texts.areas[next.classroom].split(' ').at(-1) : texts.areas[next.classroom]}`}`))
       .setBackgroundColor(refusal === undefined ? 'rgba(255,255,255,0.9)' : '#fff1a8')
-      .setPosition(height < 420 ? width * 0.27 : width / 2, top).setFontSize(14).setWordWrapWidth(Math.max(1, height < 420 ? width * 0.44 : width - 24), true).setVisible(normal && !serving);
+      .setPosition(height < 420 ? landscapeStatusLeft + landscapeStatusMaxW / 2 : width / 2, top)
+      .setFontSize(height < 420 ? 12 : 14)
+      .setWordWrapWidth(Math.max(1, height < 420 ? landscapeStatusMaxW - 12 : width - 24), true)
+      .setVisible(normal && !serving);
+    if (height < 420) fitTextWidth(status, 12, Math.max(1, landscapeStatusMaxW - 1));
+    const portraitRowY = clockStripHeight(width, height) + 76 + Math.max(44, Math.min(56, width / 10)) + 27;
+    const classroomAWidth = Math.max(44, Math.min(150, boxes.classroomA.width + 20, 200 * scale - CAFE_ACTION_GAP));
+    const classroomALeft = Math.max(8, Math.min(width - 8 - classroomAWidth, boxes.classroomA.x + boxes.classroomA.width / 2 - classroomAWidth / 2));
+    const landscapeBoardMaxW = Math.max(60, classroomALeft - CAFE_ACTION_GAP - 8);
     board.setText(`${texts.timetable}${width < 600 || height < 420 ? ' · ' : '\n'}${([0, 1, 2, 3, 4] as const).map((index) => {
       const slot = schoolSlotAt(time, index);
       return width < 600 || height < 420 ? `${timeText(clockTime(slot.startsAtMs))} ${texts.areas[slot.classroom].split(' ').at(-1)}`
         : `${index < completed ? '✓' : index + 1} · ${timeText(clockTime(slot.startsAtMs))} · ${texts.areas[slot.classroom]}`;
     }).join(width < 600 || height < 420 ? ' · ' : '\n')}`)
-      .setPosition(width / 2, top + (height < 420 ? 72 : width < 600 ? 126 : 50)).setFontSize(14).setWordWrapWidth(Math.max(1, width < 600 || height < 420 ? width - 24 : width - 130), true).setVisible(normal && area === 'hall');
+      .setPosition(height < 420 ? 8 + landscapeBoardMaxW / 2 : width / 2, height < 420 ? top + 46 : width < 600 ? portraitRowY : top + 50)
+      .setFontSize(height < 420 ? 11 : compact ? 12 : 14)
+      .setWordWrapWidth(Math.max(1, height < 420 ? landscapeBoardMaxW - 12 : width < 600 ? width - 24 : width - 130), true)
+      .setVisible(normal && area === 'hall');
     handDrawing.clear().setVisible(normal && !paused);
     for (const { id, hit } of worldHits) {
       const box = boxes[id];
-      hit.setPosition(box.x + box.width / 2, box.y + box.height / 2).setSize(Math.max(44, box.width), Math.max(44, box.height)).setDisplaySize(Math.max(44, box.width), Math.max(44, box.height)).setVisible(normal && !serving);
-      if (normal && !serving && ready()) hit.setInteractive(); else hit.disableInteractive();
+      hit.setPosition(box.x + box.width / 2, box.y + box.height / 2).setSize(Math.max(44, box.width), Math.max(44, box.height)).setDisplaySize(Math.max(44, box.width), Math.max(44, box.height)).setVisible(normal && !overlay);
+      if (normal && !overlay && ready()) hit.setInteractive(); else hit.disableInteractive();
     }
     for (const { id, button, handHit } of worldHits) {
       const box = boxes[id];
-      const objectLabelY = height < 420 ? height * 0.7 - 24 : id === 'hall' ? box.y + box.height * 0.75 : box.y + box.height / 2;
-      let labelY = objectLabelY;
-      let labelWidth = Math.max(72, Math.min(150, box.width + 20));
-      const labelHeight = height < 420 ? 44 : width < 600 ? 64 : 52;
-      const y = objectLabelY - (height < 420 ? labelHeight / 2 + 16 : 48);
-      if (area === 'cafe' && width < 600 && height >= 420 && (id === 'counter' || id === 'sink')) {
-        if (id === 'counter') {
-          labelY = y + HAND_TARGET_SIZE / 2 + CAFE_ACTION_GAP + labelHeight / 2;
-          labelWidth = Math.max(44, Math.min(labelWidth, 2 * (boxes.seat.x + boxes.seat.width / 2
-            - Math.max(72, Math.min(150, boxes.seat.width + 20)) / 2 - CAFE_ACTION_GAP - (box.x + box.width / 2))));
-        } else {
-          labelY = y - HAND_TARGET_SIZE / 2 - CAFE_ACTION_GAP - labelHeight / 2;
-          labelWidth = Math.max(44, Math.min(labelWidth, width - 8 - (boxes.seat.x + boxes.seat.width / 2 + HAND_TARGET_SIZE / 2 + CAFE_ACTION_GAP)));
-        }
-      }
       if (id === 'seat') button.label.setText(seated ? texts.getUp : texts.sit);
-      const hallShift = area === 'hall' ? Math.min(0, width - 8 - boxes.cafe.x - boxes.cafe.width / 2 - Math.max(72, Math.min(150, boxes.cafe.width + 20)) / 2) : 0;
-      const labelX = Math.max(8, Math.min(width - 8 - labelWidth, box.x + box.width / 2 - labelWidth / 2 + hallShift));
+      const labelHeight = compact ? 44 : 52;
+      const labelWidth = area === 'hall'
+        ? Math.max(44, Math.min(150, box.width + 20, 200 * scale - CAFE_ACTION_GAP))
+        : id === 'hall' ? Math.max(44, Math.min(140, box.width))
+        : id === 'teacher' ? Math.max(72, Math.min(160, box.width))
+        : id === 'counter' ? Math.max(64, Math.min(150, box.width + 16))
+        : id === 'seat' ? Math.max(60, Math.min(120, box.width + 20))
+        : Math.max(60, Math.min(140, box.width + 20));
+      const labelX = Math.max(8, Math.min(width - 8 - labelWidth, box.x + box.width / 2 - labelWidth / 2));
+      const targetMidTop = box.y + box.height / 2 - labelHeight;
+      const landscapeCafeTop = height - 115 - labelHeight;
+      let labelTop = id === 'hall'
+        ? Math.min(targetMidTop, Math.max(settingsBottom, box.y + 8 * scale))
+        : id === 'counter' || id === 'sink'
+          ? (height < 420 ? Math.min(targetMidTop, landscapeCafeTop) : box.y - labelHeight)
+          : id === 'seat'
+            ? (height < 420 ? Math.min(targetMidTop, landscapeCafeTop) : targetMidTop)
+            : height < 420
+              ? targetMidTop
+              : Math.min(targetMidTop, box.y + 8 * scale);
+      labelTop = Math.max(0, Math.min(height - labelHeight, labelTop));
       if (area === 'cafe' && id === 'seat') {
         const food = pushUpButtonPlace(width, height);
-        if (Math.hypot(food.x - Math.max(labelX, Math.min(food.x, labelX + labelWidth)),
-          food.y - Math.max(labelY - labelHeight / 2, Math.min(food.y, labelY + labelHeight / 2))) < food.radius + CAFE_ACTION_GAP) {
-          labelY = y - HAND_TARGET_SIZE / 2 - CAFE_ACTION_GAP - labelHeight / 2;
+        const nearestX = Math.max(labelX, Math.min(food.x, labelX + labelWidth));
+        const nearestY = Math.max(labelTop, Math.min(food.y, labelTop + labelHeight));
+        if (Math.hypot(food.x - nearestX, food.y - nearestY) < food.radius + CAFE_ACTION_GAP) {
+          const dx = food.x - nearestX;
+          const dy = Math.sqrt(Math.max(0, (food.radius + CAFE_ACTION_GAP) ** 2 - dx * dx));
+          labelTop = Math.max(0, Math.min(labelTop, food.y - dy - labelHeight));
         }
       }
-      place(button, { x: labelX, y: labelY - labelHeight / 2, width: labelWidth, height: labelHeight }, normal && !serving, ready());
-      button.label.setWordWrapWidth(labelWidth - 4, true);
+      place(button, { x: labelX, y: labelTop, width: labelWidth, height: labelHeight }, normal && !overlay, ready());
+      let fontSize = compact ? 12 : 14;
+      button.label.setFontSize(fontSize).setWordWrapWidth(Math.max(1, labelWidth - 8), true);
+      while (fontSize > 9 && (button.label.displayWidth > labelWidth - 4 || button.label.displayHeight > labelHeight - 4)) {
+        fontSize -= 1;
+        button.label.setFontSize(fontSize).setWordWrapWidth(Math.max(1, labelWidth - 8), true);
+      }
       const x = box.x + box.width / 2;
-      const showHand = normal && !serving && ready() && (seated ? id === 'seat' : near?.(box) === true);
+      const handAbove = height < 420 && (id === 'counter' || id === 'seat' || id === 'sink');
+      const y = handAbove
+        ? Math.max(HAND_TARGET_SIZE / 2 + 4, labelTop - HAND_TARGET_SIZE / 2 - 4)
+        : Math.min(height - HAND_TARGET_SIZE / 2 - 4, Math.max(labelTop + labelHeight + HAND_TARGET_SIZE / 2 + 4, box.y + box.height * 0.65));
+      const showHand = normal && !overlay && ready() && (seated ? id === 'seat' : near?.(box) === true);
       handHit.setPosition(x, y).setVisible(showHand);
       if (showHand) handHit.setInteractive(); else handHit.disableInteractive();
       if (showHand) {
@@ -327,11 +392,11 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
           .strokeRoundedRect(x - 5, y - 4, 10, 13, 3).lineBetween(x - 4, y - 4, x - 4, y - 10).lineBetween(x, y - 4, x, y - 11).lineBetween(x + 4, y - 4, x + 4, y - 8);
       }
     }
-    const showReview = normal && !serving && !suspended && refusal === undefined && completed > 0 && area !== 'hall' && area !== 'cafe' && near?.(boxes.teacher) === true;
-    place(review, { x: (height < 420 ? width * 0.27 : width / 2) - 70,
-      y: height < 420 ? top + 50 : width < 600 ? top + 132 : top + 52, width: 140, height: 44 }, showReview, ready());
+    const showReview = normal && !overlay && !suspended && refusal === undefined && completed > 0 && area !== 'hall' && area !== 'cafe' && near?.(boxes.teacher) === true;
+    place(review, { x: height < 420 ? hallRight + CAFE_ACTION_GAP : width / 2 - 70,
+      y: height < 420 ? top + 50 : width < 600 ? portraitRowY : top + 52, width: 140, height: 44 }, showReview, ready());
     const commandWidth = Math.min(160, width - 140);
-    place(close, { x: width / 2 - commandWidth / 2, y: serving ? height - 60 : top, width: commandWidth, height: 44 }, visible && (question || serving), ready());
+    place(close, { x: width / 2 - commandWidth / 2, y: overlay ? height - 60 : top, width: commandWidth, height: 44 }, visible && (question || overlay), ready());
     place(advance, { x: width / 2 - 90, y: height - 60, width: 180, height: 48 }, visible && stage.phase === 'feedback', ready() && !suspended);
     if (stage.phase === 'feedback') advance.label.setText(stage.correct ? texts.continue : texts.tryAgain);
     const shortQuestion = height < 420 && stage.phase === 'question';
@@ -367,14 +432,65 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     get washing() { return washMs !== undefined; },
     targets,
     get active() { return active(); },
-    get shown() { return active() || serving; },
+    get shown() { return active() || serving || (managed !== undefined && stage.phase === 'complete'); },
     get summaryTop() { return status.y; },
     get itemActionPlace() {
       const { width, height } = scene.scale;
-      return height < 420 ? { x: width - 88, y: Math.max(clockStripHeight(width, height) + 8, 70) + 40 }
-        : width < 600 ? { x: width / 2, y: clockStripHeight(width, height) + 214 } : { x: width / 2, y: height - 144 };
+      const scale = roomScale(width, height);
+      return height < 420
+        ? { x: width - 88, y: Math.max(clockStripHeight(width, height) + 36, height >= 360 ? (BUTTON_INSET + BUTTON_RADIUS) * scale + CAFE_ACTION_GAP + 22 : 0) }
+        : width < 600 ? { x: width / 2, y: clockStripHeight(width, height) + 76 + Math.max(44, Math.min(56, width / 10)) + 101 } : { x: width / 2, y: height - 144 };
     },
     get state() { return drill?.state ?? { phase: 'idle' }; },
+    syncSchool: (schoolState, extras) => {
+      if (retired) return;
+      time = { totalMs: extras.gameTimeMs, elapsedMs: Math.max(0, extras.gameTimeMs - MORNING.totalMs), mode: 'shared' };
+      const programmeDay = schoolState.programmeDay ?? Math.floor(extras.gameTimeMs / DAY_MS);
+      const completed = Math.min(5, Math.max(0, schoolState.completed ?? 0));
+      day = schoolState.arrival === 'unrecorded'
+        ? { day: programmeDay, checkpoint: time, phase: 'travelling' }
+        : completed >= 5
+          ? { day: programmeDay, checkpoint: time, phase: 'complete', arrival: schoolState.arrival, completed: 5 }
+          : { day: programmeDay, checkpoint: time, phase: 'attending', arrival: schoolState.arrival, completed: completed as 0 | 1 | 2 | 3 | 4 };
+      seated = extras.seated;
+      serving = schoolState.serving;
+      washMs = extras.washMs;
+      revision = schoolState.revisionMode;
+      suspended = paused || time.totalMs % DAY_MS < SCHOOL_OPEN_MS;
+      const lessonIndex = Math.min(4, Math.max(0, schoolState.lessonIndex ?? 0)) as SchoolLessonIndex;
+      if (schoolState.phase === 'idle') {
+        stage = { phase: 'idle' };
+        drill?.destroy(); drill = undefined;
+      } else if (schoolState.phase === 'question') {
+        stage = { phase: 'question', lessonIndex };
+        drill?.destroy(); drill = undefined;
+      } else if (schoolState.phase === 'feedback') {
+        const answerIndex = Math.min(2, Math.max(0, schoolState.answerIndex ?? 0)) as SchoolAnswerIndex;
+        stage = { phase: 'feedback', lessonIndex, answerIndex, correct: answerIndex === schoolLessonAt(lessonIndex).correctAnswer };
+        drill?.destroy(); drill = undefined;
+      } else if (schoolState.phase === 'demonstrating' || schoolState.phase === 'choosing' || schoolState.phase === 'moving') {
+        const practice: BjjPractice = schoolState.phase === 'demonstrating'
+          ? { phase: 'demonstrating', elapsedMs: schoolState.elapsedMs ?? 0 }
+          : schoolState.phase === 'choosing'
+            ? { phase: 'choosing', correctCount: Math.min(2, Math.max(0, schoolState.correctCount ?? 0)) as 0 | 1 | 2, feedback: 'ready' }
+            : { phase: 'moving', correctCount: Math.min(2, Math.max(0, schoolState.correctCount ?? 0)) as 0 | 1 | 2, move: schoolState.move ?? 'frame', elapsedMs: schoolState.elapsedMs ?? 0 };
+        if (stage.phase !== 'drill' || stage.lessonIndex !== lessonIndex || drill === undefined) {
+          drill?.destroy();
+          drill = startBjjLesson(scene, {
+            language, player, onStart: () => undefined, ready: () => stage.phase === 'drill', sequence: schoolLessonAt(lessonIndex).sequence,
+            lessonLabel: () => `${texts.lesson} ${lessonIndex + 1} / 5`,
+            onComplete: () => undefined,
+            ...(managed === undefined ? {} : { managed: { begin: () => undefined, replay: managed.replay, close: managed.close, choose: managed.choose } }),
+          });
+        }
+        stage = { phase: 'drill', lessonIndex, practice };
+        drill.sync?.(practice);
+      } else if (schoolState.phase === 'complete') {
+        stage = { phase: 'complete', lessonIndex };
+        drill?.destroy(); drill = undefined;
+      }
+      layOut();
+    },
     begin,
     passTime: (ms) => {
       synchronize();

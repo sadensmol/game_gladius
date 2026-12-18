@@ -14,7 +14,7 @@ export function inventoryLayout(width: number, height: number): readonly Box[] {
   const side = Math.max(44, Math.min(56, width / 10));
   return [0, 1, 2, 3].map((slot) => ({
     x: width / 2 - (4 * side + 18) / 2 + slot * (side + 6),
-    y: width < 600 ? Math.min(height - 132, Math.max(clockStripHeight(width, height), height * 0.15) + 80) : height - 64,
+    y: width < 600 ? Math.min(height - 132, Math.max(clockStripHeight(width, height), height * 0.15) + 80) : height - 80,
     width: side, height: side,
   }));
 }
@@ -28,8 +28,10 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
   const slots = ([0, 1, 2, 3] as const).map((slot) => ({
     hit: scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.9).setDepth(1).setInteractive().on('pointerdown', () => select(slot)),
     icon: scene.add.graphics().setDepth(1),
+    number: undefined as Phaser.GameObjects.Text | undefined,
   }));
   const caption = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#000000', backgroundColor: '#ffffff' }).setOrigin(0.5, 1).setDepth(1);
+  let hint: Phaser.GameObjects.Text | undefined;
   const actionHit = scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.95).setDepth(2).setVisible(false);
   const actionText = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#000000' }).setOrigin(0.5).setDepth(2).setVisible(false);
   let action: ContextualItemAction | undefined;
@@ -38,13 +40,20 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
     show: (inventory, view) => {
       const { width, height } = scene.scale;
       const boxes = inventoryLayout(width, height).map((box) => ({ ...box, y: box.y - (view.raiseBy ?? 0) }));
-      slots.forEach(({ hit, icon }, index) => {
+      const desktop = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
+      slots.forEach((slotView, index) => {
+        const { hit, icon } = slotView;
         const box = boxes[index];
         const visible = view.slotsVisible && box !== undefined;
         hit.setVisible(visible);
         icon.setVisible(visible);
+        if (desktop && slotView.number === undefined) {
+          slotView.number = scene.add.text(0, 0, String(index + 1), { fontFamily: 'sans-serif', fontSize: '12px', color: '#000000', backgroundColor: '#ffffff' }).setOrigin(0.5, 0).setDepth(1);
+        }
+        slotView.number?.setVisible(visible && desktop);
         if (visible) hit.setInteractive(); else hit.disableInteractive();
         if (box === undefined) return;
+        slotView.number?.setPosition(box.x + box.width / 2, box.y + box.height + 2);
         hit.setPosition(box.x + box.width / 2, box.y + box.height / 2).setSize(box.width, box.height)
           .setStrokeStyle(inventory.selected === index ? 4 : 2, inventory.selected === index ? 0x2467a8 : 0x000000);
         icon.clear().setPosition(box.x + box.width / 2, box.y + box.height / 2).setScale(box.width / 80);
@@ -65,10 +74,42 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
       fitTextWidth(caption, 16, Math.min(280, width - 16));
       action = view.action;
       const actionVisible = action !== undefined && width > 0 && height > 0;
-      actionHit.setVisible(actionVisible).setPosition(view.actionX ?? width / 2, view.actionY ?? top - 48).setSize(Math.min(view.actionWidth ?? 160, width - 16), 44).setStrokeStyle(2, 0x000000);
-      actionText.setVisible(actionVisible).setText(action?.label ?? '').setPosition(view.actionX ?? width / 2, view.actionY ?? top - 48);
+      const actionX = view.actionX ?? width / 2;
+      const actionY = view.actionY ?? top - 48;
+      const actionWidth = Math.min(view.actionWidth ?? 160, width - 16);
+      actionHit.setVisible(actionVisible).setPosition(actionX, actionY).setSize(actionWidth, 44).setStrokeStyle(2, 0x000000);
+      actionText.setVisible(actionVisible).setText(action?.label ?? '').setPosition(actionX, actionY);
       fitTextWidth(actionText, 18, Math.min((view.actionWidth ?? 160) - 16, width - 32));
       if (actionVisible) actionHit.setInteractive(); else actionHit.disableInteractive();
+      const hintVisible = view.slotsVisible && entry !== undefined && width > 0 && height > 0;
+      if (!hintVisible) {
+        hint?.setVisible(false);
+      } else {
+        hint ??= scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#172334', backgroundColor: 'rgba(255,255,255,0.9)', align: 'center' }).setOrigin(0.5, 1).setDepth(1);
+        hint.setVisible(true);
+        const maxHintWidth = Math.max(1, Math.min(300, width - 16));
+        hint.setText(texts.inventory.freeHandsHint);
+        fitTextWidth(hint, 12, maxHintWidth);
+        const captionHeight = Number.isFinite(caption.displayHeight) ? caption.displayHeight : 20;
+        const hintHeight = Number.isFinite(hint.displayHeight) ? hint.displayHeight : 16;
+        const hintWidth = Number.isFinite(hint.displayWidth) ? hint.displayWidth : maxHintWidth;
+        const firstBox = boxes[0];
+        const numberReserve = desktop ? 16 : 0;
+        const belowSlots = firstBox !== undefined && firstBox.y + firstBox.height + numberReserve + 4 + hintHeight <= height - 4;
+        let originY = belowSlots ? 0 : 1;
+        let hintY = belowSlots ? firstBox.y + firstBox.height + numberReserve + 4 : top - 5 - captionHeight - 4;
+        const hintTop = originY === 0 ? hintY : hintY - hintHeight;
+        const hintBottom = originY === 0 ? hintY + hintHeight : hintY;
+        const overlapsAction = actionVisible
+          && Math.abs(width / 2 - actionX) < (hintWidth + actionWidth) / 2
+          && hintTop < actionY + 22
+          && hintBottom > actionY - 22;
+        if (overlapsAction) {
+          originY = 1;
+          hintY = actionY - 22 - 4;
+        }
+        hint.setOrigin(0.5, originY).setPosition(width / 2, hintY);
+      }
     },
     targets: () => [...slots.map(({ hit }) => hit), actionHit].filter((hit) => hit.visible).map((hit) => ({
       x: hit.x, y: hit.y, radius: Math.hypot(hit.displayWidth, hit.displayHeight) / 2,
@@ -76,7 +117,7 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
   };
 }
 
-function drawObject(icon: Phaser.GameObjects.Graphics, item: Exclude<InventoryItem, Food>): void {
+export function drawObject(icon: Phaser.GameObjects.Graphics, item: Exclude<InventoryItem, Food>): void {
   icon.fillStyle(0xe4edf6).lineStyle(3, 0x244666);
   switch (item) {
     case 'plate': icon.fillCircle(0, 0, 25).strokeCircle(0, 0, 25).strokeCircle(0, 0, 16); break;

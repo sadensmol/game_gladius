@@ -3,7 +3,12 @@
 The player has four fixed slots. Each slot holds one object or food portion.
 There are no automatic stacks. Two apples from different sources use two slots.
 A blue frame marks the selected slot. Its object follows the character's hand or lap.
-Tapping an empty slot clears the hand without removing any belongings.
+Tapping the selected occupied slot again clears the hand without removing any belongings or changing water amounts, even when all four slots are occupied.
+Tapping an empty slot also clears the hand without removing any belongings.
+While slots are visible and an occupied slot is selected, a non-interactive localized hint near the bar explains the selected-slot gesture.
+During unfinished food, drying or brushing use, tapping the selected slot keeps selection and progress and shows the busy notice.
+Desktop number-row and numpad keys1–4 use the same selection path. Keys5–9 and0 address unavailable slots and change nothing.
+Each desktop slot shows its key below it. Text fields, editable content, modifiers, repeated keydown, settings and blocked controls cannot select.
 
 ## Sources and returns
 
@@ -27,7 +32,10 @@ The selected food offers Eat and the existing food-picture button.
 Eating takes 1.5 active real seconds. Repeated taps cannot restart it or eat another slot.
 While it runs, pickup, return and selection cannot replace that portion. A notice explains the refusal.
 The character can eat food in other rooms, subject to the existing activity restrictions in [rooms.md](rooms.md).
-Raw pasta, soap, shampoo, towel, toothbrush, plate and mug have no eating action.
+Raw pasta, soap, shampoo, towel, toothbrush, phone, plate and mug have no eating action.
+Selected raw pasta offers Cook beside an available kitchen stove. Selected soap offers Wash hands beside a sink or washbasin.
+These actions recheck selection, activity and reach on activation. Washing preserves soap and all neighboring slots.
+Connected callbacks enqueue intent only; complete confirmed owner state supplies inventory and saves. Queue acceptance is not possession or completion.
 
 The stove cooks selected raw pasta only. Pasta in an unselected slot stays there.
 Cooking removes that one raw portion and leaves all other slots unchanged.
@@ -66,6 +74,13 @@ Each serving uses the current acquisition transaction, selects one free slot, an
 The ordinary save decoder already accepts these entries; no field, source identity or migration changes.
 School food can be eaten while walking or seated, outside active questions/drills and the serving tray.
 An unfinished portion refuses a teacher start. School never replicates food, selection or partial use to another player.
+
+## Isani shopping centre
+
+Inside the Isani shopping centre (`isaniShopping`), the nearby counter opens a localized catalogue offering source-less apple and milk portions without prices or currency.
+Choosing an item and confirming Take runs the same `takeItem` transaction, granting one portion per activation into the first free slot and selecting it.
+Full-inventory and unfinished-use refusals show the ordinary localized notice without mutating any slot.
+Received items stay private to the player, survive exit and both settings screens (including unfinished consumption), and can be carried and eaten outside.
 
 ## Device save and lifecycle
 
@@ -107,7 +122,7 @@ Its typed entry retains integer `remainingSips`. Drink changes that entry by one
 Empty bottles remain owned; partial and empty contents survive room/settings changes and valid device saves.
 Missing or malformed saved contents default to zero. They never create a full bottle on loading.
 Returned non-full kitchen contents use optional `storedWaterSips`; unrelated inventory operations preserve that field.
-A held bottle takes precedence over stale returned-source data. The writer omits zero held contents and full returned contents.
+A held kitchen bottle takes precedence over stale kitchen returned-source data. The writer omits zero held contents and full returned contents.
 Only explicit Refill at the kitchen sink restores twelve sips. Returning and retaking preserve the amount.
 
 The inventory bar routes contextual actions independently of slot visibility and lesson answers.
@@ -115,6 +130,17 @@ Practice can drink from an unselected bottle while retaining the selected item.
 The food adapter keeps its original Eat restrictions. Water is not food and never uses whole-portion consumption.
 Hydration follows the existing correction-free world duration, not food-animation time.
 Intervals, eligible activity, recovery and source-extension constraints: [hydration.md](hydration.md).
+
+### Shop sources
+
+The exact additive pairs are `waterBottle/varketiliShop.water`, `apple/varketiliShop.apple`, `cookies/varketiliShop.cookies` and `soap/varketiliShop.soap`.
+Household and outdoor source identities stay unchanged. Source-less bottles and mismatched or duplicate sources remain invalid.
+Loading preserves each valid slot, selection and unfinished food/dry/brush use independently; it never writes repairs.
+Shop bottles keep their canonical remaining amount. They never borrow, overwrite or consume kitchen `storedWaterSips`.
+The existing acquisition operation keeps complete entries, fills the first hole and selects it after busy/duplicate/full guards.
+Ordinary source returns remove only the exact owned source, even when another slot is selected; unfinished use refuses changes.
+Every shop-water return leaves the complete inventory unchanged. There is no full-bottle exception or shop water cache.
+In connected managed play, shop purchases (`shop-buy`) and ordinary returns (`shop-return`) run through `internal/shop` on the authoritative server and confirm via owner-private snapshots: [shop.md](shop.md).
 
 ## Household activities
 

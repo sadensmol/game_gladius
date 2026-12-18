@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { CLUB_DOOR, DOOR, DOOR_OPEN, GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE } from '../assets';
+import { CLUB_DOOR, DOOR, DOOR_OPEN, GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE, PET_CAT_SITTING, PET_DOG_SITTING, PET_RABBIT } from '../assets';
 import { type Character, CHARACTER_REGISTRY_KEY } from '../character';
 import { portalBox, portalCenter, portalHand } from '../qa/club-entrance/fake-game';
 import { type ButtonName, buttonLayout, type ButtonPlace, CROSSED_HAND_COLOR, handPlace, type RoomName, TrainingScene } from './training';
@@ -72,6 +72,7 @@ const HANDS: Readonly<Partial<Record<RoomName, readonly HandPart[]>>> = {
 const ROOMS = Object.keys(HANDS) as RoomName[];
 // their hands show only in open furniture
 const STORED_PARTS: readonly HandPart[] = ['plate', 'mug', 'kimono'];
+const PET_INITIAL_KEYS: ReadonlySet<string> = new Set([PET_CAT_SITTING.key, PET_DOG_SITTING.key, PET_RABBIT.key, `room-${PET_RABBIT.key}`]);
 
 class Thing {
   x = 0;
@@ -167,6 +168,7 @@ class Game {
   private readonly resizeHandlers: Handler[] = [];
   private readonly scale: { width: number; height: number };
   private readonly room: RoomName;
+  private pet: Thing | undefined;
   private readonly hands = new Map<HandPart, { readonly circle: Thing; readonly drawing: Thing }>();
 
   constructor({ data = {}, size = IPAD_LANDSCAPE, age = ADULT_AGE }: OpenData) {
@@ -194,6 +196,10 @@ class Game {
     });
     this.scene.preload();
     this.scene.create(data);
+    this.pet = this.room === 'hall' ? this.things.find(({ kind, key }) => kind === 'image' && PET_INITIAL_KEYS.has(key)) : undefined;
+    for (const part of HANDS[this.room] ?? []) {
+      this.hand(part);
+    }
   }
 
   get window(): WindowSize {
@@ -208,6 +214,14 @@ class Game {
     this.things.push(thing);
     return phaserObject(thing, () => {
       this.things = this.things.filter((other) => other !== thing);
+      if (this.pet === thing) {
+        this.pet = undefined;
+      }
+      for (const [part, hand] of this.hands) {
+        if (hand.circle === thing || hand.drawing === thing) {
+          this.hands.delete(part);
+        }
+      }
     });
   }
 
@@ -258,6 +272,17 @@ class Game {
 
   place(part: HandPart): ButtonPlace {
     if (part === 'trainDoor') return handPlace(part, this.window.width, this.window.height);
+    if (this.room === 'hall' && part === 'pet' && this.pet !== undefined && this.pet.visible && this.pet.alpha > 0) {
+      const left = this.pet.x - this.pet.originX * this.pet.width;
+      const top = this.pet.y - this.pet.originY * this.pet.height;
+      const base = handPlace(part, this.window.width, this.window.height);
+      const captured = this.hands.get('pet')?.circle;
+      const y =
+        captured !== undefined && captured.y >= top - TOLERANCE && captured.y <= top + this.pet.height + TOLERANCE
+          ? captured.y
+          : top + this.pet.height / 2;
+      return { x: left + this.pet.width / 2, y, radius: base.radius };
+    }
     const box = portalBox(this.room, part, this.things.filter(({ kind, visible, alpha }) => kind === 'image' && visible && alpha > 0)
       .map((thing) => ({ ...thing, displayWidth: thing.width, displayHeight: thing.height })));
     return box === undefined ? handPlace(part, this.window.width, this.window.height)
@@ -284,7 +309,12 @@ class Game {
 
   isShown(part: HandPart): boolean {
     const hand = this.hand(part);
-    return hand !== undefined && hand.circle.visible && hand.drawing.visible;
+    if (hand === undefined || !hand.circle.visible || !hand.drawing.visible) return false;
+    if (this.room === 'hall' && part === 'pet' && this.pet !== undefined) {
+      const place = this.place('pet');
+      return Math.hypot(hand.circle.x - place.x, hand.circle.y - place.y) <= TOLERANCE;
+    }
+    return true;
   }
 
   isCrossedOut(part: HandPart): boolean {
