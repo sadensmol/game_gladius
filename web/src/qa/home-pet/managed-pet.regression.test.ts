@@ -233,10 +233,15 @@ class ManagedHallFixture {
     return this.shown().filter(({ key }) => key === HEART.key);
   }
 
+  walkingLegs(): Node[] {
+    return this.shown().filter((node) => node.kind === 'graphics' && (node.depth === -0.21 || node.depth === -0.19));
+  }
+
   petHand(): Node | undefined {
     const box = bounds(this.pet());
+    const centerX = box.left + box.width / 2;
     return this.shown().find((node) => node.kind === 'circle' && node.interactive &&
-      node.x >= box.left && node.x <= box.left + box.width && node.y >= box.top && node.y <= box.top + box.height);
+      Math.abs(node.x - centerX) < 5 && node.y >= box.top && node.y <= box.top + box.height);
   }
 
   run(ms: number, frameMs = 100): void {
@@ -273,7 +278,6 @@ class ManagedHallFixture {
 }
 
 describe('TECH-160 managed-mode hall pet integration', () => {
-  // fails when managed hall pet fails to patrol, uses wrong actor reach, or emits gameplay intents on petting
   it('patrols in managed ready hall, gates live reach on confirmed worldX, and pets with zero intents', () => {
     const fixture = new ManagedHallFixture('cat', 80);
     const start = bounds(fixture.pet());
@@ -300,15 +304,17 @@ describe('TECH-160 managed-mode hall pet integration', () => {
     expect(fixture.hearts()).toHaveLength(0);
 
     fixture.snapshot = hallSnapshot({ worldX: liveCenterX, rest: 'sofa' });
+    const whenSeated = bounds(fixture.pet()).left;
     fixture.run(400, 100);
     expect(fixture.petHand(), 'seated player sees no pet hand').toBeUndefined();
-    expect(Math.abs(bounds(fixture.pet()).left - beforeStroke), 'pet keeps walking while player sits').toBeGreaterThan(1);
+    expect(Math.abs(bounds(fixture.pet()).left - whenSeated), 'pet keeps walking while player sits').toBeGreaterThan(1);
   });
 
-  // fails when paused/unready authority advances pet time or settings edits leak pet fields into intents
   it('freezes pet motion on pause or authority loss and applies decorative species edits on wake', () => {
     const fixture = new ManagedHallFixture('cat', 400);
+    const control = new ManagedHallFixture('cat', 400);
     fixture.run(3_000);
+    control.run(3_000);
     const atWalking = bounds(fixture.pet());
 
     fixture.snapshot = hallSnapshot({ worldX: 400, paused: true });
@@ -327,17 +333,42 @@ describe('TECH-160 managed-mode hall pet integration', () => {
     expect(bounds(fixture.pet()), 'refused authority freezes pet').toEqual(atWalking);
 
     fixture.authorityState = { kind: 'ready', generation: 1 };
+    fixture.run(200, 100);
+    control.run(200, 100);
+    expect(bounds(fixture.pet()), 'resuming ready state advances only active step with no catch-up').toEqual(bounds(control.pet()));
+    expect(Math.abs(bounds(fixture.pet()).left - atWalking.left)).toBeGreaterThan(1);
+
+    const catCenterX = bounds(fixture.pet()).left + bounds(fixture.pet()).width / 2;
+    fixture.snapshot = hallSnapshot({ worldX: catCenterX });
+    fixture.run(20, 20);
+    fixture.tap(fixture.petHand() ?? expect.fail('live cat hand before species switch'));
+    fixture.run(200, 100);
+    expect(fixture.hearts()).toHaveLength(3);
+    expect(fixture.walkingLegs()).toHaveLength(2);
+
     fixture.openSettings();
     fixture.wake({ pet: 'dog', petName: 'Buddy' });
-    expect(fixture.pet().key).toContain('dog');
+    expect(fixture.pet().key).toBe('pet-dog-sitting');
+    expect(fixture.hearts()).toHaveLength(0);
+    expect(fixture.walkingLegs()).toHaveLength(0);
     const profileEdit = fixture.intents.find((intent) => intent.kind === 'edit-profile');
     expect(profileEdit).toBeDefined();
     expect(JSON.stringify(profileEdit)).not.toContain('dog');
     expect(JSON.stringify(profileEdit)).not.toContain('Buddy');
 
+    fixture.run(3_000);
+    const dogCenterX = bounds(fixture.pet()).left + bounds(fixture.pet()).width / 2;
+    fixture.snapshot = hallSnapshot({ worldX: dogCenterX });
+    fixture.run(20, 20);
+    fixture.tap(fixture.petHand() ?? expect.fail('live dog hand before removal'));
+    fixture.run(200, 100);
+    expect(fixture.hearts()).toHaveLength(3);
+    expect(fixture.walkingLegs()).toHaveLength(2);
+
     fixture.openSettings();
     fixture.wake({ pet: 'none' });
     expect(fixture.pets()).toHaveLength(0);
     expect(fixture.hearts()).toHaveLength(0);
+    expect(fixture.walkingLegs()).toHaveLength(0);
   });
 });
