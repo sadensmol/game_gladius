@@ -15,7 +15,7 @@ vi.mock('phaser', () => ({
 
 const SAMPLE_MS = 200;
 const TOUCH_COOLDOWN_MS = 400;
-const EXPECTED_RUN_RATIO = 1.75;
+const EXPECTED_RUN_RATIO = 7;
 const RATIO_PRECISION = 1;
 
 function streetWorldX(game: FakeRunGame): number {

@@ -2138,7 +2138,7 @@ export class TrainingScene extends Phaser.Scene {
         activePointers.delete(id);
         const now = pointerNow(pointer);
         const blocked = rest !== undefined || isBusy() || inSettings || meetingSuspended;
-        if (!pointer.wasCanceled && !blocked && !entry.invalidated && !entry.running && now - entry.downAtMs <= TOUCH_TAP_MAX_MS) {
+        if (pointer.wasTouch === true && !pointer.wasCanceled && !blocked && !entry.invalidated && !entry.running && now - entry.downAtMs <= TOUCH_TAP_MAX_MS) {
           lastTap = { direction: name, upAtMs: now };
         } else {
           lastTap = undefined;
@@ -2167,7 +2167,7 @@ export class TrainingScene extends Phaser.Scene {
             return;
           }
           const gap = lastTap === undefined ? Infinity : now - lastTap.upAtMs;
-          const qualifies = !blocked && lastTap !== undefined && lastTap.direction === name && gap >= 0 && gap <= TOUCH_GAP_MAX_MS;
+          const qualifies = pointer.wasTouch === true && !blocked && lastTap !== undefined && lastTap.direction === name && gap >= 0 && gap <= TOUCH_GAP_MAX_MS;
           lastTap = undefined;
           activePointers.set(id, {
             direction: name,
