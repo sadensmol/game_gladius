@@ -1,5 +1,8 @@
 # Language
 
+Storage cues include localized Take, Return, Wear and Remove labels. Contextual inventory actions include Cook and Wash hands.
+The managed unavailable-state message also exists in all four languages. Numeric slot labels use the same digits in every language.
+
 The game speaks Georgian, Russian, Ukrainian or English.
 
 ## Rules
@@ -195,7 +198,26 @@ The goal, arrival result, lesson counter and completion use the chosen language.
 
 The Wait notice appears on the global notification plate, below the clock. Missing audio leaves school fully playable.
 
-### School rooms and activities
+## Shop catalogue
+
+Shop names and buttons follow the same four-language rule. Water is a catalogue picture until canonical acquisition integrates.
+
+| Text | Georgian | Russian | Ukrainian | English |
+|---|---|---|---|---|
+| Shop | მაღაზია | Магазин | Магазин | Shop |
+| Water | წყალი | Вода | Вода | Water |
+| Buy | ყიდვა | Купить | Купити | Buy |
+| Return | დაბრუნება | Вернуть | Повернути | Return |
+| Close | დახურვა | Закрыть | Закрити | Close |
+| Status | ყიდვა და დაბრუნება ჯერ მიუწვდომელია. | Покупки и возвраты пока недоступны. | Покупки та повернення поки недоступні. | Purchases and returns are not available yet. |
+| Choose item notice | ჯერ ნივთი აირჩიე. | Сначала выбери предмет. | Спочатку вибери предмет. | Choose an item first. |
+| Unavailable notice | მაღაზიის მოქმედებები სერვერის განახლებას ელოდება. ინვენტარი არ შეცვლილა. | Магазин ждёт поддержки действий на сервере. Инвентарь не изменился. | Магазин чекає підтримки дій на сервері. Інвентар не змінився. | Shop actions need server support. Your inventory has not changed. |
+| Close catalogue notice | ჯერ მაღაზიის კატალოგი დახურე. | Сначала закрой каталог магазина. | Спочатку закрий каталог магазину. | Close the shop catalogue first. |
+| Water return notice | მაღაზიაში ნაყიდი წყლის დაბრუნება შეუძლებელია. | Купленную в магазине воду нельзя вернуть. | Куплену в магазині воду не можна повернути. | Shop water cannot be returned. |
+
+The apple, cookies and soap captions reuse the inventory wording.
+
+## School rooms and activities
 
 The complete four-language question, answer and choice-specific explanation catalogue lives in
 [`web/src/school-texts.ts`](../web/src/school-texts.ts). Its five entries follow the order in [school.md](school.md).

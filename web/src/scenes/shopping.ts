@@ -1,6 +1,6 @@
 import type * as Phaser from 'phaser';
 
-import { APPLE, MCDONALDS_DOOR, MILK, SHOP_COUNTER, SHOP_FLOOR, SHOP_WALLPAPER } from '../assets';
+import { APPLE, MCDONALDS_DOOR, MILK, SHOPPING_COUNTER, SHOPPING_FLOOR, SHOPPING_WALLPAPER } from '../assets';
 import type { InventoryEntry } from '../inventory';
 import { showNotice } from '../notices';
 import { fitTextWidth, type InventoryTexts, type ShopTexts } from '../texts';
@@ -79,10 +79,10 @@ const TAKE_TEXT_STYLE = { fontFamily: 'sans-serif', fontStyle: 'bold', color: '#
 
 export function shopPictures(): readonly { readonly part: ShopPart; readonly asset: { readonly key: string; readonly url: string } }[] {
   return [
-    { part: 'wallpaper', asset: SHOP_WALLPAPER },
-    { part: 'floor', asset: SHOP_FLOOR },
+    { part: 'wallpaper', asset: SHOPPING_WALLPAPER },
+    { part: 'floor', asset: SHOPPING_FLOOR },
     { part: 'leftDoor', asset: MCDONALDS_DOOR },
-    { part: 'shopCounter', asset: SHOP_COUNTER },
+    { part: 'shopCounter', asset: SHOPPING_COUNTER },
   ];
 }
 

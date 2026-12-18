@@ -49,6 +49,7 @@ export type McDonaldsVisit = {
   readonly isMenuOpen: () => boolean;
   readonly eatNext: () => void;
   readonly passTime: (ms: number) => void;
+  readonly sync?: (order: Order) => void;
   readonly layOut: () => void;
   // the dish that the character eats is at its mouth
   readonly placeEaten: (mouth: Point) => void;
@@ -133,6 +134,14 @@ export type McDonaldsVisitOptions = {
   readonly state: { order: Order };
   readonly accept: (dish: Dish) => boolean;
   readonly nearTable: () => boolean;
+  readonly managed?: {
+    readonly open: () => void;
+    readonly close: () => void;
+    readonly toggle: (dish: Dish) => void;
+    readonly order: () => void;
+    readonly eatNext: () => void;
+    readonly takeaway: () => void;
+  };
 };
 
 export function startMcDonaldsVisit(scene: Phaser.Scene, texts: McDonaldsTexts, options?: McDonaldsVisitOptions): McDonaldsVisit {
@@ -148,6 +157,7 @@ export function startMcDonaldsVisit(scene: Phaser.Scene, texts: McDonaldsTexts, 
   };
   takeaway?.hit.on('pointerdown', () => {
     if (!options?.nearTable()) return;
+    if (options.managed !== undefined) { options.managed.takeaway(); return; }
     const candidate = takeNext(order);
     if (candidate.dish !== undefined && options.accept(candidate.dish)) change(candidate.order);
   });
@@ -159,14 +169,15 @@ export function startMcDonaldsVisit(scene: Phaser.Scene, texts: McDonaldsTexts, 
       return;
     }
     menu ??= addMenu(scene, texts, {
-      toggle: (dish) => change(toggleDish(order, dish)),
+      toggle: (dish) => { if (options?.managed !== undefined) options.managed.toggle(dish); else change(toggleDish(order, dish)); },
       order: () => {
         if (order.step === 'choosing' && order.dishes.length === 0) {
           showNotice('chooseDish');
+          if (options?.managed !== undefined) return;
         }
-        change(placeOrder(order));
+        if (options?.managed !== undefined) options.managed.order(); else change(placeOrder(order));
       },
-      close: () => change(closeMenu(order)),
+      close: () => { if (options?.managed !== undefined) options.managed.close(); else change(closeMenu(order)); },
     });
     menu.show(order.dishes, width, height);
   };
@@ -229,10 +240,11 @@ export function startMcDonaldsVisit(scene: Phaser.Scene, texts: McDonaldsTexts, 
   return {
     isHandShown: (part) => order.step === (part === 'counter' ? 'none' : 'served'),
     isFoodButtonFree: () => order.step === 'none' || order.step === 'cooking',
-    openMenu: () => change(openMenu(order)),
+    openMenu: () => { if (options?.managed !== undefined) options.managed.open(); else change(openMenu(order)); },
     isMenuOpen: () => order.step === 'choosing',
-    eatNext: () => change(eatNext(order)),
+    eatNext: () => { if (options?.managed !== undefined) options.managed.eatNext(); else change(eatNext(order)); },
     passTime: (ms) => change(passTime(order, ms)),
+    sync: (next) => change(next),
     layOut,
     placeEaten: ({ x, y }) => {
       if (order.step !== 'served' || order.eating === undefined) {

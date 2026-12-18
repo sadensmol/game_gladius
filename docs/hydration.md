@@ -58,13 +58,13 @@ Scenes carry the current hydration state through room transitions; it is not a w
 A fresh launch starts a new activity sequence but loads the last successfully saved bottle amount.
 Failed writes preserve the running game's memory, not unsaved data after reload.
 
-Inventory, source identities, water amounts and hydration phases never enter multiplayer messages.
-The existing generic busy flag prevents high fives while recovering. It contains no illness details.
+Inventory, source identities, water amounts and hydration phases travel only in owner-private v2 snapshots (`OwnerSnapshot`), never in peer `Players` or roster messages.
+Peers receive only the public pose and generic busy flag while recovering, with no illness details.
 
 ## Save and source contract
 
-The canonical item is `waterBottle`; the current accepted source is exactly `kitchen.fridge.waterBottle`.
-A held entry contains that item/source pair and an integer `remainingSips` from zero to twelve.
+The canonical item is `waterBottle`; its `WaterBottleSource` is exactly `kitchen.fridge.waterBottle` or `varketiliShop.water`.
+A held entry contains its original recognized source and an integer `remainingSips` from zero to twelve.
 A fresh pickup explicitly initializes twelve. Missing or invalid saved held amounts default to zero, never twelve.
 The writer omits the zero amount. The decoder retains the empty bottle and unrelated valid slots without writing repairs.
 Duplicate or mismatched sources remain invalid.
@@ -72,10 +72,13 @@ Duplicate or mismatched sources remain invalid.
 Returning this kitchen bottle records its non-full amount in optional `storedWaterSips`.
 Zero remains explicit; absent or full returned contents use the twelve-sip source default.
 Taking that source again restores its recorded amount and removes the returned-source field.
-Other inventory operations preserve returned contents. A valid held bottle takes precedence over stale returned-source data.
+Other inventory operations preserve returned contents. A valid held kitchen bottle takes precedence over stale kitchen returned-source data.
 
-`storedWaterSips` belongs only to the kitchen source. There is no generic shop-return protocol here.
-A future source must extend exact decoder pairing and preserve whole entries through acquisition, use and saving.
-It must not substitute a full kitchen bottle for a depleted purchase.
-Until that source owns a quantity-preserving return path, its interface must refuse unsafe returns with localized feedback.
-This change adds no shop, server command or multiplayer message.
+`storedWaterSips` belongs only to the kitchen source. A shop bottle neither consumes nor replaces that cache.
+Kitchen and shop bottles can occupy separate slots with different remaining amounts; duplicate checks compare exact sources.
+The decoder retains the shop source and defaults invalid amounts to zero without writing a repaired device record.
+The existing writer retains each bottle's source and nonzero amount. An omitted zero amount restores as the same empty bottle.
+Taking, drinking and explicit refilling preserve the complete entry and unrelated state, including household use and kitchen returned contents.
+The existing `returnItem` refuses every non-kitchen bottle unchanged, including shop bottles with zero, partial or twelve sips.
+There is no shop returned-water cache or successful water Return; both the catalogue and server (`hydration.WaterSource("varketiliShop.water")` with `Returnable = false` and `shop.Gate`) refuse shop-water returns unchanged.
+Connected play runs server-authoritative hydration via `hydration.Register(runtime)` (`HydrationDrink` 70, `HydrationRefill` 71, `HydrationSuspend` 72, `HydrationContinue` 73) and owner-private `HydrationState` snapshots; shop acquisition uses `shop.Register(runtime)` ([shop.md](shop.md)).

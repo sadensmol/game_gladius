@@ -3,11 +3,12 @@ import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import { BELTS, KIMONO_COLORS } from '../character';
 import { ClientFrameSchema, ServerFrameSchema, type Character, type ClientFrame } from './gen/gladius/meet/v1/meet_pb';
 import { validWire } from './validate-wire';
-import { rosterName } from './name';
 import type { RosterPlayer } from './meeting';
-import type { OtherPlayer, PlayerMessage, ServerMessage, SharedAppearance } from './wire';
+import { rosterName } from './name';
+import type { MeetingPose, OtherPlayer, PlayerMessage, ServerMessage, SharedAppearance } from './wire';
 
-const POSES = ['stand', 'jump', 'pushUp'] as const;
+const POSES: readonly MeetingPose[] = ['stand', 'jump', 'pushUp', 'sit'] as const;
+const SEATS = ['seat1', 'seat2', 'seat3', 'seat4'] as const;
 const GENDERS = ['girl', 'boy'] as const;
 const BELT_VALUES = ['none', 'white', 'grey-white'] as const;
 const KIMONOS = ['none', ...KIMONO_COLORS.map(({ key }) => key)];
@@ -18,7 +19,8 @@ function safe(value: bigint, positive = false): boolean {
 
 function toAppearance(value: Character | undefined): SharedAppearance | undefined {
   if (value === undefined || value.x === undefined || !Number.isFinite(value.x) || value.x < 0 || value.x > 1 ||
-    value.age < 3 || value.age > 50 || value.pushUpMs > 600 || (value.pose !== 3 && value.pushUpMs !== 0)) return undefined;
+    value.age < 3 || value.age > 50 || value.pushUpMs > 600 || (value.pose !== 3 && value.pushUpMs !== 0) ||
+    (value.pose === 4 ? value.seat === undefined || value.seat < 1 || value.seat > 4 : value.seat !== undefined)) return undefined;
   const pose = POSES[value.pose - 1];
   const gender = GENDERS[value.gender - 1];
   const kimono = KIMONO_COLORS.find(({ key }) => key === value.kimono)?.key ?? (value.kimono === 'none' ? 'none' : undefined);
@@ -26,6 +28,7 @@ function toAppearance(value: Character | undefined): SharedAppearance | undefine
   const belt = value.belt === undefined ? undefined : BELT_VALUES[value.belt - 1];
   return { x: value.x, pose, gender, age: value.age, kimono,
     ...(value.pushUpMs === 0 ? {} : { pushUpMs: value.pushUpMs }),
+    ...(value.seat === undefined ? {} : { seat: SEATS[value.seat - 1] }),
     ...(belt === undefined ? {} : { belt }) };
 }
 
@@ -63,11 +66,13 @@ export function encodePlayerMessage(message: PlayerMessage): Uint8Array {
         !POSES.includes(message.pose) || !GENDERS.includes(message.gender) || !KIMONOS.includes(message.kimono) ||
         !Number.isInteger(message.pushUpMs ?? 0) || (message.pushUpMs ?? 0) < 0 || (message.pushUpMs ?? 0) > 600 ||
         (message.pose !== 'pushUp' && (message.pushUpMs ?? 0) !== 0) || (message.busy !== undefined && typeof message.busy !== 'boolean') ||
+        (message.pose === 'sit' ? message.seat === undefined || !SEATS.includes(message.seat) : message.seat !== undefined) ||
         (message.belt !== undefined && !BELTS.includes(message.belt))) return new Uint8Array();
       payload = { case: 'here', value: { $typeName: 'gladius.meet.v1.Here', place: message.place, entry: BigInt(message.entry ?? 0),
         character: { $typeName: 'gladius.meet.v1.Character', x: message.x, pose: POSES.indexOf(message.pose) + 1,
           gender: GENDERS.indexOf(message.gender) + 1, age: message.age, kimono: message.kimono,
           pushUpMs: message.pushUpMs ?? 0, busy: message.busy === true,
+          ...(message.seat === undefined ? {} : { seat: SEATS.indexOf(message.seat) + 1 }),
           ...(message.belt === undefined ? {} : { belt: BELT_VALUES.indexOf(message.belt) + 1 }) } } };
       break;
     }

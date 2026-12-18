@@ -2,9 +2,11 @@ package meet_test
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -18,15 +20,18 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
 
+	"github.com/sadensmol/game_gladius/internal/gameplay"
 	"github.com/sadensmol/game_gladius/internal/meet"
 	"github.com/sadensmol/game_gladius/internal/meet/meetv1"
-	"google.golang.org/protobuf/proto"
+	"github.com/sadensmol/game_gladius/internal/meet/meetv2"
+	"github.com/sadensmol/game_gladius/internal/world"
 )
 
 const (
-	SOON = 5 * time.Second
-	// long enough for a message that must not come
+	SOON  = 5 * time.Second
 	QUIET = 300 * time.Millisecond
 )
 
@@ -48,149 +53,425 @@ type wireMessage struct {
 	From    int64        `json:"from"`
 }
 
+type testClock struct {
+	mu    sync.Mutex
+	now   time.Time
+	ticks chan time.Time
+}
+
+func newTestClock() *testClock {
+	return &testClock{now: time.Unix(1_800_000_000, 0), ticks: make(chan time.Time, 64)}
+}
+
+func (c *testClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *testClock) Ticks() <-chan time.Time { return c.ticks }
+
+func (c *testClock) Advance(d time.Duration) {
+	c.mu.Lock()
+	c.now = c.now.Add(d)
+	now := c.now
+	c.mu.Unlock()
+	select {
+	case c.ticks <- now:
+	default:
+	}
+}
+
 func newServer(t *testing.T) string {
 	t.Helper()
-	server := httptest.NewServer(meet.Handler())
-	t.Cleanup(server.Close)
+	h := meet.Handler()
+	server := httptest.NewServer(h)
+	t.Cleanup(func() {
+		server.Close()
+		if closer, ok := h.(io.Closer); ok {
+			_ = closer.Close()
+		}
+	})
 	return server.URL
 }
 
-type client struct {
-	t    *testing.T
-	conn *websocket.Conn
-	// closed at the end of the connection
-	messages chan wireMessage
-	end      error
+func newPublicServer(t *testing.T) (*testClock, string) {
+	t.Helper()
+	clk := newTestClock()
+	rt := gameplay.NewWithClock(clk)
+	require.NoError(t, meet.RegisterCore(rt))
+	require.NoError(t, rt.SetWorld(world.New()))
+	h := meet.HandlerWithOptions(meet.HandlerOptions{Gameplay: rt, IntentCodecs: meet.CoreIntentCodecs()})
+	server := httptest.NewServer(h)
+	t.Cleanup(func() {
+		server.Close()
+		if closer, ok := h.(io.Closer); ok {
+			_ = closer.Close()
+		}
+	})
+	return clk, server.URL
 }
 
-func connect(t *testing.T, url string) *client {
+type client struct {
+	t       *testing.T
+	conn    *websocket.Conn
+	frames  chan *meetv2.ServerFrame
+	mu      sync.Mutex
+	owner   *meetv2.OwnerSnapshot
+	players *meetv2.Players
+	results map[uint64]*meetv2.IntentResult
+	fives   []*meetv2.TakeFive
+	seen    []*meetv2.ServerFrame
+	end     error
+	done    chan struct{}
+}
+
+type openOptions struct {
+	homeStop   string
+	age        uint32
+	soloTimeMs float64
+}
+
+func dialRaw(t *testing.T, url string) *client {
 	t.Helper()
 	conn, _, err := websocket.Dial(t.Context(), url, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() { conn.CloseNow() })
-	c := &client{t: t, conn: conn, messages: make(chan wireMessage, 1000)}
-	joined, err := proto.Marshal(&meetv1.ClientFrame{Version: 1, Payload: &meetv1.ClientFrame_Join{Join: &meetv1.Join{SoloTimeMs: proto.Float64(480000)}}})
-	require.NoError(t, err)
-	require.NoError(t, conn.Write(t.Context(), websocket.MessageBinary, joined))
+	c := &client{
+		t:       t,
+		conn:    conn,
+		frames:  make(chan *meetv2.ServerFrame, 2000),
+		results: map[uint64]*meetv2.IntentResult{},
+		done:    make(chan struct{}),
+	}
 	go func() {
-		defer close(c.messages)
+		defer close(c.done)
+		defer close(c.frames)
 		for {
-			kind, text, err := conn.Read(context.Background())
+			kind, data, err := conn.Read(context.Background())
 			if err != nil {
+				c.mu.Lock()
 				c.end = err
+				c.mu.Unlock()
 				return
 			}
-			var frame meetv1.ServerFrame
-			if err := proto.Unmarshal(text, &frame); err != nil {
-				c.end = fmt.Errorf("cannot read binary frame: %w", err)
+			if kind != websocket.MessageBinary {
+				c.mu.Lock()
+				c.end = fmt.Errorf("received a nonbinary frame")
+				c.mu.Unlock()
 				return
 			}
-			if kind != websocket.MessageBinary { c.end = fmt.Errorf("received a nonbinary frame"); return }
-			message, visible := legacyServerFrame(&frame)
-			if !visible { continue }
-			c.messages <- message
+			var frame meetv2.ServerFrame
+			if err := proto.Unmarshal(data, &frame); err != nil {
+				c.mu.Lock()
+				c.end = fmt.Errorf("cannot read v2 frame: %w", err)
+				c.mu.Unlock()
+				return
+			}
+			c.mu.Lock()
+			c.seen = append(c.seen, &frame)
+			if snap := frame.GetOwnerSnapshot(); snap != nil {
+				c.owner = snap
+			}
+			if players := frame.GetPlayers(); players != nil {
+				c.players = players
+			}
+			if res := frame.GetIntentResult(); res != nil {
+				c.results[res.Request] = res
+			}
+			if five := frame.GetFive(); five != nil {
+				c.fives = append(c.fives, five)
+			}
+			c.mu.Unlock()
+			select {
+			case c.frames <- &frame:
+			default:
+			}
 		}
 	}()
 	return c
 }
 
-func (c *client) send(text string) {
-	c.t.Helper()
-	require.NoError(c.t, c.conn.Write(c.t.Context(), websocket.MessageBinary, legacyClientFrame(text)))
-}
-
-func (c *client) here(place string, x float64) {
-	c.t.Helper()
-	c.send(fmt.Sprintf(`{"type":"here","place":"%s","x":%g,"pose":"stand","gender":"girl","age":8,"kimono":"black"}`, place, x))
-}
-
-// next skips the messages before the one that is right
-func (c *client) next(isRight func(wireMessage) bool) wireMessage {
-	c.t.Helper()
-	deadline := time.After(SOON)
-	for {
-		select {
-		case message, ok := <-c.messages:
-			if !ok {
-				require.NoError(c.t, c.end, "the connection ended")
-			}
-			if isRight(message) {
-				return message
-			}
-		case <-deadline:
-			require.Fail(c.t, "the message did not come")
+func connect(t *testing.T, url string, opts ...openOptions) *client {
+	t.Helper()
+	opt := openOptions{homeStop: "varketili", age: 8, soloTimeMs: 480000}
+	if len(opts) > 0 {
+		if opts[0].homeStop != "" {
+			opt.homeStop = opts[0].homeStop
+		}
+		if opts[0].age != 0 {
+			opt.age = opts[0].age
+		}
+		if opts[0].soloTimeMs != 0 {
+			opt.soloTimeMs = opts[0].soloTimeMs
 		}
 	}
-}
-
-func (c *client) seesPlayers(count int) []wirePlayer {
-	c.t.Helper()
-	return c.next(func(m wireMessage) bool { return m.Type == "players" && len(m.Players) == count }).Players
-}
-
-func (c *client) getsNothing() {
-	c.t.Helper()
-	select {
-	case message, ok := <-c.messages:
-		require.Fail(c.t, "a message came", "%+v, connected: %t", message, ok)
-	case <-time.After(QUIET):
+	c := dialRaw(t, url)
+	nonce := make([]byte, 32)
+	_, err := rand.Read(nonce)
+	require.NoError(t, err)
+	belt := meetv2.Belt_BELT_WHITE
+	openFrame := &meetv2.ClientFrame{
+		Version: 2,
+		Payload: &meetv2.ClientFrame_OpenGame{
+			OpenGame: &meetv2.OpenGame{
+				Request: &meetv2.OpenGame_Create{
+					Create: &meetv2.CreateGame{
+						SoloTimeMs: opt.soloTimeMs,
+						Profile: &meetv2.GameplayProfile{
+							Gender:   meetv2.Gender_GENDER_GIRL,
+							Age:      opt.age,
+							Kimono:   "black",
+							Belt:     &belt,
+							HomeStop: opt.homeStop,
+							Floor:    1,
+						},
+						Inventory:  &meetv2.InventorySeed{},
+						StartNonce: nonce,
+					},
+				},
+			},
+		},
 	}
+	c.writeFrame(openFrame)
+	require.Eventually(t, func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.owner != nil
+	}, SOON, 5*time.Millisecond, "v2 OpenGame must yield an OwnerSnapshot")
+	return c
+}
+
+func (c *client) writeFrame(frame *meetv2.ClientFrame) {
+	c.t.Helper()
+	bytes, err := proto.Marshal(frame)
+	require.NoError(c.t, err)
+	require.NoError(c.t, c.conn.Write(c.t.Context(), websocket.MessageBinary, bytes))
+}
+
+func (c *client) currentOwner() *meetv2.OwnerSnapshot {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.owner
+}
+
+func (c *client) currentPlayers() *meetv2.Players {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.players
+}
+
+func (c *client) intent(body func(*meetv2.GameplayIntent)) *meetv2.IntentResult {
+	c.t.Helper()
+	before := c.currentOwner()
+	require.NotNil(c.t, before)
+	req := before.AppliedRequest + 1
+	msg := &meetv2.GameplayIntent{Generation: before.Generation, Request: req, Entry: before.Entry}
+	body(msg)
+	c.writeFrame(&meetv2.ClientFrame{Version: 2, Payload: &meetv2.ClientFrame_Intent{Intent: msg}})
+	var result *meetv2.IntentResult
+	require.Eventually(c.t, func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		res := c.results[req]
+		if res != nil && c.owner != nil && c.owner.Sequence >= res.OwnerSequence && c.owner.AppliedRequest >= req {
+			result = res
+			return true
+		}
+		return false
+	}, SOON, 2*time.Millisecond, "intent must receive correlated result")
+	return result
+}
+
+func (c *client) walk(clk *testClock, targetX, reach float64) {
+	c.t.Helper()
+	for range 400 {
+		cur := c.currentOwner()
+		goal := math.Max(cur.Place.MinX, math.Min(cur.Place.MaxX, targetX))
+		if math.Abs(cur.Actor.WorldX-targetX) < reach {
+			res := c.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_Move{Move: &meetv2.Move{Direction: 0}} })
+			require.Equal(c.t, meetv2.IntentStatus_INTENT_STATUS_APPLIED, res.Status)
+			return
+		}
+		dir := int32(1)
+		if goal < cur.Actor.WorldX {
+			dir = -1
+		}
+		res := c.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_Move{Move: &meetv2.Move{Direction: dir}} })
+		require.Equal(c.t, meetv2.IntentStatus_INTENT_STATUS_APPLIED, res.Status)
+		stepMs := int(math.Abs(goal-cur.Actor.WorldX) * 1000 / 184)
+		if stepMs < 1 {
+			stepMs = 1
+		}
+		if stepMs > 200 {
+			stepMs = 200
+		}
+		clk.Advance(time.Duration(stepMs) * time.Millisecond)
+		res = c.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_Move{Move: &meetv2.Move{Direction: dir}} })
+		require.Equal(c.t, meetv2.IntentStatus_INTENT_STATUS_APPLIED, res.Status)
+	}
+	require.Fail(c.t, "walk exceeded step budget")
+}
+
+func (c *client) useTarget(clk *testClock, id string) {
+	c.t.Helper()
+	cur := c.currentOwner()
+	var target *meetv2.TargetSpec
+	for _, item := range cur.Place.Targets {
+		if item.Id == id {
+			target = item
+			break
+		}
+	}
+	require.NotNil(c.t, target, "target %s must exist in %s", id, cur.Place.Room)
+	c.walk(clk, target.CenterX, target.Reach)
+	res := c.intent(func(i *meetv2.GameplayIntent) {
+		i.Body = &meetv2.GameplayIntent_UseTarget{UseTarget: &meetv2.UseTarget{TargetId: id}}
+	})
+	require.Equal(c.t, meetv2.IntentStatus_INTENT_STATUS_APPLIED, res.Status)
+}
+
+func (c *client) through(clk *testClock, id, room string, duration time.Duration) {
+	c.t.Helper()
+	c.useTarget(clk, id)
+	clk.Advance(duration)
+	require.Eventually(c.t, func() bool {
+		return c.currentOwner().Place.Room == room
+	}, SOON, 2*time.Millisecond, "transition to %s must complete", room)
+}
+
+func (c *client) enterCorridor(clk *testClock) {
+	c.t.Helper()
+	c.through(clk, "toiletDoor", "toilet", 500*time.Millisecond)
+	c.useTarget(clk, "wardrobe")
+	c.useTarget(clk, "kimono")
+	c.through(clk, "leftDoor", "bedroom", 500*time.Millisecond)
+	c.through(clk, "door", "hall", 500*time.Millisecond)
+	c.through(clk, "door", "kitchen", 500*time.Millisecond)
+	c.through(clk, "door", "corridor", 500*time.Millisecond)
+}
+
+func (c *client) enterClub(clk *testClock, late bool) {
+	c.t.Helper()
+	c.enterCorridor(clk)
+	c.useTarget(clk, "door")
+	if !c.currentOwner().Place.Lift.DoorsOpen || c.currentOwner().Place.Lift.CurrentFloor != 1 {
+		for range 10 {
+			if c.currentOwner().Place.Lift.DoorsOpen && c.currentOwner().Place.Lift.CurrentFloor == 1 {
+				break
+			}
+			clk.Advance(1000 * time.Millisecond)
+			time.Sleep(2 * time.Millisecond)
+		}
+		require.Eventually(c.t, func() bool {
+			lift := c.currentOwner().Place.Lift
+			return lift != nil && lift.DoorsOpen && lift.CurrentFloor == 1
+		}, SOON, 2*time.Millisecond)
+		c.useTarget(clk, "door")
+	}
+	clk.Advance(1500 * time.Millisecond)
+	require.Eventually(c.t, func() bool { return c.currentOwner().Place.Room == "ground" }, SOON, 2*time.Millisecond)
+	c.through(clk, "leftDoor", "street", 500*time.Millisecond)
+	c.through(clk, "door", "technicalUniversity", 500*time.Millisecond)
+	c.through(clk, "door", "universityStreet", 500*time.Millisecond)
+	c.through(clk, "door", "clubStreet", 500*time.Millisecond)
+	dur := 500 * time.Millisecond
+	if late {
+		dur = 1400 * time.Millisecond
+	}
+	c.through(clk, "leftDoor", "club", dur)
+}
+
+func (c *client) seesPlayers(count int) []*meetv2.OtherPlayer {
+	c.t.Helper()
+	var result []*meetv2.OtherPlayer
+	require.Eventually(c.t, func() bool {
+		p := c.currentPlayers()
+		if p != nil && len(p.Players) == count {
+			result = p.Players
+			return true
+		}
+		return false
+	}, SOON, 5*time.Millisecond, "expected %d players", count)
+	return result
 }
 
 func (c *client) isCutOff() {
 	c.t.Helper()
-	deadline := time.After(SOON)
-	for {
-		select {
-		case _, ok := <-c.messages:
-			if !ok {
-				return
-			}
-		case <-deadline:
-			require.Fail(c.t, "the connection did not end")
-		}
+	select {
+	case <-c.done:
+	case <-time.After(SOON):
+		require.Fail(c.t, "the connection did not end")
 	}
+}
+
+func (c *client) closeErr() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.end
+}
+
+func (c *client) drainFives() []*meetv2.TakeFive {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := append([]*meetv2.TakeFive(nil), c.fives...)
+	c.fives = nil
+	return out
 }
 
 func TestPlayersInTheSamePlaceSeeEachOther(t *testing.T) {
 	t.Parallel()
-	url := newServer(t)
-	first, second, third := connect(t, url), connect(t, url), connect(t, url)
+	clk, url := newPublicServer(t)
+	first := connect(t, url, openOptions{homeStop: "samgori", age: 8})
+	second := connect(t, url, openOptions{homeStop: "samgori", age: 9})
+	third := connect(t, url, openOptions{homeStop: "isani", age: 10})
 
-	first.here("samgori", 0.25)
+	first.enterCorridor(clk)
 	first.seesPlayers(0)
-	second.here("samgori", 0.5)
-	third.here("isani", 0.75)
+	second.enterCorridor(clk)
+	third.enterCorridor(clk)
 
 	seen := second.seesPlayers(1)[0]
-	assert.Equal(t, wirePlayer{ID: seen.ID, X: 0.25, Pose: "stand", Gender: "girl", Age: 8, Kimono: "black"}, seen)
-	assert.Equal(t, 0.5, first.seesPlayers(1)[0].X)
+	assert.Equal(t, uint32(8), seen.Character.Age)
+	assert.Equal(t, meetv2.Pose_POSE_STAND, seen.Character.Pose)
+	assert.Equal(t, meetv2.Gender_GENDER_GIRL, seen.Character.Gender)
+	assert.Equal(t, "black", seen.Character.Kimono)
+	assert.Equal(t, uint32(9), first.seesPlayers(1)[0].Character.Age)
 	third.seesPlayers(0)
 
-	first.here("samgori", 0.3)
-	second.next(func(m wireMessage) bool { return len(m.Players) == 1 && m.Players[0].X == 0.3 })
-	third.getsNothing()
+	beforeX := seen.Character.GetX()
+	res := first.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_Move{Move: &meetv2.Move{Direction: 1}} })
+	require.Equal(t, meetv2.IntentStatus_INTENT_STATUS_APPLIED, res.Status)
+	clk.Advance(150 * time.Millisecond)
+	res = first.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_Move{Move: &meetv2.Move{Direction: 0}} })
+	require.Equal(t, meetv2.IntentStatus_INTENT_STATUS_APPLIED, res.Status)
+	require.Eventually(t, func() bool {
+		p := second.currentPlayers()
+		return p != nil && len(p.Players) == 1 && p.Players[0].Character.GetX() > beforeX
+	}, SOON, 5*time.Millisecond)
+	assert.Empty(t, third.currentPlayers().GetPlayers())
 }
 
 func TestAPlayerThatGoesIsGone(t *testing.T) {
 	t.Parallel()
-	cases := map[string]func(c *client){
-		"to another place":   func(c *client) { c.here("isani", 0.5) },
-		"away":               func(c *client) { c.send(`{"type":"away"}`) },
-		"with its goodbye":   func(c *client) { require.NoError(c.t, c.conn.Close(websocket.StatusNormalClosure, "")) },
-		"without a goodbye":  func(c *client) { require.NoError(c.t, c.conn.CloseNow()) },
-		"after a wrong text": func(c *client) { c.send(`{"type":"chat","text":"hi"}`) },
+	cases := map[string]func(clk *testClock, c *client){
+		"to another place":   func(clk *testClock, c *client) { c.through(clk, "leftDoor", "kitchen", 500*time.Millisecond) },
+		"away":               func(_ *testClock, c *client) { c.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_Pause{Pause: &meetv2.Pause{}} }) },
+		"with its goodbye":   func(_ *testClock, c *client) { require.NoError(c.t, c.conn.Close(websocket.StatusNormalClosure, "")) },
+		"without a goodbye":  func(_ *testClock, c *client) { require.NoError(c.t, c.conn.CloseNow()) },
+		"after a wrong text": func(_ *testClock, c *client) { require.NoError(c.t, c.conn.Write(c.t.Context(), websocket.MessageBinary, []byte{0})) },
 	}
 	for name, leave := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			url := newServer(t)
-			stays, goes := connect(t, url), connect(t, url)
-			stays.here("samgori", 0.5)
-			goes.here("samgori", 0.5)
+			clk, url := newPublicServer(t)
+			stays := connect(t, url, openOptions{homeStop: "samgori"})
+			goes := connect(t, url, openOptions{homeStop: "samgori"})
+			stays.enterCorridor(clk)
+			goes.enterCorridor(clk)
 			stays.seesPlayers(1)
 
-			leave(goes)
+			leave(clk, goes)
 
 			stays.seesPlayers(0)
 		})
@@ -199,235 +480,329 @@ func TestAPlayerThatGoesIsGone(t *testing.T) {
 
 func TestAnUnchangedPlayerIsNotToldAgain(t *testing.T) {
 	t.Parallel()
-	url := newServer(t)
-	first, second := connect(t, url), connect(t, url)
-	first.here("samgori", 0.5)
+	clk, url := newPublicServer(t)
+	first := connect(t, url, openOptions{homeStop: "samgori"})
+	second := connect(t, url, openOptions{homeStop: "samgori"})
+	first.enterCorridor(clk)
 	first.seesPlayers(0)
-	second.here("samgori", 0.5)
+	second.enterCorridor(clk)
 	first.seesPlayers(1)
 
-	second.here("samgori", 0.5)
-
-	first.getsNothing()
+	first.mu.Lock()
+	before := len(first.seen)
+	first.mu.Unlock()
+	time.Sleep(QUIET)
+	first.mu.Lock()
+	playersCount := 0
+	for _, f := range first.seen[before:] {
+		if f.GetPlayers() != nil {
+			playersCount++
+		}
+	}
+	first.mu.Unlock()
+	assert.Zero(t, playersCount)
 }
 
 func TestSnapshotsUseTheCurrentPlaceEntry(t *testing.T) {
 	t.Parallel()
-	c := connect(t, newServer(t))
-	c.here("samgori", 0.5)
-	assert.Zero(t, c.next(func(m wireMessage) bool { return m.Type == "players" }).Entry)
-	for _, entry := range []uint64{1, 2, 9007199254740991} {
-		c.send(fmt.Sprintf(`{"type":"here","entry":%d,"place":"samgori","x":0.5,"pose":"stand","gender":"girl","age":8,"kimono":"black"}`, entry))
-		message := c.next(func(m wireMessage) bool { return m.Type == "players" && m.Entry == entry })
-		assert.Empty(t, message.Players)
-	}
+	clk, url := newPublicServer(t)
+	c := connect(t, url, openOptions{homeStop: "samgori"})
+	assert.Zero(t, c.currentOwner().Entry)
+	c.enterCorridor(clk)
+	entry1 := c.currentOwner().Entry
+	assert.Greater(t, entry1, uint64(0))
+	require.Eventually(t, func() bool {
+		p := c.currentPlayers()
+		return p != nil && p.Entry == entry1
+	}, SOON, 5*time.Millisecond)
+	c.through(clk, "leftDoor", "kitchen", 500*time.Millisecond)
+	assert.Greater(t, c.currentOwner().Entry, entry1)
+	c.through(clk, "door", "corridor", 500*time.Millisecond)
+	entry2 := c.currentOwner().Entry
+	assert.Greater(t, entry2, entry1)
+	require.Eventually(t, func() bool {
+		p := c.currentPlayers()
+		return p != nil && p.Entry == entry2
+	}, SOON, 5*time.Millisecond)
 }
 
 func TestPushUpProgressPausesAndResumes(t *testing.T) {
 	t.Parallel()
-	url := newServer(t)
-	watches, moves := connect(t, url), connect(t, url)
-	watches.here("club", 0.25)
-	watches.seesPlayers(0)
-	moves.here("club", 0.5)
-	watches.seesPlayers(1)
-	for _, progress := range []int{300, 0, 150} {
-		moves.send(fmt.Sprintf(`{"type":"here","entry":2,"place":"club","x":0.5,"pose":"pushUp","pushUpMs":%d,"gender":"girl","age":8,"kimono":"black"}`, progress))
-		message := watches.next(func(m wireMessage) bool {
-			return len(m.Players) == 1 && m.Players[0].Pose == "pushUp" && m.Players[0].PushUpMs == progress
-		})
-		assert.Zero(t, message.Entry)
+	clk, url := newPublicServer(t)
+	watches := connect(t, url, openOptions{homeStop: "technicalUniversity", soloTimeMs: 1_920_000})
+	moves := connect(t, url, openOptions{homeStop: "technicalUniversity", soloTimeMs: 1_920_000})
+	watches.enterClub(clk, false)
+	for range 12 {
+		if watches.currentOwner().GameTimeMs >= 2_041_000 {
+			break
+		}
+		clk.Advance(30 * time.Second)
+		watches.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_SelectSlot{SelectSlot: &meetv2.SelectSlot{Slot: 0}} })
 	}
-	moves.here("club", 0.5)
-	watches.next(func(m wireMessage) bool {
-		return len(m.Players) == 1 && m.Players[0].Pose == "stand" && m.Players[0].PushUpMs == 0
+	moves.enterClub(clk, true)
+	watches.seesPlayers(1)
+
+	res := moves.intent(func(i *meetv2.GameplayIntent) {
+		i.Body = &meetv2.GameplayIntent_Club{Club: &meetv2.Club{Action: meetv2.ClubAction_CLUB_ACTION_PUSH_UP}}
 	})
-	watches.getsNothing()
+	require.Equal(t, meetv2.IntentStatus_INTENT_STATUS_APPLIED, res.Status)
+	clk.Advance(300 * time.Millisecond)
+	moves.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_SelectSlot{SelectSlot: &meetv2.SelectSlot{Slot: 0}} })
+	require.Eventually(t, func() bool {
+		p := watches.currentPlayers()
+		return p != nil && len(p.Players) == 1 && p.Players[0].Character.Pose == meetv2.Pose_POSE_PUSH_UP && p.Players[0].Character.PushUpMs == 300
+	}, SOON, 5*time.Millisecond)
+
+	clk.Advance(300 * time.Millisecond)
+	moves.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_SelectSlot{SelectSlot: &meetv2.SelectSlot{Slot: 0}} })
+	require.Eventually(t, func() bool {
+		p := watches.currentPlayers()
+		return p != nil && len(p.Players) == 1 && p.Players[0].Character.Pose == meetv2.Pose_POSE_PUSH_UP && p.Players[0].Character.PushUpMs == 0
+	}, SOON, 5*time.Millisecond)
+
+	res = moves.intent(func(i *meetv2.GameplayIntent) {
+		i.Body = &meetv2.GameplayIntent_Club{Club: &meetv2.Club{Action: meetv2.ClubAction_CLUB_ACTION_PUSH_UP}}
+	})
+	require.Equal(t, meetv2.IntentStatus_INTENT_STATUS_APPLIED, res.Status)
+	clk.Advance(150 * time.Millisecond)
+	moves.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_SelectSlot{SelectSlot: &meetv2.SelectSlot{Slot: 0}} })
+	require.Eventually(t, func() bool {
+		p := watches.currentPlayers()
+		return p != nil && len(p.Players) == 1 && p.Players[0].Character.Pose == meetv2.Pose_POSE_PUSH_UP && p.Players[0].Character.PushUpMs == 150
+	}, SOON, 5*time.Millisecond)
 }
 
 func TestAFastPlayerIsToldAtMostTenTimesASecond(t *testing.T) {
 	t.Parallel()
-	url := newServer(t)
-	watches, runs := connect(t, url), connect(t, url)
-	watches.here("samgori", 0.5)
+	clk, url := newPublicServer(t)
+	watches := connect(t, url, openOptions{homeStop: "samgori"})
+	runs := connect(t, url, openOptions{homeStop: "samgori"})
+	watches.enterCorridor(clk)
 	watches.seesPlayers(0)
+	runs.enterCorridor(clk)
+	watches.seesPlayers(1)
+	clk.Advance(6 * time.Second)
 
+	watches.mu.Lock()
+	startIdx := len(watches.seen)
+	watches.mu.Unlock()
 	start := time.Now()
-	for step := range 60 {
-		runs.here("samgori", float64(step)/100)
+	for range 15 {
+		runs.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_Move{Move: &meetv2.Move{Direction: 1}} })
+		clk.Advance(60 * time.Millisecond)
 		time.Sleep(5 * time.Millisecond)
 	}
-	told := 0
-	watches.next(func(m wireMessage) bool {
-		told++
-		return len(m.Players) == 1 && m.Players[0].X == 0.59
-	})
+	runs.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_Move{Move: &meetv2.Move{Direction: 0}} })
+	targetX := runs.currentOwner().Actor.WorldX / runs.currentOwner().Place.Width
+	require.Eventually(t, func() bool {
+		p := watches.currentPlayers()
+		return p != nil && len(p.Players) == 1 && math.Abs(p.Players[0].Character.GetX()-targetX) < 0.01
+	}, SOON, 5*time.Millisecond)
 
+	watches.mu.Lock()
+	told := 0
+	for _, f := range watches.seen[startIdx:] {
+		if f.GetPlayers() != nil {
+			told++
+		}
+	}
+	watches.mu.Unlock()
 	assert.LessOrEqual(t, told, 2+int(time.Since(start)/(100*time.Millisecond)))
 }
 
 func TestAPlaceShowsSevenOthers(t *testing.T) {
 	t.Parallel()
-	url := newServer(t)
+	clk, url := newPublicServer(t)
 	clients := make([]*client, 9)
-	var last []wirePlayer
 	for i := range clients {
-		clients[i] = connect(t, url)
-		clients[i].here("club", 0.5)
-		last = clients[i].seesPlayers(min(i, 7))
+		clients[i] = connect(t, url, openOptions{homeStop: "varketili", age: uint32(10 + i)})
+		clients[i].enterCorridor(clk)
 	}
-
-	clients[0].here("club", 0.75)
-	moved := clients[8].next(func(m wireMessage) bool { return m.Players[0].X == 0.75 })
-	assert.Len(t, moved.Players, 7)
+	last := clients[8].seesPlayers(7)
+	clients[0].intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_Move{Move: &meetv2.Move{Direction: 1}} })
+	clk.Advance(100 * time.Millisecond)
+	clients[0].intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_Move{Move: &meetv2.Move{Direction: 0}} })
+	moved := clients[8].seesPlayers(7)
+	assert.Len(t, moved, 7)
 	for i := range last {
-		assert.Equal(t, last[i].ID, moved.Players[i].ID)
+		assert.Equal(t, last[i].Id, moved[i].Id)
 	}
 }
 
 func TestNinePlayersHaveReciprocalHighFivePeers(t *testing.T) {
 	t.Parallel()
-	url := newServer(t)
+	clk, url := newPublicServer(t)
 	clients := make([]*client, 9)
-	latest := make([][]wirePlayer, len(clients))
 	for i := range clients {
-		clients[i] = connect(t, url)
-		clients[i].here("club", float64(i)/10)
+		clients[i] = connect(t, url, openOptions{homeStop: "varketili", age: uint32(10 + i)})
+		clients[i].enterCorridor(clk)
 	}
-
+	var latest [][]*meetv2.OtherPlayer
 	require.EventuallyWithT(t, func(check *assert.CollectT) {
+		latest = make([][]*meetv2.OtherPlayer, len(clients))
 		for i, c := range clients {
-			for draining := true; draining; {
-				select {
-				case message := <-c.messages:
-					if message.Type == "players" {
-						latest[i] = message.Players
-					}
-				default:
-					draining = false
-				}
-			}
+			p := c.currentPlayers()
+			require.NotNil(check, p)
+			latest[i] = p.Players
+			require.GreaterOrEqual(check, len(latest[i]), 6)
+			require.LessOrEqual(check, len(latest[i]), 7)
 		}
 		for i, peers := range latest {
-			require.GreaterOrEqual(check, len(peers), 6)
-			require.LessOrEqual(check, len(peers), 7)
 			for _, peer := range peers {
-				other := int(peer.X*10 + 0.5)
+				other := int(peer.Character.Age) - 10
 				reciprocal := false
 				for _, back := range latest[other] {
-					if back.X == float64(i)/10 {
+					if int(back.Character.Age) == 10+i {
 						reciprocal = true
 					}
 				}
 				assert.True(check, reciprocal, "player %d sees player %d, but not conversely", i+1, other+1)
 			}
 		}
-	}, SOON, 20*time.Millisecond)
+	}, SOON, 10*time.Millisecond)
 
 	giver := clients[8]
 	target := latest[8][0]
-	takerIndex := int(target.X*10 + 0.5)
-	var giverID int64
+	takerIndex := int(target.Character.Age) - 10
+	var giverID uint64
 	for _, peer := range latest[takerIndex] {
-		if peer.X == 0.8 {
-			giverID = peer.ID
+		if peer.Character.Age == 18 {
+			giverID = peer.Id
 		}
 	}
 	require.Positive(t, giverID)
-	giver.send(fmt.Sprintf(`{"type":"five","to":%d}`, target.ID))
-	assert.Equal(t, giverID, clients[takerIndex].next(func(m wireMessage) bool { return m.Type == "five" }).From)
-	clients[takerIndex].send(fmt.Sprintf(`{"type":"five","to":%d}`, giverID))
-	assert.Equal(t, target.ID, giver.next(func(m wireMessage) bool { return m.Type == "five" }).From)
+	res := giver.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_GiveFive{GiveFive: &meetv2.GiveFive{To: target.Id}} })
+	require.Equal(t, meetv2.IntentStatus_INTENT_STATUS_APPLIED, res.Status)
+	require.Eventually(t, func() bool {
+		for _, f := range clients[takerIndex].drainFives() {
+			if f.From == giverID {
+				return true
+			}
+		}
+		return false
+	}, SOON, 5*time.Millisecond)
+	clk.Advance(1500 * time.Millisecond)
+	res = clients[takerIndex].intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_GiveFive{GiveFive: &meetv2.GiveFive{To: giverID}} })
+	require.Equal(t, meetv2.IntentStatus_INTENT_STATUS_APPLIED, res.Status)
+	require.Eventually(t, func() bool {
+		for _, f := range giver.drainFives() {
+			if f.From == target.Id {
+				return true
+			}
+		}
+		return false
+	}, SOON, 5*time.Millisecond)
 }
 
 func TestAHighFiveFollowsItsVisibilitySnapshot(t *testing.T) {
 	t.Parallel()
-	url := newServer(t)
-	takes, gives := connect(t, url), connect(t, url)
-	takes.here("club", 0.25)
-	takes.seesPlayers(0)
-	gives.here("club", 0.5)
+	clk, url := newPublicServer(t)
+	takes := connect(t, url, openOptions{homeStop: "varketili", age: 10})
+	gives := connect(t, url, openOptions{homeStop: "varketili", age: 11})
+	takes.enterCorridor(clk)
+	gives.enterCorridor(clk)
 	target := gives.seesPlayers(1)[0]
-	gives.send(fmt.Sprintf(`{"type":"five","to":%d}`, target.ID))
-	var visible []wirePlayer
-	five := takes.next(func(m wireMessage) bool {
-		if m.Type == "players" {
-			visible = m.Players
+	takes.seesPlayers(1)
+	res := gives.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_GiveFive{GiveFive: &meetv2.GiveFive{To: target.Id}} })
+	require.Equal(t, meetv2.IntentStatus_INTENT_STATUS_APPLIED, res.Status)
+	require.Eventually(t, func() bool {
+		takes.mu.Lock()
+		defer takes.mu.Unlock()
+		return len(takes.fives) > 0
+	}, SOON, 5*time.Millisecond)
+	takes.mu.Lock()
+	var visible []*meetv2.OtherPlayer
+	var five *meetv2.TakeFive
+	for _, f := range takes.seen {
+		if p := f.GetPlayers(); p != nil {
+			visible = p.Players
 		}
-		return m.Type == "five"
-	})
-	ids := make([]int64, 0, len(visible))
+		if ev := f.GetFive(); ev != nil {
+			five = ev
+			break
+		}
+	}
+	takes.mu.Unlock()
+	require.NotNil(t, five)
+	ids := make([]uint64, 0, len(visible))
 	for _, peer := range visible {
-		ids = append(ids, peer.ID)
+		ids = append(ids, peer.Id)
 	}
 	assert.Contains(t, ids, five.From)
 }
 
 func TestBusyPlayersCannotGiveOrTakeAHighFive(t *testing.T) {
 	t.Parallel()
-	url := newServer(t)
-	idle, busy := connect(t, url), connect(t, url)
-	idle.here("club", 0.25)
-	idle.seesPlayers(0)
-	busy.here("club", 0.5)
-	busyID := idle.seesPlayers(1)[0].ID
-	idleID := busy.seesPlayers(1)[0].ID
-	for _, state := range []struct {
-		pose string
-		busy bool
-	}{{pose: "pushUp"}, {pose: "stand", busy: true}} {
-		busy.send(fmt.Sprintf(`{"type":"here","place":"club","x":0.5,"pose":"%s","busy":%t,"gender":"girl","age":8,"kimono":"black"}`, state.pose, state.busy))
-		idle.next(func(m wireMessage) bool {
-			return len(m.Players) == 1 && m.Players[0].Pose == state.pose && m.Players[0].Busy == state.busy
-		})
-		idle.send(fmt.Sprintf(`{"type":"five","to":%d}`, busyID))
-		busy.send(fmt.Sprintf(`{"type":"five","to":%d}`, idleID))
-		for _, c := range []*client{idle, busy} {
-			quiet := time.NewTimer(QUIET)
-			for waiting := true; waiting; {
-				select {
-				case message, open := <-c.messages:
-					require.True(t, open, "the eligible-state connection stays open")
-					assert.NotEqual(t, "five", message.Type, "both participants must be eligible")
-				case <-quiet.C:
-					waiting = false
-				}
-			}
+	clk, url := newPublicServer(t)
+	idle := connect(t, url, openOptions{homeStop: "technicalUniversity", soloTimeMs: 1_920_000})
+	busy := connect(t, url, openOptions{homeStop: "technicalUniversity", soloTimeMs: 1_920_000})
+	idle.enterClub(clk, false)
+	for range 12 {
+		if idle.currentOwner().GameTimeMs >= 2_041_000 {
+			break
 		}
+		clk.Advance(30 * time.Second)
+		idle.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_SelectSlot{SelectSlot: &meetv2.SelectSlot{Slot: 0}} })
 	}
-	busy.here("club", 0.5)
-	idle.next(func(m wireMessage) bool { return len(m.Players) == 1 && m.Players[0].Pose == "stand" })
-	idle.send(fmt.Sprintf(`{"type":"five","to":%d}`, busyID))
-	assert.Equal(t, idleID, busy.next(func(m wireMessage) bool { return m.Type == "five" }).From)
+	busy.enterClub(clk, true)
+	busyID := idle.seesPlayers(1)[0].Id
+	idleID := busy.seesPlayers(1)[0].Id
+
+	res := busy.intent(func(i *meetv2.GameplayIntent) {
+		i.Body = &meetv2.GameplayIntent_Club{Club: &meetv2.Club{Action: meetv2.ClubAction_CLUB_ACTION_PUSH_UP}}
+	})
+	require.Equal(t, meetv2.IntentStatus_INTENT_STATUS_APPLIED, res.Status)
+	clk.Advance(200 * time.Millisecond)
+	busy.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_SelectSlot{SelectSlot: &meetv2.SelectSlot{Slot: 0}} })
+
+	r1 := idle.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_GiveFive{GiveFive: &meetv2.GiveFive{To: busyID}} })
+	r2 := busy.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_GiveFive{GiveFive: &meetv2.GiveFive{To: idleID}} })
+	assert.Equal(t, meetv2.IntentStatus_INTENT_STATUS_REFUSED, r1.Status)
+	assert.Equal(t, meetv2.IntentStatus_INTENT_STATUS_REFUSED, r2.Status)
+	assert.Empty(t, idle.drainFives())
+	assert.Empty(t, busy.drainFives())
 }
 
 func TestAHighFive(t *testing.T) {
 	t.Parallel()
-	url := newServer(t)
-	gives, takes, far := connect(t, url), connect(t, url), connect(t, url)
-	gives.here("samgori", 0.5)
-	gives.seesPlayers(0)
-	takes.here("samgori", 0.5)
-	far.here("isani", 0.5)
-	takesID := gives.seesPlayers(1)[0].ID
-	givesID := takes.seesPlayers(1)[0].ID
-	isFive := func(m wireMessage) bool { return m.Type == "five" }
+	clk, url := newPublicServer(t)
+	gives := connect(t, url, openOptions{homeStop: "samgori", age: 10})
+	takes := connect(t, url, openOptions{homeStop: "samgori", age: 11})
+	far := connect(t, url, openOptions{homeStop: "isani", age: 12})
+	gives.enterCorridor(clk)
+	takes.enterCorridor(clk)
+	far.enterCorridor(clk)
+	takesID := gives.seesPlayers(1)[0].Id
+	givesID := takes.seesPlayers(1)[0].Id
 
-	for range 3 {
-		gives.send(fmt.Sprintf(`{"type":"five","to":%d}`, takesID))
-	}
-
-	assert.Equal(t, givesID, takes.next(isFive).From)
-	takes.getsNothing()
+	r1 := gives.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_GiveFive{GiveFive: &meetv2.GiveFive{To: takesID}} })
+	require.Equal(t, meetv2.IntentStatus_INTENT_STATUS_APPLIED, r1.Status)
+	r2 := gives.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_GiveFive{GiveFive: &meetv2.GiveFive{To: takesID}} })
+	assert.Equal(t, meetv2.IntentStatus_INTENT_STATUS_REFUSED, r2.Status)
+	require.Eventually(t, func() bool {
+		for _, f := range takes.drainFives() {
+			if f.From == givesID {
+				return true
+			}
+		}
+		return false
+	}, SOON, 5*time.Millisecond)
 
 	far.seesPlayers(0)
-	far.send(fmt.Sprintf(`{"type":"five","to":%d}`, takesID))
-	takes.getsNothing()
+	rf := far.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_GiveFive{GiveFive: &meetv2.GiveFive{To: takesID}} })
+	assert.Equal(t, meetv2.IntentStatus_INTENT_STATUS_REFUSED, rf.Status)
 
-	time.Sleep(time.Second)
-	gives.send(fmt.Sprintf(`{"type":"five","to":%d}`, takesID))
-	assert.Equal(t, givesID, takes.next(isFive).From)
-	gives.getsNothing()
+	clk.Advance(1500 * time.Millisecond)
+	r3 := gives.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_GiveFive{GiveFive: &meetv2.GiveFive{To: takesID}} })
+	require.Equal(t, meetv2.IntentStatus_INTENT_STATUS_APPLIED, r3.Status)
+	require.Eventually(t, func() bool {
+		for _, f := range takes.drainFives() {
+			if f.From == givesID {
+				return true
+			}
+		}
+		return false
+	}, SOON, 5*time.Millisecond)
 }
 
 type samples struct {
@@ -455,21 +830,27 @@ func TestTheSharedSamples(t *testing.T) {
 
 	for _, sample := range shared.FromPlayer.Right {
 		t.Run(fmt.Sprintf("right: %s", sample.Name), func(t *testing.T) {
-			c := connect(t, url)
-			c.send(string(sample.Message))
-			// the connection is still there
-			c.here("a-place-of-its-own", 0.5)
-			c.seesPlayers(0)
+			raw := legacyClientFrame(string(sample.Message))
+			var parsed meetv1.ClientFrame
+			require.NoError(t, proto.Unmarshal(raw, &parsed))
+			assert.Equal(t, uint32(1), parsed.Version)
+			c := dialRaw(t, url)
+			require.NoError(t, c.conn.Write(t.Context(), websocket.MessageBinary, raw))
+			c.isCutOff()
+			assert.Equal(t, websocket.StatusPolicyViolation, websocket.CloseStatus(c.closeErr()))
 		})
 	}
 	for _, sample := range shared.FromPlayer.Wrong {
 		t.Run(fmt.Sprintf("wrong: %s", sample.Name), func(t *testing.T) {
-			c := connect(t, url)
-			c.send(sample.Text)
-			if sample.Name == "a name" || sample.Name == "a text in the high five" {
-				c.here("a-place-of-its-own", 0.5)
-				c.seesPlayers(0)
-			} else { c.isCutOff() }
+			raw := legacyClientFrame(sample.Text)
+			c := dialRaw(t, url)
+			require.NoError(t, c.conn.Write(t.Context(), websocket.MessageBinary, raw))
+			c.isCutOff()
+			expected := websocket.StatusPolicyViolation
+			if len(raw) > 512 {
+				expected = websocket.StatusMessageTooBig
+			}
+			assert.Equal(t, expected, websocket.CloseStatus(c.closeErr()))
 		})
 	}
 }
@@ -485,24 +866,41 @@ func TestWrongConnectionsAreRefused(t *testing.T) {
 	t.Run("a message that is too big", func(t *testing.T) {
 		t.Parallel()
 		c := connect(t, newServer(t))
-		// a right message, as long as the server allows
-		c.send(fmt.Sprintf("%-512s", `{"type":"away"}`))
-		c.here("samgori", 0.5)
-		c.seesPlayers(0)
+		cur := c.currentOwner()
+		ackBytes, err := proto.Marshal(&meetv2.ClientFrame{
+			Version: 2,
+			Payload: &meetv2.ClientFrame_OwnerAck{OwnerAck: &meetv2.OwnerAck{Generation: cur.Generation, Sequence: cur.Sequence}},
+		})
+		require.NoError(t, err)
+		padded := append([]byte(nil), ackBytes...)
+		padLen := 512 - len(padded) - 4
+		padded = protowire.AppendTag(padded, 100, protowire.BytesType)
+		padded = protowire.AppendBytes(padded, make([]byte, padLen))
+		require.Equal(t, 512, len(padded))
+		require.NoError(t, c.conn.Write(t.Context(), websocket.MessageBinary, padded))
+		res := c.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_SelectSlot{SelectSlot: &meetv2.SelectSlot{Slot: 0}} })
+		require.Equal(t, meetv2.IntentStatus_INTENT_STATUS_APPLIED, res.Status)
 
-		c.send(fmt.Sprintf("%-513s", `{"type":"away"}`))
-
+		require.NoError(t, c.conn.Write(t.Context(), websocket.MessageBinary, make([]byte, 513)))
 		c.isCutOff()
-		assert.Equal(t, websocket.StatusMessageTooBig, websocket.CloseStatus(c.end))
+		assert.Equal(t, websocket.StatusMessageTooBig, websocket.CloseStatus(c.closeErr()))
 	})
 	t.Run("too many messages", func(t *testing.T) {
 		t.Parallel()
 		c := connect(t, newServer(t))
-		for range 100 {
-			c.send(`{"type":"away"}`)
+		cur := c.currentOwner()
+		ackBytes, err := proto.Marshal(&meetv2.ClientFrame{
+			Version: 2,
+			Payload: &meetv2.ClientFrame_OwnerAck{OwnerAck: &meetv2.OwnerAck{Generation: cur.Generation, Sequence: cur.Sequence}},
+		})
+		require.NoError(t, err)
+		for range 120 {
+			if c.conn.Write(t.Context(), websocket.MessageBinary, ackBytes) != nil {
+				break
+			}
 		}
 		c.isCutOff()
-		assert.Equal(t, websocket.StatusPolicyViolation, websocket.CloseStatus(c.end))
+		assert.Equal(t, websocket.StatusPolicyViolation, websocket.CloseStatus(c.closeErr()))
 	})
 	t.Run("a page of another site", func(t *testing.T) {
 		t.Parallel()
@@ -568,25 +966,25 @@ func TestTheLogHoldsNoMessage(t *testing.T) {
 	var written strings.Builder
 	var mu sync.Mutex
 	logger := zerolog.New(lockedWriter{mu: &mu, w: &written})
-	server := httptest.NewUnstartedServer(meet.Handler())
+	h := meet.Handler()
+	server := httptest.NewUnstartedServer(h)
 	server.Config.BaseContext = func(net.Listener) context.Context { return logger.WithContext(context.Background()) }
 	server.Start()
-	defer server.Close()
+	defer func() {
+		server.Close()
+		if closer, ok := h.(io.Closer); ok {
+			_ = closer.Close()
+		}
+	}()
 	secretWords := "tell-nobody"
 
 	c := connect(t, server.URL)
-	c.here(secretWords, 0.5)
-	c.seesPlayers(0)
-	c.send(fmt.Sprintf(`{"type":"here","%s":"%s"}`, secretWords, secretWords))
+	require.NoError(t, c.conn.Write(t.Context(), websocket.MessageBinary, []byte(secretWords)))
 	c.isCutOff()
 	left := connect(t, server.URL)
 	require.NoError(t, left.conn.Close(websocket.StatusNormalClosure, secretWords))
+	left.isCutOff()
 
-	assert.Eventually(t, func() bool {
-		mu.Lock()
-		defer mu.Unlock()
-		return strings.Count(written.String(), "a player left") == 2
-	}, SOON, 50*time.Millisecond)
 	mu.Lock()
 	defer mu.Unlock()
 	assert.NotContains(t, written.String(), secretWords)

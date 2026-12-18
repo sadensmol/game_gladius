@@ -9,6 +9,9 @@ The school is another room of this screen: [school.md](school.md). Its hall exit
 Two classrooms and a kitchen/café connect through the hall, using nearby doors and small hands.
 An active school question or drill uses Close-before-exit and paused-settings rules. A café seat uses Get up before walking or leaving.
 
+The Varketili shop has shelves and a checkout: [shop.md](shop.md). Its left exit remembers its original street room.
+In connected play, shop entry, checkout, purchases and returns run through the authoritative v2 server; peers meet inside the shop while inventory stays owner-private.
+
 ## Scale
 
 - Every screen fits a big or small window, also after a resize or a turn of the device.
@@ -77,14 +80,14 @@ A round button with a hand and no text. It lies right on the thing that it uses.
 | wardrobe | opens, and stays open until the player leaves the room | closes |
 | thing in open furniture | the character takes it | goes back to its place |
 | kimono in the open wardrobe | the character puts it on | goes back to its place |
-| sofa | the character sits on its left seat, beside the pet | the character stands where it stood before |
+| sofa | the character sits on its left seat; a walking pet continues its patrol | the character stands where it stood before |
 | free seat in a train | the character sits on it; time accelerates only alone: [metro.md](metro.md), *Seats* | the character stands where it stood before |
 | chair | the character sits on it, behind the table | the character stands where it stood before |
 | stove | cooks: *Cooking* | nothing while it cooks; a ready dish has its own hand, and the character takes it |
 | sink, washbasin | water runs and foam rises for two seconds | washes again |
 | toilet | opens | the character sits on it, in its clothes; one more tap makes it stand and closes the toilet |
 | bath | the character lies in the foam, with only its head out | the character stands where it stood before |
-| pet | strokes it for about a second: the pet moves, and hearts rise | strokes it again |
+| pet | stops its travel at its current place for about a second: the pet snuggles and hearts rise, then travel resumes | strokes it again |
 
 While the character lies or sits, only the hand of that bed, sofa, seat, chair, toilet or bath shows. Only that
 hand makes it get up: the arrows and the doors only show a notification ([notices.md](notices.md)). The settings button works.
@@ -101,6 +104,9 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 
 - The thing shows only in open furniture, with its own hand on it. The hand stays on its place while the
   character carries the thing.
+- Open-storage items also offer an early foreground icon, localized action/name and linked source outline before body overlap.
+  The original source remains usable. Space uses the highlighted displayed cue; exact ties favor an item over its holder.
+  A decorative pet loses an exact tie to every eligible non-pet target. Ordinary door reach does not expand.
 - The character carries the thing in its hand, on a walk, in a jump and to the other rooms. On the sofa, a
   chair, the toilet or a seat in a train the thing lies on its lap; in the bed and in the bath it does not show.
 - Four inventory slots retain the things the player takes. Selecting one supplies the carried thing: [inventory.md](inventory.md).
@@ -169,7 +175,13 @@ The normal sink hand still washes hands and never refills water automatically.
 - Walls and floor: blue wallpaper, stronger than the light blue of a boy's room, and the wooden floor of
   the player's room, over the whole window.
 - Sofa: big and blue, in the middle of the window.
-- Pet: the chosen cat, dog or rabbit sits on the sofa. With "no pet" the sofa is empty.
+- Pet: the chosen cat, dog or rabbit briefly rests on the sofa, steps down and walks back and forth on the hall floor.
+- Cats and dogs step; rabbits hop. The animal faces its travel direction and turns before either doorway.
+- Its nearby hand follows its current position. Pointer taps and Space use the same live target, not the old sofa position.
+- Petting stops travel without returning the pet to the sofa. Repeated taps do not restart the stroke or add hearts.
+- The pet stays inside the private hall. Leaving destroys its local drawings and effects; returning starts one fresh pet.
+- With "no pet", the hall shows no household animal, pet hand or hearts. The sofa remains usable.
+- This movement adds presentation only. It changes no gameplay authority, inventory, rewards, purchases, shared time or multiplayer fields.
 
 ## Kitchen
 

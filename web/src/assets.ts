@@ -1,3 +1,6 @@
+import petCatWalkingUrl from './assets/images/pet-cat-walking.svg';
+import petDogWalkingUrl from './assets/images/pet-dog-walking.svg';
+import petRabbitWalkingUrl from './assets/images/pet-rabbit-walking.svg';
 import ageCheeksUrl from './assets/images/age-cheeks.svg';
 import ageHeadbandUrl from './assets/images/age-headband.svg';
 import ageLaughLinesUrl from './assets/images/age-laugh-lines.svg';
@@ -134,9 +137,9 @@ import roomFloorUrl from './assets/images/room-floor.svg';
 import roomWallpaperBlueUrl from './assets/images/room-wallpaper-blue.svg';
 import roomWallpaperUrl from './assets/images/room-wallpaper.svg';
 import shampooUrl from './assets/images/shampoo.svg';
-import shopCounterUrl from './assets/images/shop-counter.svg';
-import shopFloorUrl from './assets/images/shop-floor.svg';
-import shopWallpaperUrl from './assets/images/shop-wallpaper.svg';
+import shoppingCounterUrl from './assets/images/shopping-counter.svg';
+import shoppingFloorUrl from './assets/images/shopping-floor.svg';
+import shoppingWallpaperUrl from './assets/images/shopping-wallpaper.svg';
 import sight300AragveliUrl from './assets/images/sight-300-aragveli.svg';
 import sightAvlabariUrl from './assets/images/sight-avlabari.svg';
 import sightIsaniUrl from './assets/images/sight-isani.svg';
@@ -147,6 +150,13 @@ import sightSamgoriUrl from './assets/images/sight-samgori.svg';
 import sightStationSquareUrl from './assets/images/sight-station-square.svg';
 import sightTsereteliUrl from './assets/images/sight-tsereteli.svg';
 import sightVarketiliUrl from './assets/images/sight-varketili.svg';
+import shopBuildingUrl from './assets/images/shop-building.svg';
+import shopBuildingOpenUrl from './assets/images/shop-building-open.svg';
+import shopWallpaperUrl from './assets/images/shop-wallpaper.svg';
+import shopFloorUrl from './assets/images/shop-floor.svg';
+import shopShelvesUrl from './assets/images/shop-shelves.svg';
+import shopCounterUrl from './assets/images/shop-counter.svg';
+import shopWaterUrl from './assets/images/shop-water.svg';
 import soapUrl from './assets/images/soap.svg';
 import sofaUrl from './assets/images/sofa.svg';
 import starUrl from './assets/images/star.svg';
@@ -386,6 +396,10 @@ export const PET_CAT_SITTING: { readonly key: string; readonly url: string } = {
 
 export const PET_DOG_SITTING: { readonly key: string; readonly url: string } = { key: 'pet-dog-sitting', url: petDogSittingUrl };
 
+export const PET_CAT_WALKING = { key: 'pet-cat-walking', url: petCatWalkingUrl } as const;
+export const PET_DOG_WALKING = { key: 'pet-dog-walking', url: petDogWalkingUrl } as const;
+export const PET_RABBIT_WALKING = { key: 'pet-rabbit-walking', url: petRabbitWalkingUrl } as const;
+
 export const BEDSIDE_TABLE_OPEN: { readonly key: string; readonly url: string } = { key: 'bedside-table-open', url: bedsideTableOpenUrl };
 
 export const BED_BLANKET: { readonly key: string; readonly url: string } = { key: 'bed-blanket', url: bedBlanketUrl };
@@ -550,9 +564,9 @@ export const SCHOOL_BUILDING = { key: 'school98', url: school98Url };
 export const SCHOOL_BUILDING_OPEN = { key: 'school98-open', url: school98OpenUrl };
 export const SCHOOL_WALLPAPER = { key: 'school98-wallpaper', url: school98WallpaperUrl };
 
-export const SHOP_WALLPAPER = { key: 'shop-wallpaper', url: shopWallpaperUrl };
-export const SHOP_FLOOR = { key: 'shop-floor', url: shopFloorUrl };
-export const SHOP_COUNTER = { key: 'shop-counter', url: shopCounterUrl };
+export const SHOPPING_WALLPAPER = { key: 'shopping-wallpaper', url: shoppingWallpaperUrl };
+export const SHOPPING_FLOOR = { key: 'shopping-floor', url: shoppingFloorUrl };
+export const SHOPPING_COUNTER = { key: 'shopping-counter', url: shoppingCounterUrl };
 
 export type Sound = { readonly key: string; readonly url: string };
 
@@ -603,6 +617,14 @@ export const TOILET_OPEN: { readonly key: string; readonly url: string } = { key
 export const WASH_CABINET_OPEN: { readonly key: string; readonly url: string } = { key: 'wash-cabinet-open', url: washCabinetOpenUrl };
 
 export const SOAP: { readonly key: string; readonly url: string } = { key: 'soap', url: soapUrl };
+
+export const SHOP_BUILDING = { key: 'shop-building', url: shopBuildingUrl };
+export const SHOP_BUILDING_OPEN = { key: 'shop-building-open', url: shopBuildingOpenUrl };
+export const SHOP_WALLPAPER = { key: 'shop-wallpaper', url: shopWallpaperUrl };
+export const SHOP_FLOOR = { key: 'shop-floor', url: shopFloorUrl };
+export const SHOP_SHELVES = { key: 'shop-shelves', url: shopShelvesUrl };
+export const SHOP_COUNTER = { key: 'shop-counter', url: shopCounterUrl };
+export const SHOP_WATER_PICTURE = { key: 'shop-water-picture', url: shopWaterUrl };
 
 export const SHAMPOO: { readonly key: string; readonly url: string } = { key: 'shampoo', url: shampooUrl };
 

@@ -9,9 +9,9 @@ a single page with sprites, text, sound and music.
   code, so a lost connection never leaves a later screen without its pictures.
 - `cmd/`, `internal/`: a Go server. It serves the built game and answers `/version`
   and `/healthz`. The game files are embedded in the binary.
-- `/meet` on the same port is a WebSocket. It connects the players who are in the same place:
+- `/meet` on the same port is a WebSocket. It runs the server-authoritative multiplayer gameplay runtime and connects players in shared places:
   [docs/together.md](docs/together.md). The server stores nothing persistently. A proxy in front of the
-   server must pass WebSockets and keep the `Host`; without that each player plays alone.
+  server must pass WebSockets and keep the `Host`; without `/meet`, connected gameplay pauses writes and retries instead of falling back to client-owned state.
 - The socket uses versioned binary Protobuf and keeps game-clock membership alive even in invisible/private scenes.
   Contract, guards and dependent-task handoffs: [docs/multiplayer-protocol.md](docs/multiplayer-protocol.md).
 

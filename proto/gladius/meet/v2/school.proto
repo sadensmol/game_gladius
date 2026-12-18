@@ -1,0 +1,96 @@
+syntax = "proto3";
+
+package gladius.meet.v2;
+
+import "gladius/meet/v2/common.proto";
+
+option go_package = "github.com/sadensmol/game_gladius/internal/meet/meetv2;meetv2";
+
+message SchoolUseTarget {
+  uint64 expected_revision = 1;
+  string target_id = 2;
+}
+message SchoolAnswer {
+  uint64 expected_revision = 1;
+  optional uint32 answer_index = 2;
+}
+message SchoolContinue {
+  uint64 expected_revision = 1;
+}
+message SchoolChoose {
+  uint64 expected_revision = 1;
+  BjjMove move = 2;
+}
+message SchoolReplay {
+  uint64 expected_revision = 1;
+}
+message SchoolClose {
+  uint64 expected_revision = 1;
+}
+message SchoolServe {
+  uint64 expected_revision = 1;
+  SchoolSnack snack = 2;
+}
+message SchoolReview {
+  uint64 expected_revision = 1;
+}
+enum SchoolSnack {
+  SCHOOL_SNACK_UNSPECIFIED = 0;
+  SCHOOL_SNACK_APPLE = 1;
+  SCHOOL_SNACK_MILK = 2;
+}
+enum SchoolArrival {
+  SCHOOL_ARRIVAL_UNSPECIFIED = 0;
+  SCHOOL_ARRIVAL_UNRECORDED = 1;
+  SCHOOL_ARRIVAL_ON_TIME = 2;
+  SCHOOL_ARRIVAL_LATE = 3;
+}
+enum SchoolArea {
+  SCHOOL_AREA_UNSPECIFIED = 0;
+  SCHOOL_AREA_OUTSIDE = 1;
+  SCHOOL_AREA_HALL = 2;
+  SCHOOL_AREA_CLASSROOM_A = 3;
+  SCHOOL_AREA_CLASSROOM_B = 4;
+  SCHOOL_AREA_CAFE = 5;
+}
+enum SchoolReturnRoute {
+  SCHOOL_RETURN_ROUTE_UNSPECIFIED = 0;
+  SCHOOL_RETURN_ROUTE_NONE = 1;
+  SCHOOL_RETURN_ROUTE_HOME_STREET = 2;
+  SCHOOL_RETURN_ROUTE_VISITOR_STREET = 3;
+}
+enum SchoolEntryArea {
+  SCHOOL_ENTRY_AREA_UNSPECIFIED = 0;
+  SCHOOL_ENTRY_AREA_NONE = 1;
+  SCHOOL_ENTRY_AREA_HALL = 2;
+  SCHOOL_ENTRY_AREA_CLASSROOM_A = 3;
+  SCHOOL_ENTRY_AREA_CLASSROOM_B = 4;
+  SCHOOL_ENTRY_AREA_CAFE = 5;
+}
+enum SchoolPhase {
+  SCHOOL_PHASE_UNSPECIFIED = 0;
+  SCHOOL_PHASE_IDLE = 1;
+  SCHOOL_PHASE_QUESTION = 2;
+  SCHOOL_PHASE_FEEDBACK = 3;
+  SCHOOL_PHASE_DEMONSTRATING = 4;
+  SCHOOL_PHASE_CHOOSING = 5;
+  SCHOOL_PHASE_MOVING = 6;
+  SCHOOL_PHASE_COMPLETE = 7;
+}
+message SchoolState {
+  uint64 revision = 1;
+  optional uint64 programme_day = 2;
+  SchoolArrival arrival = 3;
+  optional uint32 completed = 4;
+  SchoolArea area = 5;
+  SchoolReturnRoute return_route = 6;
+  SchoolEntryArea entry_area = 7;
+  SchoolPhase phase = 8;
+  optional uint32 lesson_index = 9;
+  optional uint32 answer_index = 10;
+  optional uint32 correct_count = 11;
+  optional BjjMove move = 12;
+  optional double elapsed_ms = 13;
+  bool revision_mode = 14;
+  bool serving = 15;
+}

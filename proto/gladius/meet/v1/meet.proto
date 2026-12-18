@@ -59,6 +59,7 @@ message Character {
   uint32 push_up_ms = 6;
   bool busy = 7;
   optional Belt belt = 8;
+  optional TrainSeat seat = 9;
 }
 
 message OtherPlayer {
@@ -111,6 +112,15 @@ enum Pose {
   POSE_STAND = 1;
   POSE_JUMP = 2;
   POSE_PUSH_UP = 3;
+  POSE_SIT = 4;
+}
+
+enum TrainSeat {
+  TRAIN_SEAT_UNSPECIFIED = 0;
+  TRAIN_SEAT_ONE = 1;
+  TRAIN_SEAT_TWO = 2;
+  TRAIN_SEAT_THREE = 3;
+  TRAIN_SEAT_FOUR = 4;
 }
 
 enum Gender {

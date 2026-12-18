@@ -1,22 +1,40 @@
 # Multiplayer protocol
 
+## Authoritative v2 implementation boundary
+
+Connected gameplay now uses the gladius.meet.v2 schemas and typed OpenGame/Intent/OwnerAck messages on the same /meet route.
+The old v1 codec remains a pure diagnostic format, including additive sit/seat drawing fields. Live handlers reject v1 gameplay.
+The historical foundation description below records the former relay behavior, not a compatible gameplay mutation route.
+
+Runtime owns calendar, private games, attachments, generation/cursors and transactional core state under one lock.
+The browser becomes ready only after a correlated Session, complete validated OwnerSnapshot and successful OpenResult.
+Owner state never exposes its resume credential to application views. Recovery uses the private transport checkpoint, not inventory JSON.
+Resume accepts no seed; source factories do not recreate restored held entries. Unknown/unbound whole entries are refused, not stripped or refilled.
+Equal latest requests replay the original result with current confirmed state. Changed duplicates policy-close; gaps resynchronize without mutation.
+Settings sends Pause explicitly and preserves membership. Zero-size geometry alone sends no Pause/Away or public departure.
+
+Handler/HandlerWithClock provide the private-core engine. app.Handler wires the full production bindings: `internal/world`, `internal/hydration`, `internal/school`, and `internal/shop`.
+WithClock configures its one clock once before any request/runtime construction; it cannot replace a running clock.
+Missing required production bindings return notReady without any permissive fallback or client-owned connected gameplay.
+
 ## Wire and generation
 
 `/meet` is a same-origin WebSocket carrying one standard binary Protobuf envelope per frame.
-The authoritative schema is `proto/gladius/meet/v1/meet.proto`, package `gladius.meet.v1`, version 1.
-Go types live in `internal/meet/meetv1`; ES types live in `web/src/meet/gen/gladius/meet/v1`.
+The authoritative live schema is `proto/gladius/meet/v2/meet.proto` (with `common.proto`, `school.proto`, `hydration.proto`), package `gladius.meet.v2`, version 2.
+Go types live in `internal/meet/meetv2`; ES types live in `web/src/meet/gen/gladius/meet/v2`.
+Historical v1 files (`proto/gladius/meet/v1/meet.proto`, `internal/meet/meetv1`, `web/src/meet/gen/gladius/meet/v1`) remain for pure codec diagnostics only; live `/meet` rejects v1 frames with close 1008.
 `make proto` regenerates both with local pinned tools. `make proto-check` lints and compares generated output.
 It runs FILE breaking checks when PROTO_BASE (default origin/main) contains a schema; initial adoption reports comparison as inapplicable.
 The existing make test entrypoint runs proto-check before frontend tests, without changing the GitHub workflow.
 Only an implicit default in a shallow checkout fetches the fixed origin main branch. Explicit PROTO_BASE inputs never trigger this preparation.
 Every comparison still requires a real resolved commit; missing, empty and noncommit inputs fail, never fall back to HEAD.
 
-ClientFrame tags: version 1, Join 2, SoloClock 3, Here 4, Away 5, GiveFive 6, Profile 24, RosterRequest 25.
-ServerFrame tags: version 1, Session 2, Players 3, TakeFive 4, Roster 24.
-Session contains epoch 1, sequence 2, mode 3 and optional game_time_ms 4.
-Character retains x 1, pose 2, gender 3, age 4, kimono 5, push_up_ms 6 and busy 7; optional belt uses tag 8.
-Keep all existing numbers and meanings. Envelope tags 24/25 hold the roster extension; tag 20 remains unknown.
-Other unused tags 20–39 and Here extension tags remain available for additive dependent work.
+v2 ClientFrame tags: version 1, OpenGame 7, GameplayIntent 8, OwnerAck 9, Profile 24, RosterRequest 25 (legacy v1 tags 2–6 are rejected on live `/meet`).
+v2 ServerFrame tags: version 1, Session 2, Players 3, TakeFive 4, OwnerSnapshot 5, IntentResult 6, OpenResult 7, Roster 24.
+Session contains epoch 1, sequence 2, mode 3, game_time_ms 4 and generation 5.
+Character contains x 1, pose 2, gender 3, age 4, kimono 5, push_up_ms 6, busy 7, optional belt 8, optional seat 9 and optional motion 10.
+Keep all existing numbers and meanings. Envelope tags 24/25 hold the generation-bound roster extension; tag 20 remains unknown.
+Unused client tags 100–127 remain available for additive unknown-field forward compatibility.
 
 Client frames are at most 512 bytes; browser receive frames are at most 4096 bytes.
 Both sides validate version, payload direction, field presence, wire types, canonical varints, booleans, finite numbers and semantic bounds.
@@ -28,9 +46,13 @@ Invalid browser input leaves the last valid state intact. Selected-belt optional
 
 ## Membership and authority
 
+Multiplayer gameplay decisions, including private inventory actions, belong to the server.
+A client's final state or its private recipient does not establish authority.
+Connected Varketili shop entry, checkout, purchases (`ShopBuy` 50) and returns (`ShopReturn` 51) execute through the server-authoritative `internal/shop`, `internal/hydration` and `internal/world` bindings and confirm via owner-private snapshots: [shop.md](shop.md).
+
 One game-wide GameSession and GameClock live in the existing registry.
 `start()` joins at the first valid Training entry, including a private bedroom. It is idempotent.
-The first binary message is Join with the game's solo calendar. It must arrive within ten seconds of upgrade.
+The first binary message is OpenGame (create with the game's bootstrap seed and solo calendar, or resume with its transport credential). It must arrive within ten seconds of upgrade.
 `away()` clears scene visibility, peers and high fives, but never leaves clock membership.
 Private rooms, settings and room restarts keep membership. `stop()` or socket closure ends it.
 `destroy()` permanently retires the game-owned transport, cancels batching/retry/clock timers and detaches socket callbacks.
@@ -40,7 +62,7 @@ Physical connection capacity stays 100, including incomplete handshakes; only va
 Zero-to-one membership accepts the first solo calendar and creates a 32-lowercase-hex epoch.
 One-to-two promotes the incumbent's latest acknowledged solo calendar. A newcomer cannot replace it.
 Two or more members share server monotonic time at one game minute per three real seconds.
-During shared mode, queued SoloClock reports cannot change time.
+During shared mode, client snapshots or open seeds cannot change server monotonic time.
 Two-to-one emits the sampled final shared instant as solo mode. Later solo checkpoints cannot rewind that instant.
 One-to-zero retires the epoch; another game creates a fresh one. The server stores no durable identity or calendar.
 
@@ -74,11 +96,11 @@ The named roster and public-place matching include station/floor/train context a
 Names belong only to Profile/Roster, never Character or chat. Add new messages/fields instead of repurposing current tags.
 The integrated gym uses the existing 2400-unit room and clubView projection. x is its normalized world center, never camera/viewport position.
 Street scenes use x as the normalized center in their fixed 3200-unit world, through worldView projection.
-Only the remaining window-bound rooms retain their existing normalized walk-limit position.
+Non-scrolling rooms project x from their centered placeState.width world coordinate rather than window walk limits.
 Camera offsets stay local presentation; neither mapping adds a wire field or changes the existing place/privacy filters.
-TECH-142 owns selected-belt scene publication/rendering. TECH-143/144 own inventory and hydration, not network bottle state.
+TECH-142 owns selected-belt scene publication/rendering. Hydration and inventory run through server-authoritative owner-private snapshots (proto/gladius/meet/v2/hydration.proto) without leaking private bottle state to peers.
 School No. 98 reads the same GameClock.worldTime boundary for its calendar and correction-safe daily progress.
-School participation never changes shared pace; lessons, answers and credits stay local. Its public peer identity is school98.
+School participation never changes shared pace; lessons, answers, cafe snacks and credits run through server-authoritative owner-private snapshots (proto/gladius/meet/v2/school.proto). Its public peer places are avlabari.school98.hall, avlabari.school98.classroomA, avlabari.school98.classroomB and avlabari.school98.cafe.
 TECH-133/138 retain keyboard and settings/audio ownership; their hooks must preserve membership, explicit resume and local activity state.
 
 `make acceptance` runs the protected cross-language tests in `web/src/qa/shared-time/**` against a real Go handler.
@@ -88,17 +110,17 @@ No production configuration, migration, accounts or permanent time store is requ
 
 ## Roster extension
 
-Profile contains name at tag 1. RosterRequest contains request_id at 1 and after_id at 2.
-Roster contains request_id at 1, repeated players at 2 and next_after_id at 3.
-Each RosterPlayer has id at 1 and optional name at 2. A missing name represents an older joined member.
-Only joined sockets can publish or request names. The server trims names and checks UTF-8, 1–20 UTF-16 code units and 80 bytes.
-Request IDs are positive safe integers; cursors are nonnegative safe integers. Invalid input receives policy close 1008.
+Profile contains name at tag 1 and generation at tag 2. RosterRequest contains request_id at 1, after_id at 2 and generation at 3.
+Roster contains request_id at 1, repeated players at 2, next_after_id at 3 and generation at 4.
+Each RosterPlayer has id at 1, name at 2 and optional room at 3 (omitted on the live roster stream). A blank name represents a joined member without a published name.
+Only opened v2 games with a matching generation can publish or request names. The server trims names and checks UTF-8, 1–20 UTF-16 code units and 80 bytes.
+Request IDs and generations are positive safe integers; cursors are nonnegative safe integers. Invalid input or mismatched generation receives policy close 1008.
 Responses contain at most twenty joined members in increasing ID order. Zero next_after_id ends traversal.
 Responses use the existing single connection writer and frame/rate bounds. No names appear in movement frames or logs.
-The browser allows one outstanding request and accepts only its current connection, request ID and valid ordered cursor page.
+The browser allows one outstanding request and accepts only its current connection, generation, request ID and valid ordered cursor page.
 Malformed, duplicate, stale, oversized or invalid pages preserve accepted data. A three-second request timeout clears cached roster data.
 Disconnect, stop and destruction clear pending requests and names; the active local name survives reconnect without durable server identity.
 
-Public examples: corridor-samgori-3, ground-samgori, lift-samgori, samgoriStreet, school98, mcdonalds and ft-480000.
+Public examples: corridor-samgori-3, ground-samgori, lift-samgori, samgoriStreet, avlabari.school98.hall, avlabari.school98.classroomA, avlabari.school98.classroomB, avlabari.school98.cafe, varketiliShop, mcdonalds and ft-480000.
 Shared train prefixes are ft, ftb, st and stb. Origins use full ten-minute calendar boundaries, offset five minutes for reverse trains.
 Unsupported, private, malformed station/floor/run identities cannot form peer edges. Legacy opaque train names do not identify scheduled runs.
