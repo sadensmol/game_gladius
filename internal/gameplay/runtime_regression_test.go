@@ -519,7 +519,7 @@ func TestRunningMoveIntegratesAtOnePointSevenFiveWalkSpeedAndClearsOnStop(t *tes
 	if owner.Actor.Running {
 		t.Fatalf("expected walking actor not running")
 	}
-	clock.Advance(150 * time.Millisecond)
+	clock.Advance(100 * time.Millisecond)
 	deliver(t, rt, conn, &owner)
 	walkDelta := startX - owner.Actor.WorldX
 	if walkDelta <= 0 {
@@ -533,12 +533,12 @@ func TestRunningMoveIntegratesAtOnePointSevenFiveWalkSpeedAndClearsOnStop(t *tes
 	if !owner.Actor.Running {
 		t.Fatalf("expected actor running after running move intent")
 	}
-	clock.Advance(150 * time.Millisecond)
+	clock.Advance(100 * time.Millisecond)
 	deliver(t, rt, conn, &owner)
 	runDelta := owner.Actor.WorldX - runStartX
 	ratio := runDelta / walkDelta
-	if ratio < 1.749 || ratio > 1.751 {
-		t.Fatalf("expected run/walk ratio 1.75, got %.6f (walk=%.3f run=%.3f)", ratio, walkDelta, runDelta)
+	if ratio < 6.999 || ratio > 7.001 {
+		t.Fatalf("expected run/walk ratio 7, got %.6f (walk=%.3f run=%.3f)", ratio, walkDelta, runDelta)
 	}
 
 	clock.Advance(200 * time.Millisecond)

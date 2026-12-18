@@ -624,7 +624,7 @@ func (r *Runtime) advanceLocked(now time.Time, notify bool) error {
 			if candidate.Core.Rest.Kind == RestKindNone && candidate.Actor.Seat == nil && candidate.Inventory.Using == nil && candidate.Core.Transition == nil {
 				speed := walkSpeed(candidate.Profile)
 				if candidate.Actor.Running && candidate.Actor.Direction != DirectionStill {
-					speed *= 1.75
+					speed *= 7
 				}
 				candidate.Actor.WorldX = math.Max(candidate.Place.MinX, math.Min(candidate.Place.MaxX, candidate.Actor.WorldX+float64(candidate.Actor.Direction)*speed*motionSpan.Seconds()))
 			}

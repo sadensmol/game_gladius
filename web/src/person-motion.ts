@@ -53,7 +53,7 @@ export const SHIN = 58;
 
 // of a grown man
 const WALK_SPEED = 240;
-export const RUN_SPEED_MULTIPLIER = 1.75;
+export const RUN_SPEED_MULTIPLIER = 7;
 const JUMP_HEIGHT = 120;
 // a jump of 100 takes 600 ms; every other one falls as fast
 const JUMP_MS_PER_ROOT_HEIGHT = 60;

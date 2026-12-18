@@ -99,7 +99,7 @@ The room of the training screen follows the gender and the age.
 - Keys on a desktop: the left and right arrows walk while they are held, holding either Ctrl key with left or right (or with an on-screen direction hold) runs, the up arrow jumps, and space does what a tap on the hand does: [rooms.md](rooms.md), *The hand*. Releasing Ctrl restores walking; releasing the direction stops. Ctrl alone, Ctrl+Up and Ctrl+Space do nothing. A key does only what its button can do at that moment, so no key works behind an open restaurant menu or shop catalogue. The push-up button has no key.
 - Running on touch devices: a single held direction walks. A completed first tap of at most 300 ms followed within 300 ms of release by a second held press on the same direction runs until release, pointer cancel or pointer out. Long first holds, expired gaps, opposite-direction taps, duplicate down events and overlapping multi-touch do not qualify.
 - A key typed into a text field (`INPUT`, `TEXTAREA` or `contenteditable`) or pressed with Alt or Cmd moves nothing. Running and walking clear on focus loss, pointer cancel, blocked activities and both settings screens without leaving a stuck run on return.
-- Running speed: running moves the local character at 1.75 times its age- and gender-specific walking speed with a matching faster stepping cadence, without changing jump height, jump duration, baseline walking speed, NPCs, automatic warm-up or the game clock.
+- Running speed: running moves the local character at 7 times its age- and gender-specific walking speed with a matching faster stepping cadence, without changing jump height, jump duration, baseline walking speed, NPCs, automatic warm-up or the game clock.
 
 ## Movement
 

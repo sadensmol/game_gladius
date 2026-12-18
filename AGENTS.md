@@ -39,6 +39,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - On desktop, number keys 1–9 and 0 for slot 10 select available inventory slots, with each key shown below its slot. The default inventory still has four slots. Typing and blocked controls never select gameplay items. Rules: [docs/inventory.md](docs/inventory.md).
 - On a desktop, left and right arrows walk, Ctrl with a direction runs, up jumps and space uses the nearby hand; every screen with these controls follows the same rules, and typing moves nothing. Rules: [docs/character.md](docs/character.md).
 - On touch devices, one held direction walks; tap and release, then press and hold the same direction to run until release. Rules: [docs/character.md](docs/character.md).
+- Running moves the local character at 7 times its age- and gender-specific walking speed with a matching faster stepping cadence; walking, jumping, NPCs, automatic warm-up and the game clock stay unchanged. Rules: [docs/character.md](docs/character.md).
 
 ## Flow
 

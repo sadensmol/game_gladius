@@ -15,8 +15,8 @@ vi.mock('phaser', () => ({
   Scene: class {},
 }));
 
-const SAMPLE_MS = 200;
-const EXPECTED_RUN_RATIO = 1.75;
+const SAMPLE_MS = 100;
+const EXPECTED_RUN_RATIO = 7;
 const RATIO_PRECISION = 1;
 
 const notices: Notice[] = [];
