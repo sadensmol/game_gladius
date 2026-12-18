@@ -1015,7 +1015,7 @@ function handPartBox(part: HandName, width: number, height: number, room?: RoomN
     case 'shopping':
       return DOOR_PLACES[part](width, height);
     case 'shopCounter':
-      return room === 'isaniShopping' ? shoppingLayout(width, height).shopCounter : shopLayout(width, height).shopCounter;
+      return room === 'varketiliShop' ? shopLayout(width, height).shopCounter : shoppingLayout(width, height).shopCounter;
     case 'bedsideTable':
     case 'bedsideCookies':
       return roomLayout(width, height).bedsideTable;
@@ -1550,12 +1550,22 @@ export class TrainingScene extends Phaser.Scene {
     }) : undefined;
     const bar = character === undefined ? undefined : addInventoryBar(this, TEXTS[language], (slot) => {
       if (shopCatalogue?.isOpen() || shop?.isOpen()) return;
-      if (managed !== undefined) { if (managedReady() && !inSettings) submit({ kind: 'select-slot', slot }); return; }
+      if (managed !== undefined) {
+        if (!managedReady() || inSettings) return;
+        if (managedHousehold !== undefined) { showNotice('inventoryBusy'); return; }
+        submit({ kind: 'select-slot', slot });
+        return;
+      }
       if (room === 'varketiliShop' && shopBlocked()) return;
       if (meetingSuspended || opened !== undefined) return;
       if (phoneMove !== undefined) { showNotice('closePhone'); return; }
       if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
-      changeInventory(selectInventorySlot(inventory, slot));
+      if (inventory.selected === slot && inventory.slots[slot] !== undefined) {
+        const { selected: _selected, ...retained } = inventory;
+        changeInventory(retained);
+      } else {
+        changeInventory(selectInventorySlot(inventory, slot));
+      }
       layOut(this.scale.width, this.scale.height);
     });
     const outdoor = room === 'street' && character !== undefined ? {
@@ -2371,9 +2381,18 @@ export class TrainingScene extends Phaser.Scene {
       } else if (key.startsWith('slot')) {
         const slot = ([0, 1, 2, 3] as const)[Number(key.slice(4)) - 1];
         if (slot === undefined || opened !== undefined || !slotsVisible()) return;
-        if (managed !== undefined) { submit({ kind: 'select-slot', slot }); return; }
+        if (managed !== undefined) {
+          if (managedHousehold !== undefined) { showNotice('inventoryBusy'); return; }
+          submit({ kind: 'select-slot', slot });
+          return;
+        }
         if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
-        changeInventory(selectInventorySlot(inventory, slot));
+        if (inventory.selected === slot && inventory.slots[slot] !== undefined) {
+          const { selected: _selected, ...retained } = inventory;
+          changeInventory(retained);
+        } else {
+          changeInventory(selectInventorySlot(inventory, slot));
+        }
         layOut(this.scale.width, this.scale.height);
       }
     };
@@ -2811,7 +2830,7 @@ export class TrainingScene extends Phaser.Scene {
       if (canUsePhone()) action = { label: TEXTS[language].phone.use, use: openPhone };
       bar?.show(inventory, {
         slotsVisible: slotsVisible(),
-        ...(room === 'school98' && width < 600 ? { raiseBy: (inventoryLayout(width, height)[0]?.y ?? 0) - (height < 420 ? height - 64 : clockStripHeight(width, height) + 82) } : {}),
+        ...(room === 'school98' && width < 600 ? { raiseBy: (inventoryLayout(width, height)[0]?.y ?? 0) - (height < 420 ? height - 64 : clockStripHeight(width, height) + 76) } : {}),
         actionX, actionY, actionWidth, action,
       });
       phone?.show(inSettings || meetingSuspended ? undefined : phoneMove);

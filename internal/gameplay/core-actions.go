@@ -68,7 +68,11 @@ func ApplyCore(tx *Transaction, intent Intent) Decision {
 		return Decision{Applied: true}
 	case SelectSlotIntent:
 		if tx.busy() { return Decision{Refusal: RefusalBusy} }
-		if tx.state.Inventory.Slots[value.Slot] == nil { tx.state.Inventory.Selected = nil } else { tx.state.Inventory.Selected = copyValue(&value.Slot) }
+		if tx.state.Inventory.Slots[value.Slot] == nil || (tx.state.Inventory.Selected != nil && *tx.state.Inventory.Selected == value.Slot) {
+			tx.state.Inventory.Selected = nil
+		} else {
+			tx.state.Inventory.Selected = copyValue(&value.Slot)
+		}
 		return Decision{Applied: true}
 	case UseSelectedIntent:
 		return tx.useSelected(value.Action)

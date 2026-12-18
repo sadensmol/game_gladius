@@ -34,6 +34,7 @@ export type InventoryTexts = {
   readonly drink: string;
   readonly refill: string;
   readonly remainingSips: string;
+  readonly freeHandsHint: string;
   readonly items: Readonly<Record<ItemPart, string>>;
 };
 
@@ -153,7 +154,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     phone: { title: 'ტელეფონი', use: 'ტელეფონის გამოყენება', next: 'შემდეგი' },
     shop: { name: 'მაღაზია', title: 'ისანი', take: 'აღება', buy: 'ყიდვა', return: 'დაბრუნება', close: 'დახურვა', unavailable: 'ყიდვა და დაბრუნება ჯერ მიუწვდომელია.', items: { waterBottle: 'წყალი', apple: 'ვაშლი', cookies: 'ორცხობილა', soap: 'საპონი' } },
     online: { title: 'ონლაინ მოთამაშეები', previous: 'წინა', next: 'შემდეგი', refresh: 'განახლება', close: 'დახურვა', loading: 'იტვირთება…', unavailable: 'კავშირი მიუწვდომელია', empty: 'მოთამაშეები არ არიან', player: 'მოთამაშე' },
-    inventory: { title: 'ინვენტარი', empty: 'ცარიელი', eat: 'ჭამა', cook: 'მომზადება', washHands: 'ხელების დაბანა', dry: 'გამშრალება', brush: 'კბილების გახეხვა', drink: 'დალევა', refill: 'შევსება', remainingSips: 'დარჩენილი ყლუპები', items: { plate: 'თეფში', mug: 'ჭიქა', pasta: 'უმი მაკარონი', apple: 'ვაშლი', milk: 'რძე', cookies: 'ორცხობილა', jam: 'მურაბა', pie: 'ღვეზელი', cake: 'ნამცხვარი', cookedPasta: 'მოხარშული მაკარონი', soap: 'საპონი', shampoo: 'შამპუნი', towel: 'პირსახოცი', toothbrush: 'კბილის ჯაგრისი', waterBottle: 'წყლის ბოთლი', phone: 'ტელეფონი' } },
+    inventory: { title: 'ინვენტარი', empty: 'ცარიელი', eat: 'ჭამა', cook: 'მომზადება', washHands: 'ხელების დაბანა', dry: 'გამშრალება', brush: 'კბილების გახეხვა', drink: 'დალევა', refill: 'შევსება', remainingSips: 'დარჩენილი ყლუპები', freeHandsHint: 'ხელების გასათავისუფლებლად კიდევ დააჭირე არჩეულ ნივთს.', items: { plate: 'თეფში', mug: 'ჭიქა', pasta: 'უმი მაკარონი', apple: 'ვაშლი', milk: 'რძე', cookies: 'ორცხობილა', jam: 'მურაბა', pie: 'ღვეზელი', cake: 'ნამცხვარი', cookedPasta: 'მოხარშული მაკარონი', soap: 'საპონი', shampoo: 'შამპუნი', towel: 'პირსახოცი', toothbrush: 'კბილის ჯაგრისი', waterBottle: 'წყლის ბოთლი', phone: 'ტელეფონი' } },
     hydration: { progress: 'წყალი', reminder: 'დალიე სამი ყლუპი ყოველ თორმეტ სავარჯიშო წუთში.', recovering: 'ცუდად ხარ. დაისვენე', minutes: 'წთ' },
     gameSettings: 'თამაშის პარამეტრები',
     music: 'მუსიკა',
@@ -252,7 +253,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     phone: { title: 'Телефон', use: 'Открыть телефон', next: 'Далее' },
     shop: { name: 'Магазин', title: 'Исани', take: 'Взять', buy: 'Купить', return: 'Вернуть', close: 'Закрыть', unavailable: 'Покупки и возвраты пока недоступны.', items: { waterBottle: 'Вода', apple: 'Яблоко', cookies: 'Печенье', soap: 'Мыло' } },
     online: { title: 'Игроки онлайн', previous: 'Назад', next: 'Далее', refresh: 'Обновить', close: 'Закрыть', loading: 'Загрузка…', unavailable: 'Нет соединения', empty: 'Игроков нет', player: 'Игрок' },
-    inventory: { title: 'Инвентарь', empty: 'Пусто', eat: 'Есть', cook: 'Готовить', washHands: 'Вымыть руки', dry: 'Вытереться', brush: 'Почистить зубы', drink: 'Пить', refill: 'Наполнить', remainingSips: 'Осталось глотков', items: { plate: 'Тарелка', mug: 'Кружка', pasta: 'Сырые макароны', apple: 'Яблоко', milk: 'Молоко', cookies: 'Печенье', jam: 'Варенье', pie: 'Пирог', cake: 'Торт', cookedPasta: 'Варёные макароны', soap: 'Мыло', shampoo: 'Шампунь', towel: 'Полотенце', toothbrush: 'Зубная щётка', waterBottle: 'Бутылка воды', phone: 'Телефон' } },
+    inventory: { title: 'Инвентарь', empty: 'Пусто', eat: 'Есть', cook: 'Готовить', washHands: 'Вымыть руки', dry: 'Вытереться', brush: 'Почистить зубы', drink: 'Пить', refill: 'Наполнить', remainingSips: 'Осталось глотков', freeHandsHint: 'Нажми на выбранную вещь ещё раз, чтобы освободить руки.', items: { plate: 'Тарелка', mug: 'Кружка', pasta: 'Сырые макароны', apple: 'Яблоко', milk: 'Молоко', cookies: 'Печенье', jam: 'Варенье', pie: 'Пирог', cake: 'Торт', cookedPasta: 'Варёные макароны', soap: 'Мыло', shampoo: 'Шампунь', towel: 'Полотенце', toothbrush: 'Зубная щётка', waterBottle: 'Бутылка воды', phone: 'Телефон' } },
     hydration: { progress: 'Вода', reminder: 'Пей три глотка каждые двенадцать минут тренировки.', recovering: 'Тебе плохо. Отдохни', minutes: 'мин' },
     gameSettings: 'Настройки игры',
     music: 'Музыка',
@@ -351,7 +352,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     phone: { title: 'Телефон', use: 'Відкрити телефон', next: 'Далі' },
     shop: { name: 'Магазин', title: 'Ісані', take: 'Взяти', buy: 'Купити', return: 'Повернути', close: 'Закрити', unavailable: 'Покупки та повернення поки недоступні.', items: { waterBottle: 'Вода', apple: 'Яблуко', cookies: 'Печиво', soap: 'Мило' } },
     online: { title: 'Гравці онлайн', previous: 'Назад', next: 'Далі', refresh: 'Оновити', close: 'Закрити', loading: 'Завантаження…', unavailable: 'Немає з’єднання', empty: 'Гравців немає', player: 'Гравець' },
-    inventory: { title: 'Інвентар', empty: 'Порожньо', eat: 'Їсти', cook: 'Готувати', washHands: 'Вимити руки', dry: 'Витертися', brush: 'Почистити зуби', drink: 'Пити', refill: 'Наповнити', remainingSips: 'Залишилося ковтків', items: { plate: 'Тарілка', mug: 'Кухоль', pasta: 'Сирі макарони', apple: 'Яблуко', milk: 'Молоко', cookies: 'Печиво', jam: 'Варення', pie: 'Пиріг', cake: 'Торт', cookedPasta: 'Варені макарони', soap: 'Мило', shampoo: 'Шампунь', towel: 'Рушник', toothbrush: 'Зубна щітка', waterBottle: 'Пляшка води', phone: 'Телефон' } },
+    inventory: { title: 'Інвентар', empty: 'Порожньо', eat: 'Їсти', cook: 'Готувати', washHands: 'Вимити руки', dry: 'Витертися', brush: 'Почистити зуби', drink: 'Пити', refill: 'Наповнити', remainingSips: 'Залишилося ковтків', freeHandsHint: 'Натисни на вибрану річ ще раз, щоб звільнити руки.', items: { plate: 'Тарілка', mug: 'Кухоль', pasta: 'Сирі макарони', apple: 'Яблуко', milk: 'Молоко', cookies: 'Печиво', jam: 'Варення', pie: 'Пиріг', cake: 'Торт', cookedPasta: 'Варені макарони', soap: 'Мило', shampoo: 'Шампунь', towel: 'Рушник', toothbrush: 'Зубна щітка', waterBottle: 'Пляшка води', phone: 'Телефон' } },
     hydration: { progress: 'Вода', reminder: 'Пий три ковтки кожні дванадцять хвилин тренування.', recovering: 'Тобі зле. Відпочинь', minutes: 'хв' },
     gameSettings: 'Налаштування гри',
     music: 'Музика',
@@ -450,7 +451,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     phone: { title: 'Phone', use: 'Use phone', next: 'Next' },
     shop: { name: 'Shop', title: 'Isani', take: 'Take', buy: 'Buy', return: 'Return', close: 'Close', unavailable: 'Purchases and returns are not available yet.', items: { waterBottle: 'Water', apple: 'Apple', cookies: 'Cookies', soap: 'Soap' } },
     online: { title: 'Online players', previous: 'Previous', next: 'Next', refresh: 'Refresh', close: 'Close', loading: 'Loading…', unavailable: 'Connection unavailable', empty: 'No players', player: 'Player' },
-    inventory: { title: 'Inventory', empty: 'Empty', eat: 'Eat', cook: 'Cook', washHands: 'Wash hands', dry: 'Dry', brush: 'Brush teeth', drink: 'Drink', refill: 'Refill', remainingSips: 'Sips left', items: { plate: 'Plate', mug: 'Mug', pasta: 'Raw pasta', apple: 'Apple', milk: 'Milk', cookies: 'Cookies', jam: 'Jam', pie: 'Pie', cake: 'Cake', cookedPasta: 'Cooked pasta', soap: 'Soap', shampoo: 'Shampoo', towel: 'Towel', toothbrush: 'Toothbrush', waterBottle: 'Water bottle', phone: 'Phone' } },
+    inventory: { title: 'Inventory', empty: 'Empty', eat: 'Eat', cook: 'Cook', washHands: 'Wash hands', dry: 'Dry', brush: 'Brush teeth', drink: 'Drink', refill: 'Refill', remainingSips: 'Sips left', freeHandsHint: 'Tap the selected item again to free your hands.', items: { plate: 'Plate', mug: 'Mug', pasta: 'Raw pasta', apple: 'Apple', milk: 'Milk', cookies: 'Cookies', jam: 'Jam', pie: 'Pie', cake: 'Cake', cookedPasta: 'Cooked pasta', soap: 'Soap', shampoo: 'Shampoo', towel: 'Towel', toothbrush: 'Toothbrush', waterBottle: 'Water bottle', phone: 'Phone' } },
     hydration: { progress: 'Water', reminder: 'Drink three sips every twelve training minutes.', recovering: 'You feel unwell. Rest', minutes: 'min' },
     gameSettings: 'Game settings',
     music: 'Music',

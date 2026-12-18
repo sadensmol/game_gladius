@@ -11,7 +11,9 @@ import { MEETING_KEY, serverMeeting, type GameSession } from '../../meet/meeting
 import { showNotice } from '../../notices';
 import { runningGait } from '../../person-motion';
 import { AUTHORITY_UNAVAILABLE } from '../../scenes/item-cue-texts';
+import { inventoryLayout } from '../../scenes/inventory-bar';
 import { roomScale } from '../../scenes/room-geometry';
+import { schoolRoomBoxes } from '../../scenes/school-environment';
 import { handPlace, TrainingScene } from '../../scenes/training';
 import { TEXTS } from '../../texts';
 import { openCombinedGame } from '../inventory/combined-game';
@@ -1025,5 +1027,250 @@ describe('managed-mode TrainingScene integration', () => {
     game.run(40);
     expect(ackMove(1, false)).toMatchObject({ direction: 1, running: false });
     game.button('right', 'pointerup');
+  });
+
+  it('toggles free hands via bar tap and desktop slot keys in managed mode, keeps desktop slot numbers clear of freeHandsHint, and refuses while busy', () => {
+    const { game, socket } = startManaged({ room: 'bedroom', from: 'hall', kimonoOn: true });
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: fine)' }));
+    const slots = [
+      { index: 0, item: 'towel', sourceId: 'toilet.wardrobe.towel' },
+      { index: 1, item: 'apple', sourceId: 'kitchen.fridge.apple' },
+      { index: 2, item: 'plate', sourceId: 'kitchen.wallCabinet.plate' },
+      { index: 3, item: 'mug', sourceId: 'kitchen.baseCabinet.mug' },
+    ];
+    const base = ownerInit({
+      sequence: 1n,
+      inventory: { slots, selected: 0 },
+    });
+    attach(socket, base);
+
+    const boundsOf = (node: { readonly x: number; readonly y: number; readonly displayWidth: number; readonly displayHeight: number; readonly originX: number; readonly originY: number }) => ({
+      left: node.x - node.originX * node.displayWidth,
+      right: node.x + (1 - node.originX) * node.displayWidth,
+      top: node.y - node.originY * node.displayHeight,
+      bottom: node.y + (1 - node.originY) * node.displayHeight,
+    });
+    const overlaps = (a: ReturnType<typeof boundsOf>, b: ReturnType<typeof boundsOf>) =>
+      a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+    for (const size of [{ width: 1180, height: 820 }, { width: 820, height: 1180 }, { width: 1280, height: 720 }] as const) {
+      game.resize(size);
+      game.run(40);
+      const hint = game.shown().find((node) => node.kind === 'text' && node.text === TEXTS.en.inventory.freeHandsHint);
+      assert(hint !== undefined);
+      const hintBox = boundsOf(hint);
+      expect(hintBox.top).toBeGreaterThanOrEqual(0);
+      expect(hintBox.bottom).toBeLessThanOrEqual(size.height);
+      for (const label of ['1', '2', '3', '4'] as const) {
+        const num = game.shown().find((node) => node.kind === 'text' && node.text === label);
+        assert(num !== undefined);
+        const numBox = boundsOf(num);
+        expect(hintBox.bottom <= numBox.top || hintBox.top >= numBox.bottom).toBe(true);
+      }
+      const dryLabel = game.shown().find((node) => node.kind === 'text' && node.text === TEXTS.en.inventory.dry);
+      assert(dryLabel !== undefined);
+      const dryHit = game.shown().find((node) => node.kind === 'rectangle' && node.interactive && node.x === dryLabel.x && node.y === dryLabel.y);
+      assert(dryHit !== undefined);
+      expect(overlaps(hintBox, boundsOf(dryHit))).toBe(false);
+    }
+
+    const slot0Box = inventoryLayout(game.window.width, game.window.height)[0];
+    assert(slot0Box !== undefined);
+    const slot0Center = { x: slot0Box.x + slot0Box.width / 2, y: slot0Box.y + slot0Box.height / 2 };
+
+    game.tap(slot0Center);
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'selectSlot', value: { slot: 0 } });
+    socket.receive({ case: 'ownerSnapshot', value: { ...base, sequence: 2n, appliedRequest: 1n, inventory: { slots } } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 1n, status: 1, ownerSequence: 2n } });
+    game.run(40);
+    expect(game.words()).not.toContain(TEXTS.en.inventory.freeHandsHint);
+    expect(game.words()).toContain(`${TEXTS.en.inventory.title} · ${TEXTS.en.inventory.empty}`);
+    expect(game.checkpoint()).toEqual({
+      slots: [
+        { item: 'towel', sourceId: 'toilet.wardrobe.towel' },
+        { item: 'apple', sourceId: 'kitchen.fridge.apple' },
+        { item: 'plate', sourceId: 'kitchen.wallCabinet.plate' },
+        { item: 'mug', sourceId: 'kitchen.baseCabinet.mug' },
+      ],
+    });
+
+    game.key('Digit1');
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'selectSlot', value: { slot: 0 } });
+    socket.receive({ case: 'ownerSnapshot', value: { ...base, sequence: 3n, appliedRequest: 2n, inventory: { slots, selected: 0 } } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 2n, status: 1, ownerSequence: 3n } });
+    game.run(40);
+    expect(game.words()).toContain(TEXTS.en.inventory.freeHandsHint);
+
+    game.key('Digit1');
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'selectSlot', value: { slot: 0 } });
+    socket.receive({ case: 'ownerSnapshot', value: { ...base, sequence: 4n, appliedRequest: 3n, inventory: { slots } } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 3n, status: 1, ownerSequence: 4n } });
+    game.run(40);
+    expect(game.words()).not.toContain(TEXTS.en.inventory.freeHandsHint);
+    expect(game.checkpoint()).toEqual({
+      slots: [
+        { item: 'towel', sourceId: 'toilet.wardrobe.towel' },
+        { item: 'apple', sourceId: 'kitchen.fridge.apple' },
+        { item: 'plate', sourceId: 'kitchen.wallCabinet.plate' },
+        { item: 'mug', sourceId: 'kitchen.baseCabinet.mug' },
+      ],
+    });
+
+    socket.receive({ case: 'ownerSnapshot', value: { ...base, sequence: 5n, appliedRequest: 3n, inventory: { slots, selected: 0 } } });
+    game.run(40);
+    game.text(TEXTS.en.inventory.dry);
+    const intentsBeforeBusy = socket.intents().length;
+    vi.mocked(showNotice).mockClear();
+
+    game.tap(slot0Center);
+    expect(showNotice).toHaveBeenCalledWith('inventoryBusy');
+    expect(socket.intents()).toHaveLength(intentsBeforeBusy);
+
+    vi.mocked(showNotice).mockClear();
+    game.key('Digit1');
+    expect(showNotice).toHaveBeenCalledWith('inventoryBusy');
+    expect(socket.intents()).toHaveLength(intentsBeforeBusy);
+
+    game.run(1600);
+
+    const usingApple = ownerInit({
+      sequence: 6n,
+      appliedRequest: 3n,
+      inventory: { slots, selected: 1, using: { slot: 1, elapsedMs: 300 } },
+    });
+    socket.receive({ case: 'ownerSnapshot', value: usingApple });
+    game.run(40);
+
+    const slot1Box = inventoryLayout(game.window.width, game.window.height)[1];
+    assert(slot1Box !== undefined);
+    const slot1Center = { x: slot1Box.x + slot1Box.width / 2, y: slot1Box.y + slot1Box.height / 2 };
+
+    vi.mocked(showNotice).mockClear();
+    game.tap(slot1Center);
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'selectSlot', value: { slot: 1 } });
+    socket.receive({ case: 'ownerSnapshot', value: { ...usingApple, sequence: 7n, appliedRequest: 4n } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 4n, status: 2, refusal: 4, ownerSequence: 7n } });
+    game.run(20);
+    expect(showNotice).toHaveBeenCalledWith('inventoryBusy');
+    expect(game.checkpoint()).toMatchObject({ selected: 1 });
+
+    vi.mocked(showNotice).mockClear();
+    game.key('Digit2');
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'selectSlot', value: { slot: 1 } });
+    socket.receive({ case: 'ownerSnapshot', value: { ...usingApple, sequence: 8n, appliedRequest: 5n } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 5n, status: 2, refusal: 4, ownerSequence: 8n } });
+    game.run(20);
+    expect(showNotice).toHaveBeenCalledWith('inventoryBusy');
+    expect(game.checkpoint()).toMatchObject({ selected: 1 });
+  });
+
+  it('aligns managed School No. 98 target captions with their targets and coordinates cleanly with the complete close button', () => {
+    const { game, socket } = startManaged({ room: 'school98', from: 'avlabariStreet', schoolArea: 'classroomA', kimonoOn: true });
+    const classroomPlace = {
+      room: 'school98A',
+      instance: 'school98-a',
+      width: 800,
+      floorY: 580,
+      minX: 100,
+      maxX: 700,
+      targets: [target('hall', 140), target('teacher', 580)],
+      seats: [],
+      npcs: [],
+    };
+    const classroomDomain = (phase: number, revision: bigint, completed: number) => [{
+      value: {
+        case: 'school' as const,
+        value: create(SchoolStateSchema, {
+          revision,
+          arrival: 2,
+          area: 3,
+          returnRoute: 3,
+          entryArea: 2,
+          phase,
+          lessonIndex: 0,
+          completed,
+          revisionMode: false,
+          serving: false,
+        }),
+      },
+    }];
+
+    const idleSnapshot = ownerInit({
+      sequence: 1n,
+      gameTimeMs: 860_000,
+      place: classroomPlace,
+      actor: { worldX: 580, floorY: 580, pose: 1, direction: 0, kimonoOn: true },
+      domains: classroomDomain(1, 5n, 0),
+    });
+    attach(socket, idleSnapshot);
+
+    const captionHit = (text: string) => {
+      const label = game.shown().find((node) => node.kind === 'text' && node.text === text);
+      assert(label !== undefined);
+      const hit = game.shown().find((node) => node.kind === 'rectangle' && node.interactive && node.x === label.x && node.y === label.y);
+      assert(hit !== undefined);
+      return {
+        left: hit.x - hit.originX * hit.displayWidth,
+        right: hit.x + (1 - hit.originX) * hit.displayWidth,
+        top: hit.y - hit.originY * hit.displayHeight,
+        bottom: hit.y + (1 - hit.originY) * hit.displayHeight,
+        centerX: hit.x,
+        centerY: hit.y,
+      };
+    };
+
+    for (const size of [{ width: 1180, height: 820 }, { width: 568, height: 320 }] as const) {
+      game.resize(size);
+      game.run(40);
+      const boxes = schoolRoomBoxes(size.width, size.height);
+      const hallCaption = captionHit(TEXTS.en.school.areas.hall);
+      const teacherCaption = captionHit(TEXTS.en.school.teacher);
+      expect(hallCaption.bottom).toBeLessThanOrEqual(boxes.hall.y + boxes.hall.height / 2 + 0.5);
+      expect(teacherCaption.bottom).toBeLessThanOrEqual(boxes.teacher.y + boxes.teacher.height / 2 + 0.5);
+      expect(hallCaption.right).toBeLessThanOrEqual(teacherCaption.left - 7.5);
+      expect(game.words()).not.toContain(TEXTS.en.bjj.close);
+    }
+
+    const teacherBox = captionHit(TEXTS.en.school.teacher);
+    game.tap({ x: teacherBox.centerX, y: teacherBox.centerY });
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'schoolUseTarget', value: { expectedRevision: 5n, targetId: 'teacher' } });
+
+    const completeSnapshot = ownerInit({
+      sequence: 2n,
+      appliedRequest: 1n,
+      gameTimeMs: 860_000,
+      place: classroomPlace,
+      actor: { worldX: 580, floorY: 580, pose: 1, direction: 0, kimonoOn: true },
+      domains: classroomDomain(7, 6n, 1),
+    });
+    socket.receive({ case: 'ownerSnapshot', value: completeSnapshot });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 1n, status: 1, ownerSequence: 2n } });
+    game.run(40);
+    expect(game.words()).toContain(TEXTS.en.bjj.close);
+    expect(game.words()).not.toContain(TEXTS.en.school.areas.hall);
+    expect(game.words()).not.toContain(TEXTS.en.school.teacher);
+
+    game.text(TEXTS.en.bjj.close);
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'schoolClose', value: { expectedRevision: 6n } });
+
+    const returnedIdle = ownerInit({
+      sequence: 3n,
+      appliedRequest: 2n,
+      gameTimeMs: 860_000,
+      place: classroomPlace,
+      actor: { worldX: 580, floorY: 580, pose: 1, direction: 0, kimonoOn: true },
+      domains: classroomDomain(1, 7n, 1),
+    });
+    socket.receive({ case: 'ownerSnapshot', value: returnedIdle });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 2n, status: 1, ownerSequence: 3n } });
+    game.run(40);
+    expect(game.words()).not.toContain(TEXTS.en.bjj.close);
+    const resumedHall = captionHit(TEXTS.en.school.areas.hall);
+    const resumedTeacher = captionHit(TEXTS.en.school.teacher);
+    const reviewHit = captionHit(TEXTS.en.school.review);
+    const overlaps = (a: typeof resumedHall, b: typeof resumedHall) =>
+      a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    expect(overlaps(reviewHit, resumedHall)).toBe(false);
+    expect(overlaps(reviewHit, resumedTeacher)).toBe(false);
   });
 });

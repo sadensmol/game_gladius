@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/sadensmol/game_gladius/internal/gameplay"
+	"github.com/sadensmol/game_gladius/internal/hydration"
 	"github.com/sadensmol/game_gladius/internal/meet"
 	"github.com/sadensmol/game_gladius/internal/world"
 )
@@ -544,4 +545,74 @@ func TestRunningMoveIntegratesAtOnePointSevenFiveWalkSpeedAndClearsOnStop(t *tes
 	if owner.Actor.Direction != gameplay.DirectionStill || owner.Actor.Running {
 		t.Fatalf("expected direction still and running cleared after lease expiry, got dir=%d running=%v", owner.Actor.Direction, owner.Actor.Running)
 	}
+}
+
+func TestSelectSlotTogglesOffSelectedOccupiedSlotAndRefusesWhileBusy(t *testing.T) {
+	rt, clock := newFullRuntime(t)
+	conn, err := rt.ReserveConnection()
+	if err != nil {
+		t.Fatalf("reserve: %v", err)
+	}
+	belt := gameplay.BeltWhite
+	waterSource := gameplay.SourceID("kitchen.fridge.waterBottle")
+	selected := uint8(0)
+	var nonce [32]byte
+	nonce[0] = 77
+	reply, err := rt.Open(conn, gameplay.CreateRequest{
+		Seed: gameplay.BootstrapSeed{
+			SoloTimeMS: 480_000,
+			Profile: gameplay.GameplayProfile{
+				Gender:   gameplay.GenderGirl,
+				Age:      20,
+				Kimono:   gameplay.KimonoBlack,
+				Belt:     &belt,
+				HomeStop: gameplay.StationVarketili,
+				Floor:    1,
+			},
+			Inventory: gameplay.InventoryState{
+				Slots: [4]*gameplay.InventoryEntry{
+					{Item: "waterBottle", SourceID: &waterSource, Details: hydration.BottleDetails{RemainingSips: 9}},
+					{Item: gameplay.ItemKindApple},
+					{Item: gameplay.ItemKindMilk},
+					{Item: gameplay.ItemKindCookies},
+				},
+				Selected: &selected,
+			},
+		},
+		StartNonce: nonce,
+	})
+	if err != nil || reply.Result.Status != gameplay.OpenStatusCreated || reply.Owner == nil {
+		t.Fatalf("open failed: reply=%+v err=%v", reply, err)
+	}
+	owner := *reply.Owner
+
+	if res := submit(t, rt, conn, &owner, gameplay.SelectSlotIntent{Slot: 0}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("re-select slot 0 to clear hand: %+v", res)
+	}
+	if owner.Inventory.Selected != nil {
+		t.Fatalf("expected Selected cleared to nil, got %v", *owner.Inventory.Selected)
+	}
+	details, ok := owner.Inventory.Slots[0].Details.(hydration.BottleDetails)
+	if !ok || details.RemainingSips != 9 || owner.Inventory.Slots[1] == nil || owner.Inventory.Slots[2] == nil || owner.Inventory.Slots[3] == nil {
+		t.Fatalf("expected all 4 slots and water sips=9 preserved, got %+v", owner.Inventory.Slots)
+	}
+
+	if res := submit(t, rt, conn, &owner, gameplay.SelectSlotIntent{Slot: 1}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("select apple slot 1: %+v", res)
+	}
+	if owner.Inventory.Selected == nil || *owner.Inventory.Selected != 1 {
+		t.Fatalf("expected slot 1 selected, got %v", owner.Inventory.Selected)
+	}
+	if res := submit(t, rt, conn, &owner, gameplay.UseSelectedIntent{Action: gameplay.SelectedActionEat}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("start eating apple: %+v", res)
+	}
+	res := submit(t, rt, conn, &owner, gameplay.SelectSlotIntent{Slot: 1})
+	if res.Status != gameplay.IntentStatusRefused || res.Refusal == nil || *res.Refusal != gameplay.RefusalBusy {
+		t.Fatalf("expected RefusalBusy while eating, got %+v", res)
+	}
+	if owner.Inventory.Selected == nil || *owner.Inventory.Selected != 1 || owner.Inventory.Using == nil {
+		t.Fatalf("expected selection and unfinished use preserved after busy refusal, got %+v", owner.Inventory)
+	}
+	clock.Advance(2000 * time.Millisecond)
+	deliver(t, rt, conn, &owner)
 }
