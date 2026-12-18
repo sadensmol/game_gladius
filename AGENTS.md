@@ -35,6 +35,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - New music and sounds are generated originally or come from compatible free libraries, with source attribution and reuse terms. Rules: [docs/audio.md](docs/audio.md).
 - On a phone or tablet the on-screen keyboard opens only for a text field. A tap on anything else closes it.
 - The browser and server use a validated, versioned binary Protobuf multiplayer contract. Running game membership stays connected independently of public-scene visibility. Rules: [docs/multiplayer-protocol.md](docs/multiplayer-protocol.md).
+- The server owns connected gameplay state and resolves player intent, including private possessions and activities. Only the owner receives private state; peers receive the allowed public projection. Browsers never overwrite a running game with final client state. Rules: [docs/multiplayer-protocol.md](docs/multiplayer-protocol.md).
+- On desktop, number keys 1–9 and 0 for slot 10 select available inventory slots, with each key shown below its slot. The default inventory still has four slots. Typing and blocked controls never select gameplay items. Rules: [docs/inventory.md](docs/inventory.md).
 - On a desktop, left and right arrows walk, Ctrl with a direction runs, up jumps and space uses the nearby hand; every screen with these controls follows the same rules, and typing moves nothing. Rules: [docs/character.md](docs/character.md).
 - On touch devices, one held direction walks; tap and release, then press and hold the same direction to run until release. Rules: [docs/character.md](docs/character.md).
 
@@ -61,6 +63,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - At metro stops, new passengers enter through the open train doors and walk to free seats. The carriage gives the player enough room and time to reach a free seat. Rules: [docs/metro.md](docs/metro.md).
 - From the Technical University platform stairs lead up to a street. The way to the jiu-jitsu club goes straight along it, then to the left along another street past a McDonald's. Rules: [docs/metro.md](docs/metro.md).
 - On the second street to the club the character can go into the McDonald's. At the counter the player chooses dishes from a menu and orders them, waits, and the character eats them at the table. Rules: [docs/mcdonalds.md](docs/mcdonalds.md).
+- At Varketili, the player can enter a large shop and buy water and everyday items into the normal inventory. Rules: [docs/shop.md](docs/shop.md).
 - A retained shopping centre has a nearby usable entrance and lets the character go inside, choose goods and leave with them. Rules: [docs/metro.md](docs/metro.md).
 - On a training day the club door is open before the training. The trainer, the fighter in the orange kimono, meets the player inside and says hello, come to training. Rules: [docs/metro.md](docs/metro.md).
 - After the start of the training the club door is closed and the player must knock. The trainer says that the player is late, and the player does 100 push-ups with a push-up button. Rules: [docs/metro.md](docs/metro.md).
@@ -76,6 +79,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - A wardrobe in one of the rooms of the flat holds the kimono that the player chose. The kimono is only there, never in the bedside table, and the character wears it and never carries it. The door out of the flat opens only while the character wears it; then the character can take the lift. Rules: [docs/rooms.md](docs/rooms.md).
 - The player keeps takeable things and food from furniture, bedside storage, outdoor finds and McDonald's takeaway in a default four-slot inventory. Rules: [docs/inventory.md](docs/inventory.md).
 - The selected inventory item is the thing the character carries. Tapping its selected slot again frees the hands without removing belongings, even with all four slots occupied. Food can be eaten wherever the current activity permits. Rules: [docs/inventory.md](docs/inventory.md).
+- Nearby storage items remain identifiable before the character covers them, with a clear source-linked target that does not hide other items or controls. Rules: [docs/rooms.md](docs/rooms.md).
+- A selected inventory item offers its supported contextual action when the place and activity permit it. Inert items never offer a false use action. Rules: [docs/inventory.md](docs/inventory.md).
 - Inventory belongs to the individual player. Its items, amounts, unfinished use and selected slot survive rooms, gameplay pauses and both settings screens. Valid saved inventory returns on this device. Rules: [docs/inventory.md](docs/inventory.md).
 - A full inventory refuses another item with a notification in the chosen language. It never silently replaces, duplicates or loses an item. Rules: [docs/inventory.md](docs/inventory.md).
 - Equipped kimono and the selected worn belt remain clothing, not inventory items. Rules: [docs/inventory.md](docs/inventory.md).

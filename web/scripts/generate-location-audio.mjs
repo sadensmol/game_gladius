@@ -5,6 +5,7 @@ const RATE = 22050;
 const SECONDS = 8;
 const TAU = 2 * Math.PI;
 const check = process.argv.includes('--check');
+const onlyRoom = process.argv.find((arg) => arg.startsWith('--room='))?.slice('--room='.length);
 const motifs = [
   ['bedroom', 60, 0.008, 1, 1200, 0.035],
   ['hall', 90, 0.012, 3, 1900, 0.18],
@@ -57,6 +58,7 @@ const motifs = [
   ['secondTrainBack', 95, 0.048, 0.4, 215, 0.09],
   ['school98', 105, 0.014, 2, 260, 0.12],
   ['isaniShopping', 98, 0.019, 2, 1620, 0.09],
+  ['varketiliShop', 92, 0.018, 2.7, 1450, 0.045],
 ];
 
 function wav(samples) {
@@ -91,6 +93,7 @@ function deliver(name, samples) {
 }
 
 for (const [number, [room, hum, noise, period, pitch, pulseLength]] of motifs.entries()) {
+  if (onlyRoom !== undefined && room !== onlyRoom) continue;
   let seed = 138 + number;
   let air = 0;
   const samples = Array.from({ length: RATE * SECONDS }, (_, index) => {
@@ -124,4 +127,4 @@ const music = Array.from({ length: RATE * 16 }, (_, index) => {
   return 0.14 * envelope * (Math.sin(TAU * hz * phase) + 0.2 * Math.sin(TAU * 2 * hz * phase))
     + 0.07 * Math.sin(Math.PI * bassPhase) ** 2 * Math.sin(TAU * bassHz * (t % 4));
 });
-deliver('background-music', music);
+if (onlyRoom === undefined) deliver('background-music', music);

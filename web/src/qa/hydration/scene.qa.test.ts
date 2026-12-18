@@ -1,10 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { create } from '@bufbuild/protobuf';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Inventory } from '../../inventory';
+import { HydrationStateSchema } from '../../meet/gen/gladius/meet/v2/hydration_pb';
 import { onNotice } from '../../notices';
 import { handPlace } from '../../scenes/training';
 import { TEXTS } from '../../texts';
-import { BufferedSocket, installActualSessions, sessionFrame, socketForNewGame, startActualGame } from '../inventory/actual-integration-game';
+import { BufferedSocket, installActualSessions, sessionFrame, socketForNewGame, startActualGame, toWireInventory } from '../inventory/actual-integration-game';
 
 vi.mock('phaser', () => ({
   Scene: class {}, Scale: { Events: { RESIZE: 'resize' } }, Scenes: { Events: { SHUTDOWN: 'shutdown' } },
@@ -193,24 +195,46 @@ describe('hydration gameplay boundaries', () => {
   });
 
   it('isolates two connected players drinking and settings while sending only allowed presence fields', async () => {
-    vi.useFakeTimers(); network = installActualSessions();
-    const a = practice(); const socketA = connect(a, 0);
-    const b = practice(); const socketB = connect(b, 1);
-    action(a, 'Drink'); a.button('gameSettings');
+    vi.useFakeTimers(); network = installActualSessions({ managed: true });
+    const a = startActualGame({ room: 'club', from: 'clubStreet', kimonoOn: true, inventory: BAG });
+    const socketA = socketForNewGame(0); sessionFrame(socketA, 2100000); a.run(20);
+    const b = startActualGame({ room: 'club', from: 'clubStreet', kimonoOn: true, inventory: BAG });
+    const socketB = socketForNewGame(1); sessionFrame(socketB, 2100000); b.run(20);
+    const sessionB = network.sessions.get(b.clock()); assert(sessionB !== undefined);
+    action(a, 'Drink');
+    expect(socketA.ackIntent({
+      inventory: toWireInventory({ slots: [APPLE, undefined, { ...BOTTLE, remainingSips: 6 }, undefined], selected: 0 }),
+      domains: [{ value: { case: 'hydration', value: create(HydrationStateSchema, { phase: 1, elapsedGameMs: 0, sips: 1, viewSuspended: false, illnessSequence: 0n }) } }],
+    }).body).toMatchObject({ case: 'hydrationDrink' });
+    a.run(20);
+    a.button('gameSettings');
+    expect(socketA.ackIntent({ paused: true }).body).toMatchObject({ case: 'pause' });
+    b.text('Watch again');
+    expect(socketB.ackIntent().body).toMatchObject({ case: 'club', value: { action: 3 } });
     sessionFrame(socketA, 2106000, 2); sessionFrame(socketB, 2106000, 2); a.run(20); b.run(20);
-    await vi.waitFor(() => {
-      expect(a.clock().totalMs()).toBe(b.clock().totalMs());
-      expect(a.checkpoint()).toEqual({ slots: [APPLE, null, { ...BOTTLE, remainingSips: 6 }, null], selected: 0 });
-      expect(b.checkpoint()).toEqual({ slots: [APPLE, null, BOTTLE, null], selected: 0 });
-      for (const socket of [socketA, socketB]) {
-        const here = socket.frames().filter((frame) => frame.payload.case === 'here');
-        expect(here.length).toBeGreaterThan(0);
-        for (const frame of here) if (frame.payload.case === 'here') {
-          expect(Object.keys(frame.payload.value.character ?? {}).filter((key) => !['$typeName', 'x', 'pose', 'gender', 'age', 'kimono', 'pushUpMs', 'busy', 'belt'].includes(key))).toEqual([]);
-        }
-        for (const bytes of socket.sent) expect(new TextDecoder().decode(bytes)).not.toContain(BOTTLE.sourceId);
+    const secret = new TextEncoder().encode(`sourceId=${BOTTLE.sourceId};remainingSips=6`);
+    socketB.receive({ payload: { case: 'players', value: { players: [{ id: 11n, character: { x: 0.5, pose: 1, gender: 1, age: 30, kimono: 'blue', belt: 2, busy: true } }] } } }, Uint8Array.from([0xa2, 0x06, secret.length, ...secret]));
+    expect(a.clock().totalMs()).toBe(b.clock().totalMs());
+    expect(a.checkpoint()).toEqual({ slots: [APPLE, null, { ...BOTTLE, remainingSips: 6 }, null], selected: 0 });
+    expect(b.checkpoint()).toEqual({ slots: [APPLE, null, BOTTLE, null], selected: 0 });
+    expect(sessionB.others()).toEqual([{ id: 11, x: 0.5, pose: 'stand', gender: 'girl', age: 30, kimono: 'blue', belt: 'white', busy: true }]);
+    expect(socketA.intents().map((intent) => intent.body.case)).toEqual(['hydrationDrink', 'pause']);
+    expect(socketB.intents().map((intent) => intent.body.case)).toEqual(['club']);
+    for (const socket of [socketA, socketB]) {
+      const frames = socket.frames();
+      expect(frames[0]?.payload.case).toBe('openGame');
+      assert(frames[0]?.payload.case === 'openGame' && frames[0].payload.value.request.case === 'create');
+      expect(frames[0].payload.value.request.value.inventory?.slots).toMatchObject([
+        { index: 0, item: 'apple', sourceId: APPLE.sourceId },
+        { index: 2, item: 'waterBottle', sourceId: BOTTLE.sourceId, details: { case: 'waterBottle', value: { remainingSips: 7 } } },
+      ]);
+      expect(frames.some((frame) => frame.payload.case === 'here')).toBe(false);
+      for (const bytes of socket.sent.slice(1)) {
+        const text = new TextDecoder().decode(bytes);
+        expect(text).not.toContain(BOTTLE.sourceId);
+        expect(text).not.toContain('remainingSips');
       }
-    }, { timeout: 500, interval: 20 });
+    }
   });
 
   it('keeps an empty player refusal and illness separate from a hydrated peer', () => {

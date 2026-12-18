@@ -4,6 +4,7 @@ import { allowSoundInSilentMode, wakeAudio } from './audio';
 import { GAME_AUDIO_KEY, GameAudio } from './game-audio';
 import { loadLanguage } from './language';
 import { GAME_CLOCK_KEY, GameClock } from './game-clock';
+import { SCENE_GAMEPLAY_KEY, type SceneGameplay } from './meet/gameplay';
 import { MEETING_KEY, serverMeeting } from './meet/meeting';
 import { CharacterSetupScene } from './scenes/character-setup';
 import { ClockScene } from './scenes/clock';
@@ -16,6 +17,8 @@ import { showPageLanguage } from './texts';
 showPageLanguage(loadLanguage());
 // the role must be set before the game creates its audio
 allowSoundInSilentMode(navigator);
+const clock = new GameClock();
+const meeting = serverMeeting(clock);
 
 new Phaser.Game({
   type: Phaser.AUTO,
@@ -29,10 +32,9 @@ new Phaser.Game({
   scene: [TitleScene, CharacterSetupScene, TrainingScene, GameSettingsScene],
   callbacks: {
     preBoot: (game) => {
-      const clock = new GameClock();
       game.registry.set(GAME_CLOCK_KEY, clock);
-      const meeting = serverMeeting(clock);
       game.registry.set(MEETING_KEY, meeting);
+      game.registry.set(SCENE_GAMEPLAY_KEY, { kind: 'managed', session: meeting } satisfies SceneGameplay);
       game.events.once('destroy', () => meeting.destroy());
       if (game.sound && 'context' in game.sound) {
         const recovery = wakeAudio(game.sound.context, document, game.sound.unlock.bind(game.sound));

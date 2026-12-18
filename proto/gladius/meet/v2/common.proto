@@ -1,0 +1,71 @@
+syntax = "proto3";
+
+package gladius.meet.v2;
+
+option go_package = "github.com/sadensmol/game_gladius/internal/meet/meetv2;meetv2";
+
+enum ClockMode {
+  CLOCK_MODE_UNSPECIFIED = 0;
+  CLOCK_MODE_SOLO = 1;
+  CLOCK_MODE_SHARED = 2;
+}
+enum Pose {
+  POSE_UNSPECIFIED = 0;
+  POSE_STAND = 1;
+  POSE_JUMP = 2;
+  POSE_PUSH_UP = 3;
+  POSE_SIT = 4;
+}
+enum Gender {
+  GENDER_UNSPECIFIED = 0;
+  GENDER_GIRL = 1;
+  GENDER_BOY = 2;
+}
+enum Belt {
+  BELT_UNSPECIFIED = 0;
+  BELT_NONE = 1;
+  BELT_WHITE = 2;
+  BELT_GREY_WHITE = 3;
+}
+enum TrainSeat {
+  TRAIN_SEAT_UNSPECIFIED = 0;
+  TRAIN_SEAT_ONE = 1;
+  TRAIN_SEAT_TWO = 2;
+  TRAIN_SEAT_THREE = 3;
+  TRAIN_SEAT_FOUR = 4;
+}
+enum BjjMove {
+  BJJ_MOVE_UNSPECIFIED = 0;
+  BJJ_MOVE_FRAME = 1;
+  BJJ_MOVE_HIP_ESCAPE = 2;
+  BJJ_MOVE_TECHNICAL_STAND_UP = 3;
+  BJJ_MOVE_BRIDGE = 4;
+  BJJ_MOVE_HIP_SWITCH = 5;
+}
+enum Dish {
+  DISH_UNSPECIFIED = 0;
+  DISH_BURGER = 1;
+  DISH_FRIES = 2;
+  DISH_NUGGETS = 3;
+  DISH_COLA = 4;
+  DISH_ICE_CREAM = 5;
+  DISH_APPLE_PIE = 6;
+}
+enum PortalOrigin {
+  // buf:lint:ignore ENUM_ZERO_VALUE_SUFFIX
+  PORTAL_ORIGIN_NONE = 0;
+  PORTAL_ORIGIN_AVLABARI_HOME_STREET = 1;
+  PORTAL_ORIGIN_AVLABARI_VISITOR_STREET = 2;
+  PORTAL_ORIGIN_VARKETILI_HOME_STREET = 3;
+  PORTAL_ORIGIN_VARKETILI_VISITOR_STREET = 4;
+}
+message Anchor {
+  double world_x = 1;
+  double floor_y = 2;
+}
+message Box {
+  double x = 1;
+  double y = 2;
+  double width = 3;
+  double height = 4;
+}

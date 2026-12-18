@@ -37,6 +37,10 @@ const WINDOWS: readonly WindowSize[] = [
 // the words that the owner reads in the plan
 const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmpty' | 'dehydrated'>, string>>>> = {
   ka: {
+    chooseShopItem: 'ჯერ ნივთი აირჩიე.',
+    shopUnavailable: 'მაღაზიის მოქმედებები სერვერის განახლებას ელოდება. ინვენტარი არ შეცვლილა.',
+    shopCloseFirst: 'ჯერ მაღაზიის კატალოგი დახურე.',
+    waterReturnRefused: 'მაღაზიაში ნაყიდი წყლის დაბრუნება შეუძლებელია.',
     closePhone: 'ჯერ ტელეფონი დახურე.',
     inventoryFull: 'ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე.',
     inventoryBusy: 'ჯერ დაასრულე ნივთის გამოყენება.',
@@ -57,6 +61,10 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmp
     noKimono: 'კიმონო არჩეული არ არის. კარადაში თეთრი იქნება.',
   },
   ru: {
+    chooseShopItem: 'Сначала выбери предмет.',
+    shopUnavailable: 'Магазин ждёт поддержки действий на сервере. Инвентарь не изменился.',
+    shopCloseFirst: 'Сначала закрой каталог магазина.',
+    waterReturnRefused: 'Купленную в магазине воду нельзя вернуть.',
     closePhone: 'Сначала закрой телефон.',
     inventoryFull: 'Инвентарь полон. Сначала верни вещь на её место.',
     inventoryBusy: 'Сначала закончи использовать вещь.',
@@ -77,6 +85,10 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmp
     noKimono: 'Кимоно не выбрано. В шкафу будет белое.',
   },
   uk: {
+    chooseShopItem: 'Спочатку вибери предмет.',
+    shopUnavailable: 'Магазин чекає підтримки дій на сервері. Інвентар не змінився.',
+    shopCloseFirst: 'Спочатку закрий каталог магазину.',
+    waterReturnRefused: 'Куплену в магазині воду не можна повернути.',
     closePhone: 'Спочатку закрий телефон.',
     inventoryFull: 'Інвентар повний. Спочатку поверни річ на її місце.',
     inventoryBusy: 'Спочатку закінчи використовувати річ.',
@@ -97,6 +109,10 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmp
     noKimono: 'Кімоно не вибрано. У шафі буде біле.',
   },
   en: {
+    chooseShopItem: 'Choose an item first.',
+    shopUnavailable: 'Shop actions need server support. Your inventory has not changed.',
+    shopCloseFirst: 'Close the shop catalogue first.',
+    waterReturnRefused: 'Shop water cannot be returned.',
     closePhone: 'Close the phone first.',
     inventoryFull: 'Inventory is full. Return an item to its original place first.',
     inventoryBusy: 'Finish using the current item first.',

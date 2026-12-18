@@ -4,7 +4,7 @@ Two or more people who play at the same time, each on an own device, see each ot
 
 ## Where players meet
 
-- Players meet in the metro, shared train runs, public streets, house common areas, McDonald's, the club and School No. 98.
+- Players meet in the metro, shared train runs, public streets, house common areas, McDonald's, the Varketili shop, the club and School No. 98.
 - House landings match the home station and floor. Ground floors and lifts match the station, not an apartment floor.
   Each station has one public lift cabin identity; cabin movement and trip endpoints remain local.
 - A resident's home street and a visitor's first city street share a place. Technical University's home exit remains separate
@@ -18,11 +18,17 @@ Two or more people who play at the same time, each on an own device, see each ot
 
 ## What shows
 
+The v2 public contract carries server-approved sit/seat plus authoritative seat-contact anchors and bounded visible motion.
+The peer renderer uses those anchors rather than guessing a remote seat from window dimensions.
+It retains a drawable old appearance until replacement textures are ready, but removes actual departures immediately.
+Zero-size layout freezes local projection/input without sending departure. Connected play runs through the wired v2 world, school, hydration and shop server bindings.
+
 School No. 98 uses its stable public school-place identity: [school.md](school.md).
-Its playable lessons, answers and progress stay local. Active lessons block high fives; apartments remain private.
+Its independent standalone lessons retain local progress. Managed lessons require the actual owner-private server adapter; answers and progress never enter peers or roster.
+Active lessons block high fives; apartments remain private.
 
 - Another character has its own sex, age and kimono color, and always wears the kimono. It stands behind the own
-  character. A character that sits in a train stands on the other screens.
+  character. A character that sits in a train renders seated at its server-assigned seat anchor on other screens.
 - A walk, a jump and push-ups of one player show to the other one within half a second.
 - Push-ups share the current repetition's progress, not a repeating remote timer. A pause stays on straight arms until another tap.
   The local hundred-tap penalty, blocked exit, and completion rules do not change.
@@ -54,10 +60,9 @@ Its playable lessons, answers and progress stay local. Active lessons block high
 
 ## Without a connection
 
-- The game works alone, with no message. The other characters go away, and the game tries again by itself: after 1, 2,
-   4 and up to 30 seconds.
+- In connected managed mode, losing `/meet` clears peers immediately, freezes authoritative gameplay writes, shows the unavailable notice and retries with backoff: after 1, 2, 4, 8, 16 and up to 30 seconds. It never silently falls back to client-owned connected mutation.
 - Game membership begins at the first training-room entry, even at home. Hiding in a private room or settings does not disconnect it.
-- A disconnect clears peers immediately and returns to solo time. Three seconds without a shared clock update does the same.
+- Three seconds without a server snapshot triggers the same reconnect recovery flow; the local clock display falls back to solo pace only while disconnected and cannot authorize gameplay writes.
 - Reconnect adopts the server calendar without resetting activity progress: [clock.md](clock.md), *Clock-source transitions*.
 - Settings departure sends away but keeps the live transport reconnectable.
 - Game destruction permanently disposes its transport: it cancels batching/retry timers, detaches socket handlers and closes the socket.

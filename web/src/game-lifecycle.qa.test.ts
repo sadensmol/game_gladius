@@ -3,9 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { KNOCK } from './assets';
 import { BACKGROUND_MUSIC, GAME_AUDIO_KEY, GameAudio, LOCATION_SOUNDS } from './game-audio';
-import { MEETING_KEY, type Meeting } from './meet/meeting';
-import type { SharedCharacter } from './meet/wire';
-import { CLIENT, readFrame } from './qa/shared-time/codec';
+import type { BootstrapSeed } from './meet/gameplay';
+import { MEETING_KEY, type GameSession } from './meet/meeting';
+import { decode } from './qa/tech-156/authority-codec';
+
+const TEST_SEED: BootstrapSeed = {
+  soloTimeMs: 480_000,
+  profile: { gender: 'girl', age: 8, kimono: 'black', belt: 'white', homeStop: 'varketili', floor: 1 },
+  inventory: { slots: [undefined, undefined, undefined, undefined] },
+};
 
 type Config = { loop?: boolean; volume?: number };
 type Voice = EventEmitter & {
@@ -125,15 +131,17 @@ function gameRig() {
   return rig;
 }
 
-async function start(rig: ReturnType<typeof gameRig>): Promise<{ audio: GameAudio; meeting: Meeting }> {
+async function start(rig: ReturnType<typeof gameRig>): Promise<{ audio: GameAudio; meeting: GameSession }> {
   rigs.push(rig);
+  vi.resetModules();
+  const { GameAudio: CurrentAudio } = await import('./game-audio');
   await import('./main');
   expect(boot.callbacks, 'actual main supplies both lifetime callbacks').toBeDefined();
   boot.callbacks?.preBoot(rig.game);
   boot.callbacks?.postBoot(rig.game);
   const audio = rig.game.registry.get(GAME_AUDIO_KEY);
-  expect(audio).toBeInstanceOf(GameAudio);
-  return { audio: audio as GameAudio, meeting: rig.game.registry.get(MEETING_KEY) as Meeting };
+  expect(audio).toBeInstanceOf(CurrentAudio);
+  return { audio: audio as GameAudio, meeting: rig.game.registry.get(MEETING_KEY) as GameSession };
 }
 
 class Socket extends ListenerTarget {
@@ -153,7 +161,6 @@ class Socket extends ListenerTarget {
   drop(): void { this.readyState = Socket.CLOSED; this.dispatchEvent(new Event('close')); }
 }
 
-const PLAYER: SharedCharacter = { x: 0.4, pose: 'stand', gender: 'boy', age: 8, kimono: 'none' };
 let page: GesturePage;
 let rigs: ReturnType<typeof gameRig>[];
 beforeEach(() => {
@@ -239,21 +246,20 @@ describe('TECH-138 game-owned lifecycle review regressions', () => {
     const { meeting } = await start(rig);
     vi.useFakeTimers();
     const timeout = vi.spyOn(globalThis, 'setTimeout');
-    meeting.here('street', PLAYER);
-    const first = Socket.all[0] ?? expect.fail('first here must create a socket');
+    meeting.initialize(TEST_SEED);
+    meeting.start();
+    const first = Socket.all[0] ?? expect.fail('managed initialize/start must create a socket');
     first.open();
     meeting.away();
     vi.advanceTimersByTime(100);
     expect(first.close, 'settings departure is not permanent disposal').not.toHaveBeenCalled();
-    expect(readFrame(first.sent.at(-1) ?? new Uint8Array(), CLIENT)).toEqual({ version: 1, away: {} });
+    expect(decode(first.sent[0] ?? new Uint8Array(), 'Client')).toMatchObject({ version: 2, openGame: { create: { soloTimeMs: 480_000 } } });
     first.drop();
     vi.advanceTimersByTime(1000);
     expect(Socket.all, 'a live game can reconnect while settings is open').toHaveLength(2);
-    meeting.here('street', PLAYER);
     const socket = Socket.all[1] ?? expect.fail('missing reconnect');
     socket.open();
-    meeting.here('street', { ...PLAYER, x: 0.8 });
-    expect(vi.getTimerCount(), 'there is a pending batching turn').toBeGreaterThan(0);
+    expect(vi.getTimerCount(), 'there is a pending silence/recovery timer').toBeGreaterThan(0);
     const queuedTurn = timeout.mock.calls.at(-1)?.[0];
     expect(queuedTurn).toBeTypeOf('function');
     const queuedClose = socket.queued('close');
@@ -262,7 +268,7 @@ describe('TECH-138 game-owned lifecycle review regressions', () => {
     rig.game.events.emit('destroy');
     expect.soft(socket.close, 'main owns transport disposal').toHaveBeenCalledOnce();
     expect.soft(socket.listenerCount, 'retired transport callbacks are detached').toBe(0);
-    expect.soft(vi.getTimerCount(), 'batching timer is cancelled').toBe(0);
+    expect.soft(vi.getTimerCount(), 'transport timers are cancelled').toBe(0);
     if (typeof queuedTurn === 'function') queuedTurn();
     for (const callback of queuedClose) callback();
     vi.advanceTimersByTime(31_000);
@@ -278,7 +284,8 @@ describe('TECH-138 game-owned lifecycle review regressions', () => {
     const { meeting } = await start(rig);
     vi.useFakeTimers();
     const timeout = vi.spyOn(globalThis, 'setTimeout');
-    meeting.here('street', PLAYER);
+    meeting.initialize(TEST_SEED);
+    meeting.start();
     const socket = Socket.all[0] ?? expect.fail('missing socket');
     socket.drop();
     expect(vi.getTimerCount()).toBe(1);

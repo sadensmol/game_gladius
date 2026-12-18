@@ -11,9 +11,11 @@ export type HouseholdActivity = 'dry' | 'brush';
 
 export const WATER_BOTTLE_SIPS = 12;
 
+export type WaterBottleSource = 'kitchen.fridge.waterBottle' | 'varketiliShop.water';
+
 export type WaterBottleEntry = {
   readonly item: 'waterBottle';
-  readonly sourceId: 'kitchen.fridge.waterBottle';
+  readonly sourceId: WaterBottleSource;
   readonly remainingSips: number;
 };
 

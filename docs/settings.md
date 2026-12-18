@@ -3,7 +3,11 @@
 The existing person-and-gear button at the top-left opens character settings.
 The plain gear at the top-right opens game settings.
 Both screens keep the clock visible and use the chosen game language.
-An open restaurant menu or shopping catalogue captures all taps. Close it before opening settings.
+In managed play, settings queues explicit server Pause. Returning queues valid EditProfile and Resume against the retained owner.
+Only confirmed owner state changes gameplay, position, inventory and activities. Opening/recovering/refused transport never enables local mutation.
+Descriptions of local activity counters below apply to independent standalone scenes; managed counters belong to the server.
+An open restaurant menu or shopping catalogue captures all taps and keys. Close it before either settings screen opens.
+Returning retains the shop origin, actor and inventory; a home-stop edit keeps the original street-room identity on exit.
 
 ## Character settings
 

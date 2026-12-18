@@ -1,4 +1,8 @@
 export type Notice =
+  | 'chooseShopItem'
+  | 'shopUnavailable'
+  | 'shopCloseFirst'
+  | 'waterReturnRefused'
   | 'waterEmpty'
   | 'dehydrated'
   | 'inventoryFull'

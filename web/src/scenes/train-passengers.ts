@@ -2,6 +2,7 @@ import type * as Phaser from 'phaser';
 
 import { PASSENGERS, PASSENGER_WALKS } from '../assets';
 import type { Gender } from '../character';
+import type { NpcState } from '../meet/gameplay';
 import type { Station } from '../metro';
 import { AT_REST, moveOn, type PersonGait, type PersonMotion, personGait, personPose, radians, stepLift } from '../person-motion';
 import { FURNITURE_FLOOR_LINE, ROOM_HEIGHT, ROOM_WIDTH, roomScale } from './room-geometry';
@@ -41,6 +42,7 @@ type PassengerState =
   | { readonly kind: 'aisle'; readonly motion: PersonMotion; readonly target: TrainSeat | undefined };
 
 type Passenger = {
+  readonly id?: number;
   readonly picture: Picture;
   readonly look: Look;
   readonly gait: PersonGait;
@@ -58,6 +60,7 @@ type BoardingMoment = {
 type Passengers = {
   readonly occupied: (seat: TrainSeat) => boolean;
   readonly move: (moment: BoardingMoment) => void;
+  readonly sync: (npcs: readonly NpcState[]) => void;
   readonly show: (width: number, height: number) => void;
 };
 
@@ -72,6 +75,39 @@ export function addTrainPassengers(scene: Phaser.Scene, taken: ReadonlyMap<Train
 
   return {
     occupied,
+    sync: (npcs) => {
+      const keep = new Set(npcs.map(({ id }) => id));
+      for (let index = passengers.length - 1; index >= 0; index -= 1) {
+        const entry = passengers[index];
+        if (entry !== undefined && (entry.id === undefined || !keep.has(entry.id))) {
+          entry.image.destroy();
+          entry.limbs?.destroy();
+          passengers.splice(index, 1);
+        }
+      }
+      for (const npc of npcs) {
+        const state: PassengerState = npc.seat !== undefined
+          ? { kind: 'seated', seat: npc.seat }
+          : { kind: 'aisle', target: undefined, motion: { ...AT_REST, offset: npc.worldX - ROOM_WIDTH / 2, direction: npc.motion === undefined ? 0 : 1, walkedMs: npc.motion?.elapsedMs ?? 0 } };
+        const existing = passengers.find((entry) => entry.id === npc.id);
+        if (existing !== undefined) {
+          existing.state = state;
+          continue;
+        }
+        const look = LOOKS.find(({ key }) => key === npc.picture);
+        const picture = PASSENGERS.find(({ key }) => key === npc.picture);
+        if (look === undefined || picture === undefined) continue;
+        passengers.push({
+          id: npc.id,
+          picture,
+          look,
+          gait: personGait(look.gender, look.age),
+          image: scene.add.image(0, 0, npc.seat !== undefined ? picture.key : look.walking.key).setOrigin(0).setDepth(npc.seat !== undefined ? SEATED_DEPTH : WALKING_DEPTH),
+          limbs: scene.add.graphics().setDepth(WALKING_DEPTH),
+          state,
+        });
+      }
+    },
     move: ({ deltaMs, stop, playerSeat }) => {
       entryMs += deltaMs;
       const approached = new Set<TrainSeat>();

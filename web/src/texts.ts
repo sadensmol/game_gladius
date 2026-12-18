@@ -10,11 +10,25 @@ import type { Notice } from './notices';
 import type { SchoolArea } from './school-day';
 import { SCHOOL_LOOP_TEXTS } from './school-texts';
 import type { ItemPart } from './scenes/storage';
+import type { ShopSku } from './scenes/shop';
+
+export type ShopTexts = {
+  readonly name: string;
+  readonly title: string;
+  readonly take: string;
+  readonly buy: string;
+  readonly return: string;
+  readonly close: string;
+  readonly unavailable: string;
+  readonly items: Readonly<Record<ShopSku, string>>;
+};
 
 export type InventoryTexts = {
   readonly title: string;
   readonly empty: string;
   readonly eat: string;
+  readonly cook: string;
+  readonly washHands: string;
   readonly dry: string;
   readonly brush: string;
   readonly drink: string;
@@ -37,11 +51,6 @@ export type McDonaldsTexts = {
   readonly cooking: string;
   readonly enjoy: string;
   readonly takeaway: string;
-};
-
-export type ShopTexts = {
-  readonly title: string;
-  readonly take: string;
 };
 
 export type BjjTexts = {
@@ -127,9 +136,9 @@ export type Texts = {
   readonly train: string;
   readonly stations: Readonly<Record<Station, string>>;
   readonly mcdonalds: McDonaldsTexts;
-  readonly shop: ShopTexts;
   readonly bjj: BjjTexts;
   readonly school: SchoolTexts;
+  readonly shop: ShopTexts;
   readonly trainerHello: string;
   // to a girl and to a boy
   readonly trainerLate: Readonly<Record<Gender, string>>;
@@ -143,8 +152,9 @@ export type Texts = {
 export const TEXTS: Readonly<Record<Language, Texts>> = {
   ka: {
     phone: { title: 'ტელეფონი', use: 'ტელეფონის გამოყენება', next: 'შემდეგი' },
+    shop: { name: 'მაღაზია', title: 'ისანი', take: 'აღება', buy: 'ყიდვა', return: 'დაბრუნება', close: 'დახურვა', unavailable: 'ყიდვა და დაბრუნება ჯერ მიუწვდომელია.', items: { waterBottle: 'წყალი', apple: 'ვაშლი', cookies: 'ორცხობილა', soap: 'საპონი' } },
     online: { title: 'ონლაინ მოთამაშეები', previous: 'წინა', next: 'შემდეგი', refresh: 'განახლება', close: 'დახურვა', loading: 'იტვირთება…', unavailable: 'კავშირი მიუწვდომელია', empty: 'მოთამაშეები არ არიან', player: 'მოთამაშე' },
-    inventory: { title: 'ინვენტარი', empty: 'ცარიელი', eat: 'ჭამა', dry: 'გამშრალება', brush: 'კბილების გახეხვა', drink: 'დალევა', refill: 'შევსება', remainingSips: 'დარჩენილი ყლუპები', freeHandsHint: 'ხელების გასათავისუფლებლად კიდევ დააჭირე არჩეულ ნივთს.', items: { plate: 'თეფში', mug: 'ჭიქა', pasta: 'უმი მაკარონი', apple: 'ვაშლი', milk: 'რძე', cookies: 'ორცხობილა', jam: 'მურაბა', pie: 'ღვეზელი', cake: 'ნამცხვარი', cookedPasta: 'მოხარშული მაკარონი', soap: 'საპონი', shampoo: 'შამპუნი', towel: 'პირსახოცი', toothbrush: 'კბილის ჯაგრისი', waterBottle: 'წყლის ბოთლი', phone: 'ტელეფონი' } },
+    inventory: { title: 'ინვენტარი', empty: 'ცარიელი', eat: 'ჭამა', cook: 'მომზადება', washHands: 'ხელების დაბანა', dry: 'გამშრალება', brush: 'კბილების გახეხვა', drink: 'დალევა', refill: 'შევსება', remainingSips: 'დარჩენილი ყლუპები', freeHandsHint: 'ხელების გასათავისუფლებლად კიდევ დააჭირე არჩეულ ნივთს.', items: { plate: 'თეფში', mug: 'ჭიქა', pasta: 'უმი მაკარონი', apple: 'ვაშლი', milk: 'რძე', cookies: 'ორცხობილა', jam: 'მურაბა', pie: 'ღვეზელი', cake: 'ნამცხვარი', cookedPasta: 'მოხარშული მაკარონი', soap: 'საპონი', shampoo: 'შამპუნი', towel: 'პირსახოცი', toothbrush: 'კბილის ჯაგრისი', waterBottle: 'წყლის ბოთლი', phone: 'ტელეფონი' } },
     hydration: { progress: 'წყალი', reminder: 'დალიე სამი ყლუპი ყოველ თორმეტ სავარჯიშო წუთში.', recovering: 'ცუდად ხარ. დაისვენე', minutes: 'წთ' },
     gameSettings: 'თამაშის პარამეტრები',
     music: 'მუსიკა',
@@ -202,7 +212,6 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       enjoy: 'გემრიელად მიირთვით!',
       takeaway: 'თან წაღება',
     },
-    shop: { title: 'ისანი', take: 'აღება' },
     bjj: {
       practice: 'ვარჯიში', replay: 'კიდევ მაჩვენე', close: 'დახურვა',
       moves: { frame: 'წინამხრებით დაცვა', 'hip-escape': 'თეძოს გაწევა', 'technical-stand-up': 'ტექნიკურად წამოდგომა', bridge: 'ხიდი', 'hip-switch': 'თეძოს შემობრუნება' },
@@ -214,6 +223,10 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     trainerLate: { girl: 'დაიგვიანე! ასი აჯიმანია გააკეთე!', boy: 'დაიგვიანე! ასი აჯიმანია გააკეთე!' },
     trainerStart: 'ვიწყებთ ვარჯიშს!',
     notices: {
+      chooseShopItem: 'ჯერ ნივთი აირჩიე.',
+      shopUnavailable: 'მაღაზიის მოქმედებები სერვერის განახლებას ელოდება. ინვენტარი არ შეცვლილა.',
+      shopCloseFirst: 'ჯერ მაღაზიის კატალოგი დახურე.',
+      waterReturnRefused: 'მაღაზიაში ნაყიდი წყლის დაბრუნება შეუძლებელია.',
       waterEmpty: 'ბოთლი ცარიელია. შეავსე სამზარეულოს ნიჟარასთან.',
       dehydrated: 'წყალი არ დალიე და ცუდად ხარ. ვარჯიშის სამ წუთს გამოტოვებ.',
       inventoryFull: 'ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე.',
@@ -238,8 +251,9 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
   },
   ru: {
     phone: { title: 'Телефон', use: 'Открыть телефон', next: 'Далее' },
+    shop: { name: 'Магазин', title: 'Исани', take: 'Взять', buy: 'Купить', return: 'Вернуть', close: 'Закрыть', unavailable: 'Покупки и возвраты пока недоступны.', items: { waterBottle: 'Вода', apple: 'Яблоко', cookies: 'Печенье', soap: 'Мыло' } },
     online: { title: 'Игроки онлайн', previous: 'Назад', next: 'Далее', refresh: 'Обновить', close: 'Закрыть', loading: 'Загрузка…', unavailable: 'Нет соединения', empty: 'Игроков нет', player: 'Игрок' },
-    inventory: { title: 'Инвентарь', empty: 'Пусто', eat: 'Есть', dry: 'Вытереться', brush: 'Почистить зубы', drink: 'Пить', refill: 'Наполнить', remainingSips: 'Осталось глотков', freeHandsHint: 'Нажми на выбранную вещь ещё раз, чтобы освободить руки.', items: { plate: 'Тарелка', mug: 'Кружка', pasta: 'Сырые макароны', apple: 'Яблоко', milk: 'Молоко', cookies: 'Печенье', jam: 'Варенье', pie: 'Пирог', cake: 'Торт', cookedPasta: 'Варёные макароны', soap: 'Мыло', shampoo: 'Шампунь', towel: 'Полотенце', toothbrush: 'Зубная щётка', waterBottle: 'Бутылка воды', phone: 'Телефон' } },
+    inventory: { title: 'Инвентарь', empty: 'Пусто', eat: 'Есть', cook: 'Готовить', washHands: 'Вымыть руки', dry: 'Вытереться', brush: 'Почистить зубы', drink: 'Пить', refill: 'Наполнить', remainingSips: 'Осталось глотков', freeHandsHint: 'Нажми на выбранную вещь ещё раз, чтобы освободить руки.', items: { plate: 'Тарелка', mug: 'Кружка', pasta: 'Сырые макароны', apple: 'Яблоко', milk: 'Молоко', cookies: 'Печенье', jam: 'Варенье', pie: 'Пирог', cake: 'Торт', cookedPasta: 'Варёные макароны', soap: 'Мыло', shampoo: 'Шампунь', towel: 'Полотенце', toothbrush: 'Зубная щётка', waterBottle: 'Бутылка воды', phone: 'Телефон' } },
     hydration: { progress: 'Вода', reminder: 'Пей три глотка каждые двенадцать минут тренировки.', recovering: 'Тебе плохо. Отдохни', minutes: 'мин' },
     gameSettings: 'Настройки игры',
     music: 'Музыка',
@@ -297,7 +311,6 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       enjoy: 'Приятного аппетита!',
       takeaway: 'Взять с собой',
     },
-    shop: { title: 'Исани', take: 'Взять' },
     bjj: {
       practice: 'Тренироваться', replay: 'Показать ещё раз', close: 'Закрыть',
       moves: { frame: 'Защита предплечьями', 'hip-escape': 'Уход бёдрами', 'technical-stand-up': 'Технический подъём', bridge: 'Мост', 'hip-switch': 'Смена положения бёдер' },
@@ -309,6 +322,10 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     trainerLate: { girl: 'Ты опоздала! Отожмись сто раз!', boy: 'Ты опоздал! Отожмись сто раз!' },
     trainerStart: 'Начинаем тренировку!',
     notices: {
+      chooseShopItem: 'Сначала выбери предмет.',
+      shopUnavailable: 'Магазин ждёт поддержки действий на сервере. Инвентарь не изменился.',
+      shopCloseFirst: 'Сначала закрой каталог магазина.',
+      waterReturnRefused: 'Купленную в магазине воду нельзя вернуть.',
       waterEmpty: 'Бутылка пуста. Наполни её у кухонной раковины.',
       dehydrated: 'Без воды тебе стало плохо. Пропусти три минуты тренировки и отдохни.',
       inventoryFull: 'Инвентарь полон. Сначала верни вещь на её место.',
@@ -333,8 +350,9 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
   },
   uk: {
     phone: { title: 'Телефон', use: 'Відкрити телефон', next: 'Далі' },
+    shop: { name: 'Магазин', title: 'Ісані', take: 'Взяти', buy: 'Купити', return: 'Повернути', close: 'Закрити', unavailable: 'Покупки та повернення поки недоступні.', items: { waterBottle: 'Вода', apple: 'Яблуко', cookies: 'Печиво', soap: 'Мило' } },
     online: { title: 'Гравці онлайн', previous: 'Назад', next: 'Далі', refresh: 'Оновити', close: 'Закрити', loading: 'Завантаження…', unavailable: 'Немає з’єднання', empty: 'Гравців немає', player: 'Гравець' },
-    inventory: { title: 'Інвентар', empty: 'Порожньо', eat: 'Їсти', dry: 'Витертися', brush: 'Почистити зуби', drink: 'Пити', refill: 'Наповнити', remainingSips: 'Залишилося ковтків', freeHandsHint: 'Натисни на вибрану річ ще раз, щоб звільнити руки.', items: { plate: 'Тарілка', mug: 'Кухоль', pasta: 'Сирі макарони', apple: 'Яблуко', milk: 'Молоко', cookies: 'Печиво', jam: 'Варення', pie: 'Пиріг', cake: 'Торт', cookedPasta: 'Варені макарони', soap: 'Мило', shampoo: 'Шампунь', towel: 'Рушник', toothbrush: 'Зубна щітка', waterBottle: 'Пляшка води', phone: 'Телефон' } },
+    inventory: { title: 'Інвентар', empty: 'Порожньо', eat: 'Їсти', cook: 'Готувати', washHands: 'Вимити руки', dry: 'Витертися', brush: 'Почистити зуби', drink: 'Пити', refill: 'Наповнити', remainingSips: 'Залишилося ковтків', freeHandsHint: 'Натисни на вибрану річ ще раз, щоб звільнити руки.', items: { plate: 'Тарілка', mug: 'Кухоль', pasta: 'Сирі макарони', apple: 'Яблуко', milk: 'Молоко', cookies: 'Печиво', jam: 'Варення', pie: 'Пиріг', cake: 'Торт', cookedPasta: 'Варені макарони', soap: 'Мило', shampoo: 'Шампунь', towel: 'Рушник', toothbrush: 'Зубна щітка', waterBottle: 'Пляшка води', phone: 'Телефон' } },
     hydration: { progress: 'Вода', reminder: 'Пий три ковтки кожні дванадцять хвилин тренування.', recovering: 'Тобі зле. Відпочинь', minutes: 'хв' },
     gameSettings: 'Налаштування гри',
     music: 'Музика',
@@ -392,7 +410,6 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       enjoy: 'Смачного!',
       takeaway: 'Взяти з собою',
     },
-    shop: { title: 'Ісані', take: 'Взяти' },
     bjj: {
       practice: 'Тренуватися', replay: 'Показати ще раз', close: 'Закрити',
       moves: { frame: 'Захист передпліччями', 'hip-escape': 'Відхід стегнами', 'technical-stand-up': 'Технічний підйом', bridge: 'Міст', 'hip-switch': 'Зміна положення стегон' },
@@ -404,6 +421,10 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     trainerLate: { girl: 'Ти запізнилася! Віджмися сто разів!', boy: 'Ти запізнився! Віджмися сто разів!' },
     trainerStart: 'Починаємо тренування!',
     notices: {
+      chooseShopItem: 'Спочатку вибери предмет.',
+      shopUnavailable: 'Магазин чекає підтримки дій на сервері. Інвентар не змінився.',
+      shopCloseFirst: 'Спочатку закрий каталог магазину.',
+      waterReturnRefused: 'Куплену в магазині воду не можна повернути.',
       waterEmpty: 'Пляшка порожня. Наповни її біля кухонної раковини.',
       dehydrated: 'Без води тобі стало зле. Пропусти три хвилини тренування та відпочинь.',
       inventoryFull: 'Інвентар повний. Спочатку поверни річ на її місце.',
@@ -428,8 +449,9 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
   },
   en: {
     phone: { title: 'Phone', use: 'Use phone', next: 'Next' },
+    shop: { name: 'Shop', title: 'Isani', take: 'Take', buy: 'Buy', return: 'Return', close: 'Close', unavailable: 'Purchases and returns are not available yet.', items: { waterBottle: 'Water', apple: 'Apple', cookies: 'Cookies', soap: 'Soap' } },
     online: { title: 'Online players', previous: 'Previous', next: 'Next', refresh: 'Refresh', close: 'Close', loading: 'Loading…', unavailable: 'Connection unavailable', empty: 'No players', player: 'Player' },
-    inventory: { title: 'Inventory', empty: 'Empty', eat: 'Eat', dry: 'Dry', brush: 'Brush teeth', drink: 'Drink', refill: 'Refill', remainingSips: 'Sips left', freeHandsHint: 'Tap the selected item again to free your hands.', items: { plate: 'Plate', mug: 'Mug', pasta: 'Raw pasta', apple: 'Apple', milk: 'Milk', cookies: 'Cookies', jam: 'Jam', pie: 'Pie', cake: 'Cake', cookedPasta: 'Cooked pasta', soap: 'Soap', shampoo: 'Shampoo', towel: 'Towel', toothbrush: 'Toothbrush', waterBottle: 'Water bottle', phone: 'Phone' } },
+    inventory: { title: 'Inventory', empty: 'Empty', eat: 'Eat', cook: 'Cook', washHands: 'Wash hands', dry: 'Dry', brush: 'Brush teeth', drink: 'Drink', refill: 'Refill', remainingSips: 'Sips left', freeHandsHint: 'Tap the selected item again to free your hands.', items: { plate: 'Plate', mug: 'Mug', pasta: 'Raw pasta', apple: 'Apple', milk: 'Milk', cookies: 'Cookies', jam: 'Jam', pie: 'Pie', cake: 'Cake', cookedPasta: 'Cooked pasta', soap: 'Soap', shampoo: 'Shampoo', towel: 'Towel', toothbrush: 'Toothbrush', waterBottle: 'Water bottle', phone: 'Phone' } },
     hydration: { progress: 'Water', reminder: 'Drink three sips every twelve training minutes.', recovering: 'You feel unwell. Rest', minutes: 'min' },
     gameSettings: 'Game settings',
     music: 'Music',
@@ -487,7 +509,6 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       enjoy: 'Enjoy your meal!',
       takeaway: 'Take away',
     },
-    shop: { title: 'Isani', take: 'Take' },
     bjj: {
       practice: 'Practice', replay: 'Watch again', close: 'Close',
       moves: { frame: 'Frame', 'hip-escape': 'Hip escape', 'technical-stand-up': 'Technical stand-up', bridge: 'Bridge', 'hip-switch': 'Hip switch' },
@@ -499,6 +520,10 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
     trainerLate: { girl: 'You are late! Do a hundred push-ups!', boy: 'You are late! Do a hundred push-ups!' },
     trainerStart: "Let's start the training!",
     notices: {
+      chooseShopItem: 'Choose an item first.',
+      shopUnavailable: 'Shop actions need server support. Your inventory has not changed.',
+      shopCloseFirst: 'Close the shop catalogue first.',
+      waterReturnRefused: 'Shop water cannot be returned.',
       waterEmpty: 'The bottle is empty. Refill it at the kitchen sink.',
       dehydrated: 'You feel unwell without water. Rest and miss three training minutes.',
       inventoryFull: 'Inventory is full. Return an item to its original place first.',

@@ -53,6 +53,7 @@ import firstTrainBackUrl from './assets/sounds/location-firstTrainBack.wav';
 import secondTrainBackUrl from './assets/sounds/location-secondTrainBack.wav';
 import school98Url from './assets/sounds/location-school98.wav';
 import isaniShoppingUrl from './assets/sounds/location-isaniShopping.wav';
+import varketiliShopUrl from './assets/sounds/location-varketiliShop.wav';
 import { type AudioRecovery, wakeAudio } from './audio';
 import { type GameSettings, loadGameSettings } from './game-settings';
 import type { RoomName } from './scenes/training';
@@ -113,6 +114,7 @@ export const LOCATION_SOUNDS: Readonly<Record<RoomName, Sound>> = {
   secondTrainBack: { key: 'location-secondTrainBack', url: secondTrainBackUrl },
   school98: { key: 'location-school98', url: school98Url },
   isaniShopping: { key: 'location-isaniShopping', url: isaniShoppingUrl },
+  varketiliShop: { key: 'location-varketiliShop', url: varketiliShopUrl },
 };
 
 export class GameAudio {

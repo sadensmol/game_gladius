@@ -9,6 +9,9 @@ The school is another room of this screen: [school.md](school.md). Its hall exit
 Two classrooms and a kitchen/café connect through the hall, using nearby doors and small hands.
 An active school question or drill uses Close-before-exit and paused-settings rules. A café seat uses Get up before walking or leaving.
 
+The Varketili shop has shelves and a checkout: [shop.md](shop.md). Its left exit remembers its original street room.
+In connected play, shop entry, checkout, purchases and returns run through the authoritative v2 server; peers meet inside the shop while inventory stays owner-private.
+
 ## Scale
 
 - Every screen fits a big or small window, also after a resize or a turn of the device.
@@ -101,6 +104,9 @@ hand makes it get up: the arrows and the doors only show a notification ([notice
 
 - The thing shows only in open furniture, with its own hand on it. The hand stays on its place while the
   character carries the thing.
+- Open-storage items also offer an early foreground icon, localized action/name and linked source outline before body overlap.
+  The original source remains usable. Space uses the highlighted displayed cue; exact ties favor an item over its holder.
+  A decorative pet loses an exact tie to every eligible non-pet target. Ordinary door reach does not expand.
 - The character carries the thing in its hand, on a walk, in a jump and to the other rooms. On the sofa, a
   chair, the toilet or a seat in a train the thing lies on its lap; in the bed and in the bath it does not show.
 - Four inventory slots retain the things the player takes. Selecting one supplies the carried thing: [inventory.md](inventory.md).
