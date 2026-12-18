@@ -9,7 +9,9 @@ import { ClientFrameSchema, ServerFrameSchema, type OwnerSnapshotSchema } from '
 import { SchoolStateSchema } from '../../meet/gen/gladius/meet/v2/school_pb';
 import { MEETING_KEY, serverMeeting, type GameSession } from '../../meet/meeting';
 import { showNotice } from '../../notices';
+import { runningGait } from '../../person-motion';
 import { AUTHORITY_UNAVAILABLE } from '../../scenes/item-cue-texts';
+import { roomScale } from '../../scenes/room-geometry';
 import { handPlace, TrainingScene } from '../../scenes/training';
 import { TEXTS } from '../../texts';
 import { openCombinedGame } from '../inventory/combined-game';
@@ -21,6 +23,10 @@ vi.mock('phaser', () => ({
   Math: { Clamp: (value: number, min: number, max: number) => Math.max(min, Math.min(max, value)) },
 }));
 vi.mock('../../notices', async (original) => ({ ...await original<typeof import('../../notices')>(), showNotice: vi.fn() }));
+vi.mock('../../person-motion', async (original) => {
+  const mod = await original<typeof import('../../person-motion')>();
+  return { ...mod, runningGait: vi.fn(mod.runningGait) };
+});
 
 const EPOCH = '0123456789abcdef0123456789abcdef';
 const CREDENTIAL = new Uint8Array(32).fill(9);
@@ -137,8 +143,10 @@ function startManaged(data: Parameters<typeof openCombinedGame>[0]) {
   vi.stubGlobal('WebSocket', ManagedSocket);
 
   const sessions = new Map<GameClock, GameSession>();
+  let keyboard: { emit: (event: string, payload: unknown) => void } | undefined;
   const createScene = TrainingScene.prototype.create;
   vi.spyOn(TrainingScene.prototype, 'create').mockImplementation(function (this: TrainingScene, ...args) {
+    keyboard = this.input.keyboard as unknown as { emit: (event: string, payload: unknown) => void };
     const clock: GameClock = this.registry.get(GAME_CLOCK_KEY);
     let session = sessions.get(clock);
     if (session === undefined) {
@@ -159,7 +167,21 @@ function startManaged(data: Parameters<typeof openCombinedGame>[0]) {
   socket.open();
   const session = sessions.get(game.clock());
   assert(session !== undefined);
-  return { game, socket, session };
+  const rawKey = (code: string, type: 'keydown' | 'keyup' = 'keydown', modifiers: { readonly ctrlKey?: boolean } = {}): void => {
+    assert(keyboard !== undefined);
+    keyboard.emit(type, {
+      code,
+      key: code === 'ControlLeft' ? 'Control' : code === 'Space' ? ' ' : code,
+      type,
+      repeat: false,
+      altKey: false,
+      ctrlKey: modifiers.ctrlKey ?? false,
+      metaKey: false,
+      target: { tagName: 'BODY' },
+      preventDefault: () => undefined,
+    });
+  };
+  return { game, socket, session, rawKey };
 }
 
 beforeEach(() => {
@@ -772,5 +794,236 @@ describe('managed-mode TrainingScene integration', () => {
     game.run(120);
     expect(socket.intents().filter((intent) => intent.body.case === 'editProfile')).toHaveLength(1);
     expect(socket.intents().filter((intent) => intent.body.case === 'resume')).toHaveLength(1);
+  });
+
+  it('routes managed Isani shopping takes through server authority, hides hands while open, persists across exit, and handles refusals', () => {
+    const { game, socket } = startManaged({ room: 'isaniShopping', from: 'isaniSight', kimonoOn: true });
+    const shopPlace = {
+      room: 'isaniShopping',
+      instance: 'isani-shopping',
+      width: 800,
+      floorY: 580,
+      minX: 100,
+      maxX: 700,
+      targets: [target('shopCounter', 400), target('leftDoor', 320)],
+      seats: [],
+      npcs: [],
+    };
+    const busySnapshot = ownerInit({
+      sequence: 1n,
+      place: shopPlace,
+      inventory: {
+        slots: [{ index: 0, item: 'apple', sourceId: 'kitchen.fridge.apple' }],
+        selected: 0,
+        using: { slot: 0, elapsedMs: 300 },
+      },
+    });
+    attach(socket, busySnapshot);
+    game.run(40);
+    const scale = roomScale(game.window.width, game.window.height);
+    const left = (game.window.width - 800 * scale) / 2;
+    const handCircleAt = (worldX: number) =>
+      game.shown().find((node) => node.kind === 'circle' && node.interactive && Math.abs(node.x - (left + worldX * scale)) < 1);
+
+    const counterHand = handCircleAt(400);
+    assert(counterHand !== undefined);
+    expect(handCircleAt(320)).toBeDefined();
+    game.tap(counterHand);
+    expect(showNotice).toHaveBeenCalledWith('inventoryBusy');
+    expect(game.words()).not.toContain(TEXTS.en.shop.take);
+    expect(socket.intents()).toHaveLength(0);
+
+    const idleShop = ownerInit({ sequence: 2n, place: shopPlace, inventory: { slots: [] } });
+    socket.receive({ case: 'ownerSnapshot', value: idleShop });
+    game.run(40);
+
+    game.key('ArrowRight');
+    game.run(40);
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'move', value: { direction: 1 } });
+    socket.receive({ case: 'ownerSnapshot', value: { ...idleShop, sequence: 3n, appliedRequest: 1n, actor: { ...idleShop.actor, direction: 1 } } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 1n, status: 1, ownerSequence: 3n } });
+
+    const openHand = handCircleAt(400);
+    assert(openHand !== undefined);
+    game.tap(openHand);
+    expect(game.words()).toContain(TEXTS.en.shop.take);
+    expect(handCircleAt(400)).toBeUndefined();
+    expect(handCircleAt(320)).toBeUndefined();
+
+    game.run(40);
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'move', value: { direction: 0 } });
+    socket.receive({ case: 'ownerSnapshot', value: { ...idleShop, sequence: 4n, appliedRequest: 2n } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 2n, status: 1, ownerSequence: 4n } });
+
+    game.text(TEXTS.en.inventory.items.apple);
+    game.text(TEXTS.en.shop.take);
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'useTarget', value: { targetId: 'shopApple' } });
+    expect(game.words()).toContain(TEXTS.en.shop.take);
+
+    const withApple = ownerInit({
+      sequence: 5n,
+      appliedRequest: 3n,
+      place: shopPlace,
+      inventory: { slots: [{ index: 0, item: 'apple' }], selected: 0 },
+    });
+    socket.receive({ case: 'ownerSnapshot', value: withApple });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 3n, status: 1, ownerSequence: 5n } });
+    game.run(40);
+    expect(game.words()).not.toContain(TEXTS.en.shop.take);
+    expect(handCircleAt(400)).toBeDefined();
+    expect(game.checkpoint()).toEqual({ slots: [{ item: 'apple' }, null, null, null], selected: 0 });
+
+    const exitedSight = ownerInit({
+      sequence: 6n,
+      appliedRequest: 3n,
+      entry: 1n,
+      place: {
+        room: 'isaniSight',
+        instance: 'isani-sight',
+        width: 3200,
+        floorY: 580,
+        minX: 100,
+        maxX: 3100,
+        targets: [],
+        seats: [],
+        npcs: [],
+      },
+      actor: { worldX: 600, floorY: 580, pose: 1, direction: 0, kimonoOn: true },
+      inventory: withApple.inventory,
+    });
+    socket.receive({ case: 'ownerSnapshot', value: exitedSight });
+    game.run(40);
+    expect(game.room()).toBe('isaniSight');
+    expect(game.checkpoint()).toEqual({ slots: [{ item: 'apple' }, null, null, null], selected: 0 });
+
+    const fullBagShop = ownerInit({
+      sequence: 7n,
+      appliedRequest: 3n,
+      entry: 2n,
+      place: shopPlace,
+      inventory: {
+        slots: [
+          { index: 0, item: 'apple' },
+          { index: 1, item: 'milk' },
+          { index: 2, item: 'plate', sourceId: 'kitchen.wallCabinet.plate' },
+          { index: 3, item: 'mug', sourceId: 'kitchen.baseCabinet.mug' },
+        ],
+        selected: 0,
+      },
+    });
+    socket.receive({ case: 'ownerSnapshot', value: fullBagShop });
+    game.run(40);
+    expect(game.room()).toBe('isaniShopping');
+
+    const fullCounterHand = handCircleAt(400);
+    assert(fullCounterHand !== undefined);
+    game.tap(fullCounterHand);
+    game.text(TEXTS.en.inventory.items.milk);
+    game.text(TEXTS.en.shop.take);
+    expect(socket.intents().at(-1)?.body).toMatchObject({ case: 'useTarget', value: { targetId: 'shopMilk' } });
+
+    socket.receive({ case: 'ownerSnapshot', value: { ...fullBagShop, sequence: 8n, appliedRequest: 4n } });
+    socket.receive({ case: 'intentResult', value: { generation: 1n, request: 4n, status: 2, refusal: 5, ownerSequence: 8n } });
+    game.run(40);
+    expect(showNotice).toHaveBeenCalledWith('inventoryFull');
+    expect(game.checkpoint()).toEqual({
+      slots: [
+        { item: 'apple' },
+        { item: 'milk' },
+        { item: 'plate', sourceId: 'kitchen.wallCabinet.plate' },
+        { item: 'mug', sourceId: 'kitchen.baseCabinet.mug' },
+      ],
+      selected: 0,
+    });
+  });
+
+  it('advances sceneElapsedMs in managed mode, emits running move intents for Ctrl+Arrow and touch double-tap, and drives runningGait', () => {
+    const { game, socket, rawKey } = startManaged({ room: 'samgoriStreet', from: 'samgori', kimonoOn: true });
+    const streetPlace = {
+      room: 'samgoriStreet',
+      instance: 'samgori-street',
+      width: 3200,
+      floorY: 580,
+      minX: 100,
+      maxX: 3100,
+      targets: [],
+      seats: [],
+      npcs: [],
+    };
+    const base = ownerInit({
+      sequence: 1n,
+      place: streetPlace,
+      actor: { worldX: 600, floorY: 580, pose: 1, direction: 0, kimonoOn: true, running: false },
+    });
+    attach(socket, base);
+    game.run(40);
+
+    let seq = 2n;
+    const ackMove = (direction: number, running: boolean) => {
+      const latest = socket.intents().at(-1);
+      assert(latest !== undefined && latest.body.case === 'move');
+      const next = ownerInit({
+        sequence: seq,
+        appliedRequest: latest.request,
+        place: streetPlace,
+        actor: { worldX: 600, floorY: 580, pose: 1, direction, kimonoOn: true, running },
+      });
+      socket.receive({ case: 'ownerSnapshot', value: next });
+      socket.receive({ case: 'intentResult', value: { generation: 1n, request: latest.request, status: 1, ownerSequence: seq } });
+      seq += 1n;
+      return latest.body.value;
+    };
+
+    const gaitSpy = vi.mocked(runningGait);
+    gaitSpy.mockClear();
+
+    rawKey('ArrowRight', 'keydown', { ctrlKey: false });
+    game.run(40);
+    expect(ackMove(1, false)).toMatchObject({ direction: 1, running: false });
+    game.run(40);
+    expect(gaitSpy).not.toHaveBeenCalled();
+
+    rawKey('ControlLeft', 'keydown', { ctrlKey: true });
+    game.run(40);
+    expect(ackMove(1, true)).toMatchObject({ direction: 1, running: true });
+    game.run(40);
+    expect(gaitSpy).toHaveBeenCalled();
+
+    rawKey('ControlLeft', 'keyup', { ctrlKey: false });
+    game.run(40);
+    expect(ackMove(1, false)).toMatchObject({ direction: 1, running: false });
+    gaitSpy.mockClear();
+    game.run(40);
+    expect(gaitSpy).not.toHaveBeenCalled();
+
+    rawKey('ArrowRight', 'keyup', { ctrlKey: false });
+    game.run(40);
+    expect(ackMove(0, false)).toMatchObject({ direction: 0, running: false });
+
+    game.button('right', 'pointerdown');
+    game.run(40);
+    expect(ackMove(1, false)).toMatchObject({ direction: 1, running: false });
+    game.run(60);
+    game.button('right', 'pointerup');
+    game.run(40);
+    expect(ackMove(0, false)).toMatchObject({ direction: 0, running: false });
+    game.run(40);
+
+    game.button('right', 'pointerdown');
+    game.run(40);
+    expect(ackMove(1, true)).toMatchObject({ direction: 1, running: true });
+    gaitSpy.mockClear();
+    game.run(40);
+    expect(gaitSpy).toHaveBeenCalled();
+
+    game.button('right', 'pointerup');
+    game.run(40);
+    expect(ackMove(0, false)).toMatchObject({ direction: 0, running: false });
+
+    game.run(400);
+    game.button('right', 'pointerdown');
+    game.run(40);
+    expect(ackMove(1, false)).toMatchObject({ direction: 1, running: false });
+    game.button('right', 'pointerup');
   });
 });
