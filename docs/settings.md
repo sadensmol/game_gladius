@@ -44,6 +44,10 @@ The character keeps its horizontal center and floor anchor. A larger body moves 
 The selected kimono color updates even while the character wears it. Selecting no kimono uses the existing white wardrobe fallback.
 The worn kimono uses the updated selected belt, with its own color, stripes and rank details. Selecting no belt removes it.
 Removing a pet ends that pet's stroke animation, without changing another activity.
+Both settings screens retain the hall pet's travel phase, direction and partial petting without adding hidden time.
+A hidden resize changes its layout only. Returning with the same species or a name-only edit resumes that state.
+Changing species clears the old petting effects and starts the selected animal at its brief sofa rest.
+Choosing no pet removes the animal, walking layers, pet hand and hearts at once, without changing the player's activity.
 
 A floor edit does not change the endpoints or elapsed time of an active lift trip.
 The corridor and later trips use the new home floor.

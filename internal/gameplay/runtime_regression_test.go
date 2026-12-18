@@ -3,6 +3,7 @@ package gameplay_test
 import (
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -615,4 +616,117 @@ func TestSelectSlotTogglesOffSelectedOccupiedSlotAndRefusesWhileBusy(t *testing.
 	}
 	clock.Advance(2000 * time.Millisecond)
 	deliver(t, rt, conn, &owner)
+}
+
+type steppingClock struct {
+	mu   sync.Mutex
+	now  time.Time
+	step time.Duration
+	ch   chan time.Time
+}
+
+func (c *steppingClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(c.step)
+	return c.now
+}
+
+func (c *steppingClock) Ticks() <-chan time.Time { return c.ch }
+
+func (c *steppingClock) Advance(d time.Duration) {
+	c.mu.Lock()
+	c.now = c.now.Add(d)
+	c.mu.Unlock()
+}
+
+// fails when Delivery self-wakes Changes or sub-millisecond deltas truncate timers to zero
+func TestDeliveryDoesNotSelfWakeAndPreservesSubMillisecondTimers(t *testing.T) {
+	clock := &steppingClock{
+		now:  time.Unix(1_800_000_000, 0),
+		step: 500 * time.Microsecond,
+		ch:   make(chan time.Time),
+	}
+	rt := gameplay.NewWithClock(clock)
+	t.Cleanup(func() { _ = rt.Close() })
+	if err := meet.RegisterCore(rt); err != nil {
+		t.Fatalf("register core: %v", err)
+	}
+	if err := rt.SetWorld(world.New()); err != nil {
+		t.Fatalf("set world: %v", err)
+	}
+	if err := rt.Seal(); err != nil {
+		t.Fatalf("seal: %v", err)
+	}
+
+	conn1, owner1 := openPlayer(t, rt, 480_000, gameplay.StationVarketili, 20, 81)
+	conn2, _ := openPlayer(t, rt, 480_000, gameplay.StationVarketili, 20, 82)
+
+	drainChanges := func() {
+		for {
+			select {
+			case <-rt.Changes():
+			default:
+				return
+			}
+		}
+	}
+	t.Run("delivery does not self-wake changes", func(t *testing.T) {
+		drainChanges()
+		if _, err := rt.Delivery(conn1); err != nil {
+			t.Fatalf("delivery conn1: %v", err)
+		}
+		if _, err := rt.Delivery(conn2); err != nil {
+			t.Fatalf("delivery conn2: %v", err)
+		}
+		select {
+		case id := <-rt.Changes():
+			t.Fatalf("expected Changes not to re-fire after Delivery, got connection %d", id)
+		default:
+		}
+	})
+
+	t.Run("sub-millisecond advances preserve millisecond timers", func(t *testing.T) {
+		var doorX float64
+		for _, tgt := range owner1.Place.Targets {
+			if tgt.ID == "door" {
+				doorX = tgt.CenterX
+			}
+		}
+		for range 30 {
+			if owner1.Actor.WorldX >= doorX-20 {
+				break
+			}
+			if res := submit(t, rt, conn1, &owner1, gameplay.MoveIntent{Direction: gameplay.DirectionRight}); res.Status != gameplay.IntentStatusApplied {
+				t.Fatalf("walk toward door: %+v", res)
+			}
+			clock.Advance(150 * time.Millisecond)
+			deliver(t, rt, conn1, &owner1)
+		}
+		if res := submit(t, rt, conn1, &owner1, gameplay.UseTargetIntent{TargetID: "door"}); res.Status != gameplay.IntentStatusApplied {
+			t.Fatalf("start door transition: %+v", res)
+		}
+		if owner1.Core.Transition == nil || owner1.Core.Transition.ElapsedMS != 0 {
+			t.Fatalf("expected fresh door transition at 0ms, got %+v", owner1.Core.Transition)
+		}
+		drainChanges()
+
+		for i := range 100 {
+			delivery, err := rt.Delivery(conn1)
+			if err != nil {
+				t.Fatalf("sub-ms delivery %d: %v", i, err)
+			}
+			if delivery.Owner != nil {
+				owner1 = *delivery.Owner
+			}
+		}
+		if owner1.Core.Transition == nil || owner1.Core.Transition.ElapsedMS != 50 {
+			t.Fatalf("expected door transition ElapsedMS == 50 after 100x500us advances, got %+v", owner1.Core.Transition)
+		}
+		select {
+		case id := <-rt.Changes():
+			t.Fatalf("expected Changes to stay quiet across sub-ms deliveries, got connection %d", id)
+		default:
+		}
+	})
 }
