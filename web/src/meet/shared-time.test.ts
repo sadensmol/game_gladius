@@ -1,0 +1,1305 @@
+import { afterAll, afterEach, assert, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GameClock } from '../game-clock';
+import { serverMeeting } from './meeting';
+import { CHARACTER, clientFrame, Fixture, type Peer, PublicFixture, EPOCH, FakeMeeting, meetIn } from '../test-support/meet-server';
+import { badOwnerBoolean, encode, SEED, frames as authorityFrames, intent, open, owner, send, call, client, ready, SNAPSHOT, view, approach, commonArea, onlyPeer, platform, publicOpen, readyClub, reciprocal, snapshot, state, through, tick, useTarget, walk, attachBrowser, frames, APPLE, PLATE, resume, rawIntent, board, sit, PROFILE, domainFrames, domainIntent, domainOpen, domainOwner, hasRawText, hydrationOf, schoolOf, sendDomain } from '../test-support/authority-harness';
+import { randomBytes } from 'node:crypto';
+import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf';
+import { type BootstrapSeed } from './gameplay';
+import { ClientFrameSchema, ProfileSchema, RosterRequestSchema, ServerFrameSchema } from './gen/gladius/meet/v2/meet_pb';
+import { TRAIN_DOORS_OPEN } from '../assets';
+import { TEXTS } from '../texts';
+import { FakeGame, goThroughTrainDoors } from '../test-support/fake-game';
+import { englishDevice } from '../test-support/school-harness';
+
+vi.mock('phaser', () => ({
+  Core: { Events: { BLUR: 'blur' } },
+  Scale: { Events: { RESIZE: 'resize' } },
+  Scenes: { Events: { SHUTDOWN: 'shutdown' } },
+  Input: { Events: { POINTER_DOWN: 'pointerdown', POINTER_UP: 'pointerup', GAMEOBJECT_DOWN: 'gameobjectdown', GAMEOBJECT_UP: 'gameobjectup' } },
+  Sound: { Events: { COMPLETE: 'complete' } },
+  Math: { Clamp: (value: number, min: number, max: number) => Math.min(Math.max(value, min), max) },
+  Scene: class { constructor(_config?: unknown) {} },
+}));
+
+const sharedMeetFixture = new Fixture('meet');
+const sharedAppFixture = new PublicFixture();
+beforeAll(async () => {
+  await Promise.all([sharedMeetFixture.start(), sharedAppFixture.start()]);
+}, 120_000);
+afterAll(async () => {
+  await Promise.all([sharedMeetFixture.stop(), sharedAppFixture.stop()]);
+});
+
+describe('server-transport', () => {
+const fixture = sharedMeetFixture;
+const production = sharedAppFixture;
+
+beforeEach(async () => { await fixture.reset(); await production.reset(); });
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  await fixture.clear();
+  await production.clear();
+});
+
+describe('real Go binary sessions', () => {
+  it('promotes the incumbent calendar across invisible two and three game membership and demotes continuously', async () => {
+    const latestSession = (peer: Peer) => authorityFrames(peer).filter((frame) => frame.session !== undefined).at(-1)?.session;
+    const first = await open(fixture, { ...SEED, soloTimeMs: 480_000 });
+    await expect.poll(() => latestSession(first)).toMatchObject({ mode: 1, gameTimeMs: 480_000 });
+    const epoch = latestSession(first)?.epoch;
+    expect(epoch).toMatch(/^[0-9a-f]{32}$/);
+    const second = await open(fixture, { ...SEED, soloTimeMs: 9_000_000 });
+    await expect.poll(() => [latestSession(first), latestSession(second)]).toEqual([
+      expect.objectContaining({ epoch, mode: 2, gameTimeMs: 480_000 }),
+      expect.objectContaining({ epoch, mode: 2, gameTimeMs: 480_000 }),
+    ]);
+    await fixture.advance(3_000);
+    expect(await intent(first, { selectSlot: { slot: 1 } })).toMatchObject({ status: 1 });
+    expect(await intent(second, { selectSlot: { slot: 1 } })).toMatchObject({ status: 1 });
+    await expect.poll(() => [latestSession(first)?.gameTimeMs, latestSession(second)?.gameTimeMs], { timeout: 2_000 }).toEqual([481_000, 481_000]);
+    const third = await open(fixture, { ...SEED, soloTimeMs: 6_000_000 });
+    await expect.poll(() => latestSession(third)).toMatchObject({ epoch, mode: 2, gameTimeMs: 481_000 });
+    third.socket.close();
+    await expect.poll(() => latestSession(first)).toMatchObject({ mode: 2, gameTimeMs: 481_000 });
+    second.socket.close();
+    await expect.poll(() => latestSession(first)).toMatchObject({ epoch, mode: 1, gameTimeMs: 481_000 });
+    const replacement = await open(fixture, { ...SEED, soloTimeMs: 900_000 });
+    await expect.poll(() => latestSession(replacement)).toMatchObject({ epoch, mode: 2, gameTimeMs: 481_000 });
+    await fixture.clear();
+    const fresh = await open(fixture, { ...SEED, soloTimeMs: 500_000 });
+    await expect.poll(() => latestSession(fresh)).toMatchObject({ mode: 1, gameTimeMs: 500_000 });
+    expect(latestSession(fresh)?.epoch).not.toBe(epoch);
+    for (const peer of [first, second, third, replacement, fresh]) {
+      const sequences = authorityFrames(peer).flatMap((frame) => frame.session === undefined ? [] : [frame.session.sequence]);
+      expect(sequences.every((value, index) => Number.isSafeInteger(value) && value > (sequences[index - 1] ?? 0))).toBe(true);
+      expect(peer.errors).toEqual([]);
+    }
+  });
+
+  it('hides away peers without removing their clock membership even after repeated away', async () => {
+    const first = await publicOpen(production);
+    const second = await publicOpen(production);
+    await commonArea(production, first);
+    await commonArea(production, second);
+    await reciprocal(first, second);
+    const browser = await attachBrowser(production, second);
+    try {
+      await reciprocal(first, browser.observation);
+      expect(await intent(first, { selectSlot: { slot: 0 } }, 1)).toMatchObject({ status: 1 });
+      await browser.intent({ kind: 'select-slot', slot: 0 });
+      const before = state(first).gameTimeMs;
+      expect(state(browser.observation).gameTimeMs).toBe(before);
+      const pauseRequest = await browser.intent({ kind: 'pause' });
+      browser.session.away();
+      expect(await browser.intent({ kind: 'pause' }), 'Away is presentation-only, not a hidden additional authoritative Pause').toBe(pauseRequest + 1);
+      await expect.poll(() => snapshot(first)?.players?.length ?? -1, { timeout: 2_000, interval: 1 }).toBe(0);
+      expect(state(browser.observation).paused).toBe(true);
+      expect(browser.session.others()).toEqual([]);
+      await production.advance(3000);
+      await expect.poll(() => [first, browser.observation].map((peer) => {
+        const session = authorityFrames(peer).filter((value) => value.session !== undefined).at(-1)?.session;
+        return { mode: session?.mode, time: session?.gameTimeMs };
+      }), { timeout: 2_000, interval: 1 }).toEqual([{ mode: 2, time: before + 1000 }, { mode: 2, time: before + 1000 }]);
+      expect(browser.clock.shared()).toBe(true);
+      expect(browser.socket().readyState).toBe(WebSocket.OPEN);
+    } finally { await browser.close(); }
+  });
+
+  it('runs the actual browser session against Go without publishing a public scene', async () => {
+    const first = await open(fixture);
+    vi.stubGlobal('location', new URL(fixture.address));
+    const clock = new GameClock();
+    const meeting = serverMeeting(clock);
+    try {
+      call(meeting, 'initialize', { soloTimeMs: 480_000,
+        profile: { gender: 'girl', age: 30, kimono: 'black', belt: 'white', homeStop: 'varketili', floor: 1 },
+        inventory: { slots: [undefined, undefined, undefined, undefined] } });
+      meeting.start();
+      await expect.poll(() => call(meeting, 'authority'), { timeout: 2_000 }).toMatchObject({ kind: 'ready' });
+      expect(view(meeting)).toMatchObject({ place: { room: 'bedroom' }, inventory: {} });
+      expect(clock.shared()).toBe(true);
+      expect(clock.worldTime().mode).toBe('shared');
+      expect(Math.abs(clock.totalMs() - 480_000)).toBeLessThanOrEqual(100);
+      expect(meeting.others()).toEqual([]);
+      expect(authorityFrames(first).flatMap((value) => value.players?.players ?? [])).toEqual([]);
+    } finally {
+      meeting.destroy();
+    }
+  });
+
+  it('hands selected and legacy belts from browser Here to Go Players without relaying unknown private text', async () => {
+    const observer = await publicOpen(production);
+    const sender = await publicOpen(production);
+    await commonArea(production, observer);
+    await commonArea(production, sender);
+    await reciprocal(observer, sender);
+    const browser = await attachBrowser(production, sender);
+    try {
+      await reciprocal(observer, browser.observation);
+      for (const [belt, number] of [['none', 1], ['white', 2], ['grey-white', 3], [undefined, undefined]] as const) {
+        await browser.intent({ kind: 'edit-profile', profile: { gender: 'girl', age: 8, kimono: 'black', homeStop: 'varketili', floor: 1, ...(belt === undefined ? {} : { belt }) } });
+        await expect.poll(() => ({ age: onlyPeer(observer).character.age, gender: onlyPeer(observer).character.gender,
+          kimono: onlyPeer(observer).character.kimono, belt: onlyPeer(observer).character.belt }), { timeout: 2_000, interval: 1 })
+          .toEqual({ age: 8, gender: 1, kimono: 'black', belt: number });
+      }
+      await tick(production, [observer, browser.observation], 1000);
+      const current = state(browser.observation);
+      const control = encode('Client', { ownerAck: { generation: current.generation, sequence: current.sequence } });
+      const privateText = new TextEncoder().encode('Private child');
+      browser.socket().send(new Uint8Array([...control, 0xa2, 0x06, privateText.length, ...privateText]));
+      await browser.intent({ kind: 'move', direction: 1 });
+      await production.advance(100);
+      await browser.intent({ kind: 'move', direction: 0 });
+      await expect.poll(() => onlyPeer(observer).character.x, { timeout: 2_000, interval: 1 }).toBeCloseTo(state(browser.observation).actor.worldX / state(browser.observation).place.width, 3);
+      expect(observer.bytes.every((bytes) => bytes.length <= 4096 && !new TextDecoder().decode(bytes).includes('Private'))).toBe(true);
+      expect(onlyPeer(observer).character).not.toHaveProperty('inventory');
+      expect(observer.errors).toEqual([]);
+    } finally { await browser.close(); }
+  });
+
+  it('preserves reciprocal movement repetition progress and snapshot-before-five ordering', async () => {
+    const first = await publicOpen(production, { homeStop: 'technicalUniversity' }, 1_920_000);
+    const second = await publicOpen(production, { homeStop: 'technicalUniversity' }, 1_920_000);
+    await platform(production, first, 'technicalUniversity');
+    await through(production, first, 'door', 'universityStreet');
+    await through(production, first, 'door', 'clubStreet');
+    await through(production, first, 'leftDoor', 'club');
+    await readyClub(production, first);
+    await platform(production, second, 'technicalUniversity');
+    await through(production, second, 'door', 'universityStreet');
+    await through(production, second, 'door', 'clubStreet');
+    await approach(production, second, 'leftDoor');
+    for (let span = 0; span < 10 && state(second).gameTimeMs < 2_041_000; span += 1) {
+      await tick(production, [first, second], Math.max(1000, Math.min(60_000, Math.ceil((2_041_000 - state(second).gameTimeMs) * 3))));
+    }
+    expect(state(second).gameTimeMs).toBeGreaterThanOrEqual(2_041_000);
+    expect(Math.floor(state(second).gameTimeMs / 1_440_000)).toBe(1);
+    await through(production, second, 'leftDoor', 'club', 1400);
+    expect(state(second).core.club?.phase).toBe(2);
+    await reciprocal(first, second);
+    expect(await intent(second, { club: { action: 1 } }, 1)).toMatchObject({ status: 1 });
+    await tick(production, [first, second], 350);
+    await expect.poll(() => onlyPeer(first).character, { timeout: 2_000, interval: 1 }).toMatchObject({ pose: 3, pushUpMs: 350 });
+    await expect.poll(() => onlyPeer(second).character.x, { timeout: 2_000, interval: 1 }).toBeCloseTo(state(first).actor.worldX / state(first).place.width, 3);
+    await production.advance(250);
+    for (let repetitions = 2; repetitions <= 100; repetitions += 1) {
+      expect(await intent(second, { club: { action: 1 } }, 1)).toMatchObject({ status: 1 });
+      expect(state(second).core.club?.pushUps).toBe(repetitions);
+      await production.advance(600);
+    }
+    await expect.poll(() => (state(second).core.club?.phase ?? 0) >= 3, { timeout: 2_000, interval: 1 }).toBe(true);
+    await readyClub(production, second);
+    await walk(production, second, { x: state(first).actor.worldX, reach: 75 });
+    await expect.poll(() => onlyPeer(first).character, { timeout: 2_000, interval: 1 }).toMatchObject({ pose: 1 });
+    expect(onlyPeer(first).character).not.toHaveProperty('pushUpMs');
+    const giver = onlyPeer(first).id;
+    const taker = onlyPeer(second).id;
+    expect(await intent(second, { giveFive: { to: taker } }, 1)).toMatchObject({ status: 1 });
+    await expect.poll(() => authorityFrames(first).some((value) => value.five?.from === giver), { timeout: 2_000, interval: 1 }).toBe(true);
+    const delivered = authorityFrames(first);
+    const fiveIndex = delivered.findIndex((value) => value.five?.from === giver);
+    const event = delivered[fiveIndex]?.five; assert(event !== undefined);
+    const preceding = delivered.slice(0, fiveIndex).filter((value) => value.players !== undefined).at(-1)?.players;
+    expect(preceding).toMatchObject({ generation: state(first).generation, entry: state(first).entry ?? 0,
+      players: [{ id: giver }] });
+    expect(preceding?.players?.[0]?.character.x).toBeCloseTo(state(second).actor.worldX / state(second).place.width, 3);
+    expect([1, 2]).toContain(preceding?.players?.[0]?.character.pose);
+    expect(preceding?.sequence).toBeGreaterThanOrEqual(event.publicSequence ?? Infinity);
+    expect(event).toMatchObject({ generation: state(first).generation, entry: state(first).entry ?? 0 });
+  });
+
+  it('bounds public peers to seven reciprocal edges and separates different places', async () => {
+    const enterCorridor = async (peer: Peer): Promise<void> => {
+      await through(production, peer, 'toiletDoor', 'toilet');
+      await useTarget(production, peer, 'wardrobe');
+      await useTarget(production, peer, 'kimono');
+      await through(production, peer, 'leftDoor', 'bedroom');
+      await through(production, peer, 'door', 'hall');
+      await through(production, peer, 'door', 'kitchen');
+      await through(production, peer, 'door', 'corridor');
+    };
+    const peers: Peer[] = [];
+    for (let index = 0; index < 9; index += 1) {
+      const peer = await publicOpen(production, { age: 10 + index });
+      await enterCorridor(peer);
+      peers.push(peer);
+    }
+    await expect.poll(() => {
+      const snapshots = peers.map((peer) => snapshot(peer)?.players ?? []);
+      const ids = peers.map((_, index) => snapshots.flat().find(({ character }) => character.age === 10 + index)?.id);
+      return {
+        counts: snapshots.map((players) => players.length).sort((a, b) => a - b),
+        currentIdentities: ids.every((id) => id !== undefined && Number.isSafeInteger(id) && id > 0) && new Set(ids).size === peers.length,
+        reciprocal: snapshots.every((players, index) => new Set(players.map(({ id }) => id)).size === players.length && players.every((other) => {
+          const otherIndex = ids.indexOf(other.id);
+          return otherIndex >= 0 && otherIndex !== index && other.character.age === 10 + otherIndex &&
+            snapshots[otherIndex]?.some((remote) => remote.id === ids[index] && remote.character.age === 10 + index);
+        })),
+      };
+    }, { timeout: 2_000, interval: 10 }).toEqual({ counts: [6, 7, 7, 7, 7, 7, 7, 7, 7], currentIdentities: true, reciprocal: true });
+    const departing = peers[0];
+    assert(departing !== undefined);
+    await through(production, departing, 'leftDoor', 'kitchen');
+    await expect.poll(() => snapshot(departing)?.players ?? [], { timeout: 2_000, interval: 10 }).toEqual([]);
+  });
+
+  it.each([
+    ['unsupported version', clientFrame({ version: 2, join: { soloTimeMs: 480_000 } }), 1008],
+    ['missing join scalar', clientFrame({ join: {} }), 1008],
+    ['unsafe game time', clientFrame({ join: { soloTimeMs: 9_007_199_254_740_992 } }), 1008],
+    ['nonfinite game time', clientFrame({ join: { soloTimeMs: Number.NaN } }), 1008],
+    ['presence before join', clientFrame({ here: { place: 'club', character: CHARACTER } }), 1008],
+    ['field zero', new Uint8Array([0]), 1008],
+    ['truncated double', new Uint8Array([8, 1, 18, 2, 9, 0]), 1008],
+    ['wrong scalar wire type', new Uint8Array([8, 1, 18, 2, 8, 1]), 1008],
+    ['duplicate payload', new Uint8Array([42, 0, ...clientFrame({ join: { soloTimeMs: 480_000 } })]), 1008],
+    ['overlong varint', new Uint8Array([8, 0x81, 0, ...clientFrame({ join: { soloTimeMs: 480_000 } }).subarray(2)]), 1008],
+    ['oversized frame', new Uint8Array(513), 1009],
+    ['legacy JSON text', '{"type":"away"}', 1008],
+  ] as const)('refuses %s with the specified websocket policy status', async (_name, bytes, status) => {
+    const peer = await fixture.connect();
+    peer.socket.send(typeof bytes === 'string' ? bytes : Uint8Array.from(bytes));
+    await expect.poll(() => peer.closeCode, { timeout: 2_000 }).toBe(status);
+  });
+
+  it('refuses unknown client belt and noncanonical boolean values after a valid join', async () => {
+    for (const profile of [
+      { ...SEED.profile, belt: 99 }, { ...SEED.profile, age: 2 },
+      { ...SEED.profile, gender: 99 },
+    ]) {
+      const peer = await open(fixture);
+      const before = owner(peer);
+      send(peer, { intent: { generation: before?.generation, request: 1, entry: before?.entry ?? 0, editProfile: { profile } } });
+      await expect.poll(() => peer.closeCode).toBe(1008);
+      expect(owner(peer)?.profile).toEqual(before?.profile);
+      peer.socket.close();
+    }
+    const peer = await open(fixture);
+    peer.socket.send(new Uint8Array([8, 2, 66, 3, 8, 0x81, 0]));
+    await expect.poll(() => peer.closeCode).toBe(1008);
+    vi.useFakeTimers();
+    const browser = client();
+    try {
+      ready(browser.socket);
+      expect(call(browser.session, 'authority')).toMatchObject({ kind: 'ready' });
+      const accepted = view(browser.session);
+      browser.socket.raw(badOwnerBoolean({ ...SNAPSHOT, sequence: 2 }));
+      browser.socket.receive({ ownerSnapshot: { ...SNAPSHOT, sequence: 2, actor: { ...SNAPSHOT.actor, worldX: Number.POSITIVE_INFINITY } } });
+      browser.socket.receive({ ownerSnapshot: { ...SNAPSHOT, sequence: 2, actor: { ...SNAPSHOT.actor, pose: 99, pushUpMs: 601 } } });
+      expect(view(browser.session)).toEqual(accepted);
+    } finally {
+      browser.session.destroy();
+      vi.useRealTimers();
+    }
+  });
+
+  it('refuses a foreign origin rather than treating it as a game', async () => {
+    const response = await fetch(`${fixture.address}/probe?foreign=true`);
+    expect(Number(await response.text())).toBe(403);
+  });
+
+  it('refuses a burst above one hundred messages in five seconds', async () => {
+    const peer = await fixture.connect();
+    peer.send({ join: { soloTimeMs: 480_000 } });
+    for (let index = 0; index < 100; index += 1) peer.send({ soloClock: { gameTimeMs: 480_000 + index } });
+    await expect.poll(() => peer.closeCode, { timeout: 2_000 }).toBe(1008);
+  });
+
+  it('refuses connection one hundred and one while allowing one hundred physical connections', async () => {
+    await Promise.all(Array.from({ length: 100 }, () => fixture.connect()));
+    const response = await fetch(`${fixture.address}/probe`);
+    expect(Number(await response.text())).toBe(503);
+  });
+});
+});
+
+describe('checkpoint-promotion', () => {
+const fixture = sharedMeetFixture;
+
+beforeEach(async () => { await fixture.reset(); });
+afterEach(async () => { await fixture.clear(); });
+
+const latestSession = (peer: Peer) => frames(peer).filter((frame) => frame.session !== undefined).at(-1)?.session;
+
+describe('acknowledged solo checkpoint', () => {
+  it('promotes the advanced incumbent calendar after a same-socket processing barrier', async () => {
+    const incumbent = await open(fixture, { ...SEED, soloTimeMs: 1_920_000 });
+    await expect.poll(() => latestSession(incumbent)).toMatchObject({ mode: 1, gameTimeMs: 1_920_000 });
+    const epoch = latestSession(incumbent)?.epoch;
+    await fixture.advance(3_000);
+    expect(await intent(incumbent, { selectSlot: { slot: 1 } })).toMatchObject({ status: 1 });
+    await expect.poll(() => latestSession(incumbent)).toMatchObject({ mode: 1, gameTimeMs: 1_921_000 });
+    const newcomer = await open(fixture, { ...SEED, soloTimeMs: 9_000_000 });
+    await expect.poll(() => [latestSession(incumbent), latestSession(newcomer)], { timeout: 2_000 }).toEqual([
+      expect.objectContaining({ epoch, mode: 2, gameTimeMs: 1_921_000 }),
+      expect.objectContaining({ epoch, mode: 2, gameTimeMs: 1_921_000 }),
+    ]);
+  });
+});
+});
+
+describe('authority', () => {
+const fixture = sharedMeetFixture;
+
+beforeEach(async () => { await fixture.reset(); });
+afterEach(async () => { await fixture.clear(); });
+
+describe('server-owned private gameplay', () => {
+  it('integrates canonical movement from server time rather than a final client position', async () => {
+    const peer = await open(fixture);
+    const before = owner(peer); assert(before !== undefined);
+    expect(await intent(peer, { move: { direction: 1 } })).toMatchObject({ status: 1 });
+    await fixture.advance(100);
+    expect(await intent(peer, { move: { direction: 0 } })).toMatchObject({ status: 1 });
+    const after = owner(peer); assert(after !== undefined);
+    expect(after.actor.worldX - before.actor.worldX).toBeCloseTo(27.6, 1);
+    expect(after.actor.worldX).toBeLessThanOrEqual(after.place.maxX);
+    expect(after.place.instance).toBe(before.place.instance);
+  });
+
+  it('refuses a train seat in a private bedroom without changing the actor', async () => {
+    const peer = await open(fixture);
+    const before = owner(peer)?.actor;
+    expect(await intent(peer, { sit: { seat: 1 } })).toMatchObject({ status: 2, refusal: 2 });
+    expect(owner(peer)?.actor).toEqual(before);
+    const last = owner(peer); assert(last !== undefined);
+    send(peer, { here: { place: 'firstTrain', entry: 9, character: { x: 1, pose: 4, seat: 1, gender: 1, age: 30, kimono: 'black' } } });
+    await expect.poll(() => peer.closeCode, { timeout: 2_000 }).toBe(1008);
+  });
+
+  it('consumes one owner portion while keeping the other owner and neighboring slot private and intact', async () => {
+    const first = await open(fixture);
+    const second = await open(fixture, { ...SEED, inventory: { slots: [PLATE], selected: 1 } });
+    const otherInventory = owner(second)?.inventory;
+    expect(await intent(first, { useSelected: { action: 1 } })).toMatchObject({ status: 1 });
+    await fixture.advance(1500);
+    await expect.poll(() => owner(first)?.inventory.slots?.some((slot) => slot.item === 'apple'), { timeout: 2_000 }).toBe(false);
+    expect(owner(first)?.inventory.slots).toEqual([PLATE]);
+    expect(owner(second)?.inventory).toEqual(otherInventory);
+    expect(frames(second).flatMap((value) => value.players?.players ?? [])).toEqual([]);
+    expect(first.bytes.every((bytes) => bytes.length <= 4096)).toBe(true);
+    expect(second.bytes.every((bytes) => bytes.length <= 4096)).toBe(true);
+    expect(owner(first)?.place.instance).not.toBe(owner(second)?.place.instance);
+  });
+
+  it('refuses a busy selection and preserves the exact unfinished entry and its progress', async () => {
+    const peer = await open(fixture, { ...SEED, inventory: { ...SEED.inventory, using: { slot: 0, elapsedMs: 400 } } });
+    const before = owner(peer)?.inventory;
+    expect(await intent(peer, { selectSlot: { slot: 1 } })).toMatchObject({ status: 2, refusal: 4 });
+    expect(owner(peer)?.inventory).toEqual(before);
+    expect(owner(peer)?.inventory).toMatchObject({ slots: [APPLE, PLATE], selected: 0, using: { elapsedMs: 400 } });
+  });
+
+  it('refuses a semantically invalid private seed rather than sanitizing it into an owned game', async () => {
+    const peer = await fixture.connect();
+    send(peer, { openGame: { create: { ...SEED, inventory: { slots: [APPLE, { ...APPLE, index: 1 }], selected: 0 }, startNonce: randomBytes(32) } } });
+    await expect.poll(() => peer.closeCode !== undefined || frames(peer).some((value) => value.openResult !== undefined)).toBe(true);
+    expect(frames(peer).find((value) => value.openResult !== undefined)?.openResult).toMatchObject({ status: 5 });
+    expect(owner(peer)).toBeUndefined();
+  });
+
+  it('replays the same finalized request once without applying a second mutation', async () => {
+    const peer = await open(fixture);
+    const result = await intent(peer, { selectSlot: { slot: 1 } });
+    expect(result).toMatchObject({ status: 1 });
+    const before = owner(peer); assert(before !== undefined);
+    const count = frames(peer).filter((value) => value.intentResult !== undefined).length;
+    send(peer, { intent: { generation: before.generation, request: result.request, entry: before.entry ?? 0, selectSlot: { slot: 1 } } });
+    await expect.poll(() => frames(peer).filter((value) => value.intentResult !== undefined).length).toBe(count + 1);
+    expect(frames(peer).filter((value) => value.intentResult !== undefined).at(-1)?.intentResult).toEqual(result);
+    expect(owner(peer)?.inventory).toEqual(before.inventory);
+    expect(owner(peer)?.appliedRequest).toBe(result.request);
+  });
+
+  it('resynchronizes a request gap and policy-closes a changed duplicate without applying it', async () => {
+    const peer = await open(fixture);
+    const accepted = await intent(peer, { selectSlot: { slot: 1 } });
+    const before = owner(peer); assert(before !== undefined);
+    send(peer, { intent: { generation: before.generation, request: accepted.request + 2, entry: before.entry ?? 0, selectSlot: { slot: 0 } } });
+    await expect.poll(() => frames(peer).some((value) => value.intentResult?.request === accepted.request + 2 && value.intentResult.status === 3)).toBe(true);
+    expect(owner(peer)?.inventory).toEqual(before.inventory);
+    expect(owner(peer)?.appliedRequest).toBe(accepted.request);
+    send(peer, { intent: { generation: before.generation, request: accepted.request, entry: before.entry ?? 0, selectSlot: { slot: 0 } } });
+    await expect.poll(() => peer.closeCode, { timeout: 2_000 }).toBe(1008);
+  });
+
+  it('pauses owner use without pausing shared time and resumes the same portion', async () => {
+    const peer = await open(fixture, { ...SEED, inventory: { ...SEED.inventory, using: { slot: 0, elapsedMs: 400 } } });
+    const other = await open(fixture);
+    expect(await intent(peer, { pause: {} })).toMatchObject({ status: 1 });
+    const inventory = owner(peer)?.inventory;
+    const time = owner(other)?.gameTimeMs; assert(time !== undefined);
+    await fixture.advance(3000);
+    expect(await intent(other, { selectSlot: { slot: 1 } })).toMatchObject({ status: 1 });
+    expect(owner(other)?.gameTimeMs).toBe(time + 1000);
+    expect(owner(peer)?.inventory).toEqual(inventory);
+    const restored = await resume(fixture, peer);
+    expect(owner(restored)?.inventory).toEqual(inventory);
+    expect(await intent(restored, { resume: {} })).toMatchObject({ status: 1, request: 1 });
+    await fixture.advance(1100);
+    await expect.poll(() => owner(restored)?.inventory.slots).toEqual([PLATE]);
+  });
+
+  it('refuses an expired resume without accepting a replacement inventory seed', async () => {
+    const peer = await open(fixture);
+    const state = owner(peer); assert(state !== undefined);
+    const credential = state.resumeCredential;
+    assert(credential !== undefined && credential.length === 32, 'successful attach issues an owner-only capability');
+    peer.socket.close();
+    await expect.poll(() => peer.closeCode).toBeDefined();
+    for (let index = 0; index < 5; index += 1) await fixture.advance(60_000);
+    await fixture.advance(1);
+    const next = await fixture.connect();
+    send(next, { openGame: { resume: { credential, confirmedSequence: state.sequence } } });
+    await expect.poll(() => next.closeCode !== undefined || frames(next).some((value) => value.openResult !== undefined)).toBe(true);
+    expect(frames(next).find((value) => value.openResult !== undefined)?.openResult).toMatchObject({ status: 3 });
+    expect(owner(next)).toBeUndefined();
+  });
+});
+});
+
+describe('poses', () => {
+const fixture = sharedMeetFixture;
+const production = sharedAppFixture;
+
+beforeEach(async () => { await fixture.reset(); await production.reset(); });
+afterEach(async () => { await fixture.clear(); await production.clear(); });
+
+describe('accepted train poses', () => {
+  it('relays a seated rider and restores standing through the real Go handler', async () => {
+    const rider = await publicOpen(production);
+    const observer = await publicOpen(production);
+    await platform(production, rider, 'varketili');
+    await platform(production, observer, 'varketili');
+    await board(production, [rider, observer], 'firstTrain');
+    await reciprocal(rider, observer);
+    const standingX = await sit(production, rider, 1);
+    await expect.poll(() => onlyPeer(observer).character, { timeout: 2_000, interval: 1 }).toMatchObject({ pose: 4, seat: 1 });
+    expect(await intent(rider, { stand: {} }, 1)).toMatchObject({ status: 1 });
+    expect(state(rider).actor.worldX).toBeCloseTo(standingX);
+    await expect.poll(() => onlyPeer(observer).character, { timeout: 2_000, interval: 1 }).toMatchObject({ pose: 1 });
+    expect(onlyPeer(observer).character).not.toHaveProperty('seat');
+    expect(await intent(rider, { move: { direction: 1 } }, 1)).toMatchObject({ status: 1 });
+    await production.advance(100);
+    expect(await intent(rider, { move: { direction: 0 } }, 1)).toMatchObject({ status: 1 });
+    await expect.poll(() => onlyPeer(observer).character.x, { timeout: 2_000, interval: 1 }).toBeCloseTo(state(rider).actor.worldX / state(rider).place.width, 3);
+  });
+
+  it('retains the fourth seat for a later observer even when the rider omits busy', async () => {
+    const rider = await publicOpen(production, { age: 50, gender: 2, homeStop: 'technicalUniversity' });
+    const prepared = await publicOpen(production, { homeStop: 'tsereteli' });
+    await platform(production, prepared, 'tsereteli');
+    expect(await intent(prepared, { pause: {} }, 1)).toMatchObject({ status: 1 });
+    await platform(production, rider, 'technicalUniversity');
+    await board(production, [rider], 'secondTrainBack');
+    const run = state(rider).place.instance;
+    await sit(production, rider, 4);
+    expect(frames(prepared).some((value) => value.players?.world?.room === 'secondTrainBack')).toBe(false);
+    const observer = await resume(production, prepared);
+    expect(await intent(observer, { resume: {} }, 1)).toMatchObject({ status: 1 });
+    expect(state(observer).place.room).toBe('tsereteli');
+    await board(production, [observer], 'secondTrainBack', run);
+    await reciprocal(rider, observer);
+    await expect.poll(() => onlyPeer(observer).character, { timeout: 2_000, interval: 1 }).toMatchObject({ age: 50, gender: 2, pose: 4, seat: 4 });
+    expect(await intent(rider, { giveFive: { to: onlyPeer(rider).id } }, 1)).toMatchObject({ status: 2 });
+    expect(await intent(observer, { giveFive: { to: onlyPeer(observer).id } }, 1)).toMatchObject({ status: 2 });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(frames(rider).some((value) => value.five !== undefined)).toBe(false);
+    expect(frames(observer).some((value) => value.five !== undefined)).toBe(false);
+  });
+
+  it.each([
+    { name: 'a standing seat', tag: 14, bytes: [8, 1] },
+    { name: 'duplicate seat tags', tag: 13, bytes: [8, 1, 8, 1] },
+    { name: 'a wrong-wire-type seat', tag: 13, bytes: [10, 1, 1] },
+  ])('policy-closes $name instead of silently stripping it', async ({ tag, bytes }) => {
+    const rider = await open(fixture);
+    const state = owner(rider); assert(state !== undefined);
+    rider.socket.send(rawIntent({ generation: state.generation, request: 1, entry: state.entry }, tag, bytes));
+    await expect.poll(() => rider.closeCode, { timeout: 2_000, interval: 10 }).toBe(1008);
+  });
+});
+});
+
+describe('world-domains', () => {
+const production = sharedAppFixture;
+
+beforeEach(async () => { await production.reset(); });
+afterEach(async () => { await production.clear(); });
+
+const SCHOOL_OPEN_TIME_MS = 860_000;
+const KITCHEN_APPLE = { index: 1, item: 'apple', sourceId: 'kitchen.fridge.apple' } as const;
+const FULL_SEED_SLOTS = [
+  { index: 0, item: 'apple', sourceId: 'kitchen.fridge.apple' },
+  { index: 1, item: 'plate', sourceId: 'kitchen.wallCabinet.plate' },
+  { index: 2, item: 'mug', sourceId: 'kitchen.baseCabinet.mug' },
+  { index: 3, item: 'soap', sourceId: 'toilet.washCabinet.soap' },
+] as const;
+
+describe('shared world and domain server authority', () => {
+  it('awards a contested train seat to the first claimant and projects consistent occupancy before and after release', async () => {
+    const first = await publicOpen(production);
+    const second = await publicOpen(production);
+    await platform(production, first, 'varketili');
+    await platform(production, second, 'varketili');
+    await board(production, [first, second], 'firstTrain');
+    await reciprocal(first, second);
+
+    const seat = state(first).place.seats?.find((entry) => entry.seat === 1);
+    assert(seat?.anchor !== undefined, 'seat1 must expose its canonical anchor in the shared train instance');
+    await walk(production, second, { x: seat.anchor.worldX, reach: 75 });
+    await sit(production, first, 1);
+
+    await expect.poll(() => onlyPeer(second).character, { timeout: 2_000, interval: 1 }).toMatchObject({ pose: 4, seat: 1 });
+    await expect.poll(() => snapshot(second)?.world?.seats?.find((entry) => entry.seat === 1), { timeout: 2_000, interval: 1 })
+      .toMatchObject({ seat: 1, occupant: 1, publicPlayerId: onlyPeer(second).id });
+    expect(state(first).place.seats?.find((entry) => entry.seat === 1)).toMatchObject({ seat: 1, occupant: 1 });
+
+    expect(await intent(first, { stand: {} }, 1)).toMatchObject({ status: 1 });
+    await expect.poll(() => onlyPeer(second).character, { timeout: 2_000, interval: 1 }).toMatchObject({ pose: 1 });
+    expect(onlyPeer(second).character).not.toHaveProperty('seat');
+
+    expect(await intent(second, { sit: { seat: 1 } }, 1)).toMatchObject({ status: 1 });
+    expect(state(second).actor).toMatchObject({ pose: 4, seat: 1 });
+    await expect.poll(() => onlyPeer(first).character, { timeout: 2_000, interval: 1 }).toMatchObject({ pose: 4, seat: 1 });
+    await expect.poll(() => snapshot(first)?.world?.seats?.find((entry) => entry.seat === 1), { timeout: 2_000, interval: 1 })
+      .toMatchObject({ seat: 1, occupant: 1, publicPlayerId: onlyPeer(first).id });
+  });
+
+  it('refuses a competing claim on an occupied train seat without displacing its owner or diverging projections', async () => {
+    const first = await publicOpen(production);
+    const second = await publicOpen(production);
+    await platform(production, first, 'varketili');
+    await platform(production, second, 'varketili');
+    await board(production, [first, second], 'firstTrain');
+    await reciprocal(first, second);
+
+    const seat = state(first).place.seats?.find((entry) => entry.seat === 1);
+    assert(seat?.anchor !== undefined, 'seat1 must expose its canonical anchor in the shared train instance');
+    await walk(production, second, { x: seat.anchor.worldX, reach: 75 });
+    await sit(production, first, 1);
+    await expect.poll(() => onlyPeer(second).character, { timeout: 2_000, interval: 1 }).toMatchObject({ pose: 4, seat: 1 });
+
+    const secondBefore = state(second).actor;
+    expect(await intent(second, { sit: { seat: 1 } }, 1)).toMatchObject({ status: 2, refusal: 7 });
+    expect(state(second).actor).toMatchObject({ pose: 1, worldX: secondBefore.worldX });
+    expect(state(second).actor).not.toHaveProperty('seat');
+    expect(state(first).actor).toMatchObject({ pose: 4, seat: 1 });
+    expect(onlyPeer(second).character).toMatchObject({ pose: 4, seat: 1 });
+    expect(onlyPeer(first).character).toMatchObject({ pose: 1 });
+    expect(onlyPeer(first).character).not.toHaveProperty('seat');
+    expect(snapshot(second)?.world?.seats?.find((entry) => entry.seat === 1)).toMatchObject({ seat: 1, occupant: 1, publicPlayerId: onlyPeer(second).id });
+  });
+
+  it('updates owner-private water bottle sips and kitchen refill on the server while isolating other players', async () => {
+    const first = await domainOpen(production);
+    const second = await domainOpen(production);
+    await through(production, first, 'door', 'hall');
+    await through(production, first, 'door', 'kitchen');
+    await useTarget(production, first, 'fridge');
+    await useTarget(production, first, 'waterBottle');
+
+    expect(domainOwner(first)?.inventory).toMatchObject({
+      slots: [{ index: 0, item: 'waterBottle', sourceId: 'kitchen.fridge.waterBottle', waterBottle: { remainingSips: 12 } }],
+      selected: 0,
+    });
+    expect(hydrationOf(first)).toMatchObject({ phase: 1 });
+
+    expect(await domainIntent(first, { hydrationDrink: {} })).toMatchObject({ status: 1 });
+    expect(domainOwner(first)?.inventory).toMatchObject({
+      slots: [{ index: 0, item: 'waterBottle', sourceId: 'kitchen.fridge.waterBottle', waterBottle: { remainingSips: 11 } }],
+      selected: 0,
+    });
+
+    await approach(production, first, 'sink');
+    expect(await domainIntent(first, { hydrationRefill: {} })).toMatchObject({ status: 1 });
+    expect(domainOwner(first)?.inventory).toMatchObject({
+      slots: [{ index: 0, item: 'waterBottle', sourceId: 'kitchen.fridge.waterBottle', waterBottle: { remainingSips: 12 } }],
+      selected: 0,
+    });
+
+    expect(domainOwner(second)?.inventory.slots ?? []).toEqual([]);
+    expect(domainFrames(second).flatMap((frame) => frame.players?.players ?? [])).toEqual([]);
+    expect(hasRawText(second, 'kitchen.fridge.waterBottle')).toBe(false);
+  });
+
+  it('refuses empty sips wrong-room refills and over-capacity water seeds without mutating inventory', async () => {
+    const emptySeed = {
+      slots: [{ index: 0, item: 'waterBottle', sourceId: 'kitchen.fridge.waterBottle', waterBottle: { remainingSips: 0 } }],
+      selected: 0,
+    };
+    const peer = await domainOpen(production, { inventory: emptySeed });
+    const before = domainOwner(peer)?.inventory;
+
+    const drinkRefusal = await domainIntent(peer, { hydrationDrink: {} });
+    expect(drinkRefusal.status).toBe(2);
+    expect(drinkRefusal.refusal).toBeGreaterThan(0);
+    expect(domainOwner(peer)?.inventory).toEqual(before);
+
+    const refillRefusal = await domainIntent(peer, { hydrationRefill: {} });
+    expect(refillRefusal.status).toBe(2);
+    expect([2, 3, 8]).toContain(refillRefusal.refusal);
+    expect(domainOwner(peer)?.inventory).toEqual(before);
+
+    const invalid = await production.connect();
+    sendDomain(invalid, {
+      openGame: {
+        create: {
+          soloTimeMs: 480_000,
+          profile: { ...PROFILE, age: 8 },
+          inventory: {
+            slots: [{ index: 0, item: 'waterBottle', sourceId: 'kitchen.fridge.waterBottle', waterBottle: { remainingSips: 13 } }],
+            selected: 0,
+          },
+          startNonce: randomBytes(32),
+        },
+      },
+    });
+    await expect.poll(() => invalid.closeCode !== undefined || domainFrames(invalid).some((frame) => frame.openResult !== undefined), { timeout: 2_000, interval: 10 }).toBe(true);
+    expect(domainFrames(invalid).find((frame) => frame.openResult !== undefined)?.openResult).toMatchObject({ status: 5 });
+    expect(domainOwner(invalid)).toBeUndefined();
+  });
+
+  it('advances authoritative school arrival and lesson state on the shared clock without altering peer time', async () => {
+    const student = await domainOpen(production, { profile: { homeStop: 'avlabari' }, soloTimeMs: SCHOOL_OPEN_TIME_MS });
+    const observer = await domainOpen(production, { profile: { homeStop: 'varketili' } });
+
+    await commonArea(production, student);
+    await through(production, student, 'leftDoor', 'street');
+    await through(production, student, 'school', 'school98');
+
+    expect(domainOwner(student)?.place).toMatchObject({ room: 'school98', instance: 'avlabari.school98.hall' });
+    const hallSchool = schoolOf(student);
+    assert(hallSchool !== undefined, 'school domain state must be present after entering School No. 98');
+    expect(hallSchool.area).toBe(2);
+    expect([2, 3]).toContain(hallSchool.arrival);
+    expect(hallSchool.returnRoute).toBe(2);
+    expect(hallSchool.revision).toBeGreaterThan(0);
+
+    await approach(production, student, 'classroomA');
+    expect(await domainIntent(student, { schoolUseTarget: { expectedRevision: hallSchool.revision, targetId: 'classroomA' } })).toMatchObject({ status: 1 });
+    await tick(production, [student, observer], 500);
+    await expect.poll(() => domainOwner(student)?.place, { timeout: 2_000, interval: 1 })
+      .toMatchObject({ room: 'school98A', instance: 'avlabari.school98.classroomA' });
+
+    const classSchool = schoolOf(student);
+    assert(classSchool !== undefined);
+    expect(classSchool.area).toBe(3);
+
+    await approach(production, student, 'teacher');
+    expect(await domainIntent(student, { schoolUseTarget: { expectedRevision: classSchool.revision, targetId: 'teacher' } })).toMatchObject({ status: 1 });
+    const questionSchool = schoolOf(student);
+    assert(questionSchool !== undefined);
+    expect(questionSchool.phase).toBe(2);
+    expect(questionSchool.revision).toBeGreaterThan(classSchool.revision);
+
+    const observerTimeBefore = state(observer).gameTimeMs;
+    expect(await domainIntent(student, { schoolAnswer: { expectedRevision: questionSchool.revision, answerIndex: 0 } })).toMatchObject({ status: 1 });
+    const feedbackSchool = schoolOf(student);
+    assert(feedbackSchool !== undefined);
+    expect(feedbackSchool.phase).toBe(3);
+    expect(feedbackSchool.revision).toBeGreaterThan(questionSchool.revision);
+
+    expect(state(observer).gameTimeMs).toBe(observerTimeBefore);
+    await tick(production, [student, observer], 3_000);
+    expect(state(observer).gameTimeMs).toBeCloseTo(observerTimeBefore + 1_000, 1);
+    expect(hasRawText(observer, 'avlabari.school98.classroomA')).toBe(false);
+
+    expect(await domainIntent(student, { schoolClose: { expectedRevision: feedbackSchool.revision } })).toMatchObject({ status: 1 });
+    expect(schoolOf(student)?.phase).toBe(1);
+  });
+
+  it('refuses out-of-place school intents generic interior bypasses and stale revisions without mutating state', async () => {
+    const student = await domainOpen(production, { profile: { homeStop: 'avlabari' }, soloTimeMs: SCHOOL_OPEN_TIME_MS });
+    const initialSchool = schoolOf(student);
+    assert(initialSchool !== undefined, 'school domain state initializes on open');
+    const outOfPlace = await domainIntent(student, { schoolUseTarget: { expectedRevision: initialSchool.revision, targetId: 'teacher' } });
+    expect(outOfPlace.status).toBe(2);
+    expect([2, 8]).toContain(outOfPlace.refusal);
+    expect(domainOwner(student)?.place.room).toBe('bedroom');
+    expect(schoolOf(student)?.phase).toBe(1);
+
+    await commonArea(production, student);
+    await through(production, student, 'leftDoor', 'street');
+    await through(production, student, 'school', 'school98');
+
+    const hallSchool = schoolOf(student);
+    assert(hallSchool !== undefined);
+    await approach(production, student, 'classroomA');
+    expect(await intent(student, { useTarget: { targetId: 'classroomA' } }, 1)).toMatchObject({ status: 2, refusal: 8 });
+    expect(domainOwner(student)?.place.room).toBe('school98');
+
+    expect(await domainIntent(student, { schoolUseTarget: { expectedRevision: hallSchool.revision, targetId: 'classroomA' } })).toMatchObject({ status: 1 });
+    await tick(production, [student], 500);
+    await expect.poll(() => domainOwner(student)?.place.room, { timeout: 2_000, interval: 1 }).toBe('school98A');
+
+    const classSchool = schoolOf(student);
+    assert(classSchool !== undefined);
+    expect(classSchool.revision).toBeGreaterThan(hallSchool.revision);
+    await approach(production, student, 'teacher');
+    expect(await domainIntent(student, { schoolUseTarget: { expectedRevision: hallSchool.revision, targetId: 'teacher' } })).toMatchObject({ status: 2, refusal: 10 });
+    expect(schoolOf(student)).toMatchObject({ phase: 1, revision: classSchool.revision });
+  });
+
+  it('commits Varketili shop purchases and ordinary returns atomically while preserving neighbor slots and privacy', async () => {
+    const shopper = await domainOpen(production, { inventory: { slots: [KITCHEN_APPLE], selected: 1 } });
+    const bystander = await domainOpen(production);
+
+    await commonArea(production, shopper);
+    await through(production, shopper, 'leftDoor', 'street');
+    await through(production, shopper, 'shop', 'varketiliShop');
+    expect(domainOwner(shopper)?.place).toMatchObject({ room: 'varketiliShop', instance: 'varketiliShop' });
+
+    await commonArea(production, bystander);
+    await through(production, bystander, 'leftDoor', 'street');
+    await through(production, bystander, 'shop', 'varketiliShop');
+    await reciprocal(shopper, bystander);
+
+    await approach(production, shopper, 'shopCounter');
+    expect(await domainIntent(shopper, { shopBuy: { sku: 1 } })).toMatchObject({ status: 1 });
+    expect(domainOwner(shopper)?.inventory).toMatchObject({
+      slots: [
+        { index: 0, item: 'waterBottle', sourceId: 'varketiliShop.water', waterBottle: { remainingSips: 12 } },
+        KITCHEN_APPLE,
+      ],
+      selected: 0,
+    });
+
+    expect(await domainIntent(shopper, { shopBuy: { sku: 4 } })).toMatchObject({ status: 1 });
+    expect(domainOwner(shopper)?.inventory).toMatchObject({
+      slots: [
+        { index: 0, item: 'waterBottle', sourceId: 'varketiliShop.water', waterBottle: { remainingSips: 12 } },
+        KITCHEN_APPLE,
+        { index: 2, item: 'soap', sourceId: 'varketiliShop.soap' },
+      ],
+      selected: 2,
+    });
+
+    expect(await domainIntent(shopper, { shopReturn: { sourceId: 'varketiliShop.soap' } })).toMatchObject({ status: 1 });
+    expect(domainOwner(shopper)?.inventory.slots).toEqual([
+      { index: 0, item: 'waterBottle', sourceId: 'varketiliShop.water', waterBottle: { remainingSips: 12 } },
+      KITCHEN_APPLE,
+    ]);
+
+    expect(domainOwner(bystander)?.inventory.slots ?? []).toEqual([]);
+    expect(hasRawText(bystander, 'varketiliShop.water')).toBe(false);
+    expect(hasRawText(bystander, 'varketiliShop.soap')).toBe(false);
+  });
+
+  it('refuses wrong-room buys shop-water returns and full-bag purchases without mutating inventory', async () => {
+    const shopper = await domainOpen(production);
+    expect(await domainIntent(shopper, { shopBuy: { sku: 4 } })).toMatchObject({ status: 2, refusal: 2 });
+    expect(domainOwner(shopper)?.inventory.slots ?? []).toEqual([]);
+
+    await commonArea(production, shopper);
+    await through(production, shopper, 'leftDoor', 'street');
+    await through(production, shopper, 'shop', 'varketiliShop');
+    await approach(production, shopper, 'shopCounter');
+    expect(await domainIntent(shopper, { shopBuy: { sku: 1 } })).toMatchObject({ status: 1 });
+    const withWater = domainOwner(shopper)?.inventory;
+
+    expect(await domainIntent(shopper, { shopReturn: { sourceId: 'varketiliShop.water' } })).toMatchObject({ status: 2, refusal: 8 });
+    expect(domainOwner(shopper)?.inventory).toEqual(withWater);
+    expect(await intent(shopper, { returnSource: { sourceId: 'varketiliShop.water' } }, 1)).toMatchObject({ status: 2, refusal: 8 });
+    expect(domainOwner(shopper)?.inventory).toEqual(withWater);
+
+    const fullBuyer = await domainOpen(production, { inventory: { slots: [...FULL_SEED_SLOTS], selected: 2 } });
+    const fullBefore = domainOwner(fullBuyer)?.inventory;
+    await commonArea(production, fullBuyer);
+    await through(production, fullBuyer, 'leftDoor', 'street');
+    await through(production, fullBuyer, 'shop', 'varketiliShop');
+    await approach(production, fullBuyer, 'shopCounter');
+    expect(await domainIntent(fullBuyer, { shopBuy: { sku: 3 } })).toMatchObject({ status: 2, refusal: 5 });
+    expect(domainOwner(fullBuyer)?.inventory).toEqual(fullBefore);
+  });
+});
+});
+
+describe('server', () => {
+const APP_SEED: BootstrapSeed = {
+  soloTimeMs: 480_000,
+  profile: { gender: 'girl', age: 8, kimono: 'black', belt: 'white', homeStop: 'varketili', floor: 1 },
+  inventory: { slots: [undefined, undefined, undefined, undefined] },
+};
+
+
+
+const fixture = sharedMeetFixture;
+const production = sharedAppFixture;
+
+beforeEach(async () => {
+  await fixture.reset();
+  await production.reset();
+  const store = new Map<string, string>();
+  vi.stubGlobal('sessionStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); }, removeItem: (key: string) => { store.delete(key); } });
+});
+afterEach(async () => { vi.unstubAllGlobals(); await fixture.clear(); await production.clear(); });
+
+function sendProfile(peer: Peer, name: string): void {
+  const gen = BigInt(owner(peer)?.generation ?? 1);
+  peer.socket.send(toBinary(ClientFrameSchema, create(ClientFrameSchema, {
+    version: 2,
+    payload: { case: 'profile', value: create(ProfileSchema, { name, generation: gen }) },
+  })));
+}
+
+function sendRosterRequest(peer: Peer, requestId: number, afterId = 0): void {
+  const gen = BigInt(owner(peer)?.generation ?? 1);
+  peer.socket.send(toBinary(ClientFrameSchema, create(ClientFrameSchema, {
+    version: 2,
+    payload: { case: 'rosterRequest', value: create(RosterRequestSchema, { requestId: BigInt(requestId), afterId: BigInt(afterId), generation: gen }) },
+  })));
+}
+
+function latestV2Roster(peer: Peer, requestId: number) {
+  for (let index = peer.bytes.length - 1; index >= 0; index -= 1) {
+    const bytes = peer.bytes[index];
+    if (bytes === undefined) continue;
+    const frame = fromBinary(ServerFrameSchema, bytes);
+    if (frame.payload.case === 'roster' && Number(frame.payload.value.requestId) === requestId) {
+      return {
+        requestId: Number(frame.payload.value.requestId),
+        players: frame.payload.value.players.map((p) => ({ id: Number(p.id), ...(p.name === '' ? {} : { name: p.name }) })),
+        ...(frame.payload.value.nextAfterId !== undefined && frame.payload.value.nextAfterId > 0n ? { nextAfterId: Number(frame.payload.value.nextAfterId) } : {}),
+      };
+    }
+  }
+  return undefined;
+}
+
+const latestSession = (peer: Peer) => frames(peer).filter((frame) => frame.session !== undefined).at(-1)?.session;
+
+describe('named Go roster', () => {
+  it('exchanges names with the real browser session while both games stay private', async () => {
+    const peer = await open(fixture);
+    sendProfile(peer, 'Nika');
+    await expect.poll(() => latestSession(peer)).toMatchObject({ mode: 1 });
+    vi.stubGlobal('location', new URL(fixture.address));
+    const clock = new GameClock();
+    const browser = serverMeeting(clock);
+    try {
+      browser.setName('  Nika  ');
+      browser.initialize(APP_SEED);
+      browser.start();
+      await expect.poll(() => browser.authority(), { timeout: 2_000 }).toMatchObject({ kind: 'ready' });
+      await expect.poll(() => browser.session()).toMatchObject({ mode: 'shared', gameTimeMs: 480_000 });
+      browser.away();
+      browser.requestRoster();
+      await expect.poll(() => browser.roster(), { timeout: 1_000 }).toEqual({ players: [{ id: 1, name: 'Nika' }, { id: 2, name: 'Nika' }] });
+      browser.setName('Mariam');
+      browser.requestRoster();
+      await expect.poll(() => browser.roster(), { timeout: 1_000 }).toEqual({ players: [{ id: 1, name: 'Nika' }, { id: 2, name: 'Mariam' }] });
+      expect(browser.others()).toEqual([]);
+      expect(peer.bytes.filter((bytes) => fromBinary(ServerFrameSchema, bytes).payload.case !== 'roster').every((bytes) => !new TextDecoder().decode(bytes).includes('Mariam'))).toBe(true);
+      expect(clock.shared()).toBe(true);
+      expect(clock.totalMs()).toBeGreaterThanOrEqual(480_000);
+      expect(clock.totalMs()).toBeLessThan(481_000);
+    } finally { browser.destroy(); }
+  });
+
+  it('includes unnamed joined games but excludes incomplete handshakes', async () => {
+    const reader = await open(fixture);
+    sendProfile(reader, 'Nika');
+    const older = await open(fixture);
+    await expect.poll(() => latestSession(older)).toMatchObject({ mode: 2 });
+    await fixture.connect();
+    sendRosterRequest(reader, 1);
+    await expect.poll(() => latestV2Roster(reader, 1), { timeout: 1_000 }).toEqual({ requestId: 1, players: [{ id: 1, name: 'Nika' }, { id: 2 }] });
+  });
+
+  it('preserves the accepted name after an invalid browser edit', async () => {
+    await open(fixture);
+    vi.stubGlobal('location', new URL(fixture.address));
+    const browser = serverMeeting();
+    try {
+      browser.setName('Nika');
+      browser.initialize(APP_SEED);
+      browser.start();
+      await expect.poll(() => browser.authority(), { timeout: 2_000 }).toMatchObject({ kind: 'ready' });
+      browser.setName(' ');
+      browser.setName('😀'.repeat(11));
+      browser.requestRoster();
+      await expect.poll(() => browser.roster(), { timeout: 1_000 }).toEqual({ players: [{ id: 1 }, { id: 2, name: 'Nika' }] });
+      expect(browser.session()?.mode).toBe('shared');
+    } finally { browser.destroy(); }
+  });
+
+  it('reaches all one hundred joined games through bounded ordered pages', async () => {
+    const reader = await open(fixture);
+    const survivor = await open(fixture);
+    const peers = [reader, survivor];
+    for (let index = 0; index < 98; index += 1) peers.push(await open(fixture));
+    for (const peer of peers) sendProfile(peer, '界'.repeat(20));
+    await expect.poll(() => peers.every((peer) => latestSession(peer)?.mode === 2)).toBe(true);
+    for (const peer of peers) sendRosterRequest(peer, 100);
+    await expect.poll(() => peers.every((peer) => latestV2Roster(peer, 100) !== undefined), { timeout: 2_000 }).toBe(true);
+    const ids: number[] = [];
+    const worst = toBinary(ServerFrameSchema, create(ServerFrameSchema, {
+      version: 2,
+      payload: {
+        case: 'roster',
+        value: {
+          requestId: BigInt(Number.MAX_SAFE_INTEGER),
+          nextAfterId: BigInt(Number.MAX_SAFE_INTEGER),
+          generation: 1n,
+          players: Array.from({ length: 20 }, () => ({ id: BigInt(Number.MAX_SAFE_INTEGER), name: '界'.repeat(20) })),
+        },
+      },
+    }));
+    expect(worst.byteLength).toBeLessThanOrEqual(4096);
+    let afterId = 0;
+    for (let requestId = 1; requestId <= 5; requestId += 1) {
+      sendRosterRequest(reader, requestId, afterId);
+      await expect.poll(() => latestV2Roster(reader, requestId), { timeout: 1_000 }).toMatchObject({ requestId, players: expect.any(Array) });
+      const page = latestV2Roster(reader, requestId);
+      expect(page?.players).toHaveLength(20);
+      expect(page?.players?.every(({ name }) => name === '界'.repeat(20))).toBe(true);
+      ids.push(...(page?.players ?? []).map(({ id }) => id));
+      afterId = page?.nextAfterId ?? 0;
+      expect(afterId).toBe(requestId === 5 ? 0 : requestId * 20);
+    }
+    expect(ids).toEqual(Array.from({ length: 100 }, (_, index) => index + 1));
+    expect(reader.bytes.every((bytes) => bytes.byteLength <= 4096)).toBe(true);
+    reader.socket.close();
+    await expect.poll(() => reader.closeCode).toBeDefined();
+    let requestId = 6;
+    sendRosterRequest(survivor, requestId);
+    await expect.poll(() => {
+      const first = latestV2Roster(survivor, requestId)?.players?.[0];
+      if (first?.id === 1) {
+        requestId += 1;
+        sendRosterRequest(survivor, requestId);
+      }
+      return first;
+    }, { timeout: 1_000 }).toEqual({ id: 2, name: '界'.repeat(20) });
+  });
+
+  it.each([
+    ['blank name', (gen: bigint) => toBinary(ClientFrameSchema, create(ClientFrameSchema, { version: 2, payload: { case: 'profile', value: create(ProfileSchema, { name: '   ', generation: gen }) } }))],
+    ['overlong UTF-16 name', (gen: bigint) => toBinary(ClientFrameSchema, create(ClientFrameSchema, { version: 2, payload: { case: 'profile', value: create(ProfileSchema, { name: '😀'.repeat(11), generation: gen }) } }))],
+    ['zero request ID', (gen: bigint) => toBinary(ClientFrameSchema, create(ClientFrameSchema, { version: 2, payload: { case: 'rosterRequest', value: create(RosterRequestSchema, { requestId: 0n, generation: gen }) } }))],
+    ['unsafe cursor', (gen: bigint) => toBinary(ClientFrameSchema, create(ClientFrameSchema, { version: 2, payload: { case: 'rosterRequest', value: create(RosterRequestSchema, { requestId: 1n, afterId: 9007199254740992n, generation: gen }) } }))],
+  ])('refuses %s with policy status rather than accepting a roster mutation', async (_label, build) => {
+    const peer = await open(fixture);
+    const gen = BigInt(owner(peer)?.generation ?? 1);
+    peer.socket.send(build(gen));
+    await expect.poll(() => peer.closeCode, { timeout: 1_000 }).toBe(1008);
+  });
+
+  it('rejects forged apartment aliases while preserving joined clock membership', async () => {
+    const first = await open(fixture, { ...SEED, profile: { ...SEED.profile, homeStop: 'samgori', floor: 3 } });
+    const second = await open(fixture, { ...SEED, profile: { ...SEED.profile, homeStop: 'samgori', floor: 3 } });
+    expect(owner(first)?.place.instance).not.toBe(owner(second)?.place.instance);
+    expect(frames(first).flatMap((f) => f.players?.players ?? [])).toEqual([]);
+    expect(frames(second).flatMap((f) => f.players?.players ?? [])).toEqual([]);
+    for (const place of ['bedroom-samgori-3', 'toilet-samgori-3', 'hall-samgori-3', 'kitchen-samgori-3', 'bedroom', 'toilet', 'hall', 'kitchen']) {
+      const attacker = await open(fixture);
+      attacker.send({ here: { place, entry: 1, character: CHARACTER } });
+      await expect.poll(() => attacker.closeCode, { timeout: 1_000 }).toBe(1008);
+    }
+    expect(latestSession(first)?.mode).toBe(2);
+    expect(latestSession(second)?.mode).toBe(2);
+  });
+
+  it('classifies invalid public identities as Away rather than matching equal attacker strings', async () => {
+    const enterCorridor = async (peer: Peer): Promise<void> => {
+      await through(production, peer, 'toiletDoor', 'toilet');
+      await useTarget(production, peer, 'wardrobe');
+      await useTarget(production, peer, 'kimono');
+      await through(production, peer, 'leftDoor', 'bedroom');
+      await through(production, peer, 'door', 'hall');
+      await through(production, peer, 'door', 'kitchen');
+      await through(production, peer, 'door', 'corridor');
+    };
+    const samgoriFloor3 = await publicOpen(production, { homeStop: 'samgori', floor: 3 });
+    const samgoriFloor4 = await publicOpen(production, { homeStop: 'samgori', floor: 4 });
+    const isaniFloor3 = await publicOpen(production, { homeStop: 'isani', floor: 3 });
+    const samgoriFloor3Peer = await publicOpen(production, { homeStop: 'samgori', floor: 3 });
+    for (const peer of [samgoriFloor3, samgoriFloor4, isaniFloor3, samgoriFloor3Peer]) await enterCorridor(peer);
+    await expect.poll(() => [snapshot(samgoriFloor3)?.players?.length, snapshot(samgoriFloor3Peer)?.players?.length], { timeout: 2_000 }).toEqual([1, 1]);
+    expect(snapshot(samgoriFloor4)?.players ?? []).toEqual([]);
+    expect(snapshot(isaniFloor3)?.players ?? []).toEqual([]);
+    for (const place of ['corridor-samgori-0', 'ground-nowhere', 'lift-nowhere', 'unknownStreet', 'ft-9007199254740992', 'ft-nan', 'apartment-samgori-3']) {
+      const attacker = await open(fixture);
+      attacker.send({ here: { place, entry: 1, character: CHARACTER } });
+      await expect.poll(() => attacker.closeCode, { timeout: 1_000 }).toBe(1008);
+    }
+    assert(latestSession(samgoriFloor3)?.mode === 2);
+  });
+});
+});
+
+describe('browser', () => {
+const APP_SEED: BootstrapSeed = {
+  soloTimeMs: 480_000,
+  profile: { gender: 'girl', age: 8, kimono: 'black', belt: 'white', homeStop: 'varketili', floor: 1 },
+  inventory: { slots: [undefined, undefined, undefined, undefined] },
+};
+
+const BASE_OWNER = {
+  appliedRequest: 0n,
+  entry: 0n,
+  place: { room: 'bedroom', instance: 'pr-test', width: 800, floorY: 580, minX: 140, maxX: 660 },
+  actor: { worldX: 200, floorY: 580, pose: 1, direction: 0, kimonoOn: false },
+  inventory: { slots: [] },
+  profile: { gender: 1, age: 8, kimono: 'black', belt: 2, homeStop: 'varketili', floor: 1 },
+  core: { rest: { kind: 1 }, restaurant: { step: 1 }, club: { phase: 1, practice: { phase: 1 } } },
+} as const;
+
+class V2RosterSocket extends EventTarget {
+  static readonly OPEN = 1;
+  static readonly CLOSED = 3;
+  static all: V2RosterSocket[] = [];
+  readyState = 0;
+  binaryType = 'blob';
+  readonly sent: Uint8Array[] = [];
+
+  constructor(readonly url: string) { super(); V2RosterSocket.all.push(this); }
+  send(bytes: Uint8Array): void { assert(this.readyState === V2RosterSocket.OPEN); this.sent.push(Uint8Array.from(bytes)); }
+  open(): void { this.readyState = V2RosterSocket.OPEN; this.dispatchEvent(new Event('open')); }
+  close(): void { this.readyState = V2RosterSocket.CLOSED; this.dispatchEvent(new Event('close')); }
+  receive(payload: MessageInitShape<typeof ServerFrameSchema>['payload']): void {
+    this.receiveRaw(toBinary(ServerFrameSchema, create(ServerFrameSchema, { version: 2, payload })));
+  }
+  receiveRaw(bytes: Uint8Array): void {
+    this.dispatchEvent(new MessageEvent('message', { data: Uint8Array.from(bytes).buffer }));
+  }
+  frames() { return this.sent.map((bytes) => fromBinary(ClientFrameSchema, bytes)); }
+}
+
+function attach(socket: V2RosterSocket, generation = 1n, sequence = 1n): void {
+  socket.receive({ case: 'session', value: { epoch: EPOCH, sequence: 1n, mode: 2, gameTimeMs: 480_000, generation } });
+  socket.receive({
+    case: 'ownerSnapshot',
+    value: { ...BASE_OWNER, inventory: { slots: [] }, generation, sequence, gameTimeMs: 480_000, resumeCredential: new Uint8Array(32).fill(7) },
+  });
+  socket.receive({ case: 'openResult', value: { status: generation === 1n ? 1 : 2, generation, ownerSequence: sequence } });
+}
+
+const PAGE = { players: [{ id: 1, name: 'Nika' }], nextAfter: 1 };
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  V2RosterSocket.all = [];
+  const store = new Map<string, string>();
+  vi.stubGlobal('sessionStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); }, removeItem: (key: string) => { store.delete(key); } });
+  vi.stubGlobal('location', new URL('https://game.test/'));
+  vi.stubGlobal('WebSocket', V2RosterSocket);
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+});
+afterEach(() => {
+  vi.clearAllTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe('browser roster boundary', () => {
+  it('publishes only the active name and accepts the requested binary page without changing time', () => {
+    const clock = new GameClock();
+    const browser = serverMeeting(clock);
+    browser.setName('  Nika  ');
+    expect(V2RosterSocket.all).toHaveLength(0);
+    browser.initialize(APP_SEED);
+    browser.start();
+    const socket = V2RosterSocket.all[0];
+    assert(socket !== undefined);
+    socket.open();
+    attach(socket);
+    browser.requestRoster();
+    const sent = socket.frames();
+    expect(sent.filter((frame) => frame.payload.case === 'profile').map((frame) => frame.payload.case === 'profile' ? { name: frame.payload.value.name, generation: frame.payload.value.generation } : undefined))
+      .toEqual([{ name: 'Nika', generation: 1n }]);
+    const firstReq = sent.filter((frame) => frame.payload.case === 'rosterRequest').at(-1);
+    assert(firstReq?.payload.case === 'rosterRequest');
+    const requestId = firstReq.payload.value.requestId;
+    expect(requestId).toBeGreaterThan(0n);
+    socket.receive({ case: 'roster', value: { requestId, generation: 1n, players: [{ id: 1n, name: 'Nika' }], nextAfterId: 1n } });
+    expect(browser.roster()).toEqual(PAGE);
+    const before = clock.worldTime();
+    browser.requestRoster(1);
+    browser.requestRoster(1);
+    const requests = socket.frames().filter((frame) => frame.payload.case === 'rosterRequest').map((frame) => frame.payload.case === 'rosterRequest' ? frame.payload.value : undefined);
+    expect(requests).toHaveLength(2);
+    expect(requests[1]).toMatchObject({ afterId: 1n, generation: 1n });
+    socket.receive({ case: 'roster', value: { requestId: requests[1]?.requestId, generation: 1n, players: [{ id: 2n, name: '' }] } });
+    expect(browser.roster()).toEqual({ players: [{ id: 2 }] });
+    expect(clock.worldTime()).toEqual(before);
+    browser.destroy();
+  });
+
+  it('keeps the accepted page when stale duplicate oversized or malformed replies arrive', () => {
+    const browser = serverMeeting();
+    browser.initialize(APP_SEED);
+    browser.start();
+    const socket = V2RosterSocket.all[0];
+    assert(socket !== undefined);
+    socket.open();
+    attach(socket);
+    browser.requestRoster();
+    const firstReq = socket.frames().filter((frame) => frame.payload.case === 'rosterRequest').at(-1);
+    assert(firstReq?.payload.case === 'rosterRequest');
+    socket.receive({ case: 'roster', value: { requestId: firstReq.payload.value.requestId, generation: 1n, players: [{ id: 1n, name: 'Nika' }], nextAfterId: 1n } });
+    expect(browser.roster()).toEqual(PAGE);
+    browser.requestRoster(1);
+    const nextReq = socket.frames().filter((frame) => frame.payload.case === 'rosterRequest').at(-1);
+    assert(nextReq?.payload.case === 'rosterRequest');
+    const nextId = nextReq.payload.value.requestId;
+    for (const value of [
+      { requestId: firstReq.payload.value.requestId, generation: 1n, players: [{ id: 8n, name: 'stale' }] },
+      { requestId: nextId, generation: 2n, players: [{ id: 2n, name: 'wrong-gen' }] },
+      { requestId: nextId, generation: 1n, players: [{ id: 2n, name: '' }, { id: 2n, name: '' }] },
+      { requestId: nextId, generation: 1n, players: Array.from({ length: 21 }, (_, index) => ({ id: BigInt(index + 2), name: '' })) },
+      { requestId: nextId, generation: 1n, players: [{ id: 9007199254740992n, name: '' }] },
+      { requestId: nextId, generation: 1n, players: [{ id: 2n, name: ' ' }] },
+      { requestId: nextId, generation: 1n, players: [{ id: 2n, name: '😀'.repeat(11) }] },
+      { requestId: nextId, generation: 1n, players: [{ id: 2n, name: '' }], nextAfterId: 1n },
+    ]) {
+      socket.receive({ case: 'roster', value });
+      expect(browser.roster()).toEqual(PAGE);
+    }
+    for (const bytes of [new Uint8Array([0]), new Uint8Array(4097), new Uint8Array([8, 2, 194, 1, 2, 8, 0x80])]) {
+      socket.receiveRaw(bytes);
+      expect(browser.roster()).toEqual(PAGE);
+    }
+    socket.receive({ case: 'roster', value: { requestId: nextId, generation: 1n, players: [{ id: 2n, name: 'Mariam' }] } });
+    expect(browser.roster()).toEqual({ players: [{ id: 2, name: 'Mariam' }] });
+    browser.destroy();
+  });
+
+  it('clears cached names on disconnect and rejects an old connection after reconnect', () => {
+    const browser = serverMeeting();
+    browser.setName('Nika');
+    browser.initialize(APP_SEED);
+    browser.start();
+    const old = V2RosterSocket.all[0];
+    assert(old !== undefined);
+    old.open();
+    attach(old, 1n, 1n);
+    browser.requestRoster();
+    const firstReq = old.frames().filter((frame) => frame.payload.case === 'rosterRequest').at(-1);
+    assert(firstReq?.payload.case === 'rosterRequest');
+    old.receive({ case: 'roster', value: { requestId: firstReq.payload.value.requestId, generation: 1n, players: [{ id: 1n, name: 'Nika' }] } });
+    expect(browser.roster()).toEqual({ players: PAGE.players });
+    old.close();
+    expect(browser.roster()).toBeUndefined();
+    vi.advanceTimersByTime(1_000);
+    const current = V2RosterSocket.all[1];
+    assert(current !== undefined);
+    current.open();
+    attach(current, 2n, 2n);
+    expect(current.frames().filter((frame) => frame.payload.case === 'profile').map((frame) => frame.payload.case === 'profile' ? { name: frame.payload.value.name, generation: frame.payload.value.generation } : undefined))
+      .toEqual([{ name: 'Nika', generation: 2n }]);
+    browser.requestRoster();
+    const nextReq = current.frames().filter((frame) => frame.payload.case === 'rosterRequest').at(-1);
+    assert(nextReq?.payload.case === 'rosterRequest');
+    old.receive({ case: 'roster', value: { requestId: nextReq.payload.value.requestId, generation: 2n, players: [{ id: 99n, name: 'ghost' }] } });
+    expect(browser.roster()).toBeUndefined();
+    current.receive({ case: 'roster', value: { requestId: nextReq.payload.value.requestId, generation: 2n, players: [{ id: 2n, name: 'Nika' }] } });
+    expect(browser.roster()).toEqual({ players: [{ id: 2, name: 'Nika' }] });
+    browser.stop();
+    expect(browser.roster()).toBeUndefined();
+    browser.destroy();
+  });
+
+  it('expires a withheld roster request on a live shared socket and accepts only its recovery response', () => {
+    const browser = serverMeeting();
+    browser.initialize(APP_SEED);
+    browser.start();
+    const socket = V2RosterSocket.all[0];
+    assert(socket !== undefined);
+    socket.open();
+    attach(socket, 1n, 1n);
+    browser.requestRoster();
+    const initial = socket.frames().filter((frame) => frame.payload.case === 'rosterRequest').at(-1);
+    assert(initial?.payload.case === 'rosterRequest');
+    expect(initial.payload.value.requestId).toBeGreaterThan(0n);
+    socket.receive({ case: 'roster', value: { requestId: initial.payload.value.requestId, generation: 1n, players: [{ id: 1n, name: 'Nika' }], nextAfterId: 1n } });
+    expect(browser.roster()).toEqual(PAGE);
+    browser.requestRoster(1);
+    const expired = socket.frames().filter((frame) => frame.payload.case === 'rosterRequest').at(-1);
+    assert(expired?.payload.case === 'rosterRequest');
+    expect(expired.payload.value.requestId).toBeGreaterThan(initial.payload.value.requestId);
+    expect(expired.payload.value.afterId).toBe(1n);
+    let elapsed = 0;
+    for (const [index, duration] of [1_000, 1_000, 900].entries()) {
+      vi.advanceTimersByTime(duration);
+      elapsed += duration;
+      socket.receive({ case: 'session', value: { epoch: EPOCH, sequence: BigInt(index + 2), mode: 2, gameTimeMs: 480_000 + Math.floor(elapsed / 3), generation: 1n } });
+    }
+    vi.advanceTimersByTime(99);
+    expect(browser.roster()).toEqual(PAGE);
+    vi.advanceTimersByTime(1);
+    expect(browser.roster()).toBeUndefined();
+    expect(browser.session()?.mode).toBe('shared');
+    expect(socket.readyState).toBe(V2RosterSocket.OPEN);
+    expect(V2RosterSocket.all).toEqual([socket]);
+    browser.requestRoster(1);
+    const recovery = socket.frames().filter((frame) => frame.payload.case === 'rosterRequest').at(-1);
+    assert(recovery?.payload.case === 'rosterRequest');
+    expect(recovery.payload.value.requestId).toBeGreaterThan(expired.payload.value.requestId);
+    expect(recovery.payload.value.afterId).toBe(1n);
+    socket.receive({ case: 'roster', value: { requestId: expired.payload.value.requestId, generation: 1n, players: [{ id: 2n, name: 'Late' }] } });
+    expect(browser.roster()).toBeUndefined();
+    socket.receive({ case: 'roster', value: { requestId: recovery.payload.value.requestId, generation: 1n, players: [{ id: 2n, name: 'Mariam' }] } });
+    expect(browser.roster()).toEqual({ players: [{ id: 2, name: 'Mariam' }] });
+    socket.receive({ case: 'roster', value: { requestId: expired.payload.value.requestId, generation: 1n, players: [{ id: 2n, name: 'Late' }] } });
+    expect(browser.roster()).toEqual({ players: [{ id: 2, name: 'Mariam' }] });
+    expect(socket.readyState).toBe(V2RosterSocket.OPEN);
+    expect(V2RosterSocket.all).toEqual([socket]);
+    browser.destroy();
+  });
+});
+});
+
+describe('source-reboarding', () => {
+beforeEach(() => { vi.useFakeTimers(); englishDevice(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); });
+
+describe('source-corrected scheduled reboarding', () => {
+  it.each(['forward correction', 'backward correction', 'demotion'] as const)(
+    'keeps the remaining origin stop without claiming a new public run after %s', (transition) => {
+      const meeting = new FakeMeeting();
+      meetIn(meeting);
+      const clock = new GameClock();
+      clock.applySession({ epoch: EPOCH, sequence: 1, mode: 'shared', gameTimeMs: 480_750 });
+      const game = new FakeGame({ room: 'varketili', from: 'street', kimonoOn: true }, { clock });
+      goThroughTrainDoors(game, 'firstTrain');
+      expect(meeting.sent.at(-1)?.place).toBe('ft-480000');
+      clock.applySession({ epoch: EPOCH, sequence: 2, mode: 'shared', gameTimeMs: 481_000 });
+      const epoch = 'abcdef0123456789abcdef0123456789';
+      const correctedNow = transition === 'forward correction' ? 900_000 : transition === 'backward correction' ? 480_000 : 481_000;
+      if (transition === 'demotion') clock.applySession({ epoch: EPOCH, sequence: 3, mode: 'solo', gameTimeMs: correctedNow });
+      else {
+        clock.disconnect();
+        clock.applySession({ epoch, sequence: 1, mode: 'shared', gameTimeMs: correctedNow });
+      }
+      game.resize({ width: 820, height: 1180 });
+      game.run(20);
+      expect(game.pictures(TRAIN_DOORS_OPEN)).toHaveLength(1);
+      expect(game.texts()).toContain(TEXTS.en.stations.varketili);
+      goThroughTrainDoors(game, 'varketili');
+      goThroughTrainDoors(game, 'firstTrain');
+      expect(meeting.sent.at(-1)?.place).toMatch(/^[A-Za-z0-9-]{1,32}$/);
+      expect(meeting.sent.at(-1)?.place).not.toBe('firstTrain');
+      expect(meeting.sent.at(-1)?.place).not.toMatch(/^(ft|ftb|st|stb)-/);
+      expect(game.texts()).toContain(TEXTS.en.stations.varketili);
+      let sequence = 1;
+      const at = (gameTimeMs: number): void => {
+        if (clock.shared()) clock.applySession({ epoch, sequence: ++sequence, mode: 'shared', gameTimeMs });
+        else clock.run(3 * (gameTimeMs - clock.totalMs()));
+        game.run(20);
+      };
+      at(correctedNow + 999);
+      expect(game.pictures(TRAIN_DOORS_OPEN)).toHaveLength(1);
+      at(correctedNow + 1_000);
+      expect(game.pictures(TRAIN_DOORS_OPEN)).toHaveLength(0);
+      expect(game.texts()).toContain(TEXTS.en.stations.samgori);
+      at(correctedNow + 2_000);
+      expect(game.pictures(TRAIN_DOORS_OPEN)).toHaveLength(1);
+      goThroughTrainDoors(game, 'samgori');
+    },
+  );
+});
+});

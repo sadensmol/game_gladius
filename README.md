@@ -31,7 +31,7 @@ Needs Go and Node.js.
 - `make test` runs the frontend type check and tests, then the Go tests. `make lint` runs
    `go vet`.
 - After `npm ci --prefix web`, `make proto` regenerates Go/TypeScript Protobuf types, and `make proto-check` checks schema/output consistency.
-  `make acceptance` runs the shared-time cross-language acceptance folder.
+  `make acceptance` runs the shared-time cross-language acceptance tests (`web/src/meet/shared-time.test.ts`).
 - `make run-local` builds the game and starts the server on `:8080`. Open
   `http://localhost:8080`. `curl localhost:8080/version` prints `game_gladius <version>`.
 - `make run-web` starts the Vite dev server with hot reload. It sends `/version` and `/meet` to the

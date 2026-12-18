@@ -76,7 +76,7 @@ Players can be children, and anybody can send a message to the server.
   Character names travel only through the separate requested roster; there is no chat.
 - The server and the game check each message and drop a wrong one. Right and wrong examples for both:
   `web/src/meet/wire-samples.json` supplies legacy logical scenarios for the migrated binary regressions.
-  The live wire is Protobuf binary, with independent acceptance coverage in `web/src/qa/shared-time`.
+  The live wire is Protobuf binary, with cross-language acceptance coverage in `web/src/meet/shared-time.test.ts`.
 - The optional `entry` field is protocol metadata, not another character attribute. It is a whole number from zero to 9007199254740991.
   The server echoes it only to its owner. It never shares the sender's entry number with peers.
 - `pushUpMs` shares movement only: a whole number from zero to 600 milliseconds in the current repetition.

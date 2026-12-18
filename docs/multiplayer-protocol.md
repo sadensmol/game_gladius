@@ -103,8 +103,8 @@ School No. 98 reads the same GameClock.worldTime boundary for its calendar and c
 School participation never changes shared pace; lessons, answers, cafe snacks and credits run through server-authoritative owner-private snapshots (proto/gladius/meet/v2/school.proto). Its public peer places are avlabari.school98.hall, avlabari.school98.classroomA, avlabari.school98.classroomB and avlabari.school98.cafe.
 TECH-133/138 retain keyboard and settings/audio ownership; their hooks must preserve membership, explicit resume and local activity state.
 
-`make acceptance` runs the protected cross-language tests in `web/src/qa/shared-time/**` against a real Go handler.
-`make test` includes that folder plus all legacy regressions; `make lint` runs Go vet.
+`make acceptance` runs the cross-language tests in `web/src/meet/shared-time.test.ts` against a real Go handler.
+`make test` includes that suite plus all feature tests; `make lint` runs Go vet.
 Ship and roll back the embedded browser and server together. Old cached JSON clients receive a policy close and play solo until reload.
 No production configuration, migration, accounts or permanent time store is required.
 

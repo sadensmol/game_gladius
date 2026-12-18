@@ -38,7 +38,7 @@ proto-check: proto-lint
 	else printf '%s\n' 'No schema in $(PROTO_BASE): initial Protobuf adoption; breaking comparison not applicable.'; fi
 
 acceptance:
-	npm --prefix web test -- src/qa/shared-time --maxWorkers=4
+	npm --prefix web test -- src/meet/shared-time.test.ts --maxWorkers=4
 
 web-deps:
 	cd web && npm ci

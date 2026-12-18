@@ -62,6 +62,6 @@ character {
 - Generated TypeScript uses `Belt.NONE`, `Belt.WHITE`, `Belt.GREY_WHITE` and `Belt.UNSPECIFIED`.
 - Go's getter returns unspecified when absent. Check pointer or reflection presence when absence matters.
 - Regenerate with `make proto`; lint with `make proto-lint`. Never edit generated files by hand.
-- TECH-140 QA stays in `web/src/qa/shared-time/**`. Check all three selections, legacy omission and unspecified mapping.
+- TECH-140 cross-language coverage lives in `web/src/meet/shared-time.test.ts`. Check all three selections, legacy omission and unspecified mapping.
 - Check that tag 8 survives binary Here-to-Players mapping without exposing private text or changing entries and busy/progress guards.
 - Keep pixel and local/remote avatar rendering acceptance in TECH-142; type/schema support alone does not prove that correction.

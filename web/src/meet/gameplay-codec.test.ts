@@ -1,8 +1,22 @@
 import { create } from '@bufbuild/protobuf';
-import { describe, expect, it } from 'vitest';
-import * as wire from './gen/gladius/meet/v2/meet_pb';
+import { describe, expect, it, afterEach, vi } from 'vitest';
 import { toAppOwner, toAppPlayers, toWireIntent } from './gameplay-codec';
+import { decodeServerMessage, encodePlayerMessage, type PlayerMessage } from './wire';
+import { CHARACTER, CLIENT, EPOCH, readFrame, serverFrame, encodeServerFixture, decodeClientFixture } from '../test-support/meet-server';
+import { canHighFive } from './meeting';
+import { POSE_CHARACTER, POSE_CLIENT, poseFrame as frame, readPose as read, POSE_SERVER as SERVER, call, client, PUBLIC_PEER, ready, badPublicSeat } from '../test-support/authority-harness';
+import * as wire from './gen/gladius/meet/v2/meet_pb';
+import protobuf from 'protobufjs';
+import samples from './wire-samples.json';
 
+vi.mock('phaser', () => ({
+  Core: { Events: { BLUR: 'blur' } },
+  Scale: { Events: { RESIZE: 'resize' } },
+  Scenes: { Events: { SHUTDOWN: 'shutdown' } },
+  Scene: class { constructor(_config?: unknown) {} },
+}));
+
+describe('gameplay-codec', () => {
 function makeTargets(count: number): wire.TargetSpec[] {
   return Array.from({ length: count }, (_, index) => create(wire.TargetSpecSchema, {
     id: `t${index}`,
@@ -138,4 +152,190 @@ describe('gameplay-codec target bounds', () => {
     }
     expect(toAppOwner(invalidSnap)).toBeUndefined();
   });
+});
+});
+
+describe('wire-guards', () => {
+describe('binary application boundary', () => {
+  it('encodes all selected belts as standard protobuf and strips private metadata', () => {
+    for (const [belt, number] of [['none', 1], ['white', 2], ['grey-white', 3]] as const) {
+      const message = {
+        type: 'here', place: 'club', entry: 7, x: 0.5, pose: 'stand', gender: 'girl', age: 8, kimono: 'black', belt,
+        name: 'Private child', petName: 'Private pet', lesson: 'Private lesson',
+      } as const;
+      const bytes = encodePlayerMessage(message);
+      expect(bytes.length).toBeGreaterThan(0);
+      expect(bytes.length).toBeLessThanOrEqual(512);
+      expect(readFrame(bytes, CLIENT)).toEqual({ version: 1, here: { place: 'club', entry: 7, character: { ...CHARACTER, belt: number } } });
+      expect(new TextDecoder().decode(bytes)).not.toContain('Private');
+    }
+  });
+
+  it('encodes membership controls and decodes a standard independently encoded session', () => {
+    const controls: readonly PlayerMessage[] = [
+      { type: 'join', soloTimeMs: 480_000 }, { type: 'solo-clock', gameTimeMs: 481_000 }, { type: 'away' }, { type: 'five', to: 7 },
+    ];
+    const expected = [
+      { version: 1, join: { soloTimeMs: 480_000 } }, { version: 1, soloClock: { gameTimeMs: 481_000 } },
+      { version: 1, away: {} }, { version: 1, five: { to: 7 } },
+    ];
+    for (const [index, message] of controls.entries()) {
+      const bytes = encodePlayerMessage(message);
+      expect(bytes.length).toBeGreaterThan(0);
+      expect(readFrame(bytes, CLIENT)).toEqual(expected[index]);
+    }
+    expect(decodeServerMessage(serverFrame({ session: { epoch: EPOCH, sequence: 1, mode: 2, gameTimeMs: 480_000 } })))
+      .toEqual({ type: 'session', epoch: EPOCH, sequence: 1, mode: 'shared', gameTimeMs: 480_000 });
+  });
+
+  it('keeps known selections and treats absent unspecified and unknown optional server belts as unknown', () => {
+    for (const [wireBelt, selected] of [[1, 'none'], [2, 'white'], [3, 'grey-white'], [undefined, undefined], [0, undefined], [99, undefined]] as const) {
+      const character = { ...CHARACTER, ...(wireBelt === undefined ? {} : { belt: wireBelt }) };
+      expect(decodeServerMessage(serverFrame({ players: { entry: 7, players: [{ id: 9, character }] } }))).toEqual({
+        type: 'players', entry: 7, players: [{ id: 9, x: 0.5, pose: 'stand', gender: 'girl', age: 8, kimono: 'black', ...(selected === undefined ? {} : { belt: selected }) }],
+      });
+    }
+  });
+
+  it('reads a bounded maximum seven-peer frame with progress and busy metadata', () => {
+    const players = Array.from({ length: 7 }, (_, index) => ({
+      id: Number.MAX_SAFE_INTEGER - index,
+      character: { ...CHARACTER, x: 1, age: 50, pose: 3, pushUpMs: 600, busy: true, belt: 3 },
+    }));
+    const bytes = serverFrame({ players: { entry: Number.MAX_SAFE_INTEGER, players } });
+    expect(bytes.length).toBeLessThanOrEqual(4096);
+    const result = decodeServerMessage(bytes);
+    expect(result).toMatchObject({ type: 'players', entry: Number.MAX_SAFE_INTEGER });
+    if (result?.type !== 'players') return;
+    expect(result.players).toHaveLength(7);
+    expect(result.players.map(({ id, pushUpMs, busy, belt }) => ({ id, pushUpMs, busy, belt }))).toEqual(
+      players.map(({ id }) => ({ id, pushUpMs: 600, busy: true, belt: 'grey-white' })),
+    );
+  });
+});
+});
+
+describe('pose-boundary', () => {
+afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe('seated binary boundary', () => {
+  it('maps sitting and its exact seat in both binary directions', () => {
+    const sent = Reflect.apply(encodePlayerMessage, undefined, [{
+      type: 'here', place: 'firstTrain', entry: 3, x: 0.25, pose: 'sit', seat: 'seat1',
+      gender: 'girl', age: 8, kimono: 'black', belt: 'white',
+    }]);
+    expect(sent.length).toBeGreaterThan(0);
+    expect(read(sent, POSE_CLIENT).here).toMatchObject({ entry: 3, character: { pose: 4, seat: 1 } });
+    expect(decodeServerMessage(frame(SERVER, { players: { entry: 3, players: [{ id: 7, character: { ...POSE_CHARACTER, pose: 4, seat: 1 } }] } })))
+      .toMatchObject({ type: 'players', entry: 3, players: [{ id: 7, pose: 'sit', seat: 'seat1' }] });
+  });
+
+  it('refuses high fives for sitting even without a busy flag', () => {
+    expect(Reflect.apply(canHighFive, undefined, [{ pose: 'sit', seat: 'seat4', busy: false }])).toBe(false);
+  });
+
+  it('preserves the accepted browser snapshot after inconsistent and malformed seated updates', () => {
+    vi.useFakeTimers();
+    const { session: meeting, socket } = client();
+    try {
+      ready(socket);
+      expect(call(meeting, 'authority')).toMatchObject({ kind: 'ready', generation: 1 });
+      socket.receive({ players: { generation: 1, sequence: 1, players: [PUBLIC_PEER] } });
+      const accepted = [{ id: 7, x: 0.25, pose: 'stand', gender: 'girl', age: 30, kimono: 'black', belt: 'white' }];
+      expect(meeting.others()).toEqual(accepted);
+      let sequence = 2;
+      for (const character of [
+        { ...PUBLIC_PEER.character, pose: 4 }, { ...PUBLIC_PEER.character, pose: 4, seat: 0 },
+        { ...PUBLIC_PEER.character, pose: 4, seat: 99 }, { ...PUBLIC_PEER.character, pose: 4, seat: 1, pushUpMs: 1 },
+        { ...PUBLIC_PEER.character, x: 0.9, seat: 1 }, { ...PUBLIC_PEER.character, pose: 99, seat: 1 },
+      ]) {
+        socket.receive({ players: { generation: 1, sequence: sequence++, players: [PUBLIC_PEER] } });
+        socket.receive({ players: { generation: 1, sequence: sequence++, players: [{ id: 7, character }] } });
+        expect.soft(meeting.others(), JSON.stringify(character)).toEqual(accepted);
+      }
+      for (const extra of [[72, 1, 72, 1], [74, 1, 1]]) {
+        socket.raw(badPublicSeat(sequence++, extra));
+        expect.soft(meeting.others(), `seat bytes ${extra.join(',')}`).toEqual(accepted);
+      }
+    } finally { meeting.destroy(); }
+  });
+});
+});
+
+describe('messages', () => {
+const RIGHT = { type: 'players', players: [{ id: 7, x: 0.42, pose: 'stand', gender: 'girl', age: 8, kimono: 'black' }] };
+const EIGHTH = 'the eighth player goes';
+const UNKNOWN_CHARACTER_FIELD = 'a field that the game does not know goes';
+const EXTENDED_SERVER = protobuf.parse(`syntax = "proto3";
+  message Character {
+    optional double x = 1;
+    uint32 pose = 2;
+    uint32 gender = 3;
+    uint32 age = 4;
+    string kimono = 5;
+    string name = 20;
+  }
+  message OtherPlayer { uint64 id = 1; Character character = 2; }
+  message Players { uint64 entry = 1; repeated OtherPlayer players = 2; }
+  message ServerFrame { uint32 version = 1; Players players = 3; }
+`).root.lookupType('ServerFrame');
+
+describe('a message from the server', () => {
+  it('is read when it is right (TECH-129 together AC24)', () => {
+    for (const { name, message } of samples.fromServer.right) {
+      const expected = { ...message, ...('players' in message ? { players: (message.players ?? []).map((player) => {
+        if ('busy' in player) {
+          const { busy, ...rest } = player;
+          return busy === true ? { ...rest, busy } : rest;
+        }
+        return player;
+      }) } : {}) };
+      expect(decodeServerMessage(encodeServerFixture(message)), name).toEqual(expected);
+    }
+  });
+
+  it('loses each wrong player and each unknown field (TECH-129 together AC24)', () => {
+    for (const { name, text, message } of samples.fromServer.repaired) {
+      if (name !== EIGHTH) {
+        const bytes = name === UNKNOWN_CHARACTER_FIELD
+          ? EXTENDED_SERVER.encode({ version: 1, players: { players: [{ id: 7,
+            character: { x: 0.42, pose: 1, gender: 1, age: 8, kimono: 'black', name: 'Nika' } }] } }).finish()
+          : encodeServerFixture(text);
+        if (name === UNKNOWN_CHARACTER_FIELD) {
+          const extended = EXTENDED_SERVER.toObject(EXTENDED_SERVER.decode(bytes));
+          expect(extended.players.players[0].character.name, 'the received bytes contain the nested private field').toBe('Nika');
+        }
+        const decoded = decodeServerMessage(bytes);
+        expect(decoded, name).toEqual(name === UNKNOWN_CHARACTER_FIELD ? RIGHT : bytes[0] === 0 ? undefined : message);
+        if (name === UNKNOWN_CHARACTER_FIELD) expect(JSON.stringify(decoded)).not.toContain('Nika');
+      }
+    }
+  });
+
+  it('is refused when it is wrong, and the next right one is read (TECH-129 together AC24)', () => {
+    for (const { name, text } of samples.fromServer.wrong) {
+      expect(decodeServerMessage(encodeServerFixture(text)), name).toBeUndefined();
+      expect(decodeServerMessage(encodeServerFixture(RIGHT)), `after "${name}"`).toEqual(RIGHT);
+    }
+  });
+
+  it('shows at most seven other players (TECH-129 together AC25)', () => {
+    const eight = samples.fromServer.repaired.find(({ name }) => name === EIGHTH);
+    expect(eight, EIGHTH).toBeDefined();
+    const message = decodeServerMessage(encodeServerFixture(eight?.text ?? ''));
+    expect(message, 'the read message').toEqual(eight?.message);
+    expect(message?.type === 'players' ? message.players : [], 'the players').toHaveLength(7);
+  });
+});
+
+describe('a message to the server', () => {
+  it('has exactly the allowed fields (TECH-129 together AC24)', () => {
+    for (const { name, message } of samples.fromPlayer.right) {
+      const bytes = encodePlayerMessage(message as unknown as PlayerMessage);
+      expect(bytes, name).toBeInstanceOf(Uint8Array);
+      expect(bytes.length, name).toBeGreaterThan(0);
+      expect(decodeClientFixture(bytes), name).toEqual(message);
+    }
+  });
+});
 });
