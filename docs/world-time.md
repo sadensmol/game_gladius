@@ -99,5 +99,5 @@ The three-sip default belongs to that game-duration scale; TECH-144 owns applyin
 - Assert mode and calendar consistency, monotonic duration, no read-driven advancement and progress across a local scene pause.
 - Assert that source corrections, duplicate snapshots and reconnect cannot create or erase duration by themselves.
 - Keep the existing solo acceleration and screen-pause regressions; this API must not alter them.
-- TECH-140 QA stays in `web/src/qa/shared-time/**`. Bottle contents and hydration behavior belong to TECH-143/144 tests.
+- TECH-140 cross-language coverage lives in `web/src/meet/shared-time.test.ts`. Bottle contents and hydration behavior belong to hydration feature tests.
 - A new solo clock returns totalMs 480000, elapsedMs 0 and solo mode; source corrections preserve elapsed duration.
