@@ -243,6 +243,7 @@ func (t *Transaction) sourceVisible(source coreSource) bool {
 }
 func (t *Transaction) finish() error {
 	if t.err != nil { return t.err }
+	if t.state.Actor.Direction == DirectionStill { t.state.Actor.Running = false }
 	if instance := t.runtime.instances[t.state.Place.Instance]; instance != nil {
 		t.runtime.syncPublicPlaceLocked(&t.state.Place, t.state.GameTimeMS)
 		if t.liftCmd != nil && instance.place.Lift != nil && instance.place.Lift.Station == t.liftCmd.station {

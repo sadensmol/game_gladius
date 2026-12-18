@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 import * as wire from './gen/gladius/meet/v2/meet_pb';
-import { toAppOwner, toAppPlayers } from './gameplay-codec';
+import { toAppOwner, toAppPlayers, toWireIntent } from './gameplay-codec';
 
 function makeTargets(count: number): wire.TargetSpec[] {
   return Array.from({ length: count }, (_, index) => create(wire.TargetSpecSchema, {
@@ -102,5 +102,40 @@ describe('gameplay-codec target bounds', () => {
   it('rejects 25 targets in OwnerSnapshot and Players', () => {
     expect(toAppOwner(makeOwnerSnapshot(25))).toBeUndefined();
     expect(toAppPlayers(makePlayersSnapshot(25))).toBeUndefined();
+  });
+
+  it('encodes and decodes running move intents and actor state while rejecting still running', () => {
+    const header = { generation: 1, request: 1, entry: 0 };
+    const runMove = toWireIntent({ kind: 'move', direction: 1, running: true }, header);
+    expect(runMove?.body.case).toBe('move');
+    if (runMove?.body.case === 'move') {
+      expect(runMove.body.value.direction).toBe(1);
+      expect(runMove.body.value.running).toBe(true);
+    }
+
+    const walkMove = toWireIntent({ kind: 'move', direction: -1 }, header);
+    expect(walkMove?.body.case).toBe('move');
+    if (walkMove?.body.case === 'move') {
+      expect(walkMove.body.value.direction).toBe(-1);
+      expect(walkMove.body.value.running).toBe(false);
+    }
+
+    expect(toWireIntent({ kind: 'move', direction: 0, running: true }, header)).toBeUndefined();
+
+    const runningSnap = makeOwnerSnapshot(2);
+    if (runningSnap.actor !== undefined) {
+      runningSnap.actor.direction = 1;
+      runningSnap.actor.running = true;
+    }
+    const decoded = toAppOwner(runningSnap);
+    expect(decoded?.actor.direction).toBe(1);
+    expect(decoded?.actor.running).toBe(true);
+
+    const invalidSnap = makeOwnerSnapshot(2);
+    if (invalidSnap.actor !== undefined) {
+      invalidSnap.actor.direction = 0;
+      invalidSnap.actor.running = true;
+    }
+    expect(toAppOwner(invalidSnap)).toBeUndefined();
   });
 });

@@ -3435,6 +3435,7 @@ func (*GameplayIntent_HydrationContinue) isGameplayIntent_Body() {}
 type Move struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Direction     int32                  `protobuf:"zigzag32,1,opt,name=direction,proto3" json:"direction,omitempty"`
+	Running       bool                   `protobuf:"varint,2,opt,name=running,proto3" json:"running,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3474,6 +3475,13 @@ func (x *Move) GetDirection() int32 {
 		return x.Direction
 	}
 	return 0
+}
+
+func (x *Move) GetRunning() bool {
+	if x != nil {
+		return x.Running
+	}
+	return false
 }
 
 type Jump struct {
@@ -4512,6 +4520,7 @@ type ActorState struct {
 	JumpMs        uint32                 `protobuf:"varint,6,opt,name=jump_ms,json=jumpMs,proto3" json:"jump_ms,omitempty"`
 	PushUpMs      uint32                 `protobuf:"varint,7,opt,name=push_up_ms,json=pushUpMs,proto3" json:"push_up_ms,omitempty"`
 	KimonoOn      bool                   `protobuf:"varint,8,opt,name=kimono_on,json=kimonoOn,proto3" json:"kimono_on,omitempty"`
+	Running       bool                   `protobuf:"varint,9,opt,name=running,proto3" json:"running,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4598,6 +4607,13 @@ func (x *ActorState) GetPushUpMs() uint32 {
 func (x *ActorState) GetKimonoOn() bool {
 	if x != nil {
 		return x.KimonoOn
+	}
+	return false
+}
+
+func (x *ActorState) GetRunning() bool {
+	if x != nil {
+		return x.Running
 	}
 	return false
 }
@@ -6410,9 +6426,10 @@ const file_gladius_meet_v2_meet_proto_rawDesc = "" +
 	"\x10hydration_refill\x18G \x01(\v2 .gladius.meet.v2.HydrationRefillH\x00R\x0fhydrationRefill\x12P\n" +
 	"\x11hydration_suspend\x18H \x01(\v2!.gladius.meet.v2.HydrationSuspendH\x00R\x10hydrationSuspend\x12S\n" +
 	"\x12hydration_continue\x18I \x01(\v2\".gladius.meet.v2.HydrationContinueH\x00R\x11hydrationContinueB\x06\n" +
-	"\x04bodyJ\x04\bD\x10EJ\x04\bE\x10FJ\x04\bJ\x10d\"$\n" +
+	"\x04bodyJ\x04\bD\x10EJ\x04\bE\x10FJ\x04\bJ\x10d\">\n" +
 	"\x04Move\x12\x1c\n" +
-	"\tdirection\x18\x01 \x01(\x11R\tdirection\"\x06\n" +
+	"\tdirection\x18\x01 \x01(\x11R\tdirection\x12\x18\n" +
+	"\arunning\x18\x02 \x01(\bR\arunning\"\x06\n" +
 	"\x04Jump\"(\n" +
 	"\tUseTarget\x12\x1b\n" +
 	"\ttarget_id\x18\x01 \x01(\tR\btargetId\"5\n" +
@@ -6492,7 +6509,7 @@ const file_gladius_meet_v2_meet_proto_rawDesc = "" +
 	"\vDomainState\x126\n" +
 	"\x06school\x18< \x01(\v2\x1c.gladius.meet.v2.SchoolStateH\x00R\x06school\x12?\n" +
 	"\thydration\x18F \x01(\v2\x1f.gladius.meet.v2.HydrationStateH\x00R\thydrationB\a\n" +
-	"\x05value\"\x99\x02\n" +
+	"\x05value\"\xb3\x02\n" +
 	"\n" +
 	"ActorState\x12\x17\n" +
 	"\aworld_x\x18\x01 \x01(\x01R\x06worldX\x12\x17\n" +
@@ -6503,7 +6520,8 @@ const file_gladius_meet_v2_meet_proto_rawDesc = "" +
 	"\ajump_ms\x18\x06 \x01(\rR\x06jumpMs\x12\x1c\n" +
 	"\n" +
 	"push_up_ms\x18\a \x01(\rR\bpushUpMs\x12\x1b\n" +
-	"\tkimono_on\x18\b \x01(\bR\bkimonoOnB\a\n" +
+	"\tkimono_on\x18\b \x01(\bR\bkimonoOn\x12\x18\n" +
+	"\arunning\x18\t \x01(\bR\arunningB\a\n" +
 	"\x05_seat\"\x97\x01\n" +
 	"\vSourceState\x12\x1b\n" +
 	"\tsource_id\x18\x01 \x01(\tR\bsourceId\x12\x14\n" +

@@ -383,3 +383,165 @@ func TestNonHomeTechnicalUniversityLeftDoorAndWrappedErrorsRefuseWithoutFault(t 
 		t.Fatalf("expected RefusalNotReady for wrapped ErrNotReady, got %+v", res2)
 	}
 }
+
+func TestIsaniShoppingTakeRefusalsAndPersistAcrossExit(t *testing.T) {
+	rt, clock := newFullRuntime(t)
+	conn, owner := openPlayer(t, rt, 480_000, gameplay.StationSamgori, 20, 61)
+
+	if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "shopApple"}); res.Status != gameplay.IntentStatusRefused || res.Refusal == nil || *res.Refusal != gameplay.RefusalWrongPlace {
+		t.Fatalf("expected RefusalWrongPlace outside isaniShopping, got %+v", res)
+	}
+
+	travelHomeToStreet(t, rt, clock, conn, &owner)
+	enterDoor(t, rt, clock, conn, &owner, "door", 500*time.Millisecond)
+	if owner.Place.Room != "samgori" {
+		t.Fatalf("expected samgori station, got %s", owner.Place.Room)
+	}
+
+	boarded := false
+	for range 600 {
+		j, _ := gameplay.PlatformTrain(owner.Place.Room, owner.GameTimeMS)
+		if j != nil && j.DoorsOpen && j.Train == string(gameplay.TrainRouteFirstTrain) {
+			for _, tgt := range owner.Place.Targets {
+				if tgt.ID == "trainDoor" {
+					walkTo(t, rt, clock, conn, &owner, tgt.CenterX)
+				}
+			}
+			if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "trainDoor"}); res.Status == gameplay.IntentStatusApplied {
+				clock.Advance(500 * time.Millisecond)
+				deliver(t, rt, conn, &owner)
+				boarded = true
+				break
+			}
+		}
+		clock.Advance(250 * time.Millisecond)
+		deliver(t, rt, conn, &owner)
+	}
+	if !boarded || owner.Place.Journey == nil {
+		t.Fatalf("expected to board firstTrain from samgori, room=%s", owner.Place.Room)
+	}
+
+	arrived := false
+	for range 600 {
+		if j := owner.Place.Journey; j != nil && j.DoorsOpen && j.CurrentStop == gameplay.StationIsani {
+			for _, tgt := range owner.Place.Targets {
+				if tgt.ID == "trainDoor" {
+					walkTo(t, rt, clock, conn, &owner, tgt.CenterX)
+				}
+			}
+			if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "trainDoor"}); res.Status == gameplay.IntentStatusApplied {
+				clock.Advance(500 * time.Millisecond)
+				deliver(t, rt, conn, &owner)
+				arrived = true
+				break
+			}
+		}
+		clock.Advance(250 * time.Millisecond)
+		deliver(t, rt, conn, &owner)
+	}
+	if !arrived || owner.Place.Room != "isani" {
+		t.Fatalf("expected arrival at isani, got %s", owner.Place.Room)
+	}
+
+	enterDoor(t, rt, clock, conn, &owner, "leftDoor", 500*time.Millisecond)
+	enterDoor(t, rt, clock, conn, &owner, "door", 500*time.Millisecond)
+	enterDoor(t, rt, clock, conn, &owner, "shopping", 500*time.Millisecond)
+	if owner.Place.Room != "isaniShopping" {
+		t.Fatalf("expected isaniShopping, got %s", owner.Place.Room)
+	}
+
+	if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "shopApple"}); res.Status != gameplay.IntentStatusRefused || res.Refusal == nil || *res.Refusal != gameplay.RefusalOutOfReach {
+		t.Fatalf("expected RefusalOutOfReach away from counter, got %+v", res)
+	}
+
+	walkTo(t, rt, clock, conn, &owner, 350)
+	if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "shopApple"}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("take shopApple: %+v", res)
+	}
+	if owner.Inventory.Slots[0] == nil || owner.Inventory.Slots[0].Item != gameplay.ItemKindApple || owner.Inventory.Slots[0].SourceID != nil {
+		t.Fatalf("expected portion apple in slot 0, got %+v", owner.Inventory.Slots[0])
+	}
+	if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "shopMilk"}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("take shopMilk: %+v", res)
+	}
+	if owner.Inventory.Slots[1] == nil || owner.Inventory.Slots[1].Item != gameplay.ItemKindMilk || owner.Inventory.Slots[1].SourceID != nil {
+		t.Fatalf("expected portion milk in slot 1, got %+v", owner.Inventory.Slots[1])
+	}
+	if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "shopApple"}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("take second apple: %+v", res)
+	}
+	if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "shopMilk"}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("take second milk: %+v", res)
+	}
+	if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "shopApple"}); res.Status != gameplay.IntentStatusRefused || res.Refusal == nil || *res.Refusal != gameplay.RefusalFull {
+		t.Fatalf("expected RefusalFull when bag is full, got %+v", res)
+	}
+
+	if res := submit(t, rt, conn, &owner, gameplay.UseSelectedIntent{Action: gameplay.SelectedActionEat}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("start eating milk: %+v", res)
+	}
+	if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "shopApple"}); res.Status != gameplay.IntentStatusRefused || res.Refusal == nil || *res.Refusal != gameplay.RefusalBusy {
+		t.Fatalf("expected RefusalBusy while using item, got %+v", res)
+	}
+	clock.Advance(2000 * time.Millisecond)
+	deliver(t, rt, conn, &owner)
+
+	enterDoor(t, rt, clock, conn, &owner, "leftDoor", 500*time.Millisecond)
+	if owner.Place.Room != "isaniSight" {
+		t.Fatalf("expected isaniSight after leaving isaniShopping, got %s", owner.Place.Room)
+	}
+	if owner.Inventory.Slots[0] == nil || owner.Inventory.Slots[0].Item != gameplay.ItemKindApple ||
+		owner.Inventory.Slots[1] == nil || owner.Inventory.Slots[1].Item != gameplay.ItemKindMilk ||
+		owner.Inventory.Slots[2] == nil || owner.Inventory.Slots[2].Item != gameplay.ItemKindApple {
+		t.Fatalf("expected acquired items preserved across room exit, got %+v", owner.Inventory.Slots)
+	}
+}
+
+func TestRunningMoveIntegratesAtOnePointSevenFiveWalkSpeedAndClearsOnStop(t *testing.T) {
+	rt, clock := newFullRuntime(t)
+	conn, owner := openPlayer(t, rt, 480_000, gameplay.StationVarketili, 20, 62)
+
+	if _, err := rt.Submit(conn, gameplay.IntentEnvelope{
+		Generation: owner.Generation,
+		Request:    owner.AppliedRequest + 1,
+		Entry:      owner.Entry,
+		Body:       gameplay.MoveIntent{Direction: gameplay.DirectionStill, Running: true},
+	}); !errors.Is(err, gameplay.ErrPolicy) {
+		t.Fatalf("expected ErrPolicy for still running move, got %v", err)
+	}
+
+	startX := owner.Actor.WorldX
+	if res := submit(t, rt, conn, &owner, gameplay.MoveIntent{Direction: gameplay.DirectionLeft}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("walk left: %+v", res)
+	}
+	if owner.Actor.Running {
+		t.Fatalf("expected walking actor not running")
+	}
+	clock.Advance(150 * time.Millisecond)
+	deliver(t, rt, conn, &owner)
+	walkDelta := startX - owner.Actor.WorldX
+	if walkDelta <= 0 {
+		t.Fatalf("expected positive walk distance, got %f", walkDelta)
+	}
+
+	runStartX := owner.Actor.WorldX
+	if res := submit(t, rt, conn, &owner, gameplay.MoveIntent{Direction: gameplay.DirectionRight, Running: true}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("run right: %+v", res)
+	}
+	if !owner.Actor.Running {
+		t.Fatalf("expected actor running after running move intent")
+	}
+	clock.Advance(150 * time.Millisecond)
+	deliver(t, rt, conn, &owner)
+	runDelta := owner.Actor.WorldX - runStartX
+	ratio := runDelta / walkDelta
+	if ratio < 1.749 || ratio > 1.751 {
+		t.Fatalf("expected run/walk ratio 1.75, got %.6f (walk=%.3f run=%.3f)", ratio, walkDelta, runDelta)
+	}
+
+	clock.Advance(200 * time.Millisecond)
+	deliver(t, rt, conn, &owner)
+	if owner.Actor.Direction != gameplay.DirectionStill || owner.Actor.Running {
+		t.Fatalf("expected direction still and running cleared after lease expiry, got dir=%d running=%v", owner.Actor.Direction, owner.Actor.Running)
+	}
+}

@@ -79,7 +79,7 @@ export type SelectedAction = 'eat' | 'cook' | 'washHands';
 export type ShopSKU = 'waterBottle' | 'apple' | 'cookies' | 'soap';
 export type ShopSource = 'varketiliShop.water' | 'varketiliShop.apple' | 'varketiliShop.cookies' | 'varketiliShop.soap';
 export type GameplayIntent =
-  | Readonly<{ kind: 'move'; direction: Direction }>
+  | Readonly<{ kind: 'move'; direction: Direction; running?: boolean }>
   | Readonly<{ kind: 'jump' | 'stand' | 'pause' | 'resume' }>
   | Readonly<{ kind: 'use-target'; targetId: TargetID }>
   | Readonly<{ kind: 'sit'; seat: TrainSeat }>
@@ -110,7 +110,7 @@ export type IntentResult = Readonly<{ generation: number; request: number; statu
 export type OpenResult = Readonly<{ status: 'created' | 'resumed' | 'expired' | 'full' | 'invalidSeed' | 'notReady'; generation: number; ownerSequence: number }>;
 export type MotionKind = 'walk' | 'run' | 'forwardRoll' | 'backRoll' | 'frame' | 'hipEscape' | 'technicalStandUp' | 'bridge' | 'hipSwitch';
 export type PublicMotion = Readonly<{ kind: MotionKind; elapsedMs: number; durationMs: number; floorY: number; sizeShare: number }>;
-export type ActorState = Readonly<{ worldX: number; floorY: number; pose: MeetingPose; seat?: TrainSeat; direction: Direction; jumpMs: number; pushUpMs: number; kimonoOn: boolean }>;
+export type ActorState = Readonly<{ worldX: number; floorY: number; pose: MeetingPose; seat?: TrainSeat; direction: Direction; jumpMs: number; pushUpMs: number; kimonoOn: boolean; running?: boolean }>;
 export type TargetSpec = Readonly<{ id: TargetID; bounds: Box; centerX: number; centerY: number; reach: number; reachKind: 'center' | 'drawnEdge'; enabled: boolean }>;
 export type Anchor = Readonly<{ worldX: number; floorY: number }>;
 export type SeatState = Readonly<{ seat: TrainSeat; occupant: 'empty' | 'player' | 'npc'; publicPlayerId?: number; npc?: number; anchor?: Anchor }>;

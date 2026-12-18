@@ -46,6 +46,7 @@ func ApplyCore(tx *Transaction, intent Intent) Decision {
 	case MoveIntent:
 		if tx.busy() || tx.state.Core.Rest.Kind != RestKindNone || tx.state.Actor.Seat != nil { return Decision{Refusal: RefusalBusy} }
 		tx.state.Actor.Direction = value.Direction
+		tx.state.Actor.Running = value.Running && value.Direction != DirectionStill
 		tx.lease = tx.runtime.last.Add(250 * time.Millisecond)
 		return Decision{Applied: true}
 	case JumpIntent:
@@ -144,6 +145,13 @@ func (t *Transaction) useTarget(id TargetID) Decision {
 		if !t.reaches(t.sourceTarget(source)) { return Decision{Refusal: RefusalOutOfReach} }
 		for _, entry := range t.state.Inventory.Slots { if entry != nil && entry.SourceID != nil && *entry.SourceID == source.id { return t.Return(source.id) } }
 		return t.Take(source.id)
+	}
+	if id == "shopApple" || id == "shopMilk" {
+		if t.state.Place.Room != "isaniShopping" { return Decision{Refusal: RefusalWrongPlace} }
+		if t.state.Actor.Seat != nil || t.state.Actor.JumpMS != 0 || t.state.Core.Wash != nil { return Decision{Refusal: RefusalBusy} }
+		if !t.reaches("shopCounter") { return Decision{Refusal: RefusalOutOfReach} }
+		if id == "shopApple" { return t.Take("isaniShopping.apple") }
+		return t.Take("isaniShopping.milk")
 	}
 	if !t.reaches(id) { return Decision{Refusal: RefusalOutOfReach} }
 	switch id {

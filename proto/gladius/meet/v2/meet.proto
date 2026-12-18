@@ -184,7 +184,10 @@ message GameplayIntent {
   }
   reserved 68, 69, 74 to 99;
 }
-message Move { sint32 direction = 1; }
+message Move {
+  sint32 direction = 1;
+  bool running = 2;
+}
 message Jump {}
 message UseTarget { string target_id = 1; }
 message Sit { TrainSeat seat = 1; }
@@ -313,6 +316,7 @@ message ActorState {
   uint32 jump_ms = 6;
   uint32 push_up_ms = 7;
   bool kimono_on = 8;
+  bool running = 9;
 }
 message SourceState {
   string source_id = 1;

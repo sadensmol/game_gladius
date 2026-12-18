@@ -40,8 +40,8 @@ func decodeCore(kind gameplay.IntentKind, bytes []byte) (gameplay.Intent, error)
 	if err := proto.Unmarshal(frame, value); err != nil { return nil, fmt.Errorf("cannot decode core payload: %w", err) }
 	switch body := value.Body.(type) {
 	case *meetv2.GameplayIntent_Move:
-		if body.Move.Direction < -1 || body.Move.Direction > 1 { return nil, gameplay.ErrPolicy }
-		return gameplay.MoveIntent{Direction: gameplay.Direction(body.Move.Direction)}, nil
+		if body.Move.Direction < -1 || body.Move.Direction > 1 || (body.Move.Running && body.Move.Direction == 0) { return nil, gameplay.ErrPolicy }
+		return gameplay.MoveIntent{Direction: gameplay.Direction(body.Move.Direction), Running: body.Move.Running}, nil
 	case *meetv2.GameplayIntent_Jump: return gameplay.JumpIntent{}, nil
 	case *meetv2.GameplayIntent_UseTarget:
 		id, err := gameplay.ParseTargetID(body.UseTarget.TargetId); if err != nil { return nil, fmt.Errorf("cannot parse target: %w", err) }; return gameplay.UseTargetIntent{TargetID: id}, nil
@@ -160,7 +160,7 @@ func toWireProfile(value gameplay.GameplayProfile) *meetv2.GameplayProfile {
 func ToWireOwner(value gameplay.OwnerSnapshot, codecs []OwnerCodec) (*meetv2.OwnerSnapshot, error) {
 	result := &meetv2.OwnerSnapshot{Generation: uint64(value.Generation), Sequence: uint64(value.Sequence), AppliedRequest: uint64(value.AppliedRequest), Entry: uint64(value.Entry), GameTimeMs: value.GameTimeMS,
 		Profile: toWireProfile(value.Profile), Paused: value.Paused, Place: toWirePlace(value.Place), Core: toWireCore(value.Core),
-		Actor: &meetv2.ActorState{WorldX: value.Actor.WorldX, FloorY: value.Actor.FloorY, Pose: meetv2.Pose(value.Actor.Pose), Direction: int32(value.Actor.Direction), JumpMs: value.Actor.JumpMS, PushUpMs: value.Actor.PushUpMS, KimonoOn: value.Actor.KimonoOn}, Inventory: &meetv2.InventoryState{}}
+		Actor: &meetv2.ActorState{WorldX: value.Actor.WorldX, FloorY: value.Actor.FloorY, Pose: meetv2.Pose(value.Actor.Pose), Direction: int32(value.Actor.Direction), JumpMs: value.Actor.JumpMS, PushUpMs: value.Actor.PushUpMS, KimonoOn: value.Actor.KimonoOn, Running: value.Actor.Running}, Inventory: &meetv2.InventoryState{}}
 	if value.Actor.Seat != nil { seat := wireSeat(*value.Actor.Seat); result.Actor.Seat = &seat }
 	for index, entry := range value.Inventory.Slots {
 		if entry == nil { continue }

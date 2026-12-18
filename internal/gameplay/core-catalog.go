@@ -28,12 +28,24 @@ var coreSources = []coreSource{
 }
 
 func CoreSources() []SourceRegistration {
-	registrations := make([]SourceRegistration, 0, len(coreSources))
+	registrations := make([]SourceRegistration, 0, len(coreSources)+2)
 	for _, source := range coreSources {
 		registrations = append(registrations, SourceRegistration{ID: source.id, Item: source.item, Domain: DomainIDCore, Returnable: true, Policy: SourcePolicyExclusive,
 			Create: func(owner OwnerView) (InventoryEntry, error) { id := source.id; return InventoryEntry{Item: source.item, SourceID: &id}, nil },
 			Validate: func(entry InventoryEntry) error {
 				if entry.Item != source.item || entry.SourceID == nil || *entry.SourceID != source.id || entry.Details != nil { return ErrInvalidSeed }
+				return nil
+			}})
+	}
+	for _, portion := range []struct { id SourceID; item ItemKind }{
+		{id: "isaniShopping.apple", item: ItemKindApple},
+		{id: "isaniShopping.milk", item: ItemKindMilk},
+	} {
+		item := portion.item
+		registrations = append(registrations, SourceRegistration{ID: portion.id, Item: item, Domain: DomainIDCore, Policy: SourcePolicyPortion,
+			Create: func(owner OwnerView) (InventoryEntry, error) { return InventoryEntry{Item: item}, nil },
+			Validate: func(entry InventoryEntry) error {
+				if entry.Item != item || entry.SourceID != nil || entry.Details != nil { return ErrInvalidSeed }
 				return nil
 			}})
 	}

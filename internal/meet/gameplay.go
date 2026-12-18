@@ -346,7 +346,7 @@ func RegisterCore(runtime *gameplay.Runtime) error {
 	return nil
 }
 func CoreIntentCodecs() []IntentCodec {
-	limits := []struct { kind gameplay.IntentKind; size uint32 }{{10, 3}, {11, 0}, {12, 26}, {13, 2}, {14, 0}, {15, 2}, {16, 2}, {17, 0}, {18, 0}, {19, 96}, {40, 42}, {41, 9}, {42, 4}, {43, 4}}
+	limits := []struct { kind gameplay.IntentKind; size uint32 }{{10, 5}, {11, 0}, {12, 26}, {13, 2}, {14, 0}, {15, 2}, {16, 2}, {17, 0}, {18, 0}, {19, 96}, {40, 42}, {41, 9}, {42, 4}, {43, 4}}
 	result := make([]IntentCodec, 0, len(limits))
 	fields := (&meetv2.GameplayIntent{}).ProtoReflect().Descriptor().Fields()
 	for _, limit := range limits { result = append(result, IntentCodec{Domain: gameplay.DomainIDCore, Kind: limit.kind, Descriptor: fields.ByNumber(protoreflect.FieldNumber(limit.kind)).Message(), MaxPayloadBytes: limit.size}) }

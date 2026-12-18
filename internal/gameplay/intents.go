@@ -34,7 +34,7 @@ const (
 
 type Intent interface { Kind() IntentKind }
 type IntentEnvelope struct { Generation Generation; Request Request; Entry Entry; Body Intent }
-type MoveIntent struct { Direction Direction }
+type MoveIntent struct { Direction Direction; Running bool }
 type JumpIntent struct{}
 type UseTargetIntent struct { TargetID TargetID }
 type SitIntent struct { Seat TrainSeat }

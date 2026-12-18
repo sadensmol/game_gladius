@@ -350,6 +350,7 @@ type ActorState struct {
 	Direction Direction
 	JumpMS, PushUpMS uint32
 	KimonoOn bool
+	Running bool
 }
 type PublicMotion struct {
 	Kind MotionKind

@@ -249,6 +249,7 @@ func (r *Runtime) Disconnect(connection ConnectionID) {
 		game.rosterName = ""
 		game.detached = r.last
 		game.state.Actor.Direction = DirectionStill
+		game.state.Actor.Running = false
 		game.lease = time.Time{}
 		game.state.Sequence++
 		for _, active := range r.games { if active.connection != 0 { active.state.Sequence++ } }
@@ -392,6 +393,7 @@ func (r *Runtime) Open(connection ConnectionID, request OpenRequest) (OpenReply,
 	game.connection = connection
 	game.detached = time.Time{}
 	game.state.Actor.Direction = DirectionStill
+	game.state.Actor.Running = false
 	game.lease = time.Time{}
 	r.calendar = calendar
 	r.epoch = epoch
@@ -610,9 +612,16 @@ func (r *Runtime) advanceLocked(now time.Time) error {
 			motionSpan := time.Duration(0)
 			if game.lease.After(r.last) { motionSpan = min(delta, game.lease.Sub(r.last)) }
 			if candidate.Core.Rest.Kind == RestKindNone && candidate.Actor.Seat == nil && candidate.Inventory.Using == nil && candidate.Core.Transition == nil {
-				candidate.Actor.WorldX = math.Max(candidate.Place.MinX, math.Min(candidate.Place.MaxX, candidate.Actor.WorldX+float64(candidate.Actor.Direction)*walkSpeed(candidate.Profile)*motionSpan.Seconds()))
+				speed := walkSpeed(candidate.Profile)
+				if candidate.Actor.Running && candidate.Actor.Direction != DirectionStill {
+					speed *= 1.75
+				}
+				candidate.Actor.WorldX = math.Max(candidate.Place.MinX, math.Min(candidate.Place.MaxX, candidate.Actor.WorldX+float64(candidate.Actor.Direction)*speed*motionSpan.Seconds()))
 			}
-			if !now.Before(game.lease) { candidate.Actor.Direction = DirectionStill }
+			if !now.Before(game.lease) {
+				candidate.Actor.Direction = DirectionStill
+				candidate.Actor.Running = false
+			}
 			if candidate.Actor.JumpMS > 0 {
 				candidate.Actor.JumpMS += uint32(min(delta.Milliseconds(), int64(1000)))
 				if candidate.Actor.JumpMS >= jumpDuration(candidate.Profile) { candidate.Actor.JumpMS = 0; candidate.Actor.Pose = PoseStand }

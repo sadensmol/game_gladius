@@ -49,7 +49,8 @@ export function toWireIntent(intent: GameplayIntent, header: IntentHeader): wire
   const base = { generation: BigInt(header.generation), request: BigInt(header.request), entry: BigInt(header.entry) };
   switch (intent.kind) {
     case 'move': if (intent.direction !== -1 && intent.direction !== 0 && intent.direction !== 1) return undefined;
-      return create(wire.GameplayIntentSchema, { ...base, body: { case: 'move', value: { direction: intent.direction } } });
+      if (intent.running && intent.direction === 0) return undefined;
+      return create(wire.GameplayIntentSchema, { ...base, body: { case: 'move', value: { direction: intent.direction, ...(intent.running ? { running: true } : {}) } } });
     case 'jump': return create(wire.GameplayIntentSchema, { ...base, body: { case: 'jump', value: {} } });
     case 'stand': return create(wire.GameplayIntentSchema, { ...base, body: { case: 'stand', value: {} } });
     case 'pause': return create(wire.GameplayIntentSchema, { ...base, body: { case: 'pause', value: {} } });
@@ -341,7 +342,7 @@ export function toAppOwner(value: wire.OwnerSnapshot): OwnerSnapshot | undefined
   const place = toAppPlace(value.place);
   const core = toAppCore(value.core);
   const actor = value.actor;
-  if (profile === undefined || place === undefined || core === undefined || actor === undefined || ![actor.worldX, actor.floorY].every(Number.isFinite) || actor.worldX < place.minX || actor.worldX > place.maxX || actor.floorY !== place.floorY || actor.pose < 1 || actor.pose > 4 || actor.direction < -1 || actor.direction > 1 || actor.pushUpMs > 600 || (actor.pose !== 3 && actor.pushUpMs !== 0) || (actor.pose !== 4 && actor.seat !== undefined)) return undefined;
+  if (profile === undefined || place === undefined || core === undefined || actor === undefined || ![actor.worldX, actor.floorY].every(Number.isFinite) || actor.worldX < place.minX || actor.worldX > place.maxX || actor.floorY !== place.floorY || actor.pose < 1 || actor.pose > 4 || actor.direction < -1 || actor.direction > 1 || (actor.running && actor.direction === 0) || actor.pushUpMs > 600 || (actor.pose !== 3 && actor.pushUpMs !== 0) || (actor.pose !== 4 && actor.seat !== undefined)) return undefined;
   const seat = actor.seat === undefined ? undefined : SEATS[actor.seat - 1];
   if ((actor.seat !== undefined && seat === undefined) || (actor.pose === 4 && actor.seat === undefined && core.rest.kind === 'none' && place.room !== 'club')) return undefined;
   if (seat !== undefined && !place.seats.some((current) => current.seat === seat && current.occupant === 'player' && current.anchor !== undefined)) return undefined;
@@ -374,7 +375,7 @@ export function toAppOwner(value: wire.OwnerSnapshot): OwnerSnapshot | undefined
   return freeze({ generation: Number(value.generation), sequence: Number(value.sequence), appliedRequest: Number(value.appliedRequest), entry: Number(value.entry), gameTimeMs: value.gameTimeMs,
     profile, place, core, paused: value.paused, domains, sources: value.sources.map((source) => ({ sourceId: source.sourceId, owned: source.owned, open: source.open, ...(source.readyAtGameMs === undefined ? {} : { readyAtGameMs: source.readyAtGameMs }) })),
     activities: value.activities.map((activity) => ({ id: activity.id, elapsedMs: activity.elapsedMs, phase: activity.phase, progress: activity.progress })),
-    actor: { worldX: actor.worldX, floorY: actor.floorY, pose: actor.pose === 1 ? 'stand' : actor.pose === 2 ? 'jump' : actor.pose === 3 ? 'pushUp' : 'sit', direction: actor.direction === -1 ? -1 : actor.direction === 1 ? 1 : 0, jumpMs: actor.jumpMs, pushUpMs: actor.pushUpMs, kimonoOn: actor.kimonoOn, ...(seat === undefined ? {} : { seat }) },
+    actor: { worldX: actor.worldX, floorY: actor.floorY, pose: actor.pose === 1 ? 'stand' : actor.pose === 2 ? 'jump' : actor.pose === 3 ? 'pushUp' : 'sit', direction: actor.direction === -1 ? -1 : actor.direction === 1 ? 1 : 0, jumpMs: actor.jumpMs, pushUpMs: actor.pushUpMs, kimonoOn: actor.kimonoOn, ...(actor.running ? { running: true } : {}), ...(seat === undefined ? {} : { seat }) },
     inventory: { slots, ...(selected === undefined ? {} : { selected }), ...(using === undefined ? {} : { using }) } });
 }
 

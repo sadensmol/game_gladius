@@ -42,7 +42,7 @@ func ValidateProfile(value GameplayProfile) error {
 func validateCoreIntent(intent Intent) error {
 	switch value := intent.(type) {
 	case MoveIntent:
-		if value.Direction < -1 || value.Direction > 1 { return ErrPolicy }
+		if value.Direction < -1 || value.Direction > 1 || (value.Running && value.Direction == DirectionStill) { return ErrPolicy }
 	case UseTargetIntent:
 		if !validIdentifier(value.TargetID.String(), 24) { return ErrPolicy }
 	case SitIntent:
@@ -93,7 +93,7 @@ func (r *Runtime) validateInventory(value InventoryState) error {
 func (r *Runtime) validateOwner(value OwnerSnapshot) error {
 	if err := r.validateInventory(value.Inventory); err != nil { return fmt.Errorf("cannot validate candidate inventory: %w", err) }
 	if err := ValidateProfile(value.Profile); err != nil { return fmt.Errorf("cannot validate candidate profile: %w", err) }
-	if !finite(value.GameTimeMS) || value.GameTimeMS < 480000 || value.GameTimeMS > float64(MaxSafeCounter) || !finite(value.Actor.WorldX) || !finite(value.Actor.FloorY) || value.Actor.WorldX < value.Place.MinX || value.Actor.WorldX > value.Place.MaxX || value.Actor.FloorY != value.Place.FloorY || value.Actor.Direction < -1 || value.Actor.Direction > 1 || value.Actor.Pose < PoseStand || value.Actor.Pose > PoseSit || (value.Actor.Pose != PosePushUp && value.Actor.PushUpMS != 0) || value.Actor.PushUpMS > 600 || value.Actor.JumpMS > jumpDuration(value.Profile) { return ErrInternal }
+	if !finite(value.GameTimeMS) || value.GameTimeMS < 480000 || value.GameTimeMS > float64(MaxSafeCounter) || !finite(value.Actor.WorldX) || !finite(value.Actor.FloorY) || value.Actor.WorldX < value.Place.MinX || value.Actor.WorldX > value.Place.MaxX || value.Actor.FloorY != value.Place.FloorY || value.Actor.Direction < -1 || value.Actor.Direction > 1 || (value.Actor.Running && value.Actor.Direction == DirectionStill) || value.Actor.Pose < PoseStand || value.Actor.Pose > PoseSit || (value.Actor.Pose != PosePushUp && value.Actor.PushUpMS != 0) || value.Actor.PushUpMS > 600 || value.Actor.JumpMS > jumpDuration(value.Profile) { return ErrInternal }
 	if len(value.Domains) > 3 || len(value.Activities) > 4 || len(value.Core.Holders) > 6 || len(value.Core.Restaurant.Dishes) > 6 || value.Core.Club.PushUps > 100 || value.Core.Club.RepeatMS > 600 { return ErrInternal }
 	seen := map[DomainID]bool{}
 	for _, state := range value.Domains {

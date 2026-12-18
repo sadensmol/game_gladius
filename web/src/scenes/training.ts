@@ -1277,6 +1277,7 @@ export class TrainingScene extends Phaser.Scene {
     let lastMoveMs = 0;
     let inputMs = 0;
     let lastDirection = 0;
+    let lastRunning = false;
     let lastAuthority: string | undefined;
     let pendingResume = false;
     let resumeRequest: number | undefined;
@@ -1285,6 +1286,7 @@ export class TrainingScene extends Phaser.Scene {
     let managedHousehold: { readonly slot: InventorySlot; readonly kind: HouseholdActivity; readonly elapsedMs: number } | undefined;
     let managedHydrationSuspended = false;
     let hydrationContinueRequest: number | undefined;
+    let isaniShopRequest: number | undefined;
     let lastIllnessSequence = -1;
     let lastClubPhase: OwnerSnapshot['core']['club']['phase'] | undefined;
     const managedReady = (): boolean => {
@@ -1531,7 +1533,19 @@ export class TrainingScene extends Phaser.Scene {
       },
     }) : undefined;
     const shop = room === 'isaniShopping' && character !== undefined ? startShopVisit(this, TEXTS[language].shop, TEXTS[language].inventory, {
-      acquire: (entry) => acquire(entry),
+      acquire: (entry) => {
+        if (managed !== undefined) {
+          if (!managedReady() || inSettings) return false;
+          if (managedOwner?.inventory.using !== undefined) { showNotice('inventoryBusy'); return false; }
+          const targetId = entry.item === 'apple' ? 'shopApple' : entry.item === 'milk' ? 'shopMilk' : undefined;
+          if (targetId === undefined) return false;
+          const req = submit({ kind: 'use-target', targetId });
+          if (req === undefined) return false;
+          isaniShopRequest = req;
+          return false;
+        }
+        return acquire(entry);
+      },
       onChange: () => layOut(this.scale.width, this.scale.height),
     }) : undefined;
     const bar = character === undefined ? undefined : addInventoryBar(this, TEXTS[language], (slot) => {
@@ -1639,7 +1653,7 @@ export class TrainingScene extends Phaser.Scene {
             ...(managed === undefined ? {} : { requestFive: (id: number) => managed.giveFive(id) }),
           });
     const isHandShown = (part: HandName): boolean => {
-      if (shopCatalogue?.isOpen()) return false;
+      if (shopCatalogue?.isOpen() || shop?.isOpen()) return false;
       if (phoneMove !== undefined) return false;
       if (managed !== undefined) {
         if (!managedReady() || inSettings || managedOwner === undefined) return false;
@@ -1678,9 +1692,6 @@ export class TrainingScene extends Phaser.Scene {
         return false;
       }
       if ((part === 'counter' || part === 'table') && visit?.isHandShown(part) !== true) {
-        return false;
-      }
-      if (part === 'shopCounter' && shop?.isOpen() === true) {
         return false;
       }
       if (exterior) {
@@ -2280,7 +2291,7 @@ export class TrainingScene extends Phaser.Scene {
       seat4: () => toggleRest('seat4'),
     };
     const activate = (part: HandName): void => {
-      if (inSettings || meetingSuspended || this.scale.width <= 0 || this.scale.height <= 0) return;
+      if (inSettings || meetingSuspended || shopCatalogue?.isOpen() || shop?.isOpen() || this.scale.width <= 0 || this.scale.height <= 0) return;
       if (!isHandShown(part)) { showNotice('comeCloser'); return; }
       if (managed === undefined) { uses[part](); return; }
       if (!managedReady()) return;
@@ -2297,14 +2308,13 @@ export class TrainingScene extends Phaser.Scene {
         return;
       }
       if (part === 'shopCounter') {
-        if (room === 'isaniShopping') {
-          shop?.openCatalogue();
-          clearPointerMotion();
-          return;
-        }
         if (managedOwner?.inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
         releaseShopInput();
-        shopCatalogue?.open();
+        if (room === 'isaniShopping') {
+          shop?.openCatalogue();
+        } else {
+          shopCatalogue?.open();
+        }
         layOut(this.scale.width, this.scale.height);
         return;
       }
@@ -3128,6 +3138,7 @@ export class TrainingScene extends Phaser.Scene {
     this.onFrame = (deltaMs) => {
       if (managed !== undefined) {
         inputMs += deltaMs;
+        sceneElapsedMs += deltaMs;
         for (const result of managed.takeResults()) {
           pendingActions.delete(result.request);
           if (result.request === resumeRequest) {
@@ -3140,6 +3151,10 @@ export class TrainingScene extends Phaser.Scene {
           }
           if (result.request === hydrationContinueRequest && result.status === 'resync') {
             hydrationContinueRequest = undefined;
+          }
+          if (result.request === isaniShopRequest) {
+            isaniShopRequest = undefined;
+            if (result.status === 'applied') shop?.closeCatalogue();
           }
           if (result.refusal === 'notReady') showAuthorityUnavailable();
           else if (result.status === 'refused' || result.status === 'unsupported') showNotice(result.refusal === 'full' ? 'inventoryFull' : result.refusal === 'outOfReach' ? 'comeCloser' : 'inventoryBusy');
@@ -3156,6 +3171,9 @@ export class TrainingScene extends Phaser.Scene {
           resumeRequest = undefined;
           editProfileRequest = undefined;
           hydrationContinueRequest = undefined;
+          isaniShopRequest = undefined;
+          lastDirection = 0;
+          lastRunning = false;
         }
         managedOwner = owner;
         if (pendingProfileEdit !== undefined && editProfileRequest === undefined) {
@@ -3206,7 +3224,7 @@ export class TrainingScene extends Phaser.Scene {
         const scale = roomScale(this.scale.width, this.scale.height);
         if (scale <= 0) {
           clearAllMotion();
-          if (lastDirection !== 0) { submit({ kind: 'move', direction: 0 }, true); lastDirection = 0; }
+          if (lastDirection !== 0 || lastRunning) { submit({ kind: 'move', direction: 0 }, true); lastDirection = 0; lastRunning = false; }
           if (room === 'club' && !managedHydrationSuspended) {
             if (managed.sendIntent({ kind: 'hydration-suspend' }) !== undefined) {
               managedHydrationSuspended = true;
@@ -3353,12 +3371,31 @@ export class TrainingScene extends Phaser.Scene {
         streetElapsedMs += deltaMs;
         streetDogs.show(streetElapsedMs);
         watchDoors();
-        if (inSettings || owner.paused) { layOut(this.scale.width, this.scale.height, deltaMs); return; }
+        if (inSettings || owner.paused) { isRunning = false; layOut(this.scale.width, this.scale.height, deltaMs); return; }
         const left = phoneMove === undefined && !areKeysOff() && (held.left.size > 0 || this.heldKeys.has('left'));
         const right = phoneMove === undefined && !areKeysOff() && (held.right.size > 0 || this.heldKeys.has('right'));
         const direction = left === right ? 0 : right ? 1 : -1;
-        if (direction !== lastDirection || (direction !== 0 && inputMs - lastMoveMs >= 100)) {
-          if (submit({ kind: 'move', direction }, true) !== undefined) { lastDirection = direction; lastMoveMs = inputMs; }
+        const canRun = rest === undefined && !isBusy() && owner.core.rest.kind === 'none' && owner.actor.seat === undefined && owner.inventory.using === undefined && owner.core.transition === undefined;
+        let wantRunning = false;
+        if (canRun && direction !== 0) {
+          const activeDir: 'left' | 'right' = direction === 1 ? 'right' : 'left';
+          const pointerRuns = [...activePointers.values()].some((entry) => entry.direction === activeDir && entry.running);
+          const ctrlRuns = this.isCtrlHeld() && !areKeysOff();
+          wantRunning = pointerRuns || ctrlRuns;
+        } else if (!canRun) {
+          lastTap = undefined;
+          for (const entry of activePointers.values()) {
+            entry.running = false;
+            entry.invalidated = true;
+          }
+        }
+        isRunning = owner.actor.direction !== 0 && owner.actor.running === true;
+        if (direction !== lastDirection || wantRunning !== lastRunning || (direction !== 0 && inputMs - lastMoveMs >= 100)) {
+          if (submit({ kind: 'move', direction, ...(wantRunning ? { running: true } : {}) }, true) !== undefined) {
+            lastDirection = direction;
+            lastRunning = wantRunning;
+            lastMoveMs = inputMs;
+          }
         }
         layOut(this.scale.width, this.scale.height, deltaMs);
         return;
