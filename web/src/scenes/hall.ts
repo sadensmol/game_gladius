@@ -50,6 +50,8 @@ export type HallPetPose = {
   readonly stride: number;
 };
 
+const PATROL_LEG_MS = ((HALL_SIZES.sofa.width - HALL_SIZES.pet.width) * 1_000) / 45;
+
 export function hallPetPose(width: number, height: number, elapsedMs: number): HallPetPose {
   const { pet, sofa, door, leftDoor } = hallLayout(width, height);
   const scale = roomScale(width, height);
@@ -58,17 +60,18 @@ export function hallPetPose(width: number, height: number, elapsedMs: number): H
   }
   const min = Math.max(leftDoor.x + leftDoor.width + 8 * scale, sofa.x, (BUTTON_INSET + BUTTON_PITCH + BUTTON_RADIUS + 8) * scale);
   const max = Math.max(min, Math.min(door.x - 8 * scale, sofa.x + sofa.width, width - (BUTTON_INSET + BUTTON_RADIUS + 8) * scale) - pet.width);
-  const span = (max - min) / scale;
-  const progress = span === 0 ? 0 : ((pet.x - min) / scale + Math.max(0, elapsedMs - 1_900) * 45 / 1_000) % (2 * span);
+  const cycle = (0.5 + Math.max(0, elapsedMs - 1_900) / PATROL_LEG_MS) % 2;
+  const share = cycle <= 1 ? cycle : 2 - cycle;
   const descent = Math.min(1, (elapsedMs - 1_500) / 400);
+  const floorX = min + share * (max - min);
   return {
     box: {
       ...pet,
-      x: min + scale * (progress <= span ? progress : 2 * span - progress),
+      x: descent < 1 ? Math.min(max, Math.max(min, pet.x + descent * (floorX - pet.x))) : floorX,
       y: pet.y + descent * (height * FURNITURE_FLOOR_LINE / ROOM_HEIGHT - pet.y - pet.height),
     },
     walking: true,
-    direction: progress < span ? 1 : -1,
+    direction: cycle < 1 ? 1 : -1,
     stride: Math.max(0, elapsedMs - 1_900) * 2 * Math.PI / 480,
   };
 }

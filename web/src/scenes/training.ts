@@ -2878,11 +2878,13 @@ export class TrainingScene extends Phaser.Scene {
           legs.setVisible(true).setPosition(direction < 0 ? box.x + box.width : box.x, box.y + box.height - petHeight - hop)
             .setScale(direction * box.width / 200, petHeight / 200);
           for (const [hipX, offset] of [[65, 0], [135, Math.PI]] as const) {
-            const swing = Math.sin(stride + phase + (character.pet === 'rabbit' ? 0 : offset));
+            const legPhase = stride + phase + (character.pet === 'rabbit' ? 0 : offset);
+            const swing = Math.sin(legPhase);
+            const lift = 12 * Math.max(0, Math.cos(legPhase));
             for (const [lineWidth, color] of [[12, outline], [8, coat]] as const) {
               legs.lineStyle(lineWidth, color).beginPath().moveTo(hipX, 137)
-                .lineTo(hipX + 12 * swing, 163).lineTo(hipX + 22 * swing, 190 - 12 * Math.max(0, Math.cos(stride + phase + offset))).strokePath();
-              legs.fillStyle(color).fillEllipse(hipX + 22 * swing + 3, 190 - 12 * Math.max(0, Math.cos(stride + phase + offset)), 17, 9);
+                .lineTo(hipX + 12 * swing, 163).lineTo(hipX + 22 * swing, 190 - lift).strokePath();
+              legs.fillStyle(color).fillEllipse(hipX + 22 * swing + 3, 190 - lift, 17, 9);
             }
           }
         }
@@ -3093,7 +3095,6 @@ export class TrainingScene extends Phaser.Scene {
         shoppingDoorHit.setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
       }
       lesson?.layOut();
-      placePet(width, height);
       placeItemCues(width, height);
       placePerson(width, height);
       const places = buttonLayout(width, height);
