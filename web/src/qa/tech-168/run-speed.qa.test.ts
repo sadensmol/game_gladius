@@ -20,7 +20,7 @@ import {
 import { menuLayout } from '../../scenes/mcdonalds-menu';
 import { PERSON_DRAWN_SHARE } from '../../scenes/person-place';
 import { ROOM_WIDTH, roomScale } from '../../scenes/room-geometry';
-import { STREET_WIDTH } from '../../scenes/street-world';
+import { STREET_WIDTH, streetBox } from '../../scenes/street-world';
 import { handPlace } from '../../scenes/training';
 import { TEXTS } from '../../texts';
 import { warmUpAt } from '../../warm-up';
@@ -48,7 +48,7 @@ function streetWorldX(game: FakeRunGame): number {
   expect(corner, 'street corner anchor must be rendered').toBeDefined();
   const scale = roomScale(game.window.width, game.window.height);
   expect(scale).toBeGreaterThan(0);
-  return (game.bodyMiddleX() - (corner?.x ?? 0)) / scale;
+  return (game.bodyMiddleX() - (corner?.x ?? 0)) / scale + streetBox(game.room ?? 'samgoriStreet', 'door').x;
 }
 
 function clubWorldX(game: FakeRunGame): number {
@@ -549,13 +549,17 @@ describe('TECH-168 boundaries, camera follow, hands and cancellation (AC4)', () 
     street.run(3_000);
     street.keyUp('ArrowLeft');
     expect(streetWorldX(street), 'street left boundary clamped').toBeCloseTo(adultHalfDrawn, 0);
+    const leftCornerX = street.pictures(STREET_CORNER)[0]?.x ?? -1;
+    expect(leftCornerX, 'right street corner starts off-screen right at left clamp').toBeGreaterThan(street.window.width);
     expect(street.bodyMiddleX(), 'street left clamp stays inside viewport').toBeGreaterThanOrEqual(0);
 
     street.keyDown('ArrowRight');
     street.run(3_000);
     street.keyUp('ArrowRight');
     expect(streetWorldX(street), 'street right boundary clamped').toBeCloseTo(STREET_WIDTH - adultHalfDrawn, 0);
-    expect(street.pictures(STREET_CORNER)[0]?.x, 'street camera follows right run').toBeLessThan(0);
+    const rightCornerX = street.pictures(STREET_CORNER)[0]?.x ?? street.window.width + 1;
+    expect(rightCornerX, 'street camera follows right run bringing right corner into view').toBeLessThan(street.window.width);
+    expect(rightCornerX, 'street camera shifted viewport right').toBeLessThan(leftCornerX);
     expect(street.bodyMiddleX(), 'street right clamp stays inside viewport').toBeLessThanOrEqual(street.window.width);
 
     street.keyDown('ArrowLeft');
