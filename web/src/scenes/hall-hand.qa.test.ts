@@ -4,23 +4,33 @@ import { nativeHud } from '../qa/school98/native-hud';
 
 import {
   BED,
-  BED_BLANKET,
   BED_BOY,
-  BED_BOY_BLANKET,
   BED_GIRL,
-  BED_GIRL_BLANKET,
   BEDSIDE_TABLE,
   BEDSIDE_TABLE_OPEN,
   BOY,
+  BOY_GI,
+  BOY_GI_MOVING_FRONT,
+  BOY_GI_MOVING_SIDE,
+  BOY_GI_SITTING,
+  BOY_HAIR,
   BOY_HOME_CLOTHES,
   BOY_HOME_CLOTHES_SITTING,
+  BOY_MOVING_FRONT,
+  BOY_MOVING_SIDE,
   BOY_SITTING,
   DOOR,
   DOOR_OPEN,
-  EMBLEM,
   GIRL,
+  GIRL_GI,
+  GIRL_GI_MOVING_FRONT,
+  GIRL_GI_MOVING_SIDE,
+  GIRL_GI_SITTING,
+  GIRL_HAIR,
   GIRL_HOME_CLOTHES,
   GIRL_HOME_CLOTHES_SITTING,
+  GIRL_MOVING_FRONT,
+  GIRL_MOVING_SIDE,
   GIRL_SITTING,
   HALL_WALLPAPER,
   HEART,
@@ -29,12 +39,14 @@ import {
   PET_DOG,
   PET_DOG_SITTING,
   PET_RABBIT,
-  ROOM_FLOOR,
-  ROOM_WALLPAPER,
-  ROOM_WALLPAPER_BLUE,
   SOFA,
+  WORN_BELT_GREY_WHITE,
+  WORN_BELT_GREY_WHITE_SIDE,
+  WORN_BELT_WHITE,
+  WORN_BELT_WHITE_SIDE,
 } from '../assets';
 import type { Character, Gender, Pet } from '../character';
+import { DETAIL_PICTURES } from '../character-pictures';
 import { hallLayout } from './hall';
 import { type Box as ThingBox, type ButtonName, buttonLayout, type ButtonPlace, type HandPart, handPlace, type RoomName, TrainingScene } from './training';
 
@@ -111,6 +123,8 @@ type Game = {
   readonly textureOf: (shown: Shown) => Texture | undefined;
   readonly pictures: (picture: Picture) => readonly Shown[];
   readonly person: () => readonly Shown[];
+  readonly pet: () => Shown | undefined;
+  readonly hand: (part: HandPart) => { readonly circle: Shown; readonly drawing: Shown } | undefined;
   readonly room: () => RoomName;
   readonly window: () => WindowSize;
   readonly run: (ms: number, frameMs?: number) => void;
@@ -131,30 +145,37 @@ const VERY_TALL: WindowSize = { width: 320, height: 2160 };
 const WIDE: WindowSize = { width: 2400, height: 800 };
 const EVERY_WINDOW = [IPAD_LANDSCAPE, IPAD_PORTRAIT, FOUR_TO_THREE, LANDSCAPE_DESKTOP, VERY_WIDE, VERY_TALL, WIDE];
 
-const ROOM_URLS: ReadonlySet<string> = new Set(
-  [
-    ROOM_WALLPAPER,
-    ROOM_WALLPAPER_BLUE,
-    HALL_WALLPAPER,
-    ROOM_FLOOR,
-    BEDSIDE_TABLE,
-    BEDSIDE_TABLE_OPEN,
-    BED,
-    BED_BOY,
-    BED_GIRL,
-    BED_BLANKET,
-    BED_BOY_BLANKET,
-    BED_GIRL_BLANKET,
-    EMBLEM,
-    SOFA,
-    PET_CAT_SITTING,
-    PET_DOG_SITTING,
-    PET_RABBIT,
-    HEART,
-    DOOR,
-    DOOR_OPEN,
-  ].map(({ url }) => url),
+const PERSON_BODY_URLS: ReadonlySet<string> = new Set(
+  [GIRL, GIRL_SITTING, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE, BOY, BOY_SITTING, BOY_MOVING_FRONT, BOY_MOVING_SIDE].map(({ url }) => url),
 );
+
+const PERSON_URLS: ReadonlySet<string> = new Set([
+  ...PERSON_BODY_URLS,
+  ...[
+    GIRL_HOME_CLOTHES,
+    GIRL_HOME_CLOTHES_SITTING,
+    GIRL_GI,
+    GIRL_GI_SITTING,
+    GIRL_GI_MOVING_FRONT,
+    GIRL_GI_MOVING_SIDE,
+    GIRL_HAIR,
+    BOY_HOME_CLOTHES,
+    BOY_HOME_CLOTHES_SITTING,
+    BOY_GI,
+    BOY_GI_SITTING,
+    BOY_GI_MOVING_FRONT,
+    BOY_GI_MOVING_SIDE,
+    BOY_HAIR,
+    WORN_BELT_WHITE,
+    WORN_BELT_GREY_WHITE,
+    WORN_BELT_WHITE_SIDE,
+    WORN_BELT_GREY_WHITE_SIDE,
+    ...DETAIL_PICTURES.girl.map(({ asset }) => asset),
+    ...DETAIL_PICTURES.boy.map(({ asset }) => asset),
+  ].map(({ url }) => url),
+]);
+
+const SITTING_PET_URLS: ReadonlySet<string> = new Set([PET_CAT_SITTING, PET_DOG_SITTING, PET_RABBIT].map(({ url }) => url));
 
 const HALL_PARTS: readonly HandPart[] = ['leftDoor', 'door', 'sofa', 'pet'];
 const BEDROOM_PARTS: readonly HandPart[] = ['door', 'bed', 'bedsideTable'];
@@ -230,6 +251,8 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
   let data = first;
   let restarting = false;
   let objects: Shown[] = [];
+  let petImage: Shown | undefined;
+  const capturedHands = new Map<HandPart, { readonly circle: Shown; readonly drawing: Shown }>();
   let resizeListeners: Listener[] = [];
   let sceneListeners: Listener[] = [];
   let now = 1_000;
@@ -258,6 +281,14 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
     objects.push(shown);
     return gameObject(shown, textures, () => {
       objects = objects.filter((other) => other !== shown);
+      if (petImage === shown) {
+        petImage = undefined;
+      }
+      for (const [part, hand] of capturedHands) {
+        if (hand.circle === shown || hand.drawing === shown) {
+          capturedHands.delete(part);
+        }
+      }
     });
   };
   const scale = withFallback({
@@ -274,8 +305,24 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
   });
   const listen = (event: string, handler: Handler, context?: unknown): unknown => sceneListeners.push({ event, handler, context });
 
+  const captureTargets = (): void => {
+    petImage = objects.find(({ kind, key }) => kind === 'image' && SITTING_PET_URLS.has(textures.get(key)?.url ?? ''));
+    const room: RoomName = objects.some(({ kind, key }) => kind === 'image' && textures.get(key)?.url === HALL_WALLPAPER.url) ? 'hall' : 'bedroom';
+    const parts = room === 'hall' ? HALL_PARTS : BEDROOM_PARTS;
+    for (const part of parts) {
+      const place = handPlace(part, scale.width, scale.height);
+      const circle = objects.find((shown) => shown.kind === 'circle' && shown.interactive && Math.hypot(shown.x - place.x, shown.y - place.y) <= TOLERANCE);
+      const drawing = objects.find((shown) => shown.kind === 'graphics' && Math.hypot(shown.x - place.x, shown.y - place.y) <= TOLERANCE);
+      if (circle !== undefined && drawing !== undefined) {
+        capturedHands.set(part, { circle, drawing });
+      }
+    }
+  };
+
   const open = (): void => {
     objects = [];
+    petImage = undefined;
+    capturedHands.clear();
     Object.assign(scene, {
       scale,
       events: withFallback({ on: listen, once: listen }),
@@ -309,6 +356,7 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
     updateHud = hud.update;
     scene.preload();
     scene.create(data);
+    captureTargets();
   };
   const reopen = (): void => {
     const leaving = sceneListeners.filter(({ event }) => event === 'shutdown');
@@ -344,7 +392,9 @@ function openGame(character: Character, size: WindowSize, first: RoomData = {}):
     opened,
     textureOf: ({ key }) => textures.get(key),
     pictures: ({ url }) => visible().filter(({ kind, key }) => kind === 'image' && url !== '' && textures.get(key)?.url === url),
-    person: () => visible().filter(({ kind, key }) => kind === 'image' && !ROOM_URLS.has(textures.get(key)?.url ?? '')),
+    person: () => visible().filter(({ kind, key }) => kind === 'image' && PERSON_URLS.has(textures.get(key)?.url ?? '')),
+    pet: () => (petImage !== undefined && isSeen(petImage) ? petImage : undefined),
+    hand: (part) => capturedHands.get(part),
     room: () => (visible().some(({ key }) => textures.get(key)?.url === HALL_WALLPAPER.url) ? 'hall' : 'bedroom'),
     window: () => ({ width: scale.width, height: scale.height }),
     run: (ms, frameMs = FRAME_MS) => {
@@ -430,9 +480,13 @@ function expectInBox(shown: Shown, box: Box, label: string): void {
   }
 }
 
+function personBody(game: Game): Shown | undefined {
+  return game.person().find((shown) => PERSON_BODY_URLS.has(game.textureOf(shown)?.url ?? ''));
+}
+
 // the left and right edge of the drawing of a standing person
 function personOf(game: Game): { readonly left: number; readonly right: number } {
-  const [body] = game.person();
+  const body = personBody(game);
   expect(body, 'the character in the room').toBeDefined();
   if (body === undefined) {
     throw new Error('no character in the room');
@@ -469,13 +523,37 @@ function walk(game: Game, name: 'left' | 'right'): void {
   hold(game, name, LONG_WALK_MS, LONG_FRAME_MS);
 }
 
-function tapHand(game: Game, part: HandPart): void {
+function handPlaceOf(game: Game, part: HandPart): ButtonPlace {
   const { width, height } = game.window();
-  game.tap(handPlace(part, width, height));
+  const base = handPlace(part, width, height);
+  if (part !== 'pet') {
+    return base;
+  }
+  const pet = game.pet();
+  if (pet === undefined) {
+    return base;
+  }
+  const petBox = boxOf(pet);
+  const captured = game.hand('pet')?.circle;
+  const x = petBox.left + petBox.width / 2;
+  const isSitting = SITTING_PET_URLS.has(game.textureOf(pet)?.url ?? '');
+  const y =
+    isSitting || captured === undefined || captured.y < petBox.top - TOLERANCE || captured.y > petBox.top + petBox.height + TOLERANCE
+      ? base.y
+      : captured.y;
+  return { x, y, radius: base.radius };
+}
+
+function tapHand(game: Game, part: HandPart): void {
+  game.tap(handPlaceOf(game, part));
 }
 
 // the pictures of one thing; the same picture of a door is at both ends of a wall
 function thingPictures(game: Game, part: HandPart): readonly Shown[] {
+  if (part === 'pet') {
+    const pet = game.pet();
+    return pet === undefined ? [] : [pet];
+  }
   const isLeft = (shown: Shown): boolean => boxOf(shown).left < game.window().width / 2;
   const found = (PART_PICTURES[part] ?? []).flatMap((picture) => game.pictures(picture));
   switch (part) {
@@ -505,15 +583,37 @@ function partsOf(game: Game): readonly HandPart[] {
 
 // the moving arms and legs: the drawings in the frame of the character
 function limbsOf(game: Game): readonly Shown[] {
-  const [body] = game.person();
-  return game.shown().filter(({ kind, x, y }) => kind === 'graphics' && body !== undefined && Math.hypot(x - body.x, y - body.y) <= TOLERANCE);
+  const body = personBody(game);
+  return game
+    .shown()
+    .filter(({ kind, x, y, depth }) => kind === 'graphics' && body !== undefined && depth === body.depth && Math.hypot(x - body.x, y - body.y) <= TOLERANCE);
+}
+
+function petLimbsOf(game: Game): readonly Shown[] {
+  const pet = game.pet();
+  if (pet === undefined) {
+    return [];
+  }
+  const anchorX = pet.isFlipped ? pet.x + pet.displayWidth : pet.x;
+  return game
+    .shown()
+    .filter(({ kind, x, y, depth }) => kind === 'graphics' && Math.abs(depth - pet.depth) <= 0.1 && Math.hypot(x - anchorX, y - pet.y) <= TOLERANCE);
 }
 
 function iconsOf(game: Game): readonly Shown[] {
   const limbs = limbsOf(game);
+  const petLimbs = petLimbsOf(game);
   const { width, height } = game.window();
   const slots = inventoryLayout(width, height);
-  return game.shown().filter((shown) => shown.kind === 'graphics' && !limbs.includes(shown) && !slots.some((box) => Math.hypot(shown.x - box.x - box.width / 2, shown.y - box.y - box.height / 2) <= TOLERANCE));
+  return game
+    .shown()
+    .filter(
+      (shown) =>
+        shown.kind === 'graphics' &&
+        !limbs.includes(shown) &&
+        !petLimbs.includes(shown) &&
+        !slots.some((box) => Math.hypot(shown.x - box.x - box.width / 2, shown.y - box.y - box.height / 2) <= TOLERANCE),
+    );
 }
 
 // the things whose hand shows; a hand or a drawing in any other place is named by its place
@@ -524,16 +624,44 @@ function handsOf(game: Game): readonly string[] {
   const buttons = Object.values(buttonLayout(width, height));
   const circles = game.shown().filter((shown) => shown.kind === 'circle' && shown.interactive && !buttons.some((place) => isAt(shown, place)));
   const places = partsOf(game).map((part) => ({ part, place: handPlace(part, width, height) }));
+  const pet = game.pet();
+  const petHand = game.hand('pet');
+  const isPetCircle = (circle: Shown): boolean => {
+    if (pet === undefined || petHand === undefined || circle !== petHand.circle) {
+      return false;
+    }
+    const { y, radius } = handPlace('pet', width, height);
+    if (Math.abs(circle.displayWidth - 2 * radius) > TOLERANCE) {
+      return false;
+    }
+    const petBox = boxOf(pet);
+    if (Math.abs(circle.x - (petBox.left + petBox.width / 2)) > TOLERANCE) {
+      return false;
+    }
+    if (SITTING_PET_URLS.has(game.textureOf(pet)?.url ?? '')) {
+      return Math.abs(circle.y - y) <= TOLERANCE;
+    }
+    return circle.y >= petBox.top - TOLERANCE && circle.y <= petBox.top + petBox.height + TOLERANCE;
+  };
   const icons = iconsOf(game);
   const drawings = icons
     .filter(({ x, y }) => !buttons.some((place) => Math.hypot(x - place.x, y - place.y) <= TOLERANCE))
     .filter(({ x, y }) => !circles.some((circle) => Math.hypot(x - circle.x, y - circle.y) <= circle.displayWidth / 2));
   const names = circles.map((circle) => {
-    const part = places.find(({ place }) => isAt(circle, place))?.part;
+    const part = isPetCircle(circle) ? 'pet' : places.find(({ part: candidate, place }) => candidate !== 'pet' && isAt(circle, place))?.part;
     const hasDrawing = icons.some(({ x, y }) => Math.hypot(x - circle.x, y - circle.y) <= circle.displayWidth / 2);
     return `${part ?? `button at ${circle.x}, ${circle.y}`}${hasDrawing ? '' : ' with no hand'}`;
   });
   return [...names, ...drawings.map(({ x, y }) => `drawing at ${x}, ${y}`)].sort();
+}
+
+function petCenterX(game: Game): number | undefined {
+  const pet = game.pet();
+  if (pet === undefined) {
+    return undefined;
+  }
+  const { left, width } = boxOf(pet);
+  return left + width / 2;
 }
 
 // the things whose hand the character is at; undefined while it is at the limit of one
@@ -543,7 +671,10 @@ function partsInReach(game: Game): readonly HandPart[] | undefined {
   const reach = HAND_REACH * scaleOf({ width, height });
   const hands = partsOf(game)
     .filter((part) => thingPictures(game, part).length > 0)
-    .map((part) => ({ part, away: Math.abs((left + right) / 2 - handPlace(part, width, height).x) }));
+    .map((part) => ({
+      part,
+      away: Math.abs((left + right) / 2 - (part === 'pet' ? (petCenterX(game) ?? handPlace(part, width, height).x) : handPlace(part, width, height).x)),
+    }));
   if (hands.some(({ away }) => Math.abs(away - reach) <= TOLERANCE)) {
     return undefined;
   }
@@ -654,8 +785,36 @@ function openAtSofa(sitter: Sitter = WOMAN, size: WindowSize = IPAD_LANDSCAPE): 
   return game;
 }
 
-function petPictures({ pet }: Sitter): readonly Picture[] {
-  return PETS.filter((candidate) => candidate.pet === pet).map(({ picture }) => picture);
+function onlyPet(game: Game, species: Exclude<Pet, 'none'>, label: string): Shown {
+  const pet = game.pet();
+  expect(pet, `${label}: one picture`).toBeDefined();
+  if (pet === undefined) {
+    throw new Error(`${label}: no picture`);
+  }
+  const sitting = PETS.find((candidate) => candidate.pet === species)?.picture;
+  const matchesSitting = sitting !== undefined && game.textureOf(pet)?.url === sitting.url;
+  const matchesSpeciesKey = pet.key.includes(`pet-${species}`);
+  expect(matchesSitting || matchesSpeciesKey, `${label}: selected ${species} picture`).toBe(true);
+  for (const other of PETS.filter((candidate) => candidate.pet !== species)) {
+    expect(game.pictures(other.picture), `${label}: no ${other.pet} picture`).toEqual([]);
+  }
+  return pet;
+}
+
+function approachPet(game: Game): void {
+  const reach = HAND_REACH * scaleOf(game.window()) - TOLERANCE;
+  for (let step = 0; step < 2_000; step += 1) {
+    const targetX = petCenterX(game);
+    if (targetX === undefined) {
+      break;
+    }
+    const { left, right } = personOf(game);
+    const middle = (left + right) / 2;
+    if (Math.abs(middle - targetX) < reach) {
+      break;
+    }
+    hold(game, targetX < middle ? 'left' : 'right', FRAME_MS);
+  }
 }
 
 function expectOnSofa(game: Game, sitter: Sitter, label: string): void {
@@ -683,23 +842,34 @@ function expectOnSofa(game: Game, sitter: Sitter, label: string): void {
   const order = game.shown();
   const depths = person.map((shown) => order.indexOf(shown));
   expect(Math.min(...depths), `${where}: the character in front of the sofa`).toBeGreaterThan(order.indexOf(sofa));
-  for (const picture of petPictures(sitter)) {
-    const pet = only(game, picture, `${where}: pet`);
+  if (sitter.pet !== 'none') {
+    const pet = onlyPet(game, sitter.pet, `${where}: pet`);
     expect(order.indexOf(pet), `${where}: the pet in front of the character`).toBeGreaterThan(Math.max(...depths));
   }
   expectHandsInFront(game, where);
 }
 
-function expectPetAtRest(game: Game, picture: Picture, label: string): void {
+function expectPetAtRest(game: Game, species: Exclude<Pet, 'none'>, picture: Picture, label: string): void {
   const { width, height } = game.window();
-  const { x, y, ...size } = hallLayout(width, height).pet;
+  const layout = hallLayout(width, height);
+  const { x, y, ...size } = layout.pet;
   expect(game.pictures(HEART), `${label}: hearts`).toEqual([]);
-  expectInBox(only(game, picture, `${label}: pet`), { left: x, top: y, ...size }, `${label}: pet`);
+  const pet = onlyPet(game, species, `${label}: pet`);
+  if (game.textureOf(pet)?.url === picture.url) {
+    expectInBox(only(game, picture, `${label}: pet`), { left: x, top: y, ...size }, `${label}: pet`);
+    return;
+  }
+  const actual = boxOf(pet);
+  expectNear(actual.width, size.width, `${label}: pet: width`);
+  expectNear(actual.height, size.height, `${label}: pet: height`);
+  expect(actual.left, `${label}: pet: right of left door`).toBeGreaterThanOrEqual(layout.leftDoor.x + layout.leftDoor.width - TOLERANCE);
+  expect(actual.left + actual.width, `${label}: pet: left of right door`).toBeLessThanOrEqual(layout.door.x + TOLERANCE);
+  expect(actual.top + actual.height, `${label}: pet: at or below sofa seat`).toBeGreaterThanOrEqual(y + size.height - TOLERANCE);
+  expect(actual.top + actual.height, `${label}: pet: above or on floor`).toBeLessThanOrEqual(layout.sofa.y + layout.sofa.height + TOLERANCE);
 }
 
 function handDrawingOf(game: Game, part: HandPart): Shown | undefined {
-  const { width, height } = game.window();
-  const { x, y, radius } = handPlace(part, width, height);
+  const { x, y, radius } = handPlaceOf(game, part);
   return iconsOf(game).find((shown) => Math.hypot(shown.x - x, shown.y - y) <= radius);
 }
 
@@ -808,8 +978,15 @@ describe('a character that sits on the sofa', () => {
 
     tapHand(game, 'sofa');
     game.run(FRAME_MS);
-    expectHands(game, ['sofa', 'pet'], 'after it gets up');
     const standing = personOf(game);
+    const targetX = petCenterX(game);
+    const reach = HAND_REACH * scaleOf(game.window());
+    const petAway = targetX === undefined ? Number.POSITIVE_INFINITY : Math.abs((standing.left + standing.right) / 2 - targetX);
+    if (Math.abs(petAway - reach) > TOLERANCE) {
+      expectHands(game, petAway < reach ? ['sofa', 'pet'] : ['sofa'], 'after it gets up');
+    } else {
+      expect(handsOf(game), 'after it gets up: sofa hand').toContain('sofa');
+    }
     hold(game, 'left', SHORT_MS);
     expect(personOf(game).left, 'a walk after it gets up').toBeLessThan(standing.left - 1);
   });
@@ -834,7 +1011,7 @@ describe('a character that sits on the sofa', () => {
 describe('the hand of the pet', () => {
   it('strokes the pet: the hand moves, the pet snuggles down on the seat, and hearts rise in front of the character (AC9)', () => {
     const game = openAtSofa();
-    const pet = only(game, PET_CAT_SITTING, 'pet');
+    const pet = onlyPet(game, 'cat', 'pet');
     const { top, height } = boxOf(pet);
     const petHeights: number[] = [];
     const handPlaces = new Set<number | undefined>();
@@ -844,12 +1021,16 @@ describe('the hand of the pet', () => {
     for (let passed = 0; passed < STROKE_MS; passed += LONG_FRAME_MS) {
       game.run(LONG_FRAME_MS, LONG_FRAME_MS);
       const order = game.shown();
-      for (const heart of game.pictures(HEART)) {
+      const hearts = game.pictures(HEART);
+      for (const heart of hearts) {
         heartTops.set(heart, [...(heartTops.get(heart) ?? []), boxOf(heart).top]);
         expect(order.indexOf(heart), 'a heart in front of the character').toBeGreaterThan(Math.max(...game.person().map((shown) => order.indexOf(shown))));
       }
-      const box = boxOf(only(game, PET_CAT_SITTING, 'pet while it is stroked'));
-      expectNear(box.top + box.height, top + height, 'the pet stays on the seat');
+      const currentPet = onlyPet(game, 'cat', 'pet while it is stroked');
+      const box = boxOf(currentPet);
+      if (hearts.length > 0 || game.textureOf(currentPet)?.url === PET_CAT_SITTING.url) {
+        expectNear(box.top + box.height, top + height, 'the pet stays on the seat');
+      }
       petHeights.push(box.height);
       handPlaces.add(handDrawingOf(game, 'pet')?.x);
     }
@@ -860,7 +1041,7 @@ describe('the hand of the pet', () => {
     }
     expect(Math.min(...petHeights), 'lowest height of the pet').toBeLessThan(0.98 * height);
     expect(handPlaces.size, 'places of the moving hand').toBeGreaterThan(2);
-    expectPetAtRest(game, PET_CAT_SITTING, 'after the stroke');
+    expectPetAtRest(game, 'cat', PET_CAT_SITTING, 'after the stroke');
     expectHands(game, ['pet', 'sofa'], 'after the stroke');
   });
 
@@ -869,18 +1050,28 @@ describe('the hand of the pet', () => {
       const game = openAtSofa({ ...WOMAN, pet });
 
       for (const stroke of ['first', 'second']) {
+        approachPet(game);
+        const beforeStroke = boxOf(onlyPet(game, pet, `${pet}, before ${stroke} stroke`));
         tapHand(game, 'pet');
         game.run(SHORT_MS);
         expect(game.pictures(HEART).length, `${pet}, ${stroke} stroke: hearts`).toBeGreaterThan(0);
+        const duringStroke = boxOf(onlyPet(game, pet, `${pet}, during ${stroke} stroke`));
+        expectNear(duringStroke.left, beforeStroke.left, `${pet}, ${stroke} stroke: anchor left`);
         game.run(STROKE_MS - SHORT_MS);
-        expectPetAtRest(game, picture, `${pet}, after the ${stroke} stroke`);
+        expectPetAtRest(game, pet, picture, `${pet}, after the ${stroke} stroke`);
+        const afterStroke = onlyPet(game, pet, `${pet}, after the ${stroke} stroke`);
+        if (game.textureOf(afterStroke)?.url !== picture.url) {
+          const afterBox = boxOf(afterStroke);
+          expect(Math.hypot(afterBox.left - beforeStroke.left, afterBox.top - beforeStroke.top), `${pet}, after the ${stroke} stroke: resumed movement`).toBeGreaterThan(TOLERANCE);
+        }
       }
 
+      approachPet(game);
       tapHand(game, 'pet');
       game.run(SHORT_MS);
       game.resize(IPAD_PORTRAIT);
       game.run(STROKE_MS - SHORT_MS);
-      expectPetAtRest(game, picture, `${pet}, after a stroke through a resize`);
+      expectPetAtRest(game, pet, picture, `${pet}, after a stroke through a resize`);
     }
   });
 
@@ -898,6 +1089,6 @@ describe('the hand of the pet', () => {
 
     expect(mostHearts, 'hearts at one time').toBeGreaterThan(0);
     expect(mostHearts, 'hearts at one time').toBeLessThanOrEqual(MOST_HEARTS);
-    expectPetAtRest(game, PET_CAT_SITTING, 'two seconds after the first tap');
+    expectPetAtRest(game, 'cat', PET_CAT_SITTING, 'two seconds after the first tap');
   });
 });
