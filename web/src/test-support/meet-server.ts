@@ -75,6 +75,20 @@ export class Peer {
   }
 }
 
+export type SpawnSpec = {
+  readonly command: string;
+  readonly args: readonly string[];
+  readonly startTimeoutMs?: number;
+  readonly stopTimeoutMs?: number;
+};
+
+const DEFAULT_SPAWN: SpawnSpec = {
+  command: 'go',
+  args: ['run', '-race', './internal/meet/testserver'],
+  startTimeoutMs: 120_000,
+  stopTimeoutMs: 5_000,
+};
+
 export class Fixture {
   readonly peers: Peer[] = [];
   address = '';
@@ -85,17 +99,35 @@ export class Fixture {
   private output = '';
   private errors = '';
 
-  constructor(private readonly mode: 'meet' | 'app' = 'meet') {}
+  constructor(
+    private readonly mode: 'meet' | 'app' = 'meet',
+    private readonly spawnSpec: SpawnSpec = DEFAULT_SPAWN,
+  ) {}
+
+  get pid(): number | undefined {
+    return this.process?.pid;
+  }
 
   async start(): Promise<void> {
-    const child = spawn('go', ['run', '-race', './internal/meet/testserver'], { cwd: REPO, detached: true });
+    const child = spawn(this.spawnSpec.command, [...this.spawnSpec.args], { cwd: REPO, detached: true });
+    const exited = new Promise<number | null>((resolve) => child.once('exit', resolve));
     this.process = child;
-    this.exited = new Promise((resolve) => child.once('exit', resolve));
+    this.exited = exited;
     child.on('error', (error) => { this.errors += error.message; });
     child.stdout.on('data', (data: Buffer) => { this.output += data.toString(); });
     child.stderr.on('data', (data: Buffer) => { this.errors += data.toString(); });
-    await vi.waitFor(() => expect(this.output.trim(), this.errors).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/), { timeout: 120_000, interval: 25 });
-    this.address = this.output.trim();
+    try {
+      await vi.waitFor(
+        () => expect(this.output.trim(), this.errors).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/),
+        { timeout: this.spawnSpec.startTimeoutMs ?? 120_000, interval: 25 },
+      );
+      this.address = this.output.trim();
+    } catch (error) {
+      this.process = undefined;
+      this.exited = undefined;
+      await this.killGroup(child, exited);
+      throw error;
+    }
   }
 
   async reset(override?: 'meet' | 'app'): Promise<void> {
@@ -141,10 +173,58 @@ export class Fixture {
   }
 
   async stop(): Promise<void> {
-    await this.clear();
-    this.process?.stdin.end();
-    expect(await this.exited).toBe(0);
+    const child = this.process;
+    const exited = this.exited;
+    this.process = undefined;
+    this.exited = undefined;
+    let code: number | null = 0;
+    try {
+      await this.clear();
+    } finally {
+      code = await this.shutdown(child, exited);
+    }
+    expect(code).toBe(0);
     expect(this.errors).not.toContain('DATA RACE');
+  }
+
+  private async shutdown(
+    child: ChildProcessWithoutNullStreams | undefined,
+    exited: Promise<number | null> | undefined,
+  ): Promise<number | null> {
+    if (child === undefined || exited === undefined) return 0;
+    child.stdin.end();
+    const waitMs = this.spawnSpec.stopTimeoutMs ?? 5_000;
+    let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const code = await Promise.race([
+      exited,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => { timedOut = true; resolve(null); }, waitMs);
+        timer.unref();
+      }),
+    ]);
+    if (timer !== undefined) clearTimeout(timer);
+    return timedOut ? this.killGroup(child, exited) : code;
+  }
+
+  private async killGroup(
+    child: ChildProcessWithoutNullStreams,
+    exited: Promise<number | null>,
+  ): Promise<number | null> {
+    child.stdin.end();
+    if (child.exitCode === null && child.signalCode === null && child.pid !== undefined) {
+      try { process.kill(-child.pid, 'SIGTERM'); } catch { /* already exited */ }
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const code = await Promise.race([
+      exited,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), 1_000);
+        timer.unref();
+      }),
+    ]);
+    if (timer !== undefined) clearTimeout(timer);
+    return code;
   }
 }
 

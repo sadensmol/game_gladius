@@ -1303,3 +1303,33 @@ describe('source-corrected scheduled reboarding', () => {
   );
 });
 });
+
+describe('testserver fixture cleanup', () => {
+  it('terminates the detached process group if start() times out before readiness', async () => {
+    const fixture = new Fixture('meet', {
+      command: process.execPath,
+      args: ['-e', 'setInterval(() => {}, 1000)'],
+      startTimeoutMs: 80,
+    });
+    const starting = fixture.start();
+    const pid = fixture.pid;
+    assert(pid !== undefined);
+    await expect(starting).rejects.toThrow();
+    expect(() => process.kill(pid, 0)).toThrow();
+  });
+
+  it('shuts down and terminates the detached process group when clear() fails during stop()', async () => {
+    const fixture = new Fixture('meet', {
+      command: process.execPath,
+      args: ['-e', 'console.log("http://127.0.0.1:9"); process.stdin.resume(); setInterval(() => {}, 1000)'],
+      startTimeoutMs: 5_000,
+      stopTimeoutMs: 80,
+    });
+    await fixture.start();
+    const pid = fixture.pid;
+    assert(pid !== undefined);
+    vi.spyOn(fixture, 'clear').mockRejectedValueOnce(new Error('socket close timeout'));
+    await expect(fixture.stop()).rejects.toThrow('socket close timeout');
+    expect(() => process.kill(pid, 0)).toThrow();
+  });
+});
