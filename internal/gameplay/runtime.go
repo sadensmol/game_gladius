@@ -65,6 +65,8 @@ type Runtime struct {
 	done chan struct{}
 	pending map[ConnectionID]bool
 	last time.Time
+	subMS time.Duration
+	unnotified bool
 	calendar float64
 	epoch string
 	instances map[PlaceID]*worldInstance
@@ -206,7 +208,7 @@ func (r *Runtime) Run(ctx context.Context) error {
 			if !ok { return nil }
 			r.mu.Lock()
 			if r.closed { r.mu.Unlock(); return nil }
-			err := r.advanceLocked(r.clock.Now())
+			err := r.advanceLocked(r.clock.Now(), true)
 			r.mu.Unlock()
 			if err != nil { return fmt.Errorf("cannot advance gameplay: %w", err) }
 		}
@@ -233,7 +235,7 @@ func (r *Runtime) Disconnect(connection ConnectionID) {
 	attached := r.connections[connection]
 	if attached == nil { return }
 	if !r.closed {
-		if err := r.advanceLocked(r.clock.Now()); err != nil { r.initErr = err }
+		if err := r.advanceLocked(r.clock.Now(), true); err != nil { r.initErr = err }
 	}
 	delete(r.connections, connection)
 	delete(r.pending, connection)
@@ -262,7 +264,7 @@ func (r *Runtime) Open(connection ConnectionID, request OpenRequest) (OpenReply,
 	r.mu.Lock(); defer r.mu.Unlock()
 	attached := r.connections[connection]
 	if attached == nil || r.closed || !r.sealed { return OpenReply{}, ErrPolicy }
-	if err := r.advanceLocked(r.clock.Now()); err != nil { return OpenReply{}, fmt.Errorf("cannot settle open: %w", err) }
+	if err := r.advanceLocked(r.clock.Now(), true); err != nil { return OpenReply{}, fmt.Errorf("cannot settle open: %w", err) }
 	if !r.ready { return OpenReply{Result: OpenResult{Status: OpenStatusNotReady}}, nil }
 	switch request.(type) { case CreateRequest, ResumeRequest: default: return OpenReply{}, ErrPolicy }
 	requestBytes, requestErr := json.Marshal(struct { Kind OpenKind; Request OpenRequest }{Kind: request.OpenKind(), Request: request})
@@ -415,7 +417,7 @@ func (r *Runtime) Submit(connection ConnectionID, envelope IntentEnvelope) (Comm
 	r.mu.Lock(); defer r.mu.Unlock()
 	attached := r.connections[connection]
 	if attached == nil || attached.game == nil || attached.game.connection != connection || envelope.Body == nil { return Commit{}, ErrPolicy }
-	if err := r.advanceLocked(r.clock.Now()); err != nil { return Commit{}, fmt.Errorf("cannot settle request: %w", err) }
+	if err := r.advanceLocked(r.clock.Now(), true); err != nil { return Commit{}, fmt.Errorf("cannot settle request: %w", err) }
 	game := attached.game
 	if game.fault != nil { return Commit{}, game.fault }
 	if envelope.Generation != game.state.Generation || envelope.Request == 0 || uint64(envelope.Request) > MaxSafeCounter || uint64(envelope.Entry) > MaxSafeCounter { return Commit{}, ErrPolicy }
@@ -504,7 +506,7 @@ func (r *Runtime) Delivery(connection ConnectionID) (Delivery, error) {
 	delete(r.pending, connection)
 	attached := r.connections[connection]
 	if attached == nil || attached.game == nil || attached.game.connection != connection { return Delivery{}, nil }
-	if err := r.advanceLocked(r.clock.Now()); err != nil { return Delivery{}, fmt.Errorf("cannot settle delivery: %w", err) }
+	if err := r.advanceLocked(r.clock.Now(), false); err != nil { return Delivery{}, fmt.Errorf("cannot settle delivery: %w", err) }
 	if attached.game.fault != nil { return Delivery{}, attached.game.fault }
 	state := cloneOwner(attached.game.state)
 	r.syncPublicPlaceLocked(&state.Place, state.GameTimeMS)
@@ -562,16 +564,24 @@ func (r *Runtime) sessionLocked(game *gameRecord) SessionView {
 }
 func (r *Runtime) wakeAllLocked() {
 	if r.closed { return }
+	r.unnotified = false
 	r.publicRevision++
 	for connection, attached := range r.connections {
 		if attached.game == nil || attached.game.connection != connection || r.pending[connection] { continue }
 		select { case r.changes <- connection: r.pending[connection] = true; default: }
 	}
 }
-func (r *Runtime) advanceLocked(now time.Time) error {
+func (r *Runtime) advanceLocked(now time.Time, notify bool) error {
 	if now.Before(r.last) { return ErrInternal }
 	delta := now.Sub(r.last)
-	if delta == 0 { return nil }
+	if delta == 0 {
+		if notify && r.unnotified { r.wakeAllLocked() }
+		return nil
+	}
+	totalSubMS := r.subMS + delta
+	wholeMS := int64(totalSubMS / time.Millisecond)
+	nextSubMS := totalSubMS % time.Millisecond
+	msDelta := time.Duration(wholeMS) * time.Millisecond
 	calendar := r.calendar
 	activeCount := r.activeLocked()
 	if activeCount > 0 {
@@ -591,7 +601,7 @@ func (r *Runtime) advanceLocked(now time.Time) error {
 		const weekMS = 7 * 1440000.0
 		calendar = 480000 + math.Mod(calendar-480000, weekMS)
 	}
-	r.advanceLiftsLocked(uint32(min(delta.Milliseconds(), int64(604800000))))
+	r.advanceLiftsLocked(uint32(min(wholeMS, int64(604800000))))
 	candidates := map[OwnerID]OwnerSnapshot{}
 	expired := []OwnerID{}
 	for id, game := range r.games {
@@ -608,13 +618,13 @@ func (r *Runtime) advanceLocked(now time.Time) error {
 		active := game.connection != 0 && !candidate.Paused
 		if active {
 			tx.active = ActiveTime{Real: delta, WorldMS: calendar-r.calendar}
-			tx.clubReal = delta
+			tx.clubReal = msDelta
 			motionSpan := time.Duration(0)
 			if game.lease.After(r.last) { motionSpan = min(delta, game.lease.Sub(r.last)) }
 			if candidate.Core.Rest.Kind == RestKindNone && candidate.Actor.Seat == nil && candidate.Inventory.Using == nil && candidate.Core.Transition == nil {
 				speed := walkSpeed(candidate.Profile)
 				if candidate.Actor.Running && candidate.Actor.Direction != DirectionStill {
-					speed *= 1.75
+					speed *= 7
 				}
 				candidate.Actor.WorldX = math.Max(candidate.Place.MinX, math.Min(candidate.Place.MaxX, candidate.Actor.WorldX+float64(candidate.Actor.Direction)*speed*motionSpan.Seconds()))
 			}
@@ -623,14 +633,14 @@ func (r *Runtime) advanceLocked(now time.Time) error {
 				candidate.Actor.Running = false
 			}
 			if candidate.Actor.JumpMS > 0 {
-				candidate.Actor.JumpMS += uint32(min(delta.Milliseconds(), int64(1000)))
+				candidate.Actor.JumpMS += uint32(min(wholeMS, int64(1000)))
 				if candidate.Actor.JumpMS >= jumpDuration(candidate.Profile) { candidate.Actor.JumpMS = 0; candidate.Actor.Pose = PoseStand }
 			}
 			domainFailed := false
 			for _, domain := range []DomainID{DomainIDHydration, DomainIDSchool} {
 				if reg, ok := r.domains[domain]; ok && reg.Advance != nil {
 					tx.domain = domain
-					if !reg.Advance(tx, delta).Applied || tx.err != nil {
+					if !reg.Advance(tx, msDelta).Applied || tx.err != nil {
 						cause := tx.err
 						if cause == nil { cause = ErrInternal }
 						game.fault = candidateFailure{cause: cause}
@@ -641,7 +651,7 @@ func (r *Runtime) advanceLocked(now time.Time) error {
 			}
 			if domainFailed { continue }
 			tx.domain = DomainIDCore
-			advanceCore(tx, uint32(min(delta.Milliseconds(), int64(604800000))))
+			advanceCore(tx, uint32(min(wholeMS, int64(604800000))))
 			if policy := r.clubPolicy; policy != nil && candidate.Place.Room == "club" {
 				if policy.Resting(tx.Owner()) { candidate.Actor.Pose = PoseSit; candidate.Actor.Seat = nil; candidate.Actor.Direction = DirectionStill } else if candidate.Actor.Pose == PoseSit && candidate.Actor.Seat == nil && candidate.Core.Rest.Kind == RestKindNone { candidate.Actor.Pose = PoseStand }
 			}
@@ -663,7 +673,8 @@ func (r *Runtime) advanceLocked(now time.Time) error {
 	}
 	r.calendar = calendar
 	r.last = now
-	r.wakeAllLocked()
+	r.subMS = nextSubMS
+	if notify { r.wakeAllLocked() } else { r.unnotified = true }
 	return nil
 }
 

@@ -1,6 +1,11 @@
 import { describe, expect, it, afterEach, assert, beforeEach, vi } from 'vitest';
-import { roomScale, sideTiles, wallAndFloorTiles } from './room-geometry';
-import { BED_BLANKET, GIRL_GI, GIRL_SITTING, KIMONO, KITCHEN_BASE_CABINET_OPEN, KITCHEN_WALL_CABINET_OPEN, WARDROBE_OPEN, STAR, STREET_CORNER, SIGHTS, CLUB_DOOR, WORN_BELT_GREY_WHITE, WORN_BELT_WHITE, PLATE, BELT_GREY_WHITE, BELT_WHITE, COOKED_PASTA, FRIDGE_OPEN } from '../assets';
+import { ROOM_WIDTH, roomScale, sideTiles, wallAndFloorTiles } from './room-geometry';
+import { BED_BLANKET, GIRL_GI, GIRL_SITTING, KIMONO, KITCHEN_BASE_CABINET_OPEN, KITCHEN_WALL_CABINET_OPEN, WARDROBE_OPEN, STAR, STREET_CORNER, STREET_DOG_BUKHANKA, SIGHTS, CLUB_DOOR, WORN_BELT_GREY_WHITE, WORN_BELT_WHITE, PLATE, BELT_GREY_WHITE, BELT_WHITE, COOKED_PASTA, FRIDGE_OPEN } from '../assets';
+import { GameClock, MINUTE_MS } from '../game-clock';
+import { PERSON_SIZE, personGait } from '../person-motion';
+import { PERSON_DRAWN_SHARE } from './person-place';
+import { STREET_WIDTH, streetBox } from './street-world';
+import { warmUpAt } from '../warm-up';
 import { pushUpButtonPlace } from './club';
 import { CHARACTER_SETUP_SCENE_KEY } from './scene-keys';
 import { buttonLayout, TrainingScene, type RoomName, handPlace } from './training';
@@ -8,7 +13,7 @@ import { clearLog, shownNotices, clockAt } from '../test-support/native-hud';
 import { FakeKeyboardGame, type KeyCode, type KeyOptions, comeInWithSettings } from '../test-support/scene-helpers';
 import { menuLayout } from './mcdonalds-menu';
 import { BOY_PLAYER, FakeMeeting, meetIn } from '../test-support/meet-server';
-import { FakeRunGame, FRAME_MS, stubEnglishStorage, boundsOf, type Shown as RunShown } from '../test-support/run-game';
+import { FakeRunGame, FRAME_MS, stubEnglishStorage, boundsOf, type Shown as RunShown, type SyntheticPointer } from '../test-support/run-game';
 import { type Inventory, WATER_BOTTLE_SIPS, emptyInventory } from '../inventory';
 import { loadInventory, saveInventory } from '../inventory-memory';
 import { ITEM_SOURCES } from '../item-sources';
@@ -1082,7 +1087,7 @@ describe('essential Space targets', () => {
 describe('running', () => {
 const SAMPLE_MS = 200;
 const TOUCH_COOLDOWN_MS = 400;
-const EXPECTED_RUN_RATIO = 1.75;
+const EXPECTED_RUN_RATIO = 7;
 const RATIO_PRECISION = 1;
 
 function streetWorldX(game: FakeRunGame): number {
@@ -1491,7 +1496,7 @@ describe('TECH-161 responsive world coordinates and rotation (AC10)', () => {
 describe('running-touch', () => {
 const SAMPLE_MS = 200;
 const TOUCH_COOLDOWN_MS = 400;
-const EXPECTED_RUN_RATIO = 1.75;
+const EXPECTED_RUN_RATIO = 7;
 const RATIO_PRECISION = 1;
 
 function streetWorldX(game: FakeRunGame): number {
@@ -1656,8 +1661,8 @@ describe('TECH-161 touch and pointer running regressions', () => {
 });
 
 describe('merge-interactions', () => {
-const SAMPLE_MS = 200;
-const EXPECTED_RUN_RATIO = 1.75;
+const SAMPLE_MS = 100;
+const EXPECTED_RUN_RATIO = 7;
 const RATIO_PRECISION = 1;
 
 const notices: Notice[] = [];
@@ -2397,4 +2402,291 @@ describe('selected belt through real shared settings (TECH-142 AC7)', () => {
     expect(belts(game)).toEqual({ white: 1, grey: 0 });
   });
 });
+});
+
+describe('7x run boundaries, invariants, and non-touch pointer guard', () => {
+  const SAMPLE_MS = 100;
+  const TOUCH_COOLDOWN_MS = 400;
+  const EXPECTED_RUN_RATIO = 7;
+  const RATIO_PRECISION = 1;
+
+  function streetWorldX(game: FakeRunGame): number {
+    const corner = game.pictures(STREET_CORNER)[0];
+    expect(corner, 'street corner anchor must be rendered').toBeDefined();
+    const scale = roomScale(game.window.width, game.window.height);
+    return (game.bodyMiddleX() - (corner?.x ?? 0)) / scale + streetBox(game.room ?? 'samgoriStreet', 'door').x;
+  }
+
+  function clubWorldX(game: FakeRunGame): number {
+    const door = game.pictures(CLUB_DOOR)[0];
+    expect(door, 'club door anchor must be rendered').toBeDefined();
+    return (game.bodyMiddleX() - (door?.x ?? 0)) / roomScale(game.window.width, game.window.height);
+  }
+
+  function directionCircle(game: FakeRunGame, direction: 'left' | 'right'): RunShown {
+    const point = game.buttonCenter(direction);
+    const target = game
+      .shown()
+      .filter((shown) => shown.kind === 'circle' && shown.interactive && Math.hypot(shown.x - point.x, shown.y - point.y) <= shown.displayWidth / 2)
+      .at(-1);
+    return target ?? expect.fail(`missing ${direction} button circle`);
+  }
+
+  function dispatchPointer(target: RunShown, event: 'pointerdown' | 'pointerup' | 'pointerout', pointer: SyntheticPointer): void {
+    const eventData = { stopPropagation: () => undefined };
+    for (const { handler, context } of target.listeners.filter((listener) => listener.event === event)) {
+      handler.call(context, pointer, 0, 0, eventData);
+    }
+  }
+
+  function mouseDown(game: FakeRunGame, direction: 'left' | 'right', pointerId: number): SyntheticPointer {
+    const pointer: SyntheticPointer = {
+      id: pointerId, pointerId, wasTouch: false, wasCanceled: false,
+      downTime: game.nowMs, upTime: 0, time: game.nowMs, event: { timeStamp: game.nowMs },
+    };
+    dispatchPointer(directionCircle(game, direction), 'pointerdown', pointer);
+    return pointer;
+  }
+
+  function mouseUp(game: FakeRunGame, direction: 'left' | 'right', pointer: SyntheticPointer): void {
+    pointer.upTime = game.nowMs;
+    pointer.time = game.nowMs;
+    pointer.event = { timeStamp: game.nowMs };
+    const target = directionCircle(game, direction);
+    dispatchPointer(target, 'pointerup', pointer);
+    dispatchPointer(target, 'pointerout', pointer);
+  }
+
+  function measureMouseWalk(game: FakeRunGame, direction: 'left' | 'right', pointerId: number): number {
+    const before = streetWorldX(game);
+    const pointer = mouseDown(game, direction, pointerId);
+    game.run(SAMPLE_MS);
+    mouseUp(game, direction, pointer);
+    return Math.abs(streetWorldX(game) - before);
+  }
+
+  function tapText(game: FakeRunGame, label: string): void {
+    const item = game.texts().find((shown) => shown.text.trim() === label);
+    expect(item, `expected visible button text "${label}"`).toBeDefined();
+    if (item === undefined) return;
+    const box = boundsOf(item);
+    game.tapPoint({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
+    game.run(FRAME_MS);
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    stubEnglishStorage();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('preserves warm-up 1.5x pace, street NPC speed, and game clock rate during 7x running', () => {
+    const start = { player: { gender: 'boy' as const, age: 30 }, playerX: 600, doorX: 700 };
+    let arrivingMs = 0;
+    while (arrivingMs < 30_000 && warmUpAt(arrivingMs, start).stage === 'arriving') arrivingMs += 50;
+    expect(warmUpAt(arrivingMs, start).stage).toBe('running');
+    const slowestRunMs = (1_000 * 2 * 1_040) / (1.5 * personGait('girl', 7).walkSpeed);
+    expect(warmUpAt(arrivingMs + slowestRunMs * 0.5, start).stage).toBe('running');
+    expect(warmUpAt(arrivingMs + slowestRunMs + 100, start).stage).toBe('liningUp');
+
+    const walkingGame = new FakeRunGame({ room: 'samgoriStreet', from: 'samgori', kimonoOn: true });
+    const runningGame = new FakeRunGame({ room: 'samgoriStreet', from: 'samgori', kimonoOn: true });
+    const walkStart = streetWorldX(walkingGame);
+    const runStart = streetWorldX(runningGame);
+    walkingGame.keyDown('ArrowRight');
+    walkingGame.run(SAMPLE_MS);
+    walkingGame.keyUp('ArrowRight');
+    runningGame.keyDown('ControlLeft');
+    runningGame.keyDown('ArrowRight');
+    runningGame.run(SAMPLE_MS);
+    runningGame.keyUp('ArrowRight');
+    runningGame.keyUp('ControlLeft');
+
+    expect((streetWorldX(runningGame) - runStart) / (streetWorldX(walkingGame) - walkStart)).toBeCloseTo(EXPECTED_RUN_RATIO, RATIO_PRECISION);
+    const walkDog = walkingGame.pictures(STREET_DOG_BUKHANKA)[0];
+    const runDog = runningGame.pictures(STREET_DOG_BUKHANKA)[0];
+    expect(walkDog).toBeDefined();
+    expect(runDog?.x).toBeCloseTo(walkDog?.x ?? -1, 6);
+
+    const clock = new GameClock();
+    const beforeMs = clock.totalMs();
+    clock.run(3_000);
+    expect(clock.totalMs() - beforeMs).toBeCloseTo(MINUTE_MS, 6);
+  });
+
+  it('clamps 7x running inside bedroom, train, club, and street bounds with camera follow, reachable hands, and phone-viewer cancellation', () => {
+    const adultHalfDrawn = (PERSON_SIZE * PERSON_DRAWN_SHARE) / 2;
+
+    const bedroom = new FakeRunGame({ room: 'bedroom' });
+    bedroom.keyDown('ControlLeft');
+    bedroom.keyDown('ArrowLeft');
+    bedroom.run(1_000);
+    expect(bedroom.bodyMiddleX()).toBeGreaterThanOrEqual(adultHalfDrawn - 1);
+    bedroom.keyUp('ArrowLeft');
+    bedroom.keyDown('ArrowRight');
+    bedroom.run(1_000);
+    expect(bedroom.bodyMiddleX()).toBeLessThanOrEqual(ROOM_WIDTH - adultHalfDrawn + 1);
+    bedroom.keyUp('ArrowRight');
+    bedroom.keyUp('ControlLeft');
+
+    const club = new FakeRunGame({ room: 'club', from: 'clubStreet', kimonoOn: true });
+    for (let elapsed = 0; elapsed < 120_000 && !club.texts().some(({ text }) => text.trim() === 'Practice'); elapsed += 200) {
+      club.run(200, 200);
+    }
+    const clubWalkStart = clubWorldX(club);
+    club.keyDown('ArrowLeft');
+    club.run(SAMPLE_MS);
+    club.keyUp('ArrowLeft');
+    const clubWalk = clubWalkStart - clubWorldX(club);
+    club.keyDown('ControlLeft');
+    const clubRunStart = clubWorldX(club);
+    club.keyDown('ArrowLeft');
+    club.run(SAMPLE_MS);
+    expect((clubRunStart - clubWorldX(club)) / clubWalk).toBeCloseTo(EXPECTED_RUN_RATIO, RATIO_PRECISION);
+    club.run(2_500);
+    expect(club.pictures(CLUB_DOOR)[0]?.x).toBeGreaterThan(club.window.width);
+    club.keyUp('ArrowLeft');
+    club.keyDown('ArrowRight');
+    club.run(2_500);
+    club.keyUp('ArrowRight');
+    club.keyUp('ControlLeft');
+    const rightClubDoor = club.pictures(CLUB_DOOR)[0];
+    assert(rightClubDoor !== undefined);
+    const doorBox = boundsOf(rightClubDoor);
+    const clubExitHand = club.interactiveHands().find(
+      (hand) => hand.x >= doorBox.left && hand.x <= doorBox.left + doorBox.width && hand.y >= doorBox.top && hand.y <= doorBox.top + doorBox.height,
+    );
+    assert(clubExitHand !== undefined);
+    club.tapPoint(clubExitHand);
+    club.run(1_000);
+    expect(club.room).toBe('clubStreet');
+
+    const street = new FakeRunGame({ room: 'samgoriStreet', from: 'samgori', kimonoOn: true });
+    street.keyDown('ControlLeft');
+    street.keyDown('ArrowLeft');
+    street.run(3_000);
+    street.keyUp('ArrowLeft');
+    expect(streetWorldX(street)).toBeCloseTo(adultHalfDrawn, 0);
+    const leftCornerX = street.pictures(STREET_CORNER)[0]?.x ?? -1;
+    expect(leftCornerX).toBeGreaterThan(street.window.width);
+    street.keyDown('ArrowRight');
+    street.run(3_000);
+    street.keyUp('ArrowRight');
+    expect(streetWorldX(street)).toBeCloseTo(STREET_WIDTH - adultHalfDrawn, 0);
+    expect(street.pictures(STREET_CORNER)[0]?.x ?? street.window.width + 1).toBeLessThan(street.window.width);
+    street.keyDown('ArrowLeft');
+    for (let elapsed = 0; elapsed < 2_000 && street.interactiveHands().length === 0; elapsed += FRAME_MS) street.run(FRAME_MS);
+    street.keyUp('ArrowLeft');
+    street.keyUp('ControlLeft');
+    const portalHand = street.interactiveHands()[0];
+    assert(portalHand !== undefined);
+    street.tapPoint(portalHand);
+    street.run(1_000);
+    expect(street.room).toBe('samgoriSight');
+
+    const withPhone: Inventory = {
+      slots: [{ item: 'phone', sourceId: ITEM_SOURCES.phone }, undefined, undefined, undefined],
+      selected: 0,
+    };
+    saveInventory(withPhone);
+    const train = new FakeRunGame({ room: 'firstTrain', from: 'varketili', kimonoOn: true, inventory: withPhone });
+    const trainWalkStart = train.bodyMiddleX();
+    train.keyDown('ArrowRight');
+    train.run(SAMPLE_MS);
+    train.keyUp('ArrowRight');
+    const trainWalk = train.bodyMiddleX() - trainWalkStart;
+    train.keyDown('ControlLeft');
+    const trainRunStart = train.bodyMiddleX();
+    train.keyDown('ArrowRight');
+    train.run(SAMPLE_MS);
+    expect((train.bodyMiddleX() - trainRunStart) / trainWalk).toBeCloseTo(EXPECTED_RUN_RATIO, RATIO_PRECISION);
+    tapText(train, TEXTS.en.phone.use);
+    expect(train.texts().some(({ text }) => text.trim() === TEXTS.en.bjj.close)).toBe(true);
+    const phoneOpenX = train.bodyMiddleX();
+    train.run(SAMPLE_MS);
+    expect(train.bodyMiddleX()).toBe(phoneOpenX);
+    train.keyUp('ArrowRight');
+    train.keyUp('ControlLeft');
+    train.keyDown('ControlLeft');
+    train.keyDown('ArrowLeft');
+    train.run(SAMPLE_MS);
+    expect(train.bodyMiddleX()).toBe(phoneOpenX);
+    train.keyUp('ArrowLeft');
+    train.keyUp('ControlLeft');
+    tapText(train, TEXTS.en.bjj.close);
+    const phoneClosedX = train.bodyMiddleX();
+    train.run(SAMPLE_MS);
+    expect(train.bodyMiddleX()).toBe(phoneClosedX);
+  });
+
+  it('keeps rapid non-touch (wasTouch: false) double-presses at 1x walking speed in both directions', () => {
+    const game = new FakeRunGame({ room: 'samgoriStreet', from: 'samgori', kimonoOn: true });
+    const walk = measureMouseWalk(game, 'right', 1);
+    expect(walk).toBeGreaterThan(10);
+    game.run(TOUCH_COOLDOWN_MS);
+
+    for (const [index, direction] of (['right', 'left'] as const).entries()) {
+      const first = mouseDown(game, direction, 10 + index * 2);
+      game.run(100);
+      mouseUp(game, direction, first);
+      game.run(100);
+      const beforeSecond = streetWorldX(game);
+      const second = mouseDown(game, direction, 11 + index * 2);
+      game.run(SAMPLE_MS);
+      mouseUp(game, direction, second);
+      expect(Math.abs(streetWorldX(game) - beforeSecond) / walk).toBeCloseTo(1, RATIO_PRECISION);
+      game.run(TOUCH_COOLDOWN_MS);
+    }
+  });
+
+  it('keeps a touch tap followed within 300ms by a non-touch (wasTouch: false) press at 1x walking speed', () => {
+    const game = new FakeRunGame({ room: 'samgoriStreet', from: 'samgori', kimonoOn: true });
+    const walk = measureMouseWalk(game, 'right', 1);
+    game.run(TOUCH_COOLDOWN_MS);
+
+    game.buttonDown('right', 2);
+    game.run(100);
+    game.buttonUp('right', 2);
+    game.run(100);
+
+    const beforeMouse = streetWorldX(game);
+    const mouse = mouseDown(game, 'right', 3);
+    game.run(SAMPLE_MS);
+    mouseUp(game, 'right', mouse);
+    expect((streetWorldX(game) - beforeMouse) / walk).toBeCloseTo(1, RATIO_PRECISION);
+
+    game.run(100);
+    const beforeTouch = streetWorldX(game);
+    game.buttonDown('right', 4);
+    game.run(SAMPLE_MS);
+    game.buttonUp('right', 4);
+    expect((streetWorldX(game) - beforeTouch) / walk).toBeCloseTo(1, RATIO_PRECISION);
+  });
+
+  it('runs at 7x when desktop Ctrl is held with a non-touch (wasTouch: false) button hold and restores 1x on Ctrl release', () => {
+    const game = new FakeRunGame({ room: 'samgoriStreet', from: 'samgori', kimonoOn: true });
+    const walk = measureMouseWalk(game, 'right', 1);
+    game.run(TOUCH_COOLDOWN_MS);
+
+    game.keyDown('ControlLeft');
+    const runStart = streetWorldX(game);
+    const pointer = mouseDown(game, 'right', 2);
+    game.run(SAMPLE_MS);
+    expect((streetWorldX(game) - runStart) / walk).toBeCloseTo(EXPECTED_RUN_RATIO, RATIO_PRECISION);
+
+    game.keyUp('ControlLeft');
+    const walkStart = streetWorldX(game);
+    game.run(SAMPLE_MS);
+    expect((streetWorldX(game) - walkStart) / walk).toBeCloseTo(1, RATIO_PRECISION);
+
+    mouseUp(game, 'right', pointer);
+    const stoppedX = streetWorldX(game);
+    game.run(SAMPLE_MS);
+    expect(streetWorldX(game)).toBe(stoppedX);
+  });
 });

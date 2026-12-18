@@ -1447,31 +1447,31 @@ describe('managed-mode TrainingScene integration', () => {
     game.run(40);
     expect(ackMove(0, false)).toMatchObject({ direction: 0, running: false });
 
-    game.button('right', 'pointerdown');
+    game.button('right', 'pointerdown', true);
     game.run(40);
     expect(ackMove(1, false)).toMatchObject({ direction: 1, running: false });
     game.run(60);
-    game.button('right', 'pointerup');
+    game.button('right', 'pointerup', true);
     game.run(40);
     expect(ackMove(0, false)).toMatchObject({ direction: 0, running: false });
     game.run(40);
 
-    game.button('right', 'pointerdown');
+    game.button('right', 'pointerdown', true);
     game.run(40);
     expect(ackMove(1, true)).toMatchObject({ direction: 1, running: true });
     gaitSpy.mockClear();
     game.run(40);
     expect(gaitSpy).toHaveBeenCalled();
 
-    game.button('right', 'pointerup');
+    game.button('right', 'pointerup', true);
     game.run(40);
     expect(ackMove(0, false)).toMatchObject({ direction: 0, running: false });
 
     game.run(400);
-    game.button('right', 'pointerdown');
+    game.button('right', 'pointerdown', true);
     game.run(40);
     expect(ackMove(1, false)).toMatchObject({ direction: 1, running: false });
-    game.button('right', 'pointerup');
+    game.button('right', 'pointerup', true);
   });
 
   it('toggles free hands via bar tap and desktop slot keys in managed mode, keeps desktop slot numbers clear of freeHandsHint, and refuses while busy', () => {

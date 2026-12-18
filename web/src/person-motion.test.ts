@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Gender } from './character';
-import { AT_REST, heightAboveFloor, type LimbPair, type LimbPose, moveOn, type PersonGait, personGait, type PersonMotion, personPose, type PersonPose, startJump, type WalkDirection } from './person-motion';
+import { AT_REST, heightAboveFloor, type LimbPair, type LimbPose, moveOn, type PersonGait, personGait, type PersonMotion, personPose, type PersonPose, RUN_SPEED_MULTIPLIER, runningGait, startJump, type WalkDirection } from './person-motion';
 
 describe('person-motion', () => {
 const FRAME_MS = 16;
@@ -135,6 +135,49 @@ describe('personPose', () => {
       expect(Math.max(landed.arms.left.upper, landed.arms.right.upper), `${label}: arms down`).toBeLessThan(SHOULDER_ANGLE);
       expect(personPose(moveOn(top, { direction: 0, deltaMs: LONG_MS, gait }), gait), `${label}: after a slow frame`).toEqual(STANDING);
     }
+  });
+});
+
+describe('runningGait (7x run mode)', () => {
+  it.each<{ gender: Gender; age: number; speedShare: number; jumpShare: number }>([
+    { gender: 'girl', age: 30, speedShare: 1.15, jumpShare: 0.8 },
+    { gender: 'boy', age: 30, speedShare: 1, jumpShare: 1 },
+    { gender: 'boy', age: 8, speedShare: 2 / 3, jumpShare: 2 / 3 },
+    { gender: 'boy', age: 3, speedShare: 0.5, jumpShare: 0.5 },
+    { gender: 'girl', age: 50, speedShare: 1.15 * 0.25, jumpShare: 0.8 * 0.25 },
+  ])('scales walkSpeed and stepping cadence by 7x for $gender age $age without changing jump arc', ({ gender, age, speedShare, jumpShare }) => {
+    expect(RUN_SPEED_MULTIPLIER).toBe(7);
+    const walk = personGait(gender, age);
+    const run = runningGait(walk);
+    const expectedWalkSpeed = 240 * speedShare;
+    const expectedJumpHeight = 120 * jumpShare;
+    const expectedJumpMs = 60 * Math.sqrt(expectedJumpHeight);
+
+    expect(walk.walkSpeed).toBeCloseTo(expectedWalkSpeed, 6);
+    expect(walk.jumpHeight).toBeCloseTo(expectedJumpHeight, 6);
+    expect(walk.jumpMs).toBeCloseTo(expectedJumpMs, 6);
+    expect(run.walkSpeed).toBeCloseTo(expectedWalkSpeed * 7, 6);
+    expect(run.stepMs).toBeCloseTo(walk.stepMs / 7, 6);
+    expect(run.jumpHeight).toBe(walk.jumpHeight);
+    expect(run.jumpMs).toBe(walk.jumpMs);
+    expect(run.stepSwing).toBe(walk.stepSwing);
+
+    const walkStep = moveOn(AT_REST, { direction: 1, deltaMs: walk.stepMs * 0.35, gait: walk });
+    const runStep = moveOn(AT_REST, { direction: 1, deltaMs: run.stepMs * 0.35, gait: run });
+    expect(runStep.offset).toBeCloseTo(walkStep.offset, 6);
+    const walkPose = personPose(walkStep, walk);
+    const runPose = personPose(runStep, run);
+    expect(runPose.turn).toBe(walkPose.turn);
+    expect(runPose.moving).toBe(walkPose.moving);
+    expect(runPose.legs.left.upper).toBeCloseTo(walkPose.legs.left.upper, 6);
+    expect(runPose.legs.right.upper).toBeCloseTo(walkPose.legs.right.upper, 6);
+    expect(runPose.arms.left.upper).toBeCloseTo(walkPose.arms.left.upper, 6);
+    expect(runPose.arms.right.upper).toBeCloseTo(walkPose.arms.right.upper, 6);
+
+    const walkMid = moveOn(startJump(AT_REST), { direction: 0, deltaMs: walk.jumpMs / 2, gait: walk });
+    const runMid = moveOn(startJump(AT_REST), { direction: 0, deltaMs: run.jumpMs / 2, gait: run });
+    expect(heightAboveFloor(runMid, run)).toBeCloseTo(heightAboveFloor(walkMid, walk), 6);
+    expect(moveOn(startJump(AT_REST), { direction: 1, deltaMs: walk.jumpMs, gait: run }).jumpedMs).toBeUndefined();
   });
 });
 });

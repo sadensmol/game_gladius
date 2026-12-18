@@ -52,4 +52,13 @@ describe('runtime asset registry', () => {
       expect(entry.asset.url).not.toBe('');
     }
   });
+
+  it.each([
+    ['cat', assets.PET_CAT_WALKING],
+    ['dog', assets.PET_DOG_WALKING],
+    ['rabbit', assets.PET_RABBIT_WALKING],
+  ] as const)('registers walking pet picture for %s', (species, asset) => {
+    expect(asset.key).toBe(`pet-${species}-walking`);
+    expect(asset.url).not.toBe('');
+  });
 });

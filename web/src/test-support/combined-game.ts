@@ -171,13 +171,13 @@ export function openCombinedGame(data: Data) {
     if (playerBody?.visible !== true) playerBody = [...state(TRAINING_SCENE_KEY).nodes].reverse().find((node) => node.visible && /^room-(girl|boy)(-moving-(front|side))?$/.test(node.key));
     assert(playerBody !== undefined, 'the actual player body exists'); return playerBody;
   };
-  const tap = ({ x, y }: { x: number; y: number }, event = 'pointerdown'): void => {
+  const tap = ({ x, y }: { x: number; y: number }, event = 'pointerdown', wasTouch = false): void => {
     const node = shown().filter((node) => node.interactive && (node.kind === 'circle'
       ? Math.hypot(x - node.x, y - node.y) <= node.displayWidth / 2
       : x >= node.x - node.originX * node.displayWidth && x <= node.x + (1 - node.originX) * node.displayWidth
         && y >= node.y - node.originY * node.displayHeight && y <= node.y + (1 - node.originY) * node.displayHeight)).at(-1);
     if (node !== undefined) controlsUsed.push(shown().find((label) => label.kind === 'text' && label.x === node.x && label.y === node.y)?.text ?? (node.key || node.kind));
-    node?.handlers.emit(event, FINGER, 0, 0, { stopPropagation: () => undefined }); flush();
+    node?.handlers.emit(event, wasTouch ? { ...FINGER, wasTouch: true } : FINGER, 0, 0, { stopPropagation: () => undefined }); flush();
   };
   const run = (ms: number): void => {
     for (let elapsed = 0; elapsed < ms;) {
@@ -190,7 +190,7 @@ export function openCombinedGame(data: Data) {
       flush();
     }
   };
-  const button = (name: keyof ReturnType<typeof buttonLayout>, event = 'pointerdown'): void => tap(buttonLayout(scale.width, scale.height)[name], event);
+  const button = (name: keyof ReturnType<typeof buttonLayout>, event = 'pointerdown', wasTouch = false): void => tap(buttonLayout(scale.width, scale.height)[name], event, wasTouch);
   const key = (code: string, type: 'keydown' | 'keyup' = 'keydown'): void => {
     if (!states.get(TRAINING_SCENE_KEY)?.active) return;
     keyboard.emit(type, { code, key: code === 'Space' ? ' ' : code, type, repeat: false,

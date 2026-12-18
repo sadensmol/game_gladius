@@ -39,6 +39,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - On desktop, number keys 1–9 and 0 for slot 10 select available inventory slots, with each key shown below its slot. The default inventory still has four slots. Typing and blocked controls never select gameplay items. Rules: [docs/inventory.md](docs/inventory.md).
 - On a desktop, left and right arrows walk, Ctrl with a direction runs, up jumps and space uses the nearby hand; every screen with these controls follows the same rules, and typing moves nothing. Rules: [docs/character.md](docs/character.md).
 - On touch devices, one held direction walks; tap and release, then press and hold the same direction to run until release. Rules: [docs/character.md](docs/character.md).
+- Running moves the local character at 7 times its age- and gender-specific walking speed with a matching faster stepping cadence; walking, jumping, NPCs, automatic warm-up and the game clock stay unchanged. Rules: [docs/character.md](docs/character.md).
 
 ## Flow
 
@@ -51,7 +52,8 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - Character settings and game settings are separate. Character edits continue the same running game, location, clock and progress instead of starting again. Rules: [docs/settings.md](docs/settings.md).
 - The player's room has two doors on the right: the right one to the hall and, next to it, a smaller one with a toilet sign to the toilet room. When the character comes to a door, a hand appears right on the door; a tap on the hand or on the door opens it and leads to the next room. Rules: [docs/rooms.md](docs/rooms.md).
 - The toilet room looks beautiful: patterned tiles, flowers and a gold mirror. The character can use the toilet, wash its hands and take a bath there. Its door, on the left, leads back to the player's room. Rules: [docs/rooms.md](docs/rooms.md).
-- The next room is the hall: blue wallpaper, a wooden floor and a big blue sofa with the player's pet sitting on it. It has two doors: the left one leads back to the player's room, the right one to the kitchen. Rules: [docs/rooms.md](docs/rooms.md).
+- The next room is the hall: blue wallpaper, a wooden floor and a big blue sofa. The selected pet can rest on the sofa and visibly walk around at home instead of staying there permanently. It has two doors: the left one leads back to the player's room, the right one to the kitchen. Rules: [docs/rooms.md](docs/rooms.md).
+- Household pet movement stays within private home scenes and preserves apartment privacy. It never adds pet names or pet movement to multiplayer presence. Rules: [docs/rooms.md](docs/rooms.md).
 - Behind the hall is the kitchen. It has a table with three chairs and a stove that cooks pasta and bakes a pie. Its left door leads back to the hall, its right door leads out of the flat, to the corridor. Rules: [docs/rooms.md](docs/rooms.md).
 - The corridor has a lift. It goes down from the floor of the character setup screen to the ground floor, 0, and back up. Rules: [docs/rooms.md](docs/rooms.md).
 - The ground floor of the house has a door to the street, at its left end. On the street the character walks to the metro and goes down to the platform of the metro stop where it lives. Rules: [docs/metro.md](docs/metro.md).
