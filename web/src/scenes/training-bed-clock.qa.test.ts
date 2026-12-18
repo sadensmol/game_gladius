@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { GIRL, HEART, PET_CAT_SITTING } from '../assets';
 import { CHARACTER_REGISTRY_KEY, type Character } from '../character';
 import { GAME_CLOCK_KEY, GameClock } from '../game-clock';
 import { type ButtonName, buttonLayout, type HandPart, handPlace, type RoomName, TrainingScene } from './training';
@@ -31,6 +32,7 @@ type Point = { readonly x: number; readonly y: number };
 type PointerEvent = 'pointerdown' | 'pointerup';
 type Handler = (...args: unknown[]) => void;
 type Circle = { x: number; y: number; visible: boolean; readonly handlers: { readonly event: string; readonly handler: Handler }[] };
+type Image = { key: string; x: number; y: number; originX: number; originY: number; width: number; height: number; visible: boolean };
 type RoomData = { readonly room?: RoomName };
 
 // any method this test does not check returns the same object, so a chain of calls goes on
@@ -49,6 +51,10 @@ class Room {
     [GAME_CLOCK_KEY, this.clock],
   ]);
   private circles: Circle[] = [];
+  private images: Image[] = [];
+  private petImage: Image | undefined;
+  private playerImage: Image | undefined;
+  private petHand: Circle | undefined;
   private leaving: Handler[] = [];
   private next: RoomData | undefined;
   private isLeaving = false;
@@ -62,12 +68,19 @@ class Room {
   private open(data: RoomData): void {
     this.leave();
     this.circles = [];
+    this.images = [];
+    this.petImage = undefined;
+    this.playerImage = undefined;
+    this.petHand = undefined;
     const listen = (event: string, handler: Handler): unknown => event === 'shutdown' ? this.leaving.push(handler) : event === 'wake' && this.waking.push(handler);
     Object.assign(this.scene, {
       scale: withFallback({ ...WINDOW }),
       events: withFallback({ on: listen, once: listen }),
       input: withFallback({}),
-      add: withFallback({ circle: () => this.addCircle() }),
+      add: withFallback({
+        circle: () => this.addCircle(),
+        image: (x = 0, y = 0, key = '') => this.addImage(x, y, key),
+      }),
       registry: { get: (key: string) => this.registry.get(key), has: (key: string) => this.registry.has(key) },
       scene: withFallback({
         restart: (next?: RoomData) => {
@@ -81,6 +94,12 @@ class Room {
       }),
     });
     this.scene.create(data);
+    this.playerImage = this.images.find(({ key }) => key === `room-${GIRL.key}`);
+    if (data.room === 'hall') {
+      this.petImage = this.images.find(({ key }) => key === PET_CAT_SITTING.key);
+      const petPlace = handPlace('pet', WINDOW.width, WINDOW.height);
+      this.petHand = this.circles.find((circle) => Math.hypot(circle.x - petPlace.x, circle.y - petPlace.y) <= TOLERANCE);
+    }
   }
 
   // as Phaser closes a screen
@@ -97,10 +116,50 @@ class Room {
     this.circles.push(circle);
     const self: object = withFallback({
       setPosition: (x: number, y: number) => Object.assign(circle, { x, y }) && self,
+      setX: (x: number) => Object.assign(circle, { x }) && self,
+      setY: (y: number) => Object.assign(circle, { y }) && self,
       setVisible: (visible: boolean) => Object.assign(circle, { visible }) && self,
       on: (event: string, handler: Handler) => circle.handlers.push({ event, handler }) && self,
+      destroy: () => {
+        this.circles = this.circles.filter((other) => other !== circle);
+        if (this.petHand === circle) {
+          this.petHand = undefined;
+        }
+      },
     });
     return self;
+  }
+
+  private addImage(x: number, y: number, key: string): object {
+    const image: Image = { key, x, y, originX: 0.5, originY: 0.5, width: 0, height: 0, visible: true };
+    this.images.push(image);
+    const self: object = withFallback({
+      setPosition: (nextX = 0, nextY = nextX) => Object.assign(image, { x: nextX, y: nextY }) && self,
+      setX: (nextX = 0) => Object.assign(image, { x: nextX }) && self,
+      setY: (nextY = 0) => Object.assign(image, { y: nextY }) && self,
+      setOrigin: (originX = 0.5, originY = originX) => Object.assign(image, { originX, originY }) && self,
+      setDisplaySize: (width: number, height: number) => Object.assign(image, { width, height }) && self,
+      setVisible: (visible: boolean) => Object.assign(image, { visible }) && self,
+      setTexture: (nextKey: string) => Object.assign(image, { key: nextKey }) && self,
+      destroy: () => {
+        this.images = this.images.filter((other) => other !== image);
+        if (this.petImage === image) {
+          this.petImage = undefined;
+        }
+        if (this.playerImage === image) {
+          this.playerImage = undefined;
+        }
+      },
+    });
+    return self;
+  }
+
+  private centerX(image: Image): number {
+    return image.x - image.originX * image.width + image.width / 2;
+  }
+
+  private hearts(): readonly Image[] {
+    return this.images.filter(({ key, visible }) => key === HEART.key && visible);
   }
 
   private circleAt({ x, y }: Point): Circle | undefined {
@@ -108,6 +167,15 @@ class Room {
   }
 
   private hand(part: HandPart): Circle | undefined {
+    if (part === 'pet') {
+      if (this.petHand === undefined || !this.petHand.visible) {
+        return undefined;
+      }
+      if (this.petImage !== undefined && Math.abs(this.petHand.x - this.centerX(this.petImage)) > TOLERANCE) {
+        return undefined;
+      }
+      return this.petHand;
+    }
     return this.circleAt(handPlace(part, WINDOW.width, WINDOW.height));
   }
 
@@ -131,6 +199,35 @@ class Room {
 
   // walks to the thing until its hand shows, and taps the hand
   use(part: HandPart, side: Exclude<ButtonName, 'up'>): void {
+    if (part === 'pet') {
+      let heldSide: Exclude<ButtonName, 'up'> | undefined;
+      const pressSide = (nextSide: Exclude<ButtonName, 'up'>): void => {
+        if (heldSide === nextSide) {
+          return;
+        }
+        if (heldSide !== undefined) {
+          this.touch(this.circleAt(buttonLayout(WINDOW.width, WINDOW.height)[heldSide]), 'pointerup', heldSide);
+        }
+        heldSide = nextSide;
+        this.touch(this.circleAt(buttonLayout(WINDOW.width, WINDOW.height)[nextSide]), 'pointerdown', nextSide);
+      };
+      for (let frame = 0; frame < WALK_FRAMES && this.hand('pet') === undefined; frame += 1) {
+        const nextSide =
+          this.petImage !== undefined && this.playerImage !== undefined
+            ? this.centerX(this.petImage) < this.centerX(this.playerImage)
+              ? 'left'
+              : 'right'
+            : side;
+        pressSide(nextSide);
+        this.run(FRAME_MS);
+      }
+      if (heldSide !== undefined) {
+        this.touch(this.circleAt(buttonLayout(WINDOW.width, WINDOW.height)[heldSide]), 'pointerup', heldSide);
+      }
+      this.tapHand('pet');
+      expect(this.hearts().length, 'hearts from stroking the pet').toBeGreaterThan(0);
+      return;
+    }
     const button = this.circleAt(buttonLayout(WINDOW.width, WINDOW.height)[side]);
     this.touch(button, 'pointerdown', side);
     for (let frame = 0; frame < WALK_FRAMES && this.hand(part) === undefined; frame += 1) {
