@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import type { Outfit } from '../clothing';
 
 import {
   BATH_FRONT,
@@ -251,6 +252,7 @@ type RoomData = {
   readonly inventory?: Inventory;
   readonly hydration?: TrainingHydration;
   readonly kimonoOn?: boolean;
+  readonly outfit?: Outfit;
   readonly late?: boolean;
   readonly cooking?: Cooking;
   readonly order?: Order;
@@ -712,6 +714,7 @@ type PersonPlace = RestPlace & {
   readonly household?: { readonly kind: HouseholdActivity; readonly elapsedMs: number };
   readonly kimonoOn: boolean;
   readonly running?: boolean;
+  readonly outfit?: Outfit;
 };
 
 // what the pictures of a person need to know
