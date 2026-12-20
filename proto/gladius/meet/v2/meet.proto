@@ -3,6 +3,7 @@ syntax = "proto3";
 package gladius.meet.v2;
 
 import "gladius/meet/v2/common.proto";
+import "gladius/meet/v2/combat.proto";
 import "gladius/meet/v2/hydration.proto";
 import "gladius/meet/v2/school.proto";
 
@@ -62,6 +63,7 @@ message Character {
   optional Belt belt = 8;
   optional TrainSeat seat = 9;
   PublicMotion motion = 10;
+  PublicCombat combat = 11;
 }
 message OtherPlayer {
   uint64 id = 1;
@@ -167,6 +169,8 @@ message GameplayIntent {
     GiveFive give_five = 41;
     Restaurant restaurant = 42;
     Club club = 43;
+    CombatSelect combat_select = 44;
+    CombatUse combat_use = 45;
     ShopBuy shop_buy = 50;
     ShopReturn shop_return = 51;
     SchoolUseTarget school_use_target = 60;
@@ -556,4 +560,5 @@ message CoreState {
   WashState wash = 6;
   DoorState transition = 7;
   NavigationState navigation = 8;
+  CombatState combat = 9;
 }

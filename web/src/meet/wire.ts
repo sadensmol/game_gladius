@@ -1,5 +1,5 @@
 import type { Belt, Gender, Kimono } from '../character';
-import type { PublicMotion, TrainSeat } from './gameplay';
+import type { PublicCombat, PublicMotion, TrainSeat } from './gameplay';
 import type { RosterPage } from './meeting';
 
 export type MeetingPose = 'stand' | 'jump' | 'pushUp' | 'sit';
@@ -22,6 +22,7 @@ export type SharedAppearance = SharedCharacter & {
 export type OtherPlayer = SharedAppearance & {
   readonly id: number;
   readonly busy?: boolean;
+  readonly combat?: PublicCombat;
 };
 
 export type SessionState = {

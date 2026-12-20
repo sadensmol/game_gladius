@@ -50,6 +50,11 @@ type SourcePolicy uint32
 type CoreOperation uint32
 type LifecycleKind uint32
 type ArrivalKind uint32
+type CombatSlot uint32
+type CombatMove uint32
+type CombatRole uint32
+type CombatPhase uint32
+type CombatResult uint32
 
 const MaxSafeCounter uint64 = 9007199254740991
 
@@ -272,6 +277,31 @@ const (
 	ArrivalKindUnspecified ArrivalKind = 0
 	ArrivalKindLiteral ArrivalKind = 1
 	ArrivalKindRightOfTarget ArrivalKind = 2
+	CombatSlotUnspecified CombatSlot = 0
+	CombatSlotAttack CombatSlot = 1
+	CombatSlotDefense CombatSlot = 2
+	CombatMoveUnspecified CombatMove = 0
+	CombatMoveDoubleLeg CombatMove = 1
+	CombatMoveSingleLeg CombatMove = 2
+	CombatMoveBodyLock CombatMove = 3
+	CombatMoveSprawl CombatMove = 4
+	CombatMoveFrame CombatMove = 5
+	CombatMoveHipEscape CombatMove = 6
+	CombatRoleUnspecified CombatRole = 0
+	CombatRoleAttacker CombatRole = 1
+	CombatRoleDefender CombatRole = 2
+	CombatPhaseUnspecified CombatPhase = 0
+	CombatPhaseWindup CombatPhase = 1
+	CombatPhaseAction CombatPhase = 2
+	CombatPhaseRecovery CombatPhase = 3
+	CombatResultUnspecified CombatResult = 0
+	CombatResultWon CombatResult = 1
+	CombatResultLost CombatResult = 2
+	CombatResultDefended CombatResult = 3
+	CombatResultEscaped CombatResult = 4
+	CombatResultDraw CombatResult = 5
+	CombatResultCancelled CombatResult = 6
+	CombatResultPractice CombatResult = 7
 )
 
 func (v OwnerID) String() string { return string(v) }
@@ -478,6 +508,7 @@ type PublicPlayer struct {
 	Busy bool
 	Seat *TrainSeat
 	Motion *PublicMotion
+	Combat *PublicCombat
 }
 type PublicSnapshot struct { Generation Generation; Sequence Sequence; Entry Entry; Players []PublicPlayer; World *PlaceState }
 type Decision struct { Applied bool; Refusal Refusal }
@@ -510,6 +541,29 @@ type DoorState struct {
 }
 type RetainedTrainArrival struct { Train TrainRoute; OriginGameMS uint64; Stop Station; RemainingOpenGameMS float64; Publishable bool }
 type NavigationState struct { Origin PortalOrigin; RetainedTrain *RetainedTrainArrival }
+type CombatState struct {
+	Attack CombatMove
+	Defense CombatMove
+	Active *CombatExchange
+}
+type CombatExchange struct {
+	ID uint64
+	OpponentID *uint64
+	Role CombatRole
+	Move *CombatMove
+	Phase CombatPhase
+	ElapsedMS, DurationMS uint32
+	Result CombatResult
+	IncomingMove *CombatMove
+}
+type PublicCombat struct {
+	ID uint64
+	Move *CombatMove
+	Phase CombatPhase
+	ElapsedMS, DurationMS uint32
+	Result CombatResult
+	Role CombatRole
+}
 type CoreState struct {
 	Rest RestState
 	Holders []HolderID
@@ -519,6 +573,7 @@ type CoreState struct {
 	Wash *WashState
 	Transition *DoorState
 	Navigation *NavigationState
+	Combat *CombatState
 }
 type WorldSpawn struct { Place Place; Arrival Anchor }
 type WorldTransition struct {

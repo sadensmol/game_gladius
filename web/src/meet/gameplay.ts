@@ -78,6 +78,20 @@ export type OwnerInventory = Readonly<{
 export type SelectedAction = 'eat' | 'cook' | 'washHands';
 export type ShopSKU = 'waterBottle' | 'apple' | 'cookies' | 'soap';
 export type ShopSource = 'varketiliShop.water' | 'varketiliShop.apple' | 'varketiliShop.cookies' | 'varketiliShop.soap';
+export type CombatSlot = 'attack' | 'defense';
+export type CombatMove = 'double-leg' | 'single-leg' | 'body-lock' | 'sprawl' | 'frame' | 'hip-escape';
+export type CombatRole = 'attacker' | 'defender';
+export type CombatPhase = 'windup' | 'action' | 'recovery';
+export type CombatResult = 'won' | 'lost' | 'defended' | 'escaped' | 'draw' | 'cancelled' | 'practice';
+export type CombatExchange = Readonly<{
+  id: number; opponentId?: number; role: CombatRole; move?: CombatMove; phase: CombatPhase;
+  elapsedMs: number; durationMs: number; result?: CombatResult; incomingMove?: CombatMove;
+}>;
+export type CombatState = Readonly<{ attack: CombatMove; defense: CombatMove; active?: CombatExchange }>;
+export type PublicCombat = Readonly<{
+  id: number; move?: CombatMove; phase: CombatPhase; elapsedMs: number; durationMs: number;
+  result?: CombatResult; role: CombatRole;
+}>;
 export type GameplayIntent =
   | Readonly<{ kind: 'move'; direction: Direction; running?: boolean }>
   | Readonly<{ kind: 'jump' | 'stand' | 'pause' | 'resume' }>
@@ -87,6 +101,8 @@ export type GameplayIntent =
   | Readonly<{ kind: 'use-selected'; action: SelectedAction }>
   | Readonly<{ kind: 'edit-profile'; profile: GameplayProfile }>
   | Readonly<{ kind: 'return-source'; sourceId: SourceID }>
+  | Readonly<{ kind: 'combat-select'; slot: CombatSlot; move: CombatMove }>
+  | Readonly<{ kind: 'combat-use'; slot: CombatSlot; targetId?: number }>
   | Readonly<{ kind: 'five'; to: number }> | AdditionalCoreIntent | RegisteredIntent;
 export type AdditionalCoreIntent =
   | Readonly<{ kind: 'shop-buy'; sku: ShopSKU }>
@@ -151,6 +167,7 @@ export type CoreState = Readonly<{
   rest: RestState; holders: readonly HolderID[]; cooking?: CookingState;
   restaurant: RestaurantState; club: ClubState; wash?: WashState;
   transition?: DoorState; navigation?: NavigationState;
+  combat?: CombatState;
 }>;
 export type OwnerSnapshot = Readonly<{
   generation: number; sequence: number; appliedRequest: number; entry: number; gameTimeMs: number;

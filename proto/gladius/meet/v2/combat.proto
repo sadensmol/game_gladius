@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package gladius.meet.v2;
+
+option go_package = "github.com/sadensmol/game_gladius/internal/meet/meetv2;meetv2";
+
+enum CombatSlot {
+  COMBAT_SLOT_UNSPECIFIED = 0;
+  COMBAT_SLOT_ATTACK = 1;
+  COMBAT_SLOT_DEFENSE = 2;
+}
+
+enum CombatMove {
+  COMBAT_MOVE_UNSPECIFIED = 0;
+  COMBAT_MOVE_DOUBLE_LEG = 1;
+  COMBAT_MOVE_SINGLE_LEG = 2;
+  COMBAT_MOVE_BODY_LOCK = 3;
+  COMBAT_MOVE_SPRAWL = 4;
+  COMBAT_MOVE_FRAME = 5;
+  COMBAT_MOVE_HIP_ESCAPE = 6;
+}
+
+enum CombatRole {
+  COMBAT_ROLE_UNSPECIFIED = 0;
+  COMBAT_ROLE_ATTACKER = 1;
+  COMBAT_ROLE_DEFENDER = 2;
+}
+
+enum CombatPhase {
+  COMBAT_PHASE_UNSPECIFIED = 0;
+  COMBAT_PHASE_WINDUP = 1;
+  COMBAT_PHASE_ACTION = 2;
+  COMBAT_PHASE_RECOVERY = 3;
+}
+
+enum CombatResult {
+  COMBAT_RESULT_UNSPECIFIED = 0;
+  COMBAT_RESULT_WON = 1;
+  COMBAT_RESULT_LOST = 2;
+  COMBAT_RESULT_DEFENDED = 3;
+  COMBAT_RESULT_ESCAPED = 4;
+  COMBAT_RESULT_DRAW = 5;
+  COMBAT_RESULT_CANCELLED = 6;
+  COMBAT_RESULT_PRACTICE = 7;
+}
+
+message CombatSelect {
+  CombatSlot slot = 1;
+  CombatMove move = 2;
+}
+
+message CombatUse {
+  CombatSlot slot = 1;
+  optional uint64 target_id = 2;
+}
+
+message CombatState {
+  CombatMove attack = 1;
+  CombatMove defense = 2;
+  CombatExchange active = 3;
+}
+
+message CombatExchange {
+  uint64 id = 1;
+  optional uint64 opponent_id = 2;
+  CombatRole role = 3;
+  optional CombatMove move = 4;
+  CombatPhase phase = 5;
+  uint32 elapsed_ms = 6;
+  uint32 duration_ms = 7;
+  CombatResult result = 8;
+  optional CombatMove incoming_move = 9;
+}
+
+message PublicCombat {
+  uint64 id = 1;
+  optional CombatMove move = 2;
+  CombatPhase phase = 3;
+  uint32 elapsed_ms = 4;
+  uint32 duration_ms = 5;
+  CombatResult result = 6;
+  CombatRole role = 7;
+}

@@ -48,6 +48,9 @@ export function toWireIntent(intent: GameplayIntent, header: IntentHeader): wire
   if (![header.generation, header.request, header.entry].every(Number.isSafeInteger) || header.generation < 1 || header.request < 1 || header.entry < 0) return undefined;
   const base = { generation: BigInt(header.generation), request: BigInt(header.request), entry: BigInt(header.entry) };
   switch (intent.kind) {
+    case 'combat-select':
+    case 'combat-use':
+      return undefined;
     case 'move': if (intent.direction !== -1 && intent.direction !== 0 && intent.direction !== 1) return undefined;
       if (intent.running && intent.direction === 0) return undefined;
       return create(wire.GameplayIntentSchema, { ...base, body: { case: 'move', value: { direction: intent.direction, ...(intent.running ? { running: true } : {}) } } });
