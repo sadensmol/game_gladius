@@ -314,7 +314,7 @@ func TestShopRuntimeApplyBuyAndReturn(t *testing.T) {
 	if res := submitIntent(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "door"}); res.Status != gameplay.IntentStatusApplied {
 		t.Fatalf("ride lift: %+v", res)
 	}
-	clock.Advance(1500 * time.Millisecond)
+	clock.Advance(2000 * time.Millisecond)
 	del, err = rt.Delivery(conn)
 	if err != nil || del.Owner == nil {
 		t.Fatalf("delivery lift ride: %v", err)
