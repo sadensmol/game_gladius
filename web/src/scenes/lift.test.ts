@@ -181,6 +181,19 @@ describe('managed lift journey', () => {
       await tick(production, [browser.observation], 150);
       await browser.intent({ kind: 'pause' });
       const paused = state(browser.observation);
+      expect(paused.paused).toBe(true);
+      if (observer !== undefined) {
+        await tick(production, [observer, browser.observation], 6_000);
+        await expect.poll(() => state(browser.observation).sequence, { timeout: 2_000, interval: 1 }).toBeGreaterThan(paused.sequence);
+        expect(observer.socket.readyState).toBe(WebSocket.OPEN);
+        expect(frames(observer).filter((frame) => frame.session !== undefined).at(-1)?.session?.mode).toBe(2);
+        expect(state(browser.observation).gameTimeMs).toBeGreaterThanOrEqual(paused.gameTimeMs + 2_000 - 1);
+        expect(state(browser.observation).paused).toBe(true);
+        expect(state(browser.observation).place).toEqual(paused.place);
+        expect(state(browser.observation).actor).toEqual(paused.actor);
+        expect(state(browser.observation).inventory).toEqual(paused.inventory);
+        expect(state(browser.observation).sources).toEqual(paused.sources);
+      }
       game.resize({ width: 0, height: 0 });
       game.run(60_000, 1_000);
       game.resize({ width: 820, height: 1180 });
@@ -190,11 +203,35 @@ describe('managed lift journey', () => {
       expect(browser.session.owner()?.place.room).toBe('lift');
       await browser.close();
       vi.unstubAllGlobals();
-      const recovered = await resume(production, browser.observation);
+      let recovered = await resume(production, browser.observation);
       expect(state(recovered).place.lift).toEqual(paused.place.lift);
       expect(state(recovered).place.room).toBe('lift');
       expect(await intent(recovered, { move: { direction: 1 } }, 1)).toMatchObject({ status: 2, refusal: 4 });
       expect(await intent(recovered, { resume: {} }, 1)).toMatchObject({ status: 1 });
+      if (observer !== undefined) {
+        const observerSession = () => frames(observer).filter((frame) => frame.session !== undefined).at(-1)?.session;
+        await expect.poll(() => observerSession()?.mode, { timeout: 2_000, interval: 1 }).toBe(2);
+        const active = state(recovered);
+        expect(active.paused ?? false).toBe(false);
+        const sessionSequence = observerSession()?.sequence ?? 0;
+        const detached = recovered;
+        detached.socket.close();
+        await expect.poll(() => ({
+          closed: detached.socket.readyState === WebSocket.CLOSED,
+          mode: observerSession()?.mode,
+          fresh: (observerSession()?.sequence ?? 0) > sessionSequence,
+        }), { timeout: 2_000, interval: 1 }).toEqual({ closed: true, mode: 1, fresh: true });
+        await tick(production, [observer], 6_000);
+        expect(observer.socket.readyState).toBe(WebSocket.OPEN);
+        recovered = await resume(production, detached);
+        expect(state(recovered).gameTimeMs).toBeGreaterThanOrEqual(active.gameTimeMs + 2_000 - 1);
+        expect(state(recovered).paused ?? false).toBe(false);
+        expect(state(recovered).place).toEqual(active.place);
+        expect(state(recovered).actor).toEqual(active.actor);
+        expect(state(recovered).inventory).toEqual(active.inventory);
+        expect(state(recovered).sources).toEqual(active.sources);
+        expect(state(recovered).profile).toEqual(active.profile);
+      }
       const resumedEntry = state(recovered).entry ?? 0;
       if (floor === 1) {
         expect(await intent(recovered, { useTarget: { targetId: 'door' } }, 1)).toMatchObject({ status: 2, refusal: 3 });
@@ -206,6 +243,12 @@ describe('managed lift journey', () => {
       if (floor > 1) {
         await tick(production, [recovered], (floor - 1) * 1_000 - 1);
         expect(state(recovered).place.room, 'no landing before all real travel seconds').toBe('lift');
+      }
+      if (observer !== undefined) {
+        await tick(production, [observer, recovered], 499);
+        expect(state(recovered).place.room, 'excluded pause and detach time cannot shorten the final exit phase').toBe('lift');
+        await tick(production, [observer, recovered], 1);
+        await expect.poll(() => state(recovered).place.room, { timeout: 2_000, interval: 1 }).toBe('ground');
       }
       await until(production, [recovered], {
         ready: () => state(recovered).place.room === 'ground',
