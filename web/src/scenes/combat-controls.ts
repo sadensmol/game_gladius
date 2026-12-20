@@ -35,7 +35,7 @@ export function addCombatControls(scene: Phaser.Scene, language: Language, callb
   const shield = scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.001).setDepth(6).setVisible(false);
   const hint = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '12px', color: '#142d45', backgroundColor: '#ffffff', align: 'center' }).setOrigin(0.5).setDepth(8).setVisible(false);
   let open: CombatSlot | undefined;
-  let pending: { id: number; slot: CombatSlot; time: number } | undefined;
+  let pending: { id: number; slot: CombatSlot; time: number; x: number; y: number } | undefined;
   let enabled = false;
   let lastWidth = 0;
   let lastHeight = 0;
@@ -53,7 +53,7 @@ export function addCombatControls(scene: Phaser.Scene, language: Language, callb
       if (pending !== undefined) { cancel(); return; }
       callbacks.release();
       if (open !== undefined) { open = open === slot ? undefined : slot; return; }
-      pending = { id: pointer.id, slot, time: performance.now() };
+      pending = { id: pointer.id, slot, time: performance.now(), x: pointer.x, y: pointer.y };
     }).on('pointerout', () => { if (open === undefined) pending = undefined; });
   }
   choices.forEach(({ hit }, index) => hit.on('pointerdown', () => pick(index)));
@@ -61,7 +61,8 @@ export function addCombatControls(scene: Phaser.Scene, language: Language, callb
     if (pending === undefined || pointer.id !== pending.id) return;
     if (pointer.wasCanceled || !enabled) { cancel(); return; }
     if (open !== undefined) {
-      const index = choices.findIndex(({ hit }) => contains(hit, pointer));
+      const index = Math.hypot(pointer.x - pending.x, pointer.y - pending.y) >= 8
+        ? choices.findIndex(({ hit }) => contains(hit, pointer)) : -1;
       if (index >= 0) pick(index);
       else pending = undefined;
       return;
