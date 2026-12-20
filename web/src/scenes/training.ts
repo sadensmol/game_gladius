@@ -2885,6 +2885,8 @@ export class TrainingScene extends Phaser.Scene {
       bar?.show(inventory, {
         slotsVisible: slotsVisible(),
         ...(room === 'school98' && width < 600 ? { raiseBy: (inventoryLayout(width, height)[0]?.y ?? 0) - (height < 420 ? height - 64 : clockStripHeight(width, height) + 76) } : {}),
+        ...(room === 'school98' && schoolArea === 'cafe' && height < 420
+          ? { captionX: width / 2 - 2 * (inventoryLayout(width, height)[0]?.width ?? 0) } : {}),
         actionX, actionY, actionWidth, action,
       });
       phone?.show(inSettings || meetingSuspended ? undefined : phoneMove);
