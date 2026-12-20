@@ -1373,7 +1373,8 @@ describe('combat authority', () => {
     expect(await combatSubmit(first, { body: { case: 'combatSelect', value: { slot: 1, move: 2 } } })).toMatchObject({ status: 1 });
     expect(combatOwner(first)?.core?.combat).toMatchObject({ attack: 2, defense: 4 });
     expect(await combatSubmit(first, { body: { case: 'combatSelect', value: { slot: 2, move: 5 } } })).toMatchObject({ status: 1 });
-    expect(combatOwner(first)?.core?.combat).toMatchObject({ attack: 2, defense: 5, active: undefined });
+    expect(combatOwner(first)?.core?.combat).toMatchObject({ attack: 2, defense: 5 });
+    expect(combatOwner(first)?.core?.combat?.active).toBeUndefined();
     expect(combatOwner(first)?.inventory).toEqual(inventory);
     await expect.poll(() => combatPlayers(second)?.players.length, { timeout: 2_000, interval: 1 }).toBe(1);
     expect(combatPlayers(second)?.players[0]?.character?.combat).toBeUndefined();
@@ -1405,7 +1406,8 @@ describe('combat authority', () => {
     const before = combatOwner(peer);
     const other = combatOwner(observer);
     expect(await combatSubmit(peer, { body: { case: 'combatUse', value: { slot: 2 } } })).toMatchObject({ status: 1 });
-    expect(combatOwner(peer)?.core?.combat?.active).toMatchObject({ role: 1, move: 4, phase: 1, durationMs: 1950, opponentId: undefined });
+    expect(combatOwner(peer)?.core?.combat?.active).toMatchObject({ role: 1, move: 4, phase: 1, durationMs: 1950 });
+    expect(combatOwner(peer)?.core?.combat?.active?.opponentId).toBeUndefined();
     await production.advance(900);
     await expect.poll(() => combatOwner(peer)?.core?.combat?.active, { timeout: 2_000, interval: 1 }).toMatchObject({ phase: 2, result: 7 });
     await production.advance(1050);
@@ -1563,6 +1565,7 @@ describe('combat authority', () => {
       expect(await intent(recovered, { resume: {} }, 1)).toMatchObject({ status: 1 });
       await production.advance(600);
       await expect.poll(() => [recovered, second].map((peer) => combatOwner(peer)?.core?.combat?.active), { timeout: 2_000, interval: 1 }).toEqual([undefined, undefined]);
+      await reciprocal(recovered, second);
     }
   });
 

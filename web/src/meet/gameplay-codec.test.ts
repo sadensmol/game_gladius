@@ -168,9 +168,11 @@ describe('combat binary state', () => {
           body: { case: 'combatSelect', value: { slot: number, move: start + index } },
         });
       }
-      expect(toWireIntent({ kind: 'combat-use', slot }, header)).toMatchObject({
-        body: { case: 'combatUse', value: { slot: number, targetId: undefined } },
+      const untargeted = toWireIntent({ kind: 'combat-use', slot }, header);
+      expect(untargeted).toMatchObject({
+        body: { case: 'combatUse', value: { slot: number } },
       });
+      if (untargeted?.body.case === 'combatUse') expect(untargeted.body.value.targetId).toBeUndefined();
       expect(toWireIntent({ kind: 'combat-use', slot, targetId: Number.MAX_SAFE_INTEGER }, header)).toMatchObject({
         body: { case: 'combatUse', value: { slot: number, targetId: BigInt(Number.MAX_SAFE_INTEGER) } },
       });
