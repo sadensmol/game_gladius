@@ -74,6 +74,7 @@ type Runtime struct {
 	lifts map[Station]*liftRecord
 	publicRevision Sequence
 	nextPublicID uint64
+	nextCombatID uint64
 	initErr error
 }
 
@@ -243,9 +244,10 @@ func (r *Runtime) Disconnect(connection ConnectionID) {
 	if game := attached.game; game != nil && game.connection == connection {
 		candidate := cloneOwner(game.state)
 		tx := &Transaction{runtime: r, game: game, state: &candidate, domain: DomainIDCore}
+		tx.cancelCombat()
 		before := tx.Owner()
 		tx.lifecycle(LifecycleKindDetached, &before, tx.World().Calendar)
-		if err := tx.finish(); err != nil { game.fault = candidateFailure{cause: err} } else { game.state = candidate }
+		if err := tx.finish(); err != nil { game.fault = candidateFailure{cause: err} } else if err := tx.validateCombatOthers(); err != nil { game.fault = candidateFailure{cause: err} } else { game.state = candidate; tx.commitCombatOthers() }
 		r.releaseSeatLocked(game)
 		if game.state.Actor.Seat != nil { game.state.Actor.WorldX = game.preSeat; game.state.Actor.Seat = nil; game.state.Actor.Pose = PoseStand }
 		game.connection = 0
@@ -379,9 +381,12 @@ func (r *Runtime) Open(connection ConnectionID, request OpenRequest) (OpenReply,
 	candidate.GameTimeMS = calendar
 	if !created && game.connection != connection {
 		tx := &Transaction{runtime: r, game: game, state: &candidate, domain: DomainIDCore}
+		tx.cancelCombat()
 		before := tx.viewOf(game.state)
 		tx.lifecycle(LifecycleKindAttached, &before, WorldTime{GameTimeMS: game.state.GameTimeMS, Shared: r.activeLocked() >= 2})
 		if err := tx.finish(); err != nil { return OpenReply{}, candidateFailure{cause: err} }
+		if err := tx.validateCombatOthers(); err != nil { return OpenReply{}, candidateFailure{cause: err} }
+		tx.commitCombatOthers()
 	}
 	game.state = candidate
 	if game.connection != connection {
@@ -448,11 +453,14 @@ func (r *Runtime) Submit(connection ConnectionID, envelope IntentEnvelope) (Comm
 		status = IntentStatusRefused
 		if decision.Applied {
 			if err := tx.finish(); err != nil { return Commit{}, candidateFailure{cause: err} }
+			if err := tx.validateCombatOthers(); err != nil { return Commit{}, candidateFailure{cause: err} }
 			status = IntentStatusApplied
 		}
 	}
 	if tx.err != nil { return Commit{}, candidateFailure{cause: tx.err} }
 	if decision.Applied {
+		tx.commitCombatOthers()
+		if tx.combatID != 0 { r.nextCombatID = tx.combatID }
 		if tx.releaseSeat { r.releaseSeatLocked(game) }
 		game.state = candidate; game.lease = tx.lease
 		if tx.calendarJump != nil { r.calendar = *tx.calendarJump }
@@ -605,6 +613,7 @@ func (r *Runtime) advanceLocked(now time.Time, notify bool) error {
 	}
 	r.advanceLiftsLocked(uint32(min(wholeMS, int64(604800000))))
 	candidates := map[OwnerID]OwnerSnapshot{}
+	combatExits := map[uint64]uint32{}
 	expired := []OwnerID{}
 	for id, game := range r.games {
 		if game.connection == 0 && !game.detached.IsZero() && now.Sub(game.detached) >= 5*time.Minute { expired = append(expired, id); continue }
@@ -624,7 +633,7 @@ func (r *Runtime) advanceLocked(now time.Time, notify bool) error {
 			tx.clubReal = msDelta
 			motionSpan := time.Duration(0)
 			if game.lease.After(r.last) { motionSpan = min(delta, game.lease.Sub(r.last)) }
-			if candidate.Core.Rest.Kind == RestKindNone && candidate.Actor.Seat == nil && candidate.Inventory.Using == nil && candidate.Core.Transition == nil {
+			if candidate.Core.Rest.Kind == RestKindNone && candidate.Actor.Seat == nil && candidate.Inventory.Using == nil && candidate.Core.Transition == nil && activeCombat(candidate) == nil {
 				speed := walkSpeed(candidate.Profile)
 				if candidate.Actor.Running && candidate.Actor.Direction != DirectionStill {
 					speed *= 7
@@ -654,6 +663,12 @@ func (r *Runtime) advanceLocked(now time.Time, notify bool) error {
 			}
 			if domainFailed { continue }
 			tx.domain = DomainIDCore
+			if e := activeCombat(candidate); e != nil && e.Phase == CombatPhaseWindup && candidate.Place.Room == "lift" && candidate.Place.Lift != nil &&
+				uint64(wholeMS) >= uint64(candidate.Place.Lift.RemainingMS) && uint64(e.ElapsedMS)+uint64(candidate.Place.Lift.RemainingMS) < 900 {
+				if at, exists := combatExits[e.ID]; !exists || candidate.Place.Lift.RemainingMS < at {
+					combatExits[e.ID] = candidate.Place.Lift.RemainingMS
+				}
+			}
 			advanceCore(tx, uint32(min(wholeMS, int64(604800000))))
 			if policy := r.clubPolicy; policy != nil && candidate.Place.Room == "club" {
 				if policy.Resting(tx.Owner()) { candidate.Actor.Pose = PoseSit; candidate.Actor.Seat = nil; candidate.Actor.Direction = DirectionStill } else if candidate.Actor.Pose == PoseSit && candidate.Actor.Seat == nil && candidate.Core.Rest.Kind == RestKindNone { candidate.Actor.Pose = PoseStand }
@@ -669,6 +684,8 @@ func (r *Runtime) advanceLocked(now time.Time, notify bool) error {
 		if uint64(candidate.Sequence) > MaxSafeCounter { game.fault = ErrInternal; continue }
 		candidates[id] = candidate
 	}
+	r.advanceCombats(candidates, uint32(min(wholeMS, int64(604800000))), combatExits)
+	for _, candidate := range candidates { if err := r.validateOwner(candidate); err != nil { return err } }
 	for id, candidate := range candidates {
 		r.games[id].state = candidate
 		if candidate.Core.Transition == nil { r.games[id].destination = nil; r.games[id].transitionDuration = 0 }

@@ -32,7 +32,7 @@ Every comparison still requires a real resolved commit; missing, empty and nonco
 v2 ClientFrame tags: version 1, OpenGame 7, GameplayIntent 8, OwnerAck 9, Profile 24, RosterRequest 25 (legacy v1 tags 2–6 are rejected on live `/meet`).
 v2 ServerFrame tags: version 1, Session 2, Players 3, TakeFive 4, OwnerSnapshot 5, IntentResult 6, OpenResult 7, Roster 24.
 Session contains epoch 1, sequence 2, mode 3, game_time_ms 4 and generation 5.
-Character contains x 1, pose 2, gender 3, age 4, kimono 5, push_up_ms 6, busy 7, optional belt 8, optional seat 9 and optional motion 10.
+Character contains x 1, pose 2, gender 3, age 4, kimono 5, push_up_ms 6, busy 7, optional belt 8, optional seat 9, optional motion 10 and optional public combat 11.
 Keep all existing numbers and meanings. Envelope tags 24/25 hold the generation-bound roster extension; tag 20 remains unknown.
 Unused client tags 100–127 remain available for additive unknown-field forward compatibility.
 
@@ -45,6 +45,10 @@ Age is 3–50, x is finite in [0,1], and push-up progress is 0–600 only in tha
 Invalid browser input leaves the last valid state intact. Selected-belt optional-field rules appear in [multiplayer-appearance.md](multiplayer-appearance.md).
 
 ## Membership and authority
+
+CombatSelect44 and CombatUse45 run through the same authoritative core transaction.
+Owner-private CoreState combat9 holds selected moves and the current exchange; peers receive drawing state only.
+Timing, eligibility, lifecycle and privacy rules: [combat.md](combat.md).
 
 Multiplayer gameplay decisions, including private inventory actions, belong to the server.
 A client's final state or its private recipient does not establish authority.

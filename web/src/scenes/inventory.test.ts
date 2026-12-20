@@ -1702,7 +1702,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); vi.unstubAllGlobals(
 
 function extraInventoryTexts(game: ReturnType<typeof startGame>, excluded: readonly string[]): readonly Node[] {
   return game.shown(TRAINING_SCENE_KEY).filter((node) =>
-    node.kind === 'text' && node.text.trim().length > 0 && !excluded.includes(node.text),
+    node.kind === 'text' && node.depth === 1 && node.text.trim().length > 0 && !excluded.includes(node.text),
   );
 }
 

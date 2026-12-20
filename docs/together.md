@@ -49,6 +49,9 @@ Active lessons block high fives; apartments remain private.
 
 ## High five
 
+Online BJJ exchanges use the same place and reciprocal peer boundaries: [combat.md](combat.md).
+Active combat makes both participants busy for high fives.
+
 - Come right up to another character: a hand appears on its chest. Where a button is in the way, the hand is on the head
   or on the belt.
 - A tap on the hand gives a high five. On both screens both characters jump, with stars between them. More taps within

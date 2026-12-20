@@ -11,6 +11,7 @@ import { pushUpButtonPlace } from './club';
 import { HAND_REACH, personBox, personMiddle, type StandingPerson, walkLimits, worldViewOf } from './person-place';
 import { pushUpPlace, pushUpPose } from './person-push-up';
 import { roomScale } from './room-geometry';
+import { combatActorPlace } from './combat-movement';
 import type { HandButton, PersonLook, RoomPerson } from './training';
 
 export type OthersStage = {
@@ -167,6 +168,10 @@ function show({ player, person, heightShare, motion }: Other, view: StandingPers
     motion,
     scale,
   );
+  if (player.combat !== undefined) {
+    const shown = combatActorPlace(player.combat, { middleX: standing.x + box.width / 2, floorY: box.y + box.height, size: box.width });
+    person.show({ ...shown, rest: undefined, floorPose: shown.pose, carried: undefined, kimonoOn: true }, AT_REST, scale);
+  }
 }
 
 // from its edge to the edge of the nearest button; below 0 they lie on each other
@@ -205,7 +210,7 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
         if (waiting !== undefined) {
           const [previousKey, previous] = waiting;
           here.set(previousKey, { ...previous,
-            player: { ...previous.player, x: player.x, pose: player.pose, seat: player.seat, busy: player.busy },
+            player: { ...previous.player, x: player.x, pose: player.pose, seat: player.seat, busy: player.busy, combat: player.combat },
             positionMs: previous.player.x === player.x ? previous.positionMs : POSITION_MS });
         }
       }

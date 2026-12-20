@@ -13,6 +13,7 @@ func ApplyCore(tx *Transaction, intent Intent) Decision {
 	switch value := intent.(type) {
 	case PauseIntent:
 		if tx.state.Paused { return Decision{Applied: true} }
+		tx.cancelCombat()
 		before := tx.Owner()
 		tx.state.Paused = true
 		tx.state.Actor.Direction = DirectionStill
@@ -28,6 +29,7 @@ func ApplyCore(tx *Transaction, intent Intent) Decision {
 		return Decision{Applied: true}
 	case EditProfileIntent:
 		if err := ValidateProfile(value.Profile); err != nil { return Decision{Refusal: RefusalBlocked} }
+		tx.cancelCombat()
 		before := tx.Owner()
 		tx.privatePlaces = map[RoomID]Place{}
 		for room, place := range tx.game.places { tx.privatePlaces[room] = privatePlace(room, place.ID, tx.game.id, value.Profile) }
@@ -43,6 +45,8 @@ func ApplyCore(tx *Transaction, intent Intent) Decision {
 	}
 	if tx.state.Paused { return Decision{Refusal: RefusalBusy} }
 	switch value := intent.(type) {
+	case CombatSelectIntent, CombatUseIntent:
+		return tx.combat(intent)
 	case MoveIntent:
 		if tx.busy() || tx.state.Core.Rest.Kind != RestKindNone || tx.state.Actor.Seat != nil { return Decision{Refusal: RefusalBusy} }
 		tx.state.Actor.Direction = value.Direction

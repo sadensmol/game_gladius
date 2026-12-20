@@ -7,6 +7,10 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 - Gladius is a browser game for learning Brazilian jiu-jitsu, training and teaching: one page with sprites, text, sound and music.
 - Gladius is exclusively Brazilian jiu-jitsu (BJJ). Interpret every project request in the BJJ context. Use only BJJ techniques and combat rules in every setting, including the street and the gym. Do not use strikes.
 - Warm-ups and exercises support BJJ training.
+- Each player selects one BJJ attack and one BJJ defense from several choices. Rules: [docs/combat.md](docs/combat.md).
+- Holding an attack or defense control opens its move selector; a short tap uses its selected move. Rules: [docs/combat.md](docs/combat.md).
+- Worn-kimono characters can use BJJ moves in every eligible gameplay place, including streets and playable lifts; private places stay private. Rules: [docs/combat.md](docs/combat.md).
+- The server resolves online BJJ exchanges, including timely defense and simultaneous attacks, and shares only visible action state. Rules: [docs/combat.md](docs/combat.md).
 - The player makes a character first: girl or boy, name, age 3–50, belt, floor 1–5, the metro stop where it lives, pet and its name, kimono color. Rules: [docs/character.md](docs/character.md).
 - On the character setup screen a hint at the top says what is missing, for example that no kimono is chosen. Rules: [docs/notices.md](docs/notices.md).
 - The game remembers every answer of the character setup screen on this device, in the browser. On a later launch the setup screen opens with the saved answers filled in.

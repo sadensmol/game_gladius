@@ -81,7 +81,7 @@ func (h *handler) compose() {
 	if err := runtime.Require(gameplay.Requirements{
 		PublicWorld: true,
 		Domains:     []gameplay.DomainID{gameplay.DomainIDCore, gameplay.DomainIDTransport, gameplay.DomainIDSchool, gameplay.DomainIDHydration, gameplay.DomainIDShop},
-		Intents:     []gameplay.IntentKind{10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 40, 41, 42, 43, 50, 51, 60, 61, 62, 63, 64, 65, 66, 67, 70, 71, 72, 73},
+		Intents:     []gameplay.IntentKind{10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 40, 41, 42, 43, 44, 45, 50, 51, 60, 61, 62, 63, 64, 65, 66, 67, 70, 71, 72, 73},
 		Sources:     []gameplay.SourceID{"kitchen.fridge.waterBottle", "varketiliShop.water", "varketiliShop.apple", "varketiliShop.cookies", "varketiliShop.soap"},
 		ShopWorld:   &shopWorld,
 	}); err != nil {

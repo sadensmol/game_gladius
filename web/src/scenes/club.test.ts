@@ -1857,7 +1857,7 @@ function inClub(language: Language = 'en', hasSounds = true, late = false): Fake
 function commands(game: FakeGame): readonly Shown[] {
   const objects = game.shown();
   return objects.filter((text) => {
-    if (text.kind !== 'text' || text.text.trim() === '') return false;
+    if (text.kind !== 'text' || text.depth !== 4 || text.text.trim() === '') return false;
     const { left, top, width, height } = boxOf(text);
     const x = left + width / 2;
     const y = top + height / 2;

@@ -11,6 +11,9 @@ Returning retains the shop origin, actor and inventory; a home-stop edit keeps t
 
 ## Character settings
 
+Either settings screen cancels an unfinished combat exchange without replaying it on return.
+Settled outcomes remain settled; chosen moves survive settings: [combat.md](combat.md).
+
 The editor uses the existing saved answers, defaults and validation in [character.md](character.md).
 Each answer still saves as the player types or selects it.
 Done applies only a complete, valid character to the running game.

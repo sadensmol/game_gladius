@@ -206,6 +206,9 @@ The normal sink hand still washes hands and never refills water automatically.
 
 ## Corridor and lift
 
+Eligible kimono-wearing riders can demonstrate BJJ moves inside the cabin.
+Automatic arrival cancels unfinished combat without delaying travel: [combat.md](combat.md).
+
 - Corridor: cream walls with green panels and the tiles of the kitchen, over the whole window. It is on the floor
   that the player chose in the character settings.
 - Lift: metal doors with two windows. A sign over the doors shows the number of the floor, the same in every

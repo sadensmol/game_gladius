@@ -63,6 +63,13 @@ func validateCoreIntent(intent Intent) error {
 	case ClubIntent:
 		if value.Action < ClubActionPushUp || value.Action > ClubActionChoose || (value.Action == ClubActionChoose) != (value.Move != nil) { return ErrPolicy }
 		if value.Move != nil && (*value.Move < BjjMoveFrame || *value.Move > BjjMoveHipSwitch) { return ErrPolicy }
+	case CombatSelectIntent:
+		if (value.Slot != CombatSlotAttack && value.Slot != CombatSlotDefense) ||
+			(value.Slot == CombatSlotAttack && (value.Move < CombatMoveDoubleLeg || value.Move > CombatMoveBodyLock)) ||
+			(value.Slot == CombatSlotDefense && (value.Move < CombatMoveSprawl || value.Move > CombatMoveHipEscape)) { return ErrPolicy }
+	case CombatUseIntent:
+		if (value.Slot != CombatSlotAttack && value.Slot != CombatSlotDefense) ||
+			(value.TargetID != nil && (*value.TargetID == 0 || *value.TargetID > MaxSafeCounter)) { return ErrPolicy }
 	case JumpIntent, StandIntent, PauseIntent, ResumeIntent:
 	default:
 		if intent == nil { return ErrPolicy }
@@ -91,6 +98,7 @@ func (r *Runtime) validateInventory(value InventoryState) error {
 }
 
 func (r *Runtime) validateOwner(value OwnerSnapshot) error {
+	if err := validateCombat(value.Core.Combat); err != nil { return err }
 	if err := r.validateInventory(value.Inventory); err != nil { return fmt.Errorf("cannot validate candidate inventory: %w", err) }
 	if err := ValidateProfile(value.Profile); err != nil { return fmt.Errorf("cannot validate candidate profile: %w", err) }
 	if !finite(value.GameTimeMS) || value.GameTimeMS < 480000 || value.GameTimeMS > float64(MaxSafeCounter) || !finite(value.Actor.WorldX) || !finite(value.Actor.FloorY) || value.Actor.WorldX < value.Place.MinX || value.Actor.WorldX > value.Place.MaxX || value.Actor.FloorY != value.Place.FloorY || value.Actor.Direction < -1 || value.Actor.Direction > 1 || (value.Actor.Running && value.Actor.Direction == DirectionStill) || value.Actor.Pose < PoseStand || value.Actor.Pose > PoseSit || (value.Actor.Pose != PosePushUp && value.Actor.PushUpMS != 0) || value.Actor.PushUpMS > 600 || value.Actor.JumpMS > jumpDuration(value.Profile) { return ErrInternal }
@@ -126,6 +134,15 @@ func cloneEntry(value *InventoryEntry) *InventoryEntry {
 }
 
 func cloneOwner(value OwnerSnapshot) OwnerSnapshot {
+	value.Core.Combat = copyValue(value.Core.Combat)
+	if value.Core.Combat != nil {
+		value.Core.Combat.Active = copyValue(value.Core.Combat.Active)
+		if active := value.Core.Combat.Active; active != nil {
+			active.Move = copyValue(active.Move)
+			active.IncomingMove = copyValue(active.IncomingMove)
+			active.OpponentID = copyValue(active.OpponentID)
+		}
+	}
 	value.Profile.Belt = copyValue(value.Profile.Belt)
 	value.Actor.Seat = copyValue(value.Actor.Seat)
 	for index, entry := range value.Inventory.Slots { value.Inventory.Slots[index] = cloneEntry(entry) }

@@ -303,6 +303,10 @@ const WINDOWS: readonly WindowSize[] = [
 // the words that the owner reads in the plan
 const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmpty' | 'dehydrated'>, string>>>> = {
   ka: {
+    combatBusy: 'ჯერ მიმდინარე მოქმედება დაასრულე.',
+    combatKimono: 'BJJ ჭიდაობისთვის კიმონო ჩაიცვი.',
+    combatTarget: 'თავისუფალ მოთამაშეს მიუახლოვდი.',
+    combatUnavailable: 'კავშირი მიუწვდომელია. ჭიდაობა შეჩერდა.',
     chooseShopItem: 'ჯერ ნივთი აირჩიე.',
     shopUnavailable: 'მაღაზიის მოქმედებები სერვერის განახლებას ელოდება. ინვენტარი არ შეცვლილა.',
     shopCloseFirst: 'ჯერ მაღაზიის კატალოგი დახურე.',
@@ -327,6 +331,10 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmp
     noKimono: 'კიმონო არჩეული არ არის. კარადაში თეთრი იქნება.',
   },
   ru: {
+    combatBusy: 'Сначала закончи текущее действие.',
+    combatKimono: 'Для борьбы BJJ надень кимоно.',
+    combatTarget: 'Подойди к свободному игроку.',
+    combatUnavailable: 'Нет соединения. Борьба остановлена.',
     chooseShopItem: 'Сначала выбери предмет.',
     shopUnavailable: 'Магазин ждёт поддержки действий на сервере. Инвентарь не изменился.',
     shopCloseFirst: 'Сначала закрой каталог магазина.',
@@ -351,6 +359,10 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmp
     noKimono: 'Кимоно не выбрано. В шкафу будет белое.',
   },
   uk: {
+    combatBusy: 'Спочатку заверши поточну дію.',
+    combatKimono: 'Для боротьби BJJ одягни кімоно.',
+    combatTarget: 'Підійди до вільного гравця.',
+    combatUnavailable: 'Немає з’єднання. Боротьбу зупинено.',
     chooseShopItem: 'Спочатку вибери предмет.',
     shopUnavailable: 'Магазин чекає підтримки дій на сервері. Інвентар не змінився.',
     shopCloseFirst: 'Спочатку закрий каталог магазину.',
@@ -375,6 +387,10 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmp
     noKimono: 'Кімоно не вибрано. У шафі буде біле.',
   },
   en: {
+    combatBusy: 'Finish the current activity first.',
+    combatKimono: 'Wear your kimono before BJJ combat.',
+    combatTarget: 'Come closer to an available player.',
+    combatUnavailable: 'Connection unavailable. Combat has stopped.',
     chooseShopItem: 'Choose an item first.',
     shopUnavailable: 'Shop actions need server support. Your inventory has not changed.',
     shopCloseFirst: 'Close the shop catalogue first.',

@@ -10,6 +10,9 @@ Each school success credits only its own lesson after the final movement finishe
 
 ## The lesson
 
+The separate attack/defense slots do not answer lessons or grant lesson credit: [combat.md](combat.md).
+Active lessons and combat cannot overlap.
+
 Practice becomes available after the full club warm-up and the trainer's final start phrase finish.
 A late player completes all hundred push-ups before the greeting starts that same warm-up.
 The player starts the lesson explicitly with Practice; arrival does not start it automatically.

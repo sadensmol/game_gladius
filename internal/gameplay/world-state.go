@@ -278,6 +278,10 @@ func (r *Runtime) publicLocked(game *gameRecord) PublicSnapshot {
 		x /= other.state.Place.Width
 		snapshot.Players = append(snapshot.Players, PublicPlayer{ID: other.publicID, X: math.Max(0, math.Min(1, x)), Pose: other.state.Actor.Pose, PushUpMS: other.state.Actor.PushUpMS,
 			Gender: other.state.Profile.Gender, Age: other.state.Profile.Age, Kimono: other.state.Profile.Kimono, Belt: copyValue(other.state.Profile.Belt), Seat: copyValue(other.state.Actor.Seat), Busy: r.playerBusyLocked(other)})
+		if e := activeCombat(other.state); e != nil {
+			snapshot.Players[len(snapshot.Players)-1].Combat = &PublicCombat{ID: e.ID, Move: copyValue(e.Move), Phase: e.Phase,
+				ElapsedMS: e.ElapsedMS, DurationMS: e.DurationMS, Result: e.Result, Role: e.Role}
+		}
 	}
 	return snapshot
 }
@@ -304,6 +308,7 @@ func (r *Runtime) ownerViewLocked(game *gameRecord) OwnerView {
 }
 
 func (r *Runtime) playerBusyLocked(game *gameRecord) bool {
+	if activeCombat(game.state) != nil { return true }
 	if game.state.Paused || game.state.Actor.Seat != nil || game.state.Actor.Pose == PoseSit || game.state.Actor.Pose == PosePushUp || game.state.Actor.JumpMS != 0 ||
 		game.state.Core.Rest.Kind != RestKindNone || game.state.Inventory.Using != nil || game.state.Core.Transition != nil ||
 		game.state.Core.Restaurant.Step == RestaurantStepChoosing {

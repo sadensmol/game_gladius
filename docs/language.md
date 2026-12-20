@@ -244,6 +244,10 @@ School explanations remain on screen until Continue or Try again. Text never dep
 
 ## Trainer's greeting
 
+Combat slot names, six move names, gesture hints, incoming cues, results and refusal texts live in
+[`web/src/combat-texts.ts`](../web/src/combat-texts.ts), with complete Georgian, Russian, Ukrainian and English entries.
+The combat notices use that same catalogue: [combat.md](combat.md).
+
 A tap on the fighter plays a recording of the greeting in the chosen language.
 
 | Language | Phrase | Voice |

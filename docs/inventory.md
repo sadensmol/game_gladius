@@ -28,6 +28,9 @@ The full-inventory notice explains the refusal in the selected language.
 
 ## Use and cooking
 
+Combat uses separate controls and never changes inventory entries or their selected slot.
+Unfinished item use and combat exclude each other: [combat.md](combat.md).
+
 The selected food offers Eat and the existing food-picture button.
 Eating takes 1.5 active real seconds. Repeated taps cannot restart it or eat another slot.
 While it runs, pickup, return and selection cannot replace that portion. A notice explains the refusal.
