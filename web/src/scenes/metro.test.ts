@@ -560,17 +560,15 @@ function approachByKey(game: FakeKeyboardGame, part: 'leftDoor' | 'door'): void 
 afterEach(() => vi.restoreAllMocks());
 
 describe('TECH-154 opposite-direction streets', () => {
-  it('returns left through the same station after going right to each landmark', () => {
-    for (const station of STATIONS) {
-      const game = new FakeGame({ room: station, from: station === 'tsereteli' ? 'secondTrain' : 'firstTrain' }, {
-        player: { homeStop: station === 'varketili' ? 'isani' : 'varketili' },
-      });
-      goThrough(game, 'left', `${station}Street`);
-      goThrough(game, 'right', `${station}Sight`);
-      goThrough(game, 'left', `${station}Street`);
-      goThrough(game, 'left', station);
-      expect(game.opened, station).toEqual([`${station}Street`, `${station}Sight`, `${station}Street`, station]);
-    }
+  it.each(STATIONS)('returns left through %s after going right to its landmark', (station) => {
+    const game = new FakeGame({ room: station, from: station === 'tsereteli' ? 'secondTrain' : 'firstTrain' }, {
+      player: { homeStop: station === 'varketili' ? 'isani' : 'varketili' },
+    });
+    goThrough(game, 'left', `${station}Street`);
+    goThrough(game, 'right', `${station}Sight`);
+    goThrough(game, 'left', `${station}Street`);
+    goThrough(game, 'left', station);
+    expect(game.opened, station).toEqual([`${station}Street`, `${station}Sight`, `${station}Street`, station]);
   });
 
   it('opens the left return exactly once after repeated near taps but not from afar', () => {

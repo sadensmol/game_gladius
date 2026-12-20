@@ -48,7 +48,7 @@ The start closes the door of the club: [metro.md](metro.md), *The club*.
 
 With two or more joined games, the server advances one game minute per three real seconds for everybody.
 Sleep, kimono rest and waking change only the character's activity; they never jump or accelerate that calendar.
-Private apartments and settings hide presence without leaving the shared clock.
+Private apartments hide presence without leaving the shared clock. Settings retain public presence while pausing the owner's actions.
 
 ## Clock-source transitions
 

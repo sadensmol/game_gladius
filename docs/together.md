@@ -33,6 +33,8 @@ Active lessons block high fives; apartments remain private.
 - Push-ups share the current repetition's progress, not a repeating remote timer. A pause stays on straight arms until another tap.
   The local hundred-tap penalty, blocked exit, and completion rules do not change.
 - Remote positions catch up within 100 milliseconds of an update, regardless of window shape. Age and sex still control gait animation.
+- The connected owner's ordinary walking display also blends between confirmed positions within 100 milliseconds, without prediction or overshoot.
+  Activity anchors, pause, room changes and reconnects discard the old blend. Display motion never authorizes an action.
 - On streets, the shared horizontal position is a fraction of the fixed street world, not of the visible window.
   Each device applies its own view offset after reconstructing that world position. Rotation and scrolling send no camera data.
   Nearby hands use the same world distance; an offscreen peer has no usable hand. Geometry: [metro-visuals.md](metro-visuals.md).
@@ -61,10 +63,12 @@ Active lessons block high fives; apartments remain private.
 ## Without a connection
 
 - In connected managed mode, losing `/meet` clears peers immediately, freezes authoritative gameplay writes, shows the unavailable notice and retries with backoff: after 1, 2, 4, 8, 16 and up to 30 seconds. It never silently falls back to client-owned connected mutation.
-- Game membership begins at the first training-room entry, even at home. Hiding in a private room or settings does not disconnect it.
+- Game membership begins at the first training-room entry, even at home. Entering a private room or opening settings does not disconnect it.
 - Three seconds without a server snapshot triggers the same reconnect recovery flow; the local clock display falls back to solo pace only while disconnected and cannot authorize gameplay writes.
 - Reconnect adopts the server calendar without resetting activity progress: [clock.md](clock.md), *Clock-source transitions*.
-- Settings departure sends away but keeps the live transport reconnectable.
+- Menus and both settings screens keep an already public character visible in its current place.
+  Settings pause its actions at the confirmed position and mark it busy. Private rooms remain invisible.
+  Only explicit resume restores controls; draft edits never change public appearance.
 - Game destruction permanently disposes its transport: it cancels batching/retry timers, detaches socket handlers and closes the socket.
   Already queued callbacks cannot send or reconnect after disposal.
 

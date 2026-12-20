@@ -162,6 +162,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     synchronize();
     if (!ready()) return false;
     if (seated && id !== 'seat') { showNotice('getUp'); return false; }
+    if (serving && id !== 'counter') { showNotice('closePractice'); return false; }
     if (active()) { showNotice('closePractice'); return false; }
     if (!seated && !near?.(schoolRoomBoxes(scene.scale.width, scene.scale.height)[id])) { showNotice('comeCloser'); return false; }
     return true;
@@ -340,6 +341,8 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     }
     for (const { id, button, handHit } of worldHits) {
       const box = boxes[id];
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height * (height < 420 && id === 'seat' ? 0.15 : height < 420 && area === 'hall' ? 0.8 : 0.65);
       if (id === 'seat') button.label.setText(seated ? texts.getUp : texts.sit);
       const labelHeight = compact ? 44 : 52;
       const labelWidth = area === 'hall'
@@ -371,6 +374,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
           const dy = Math.sqrt(Math.max(0, (food.radius + CAFE_ACTION_GAP) ** 2 - dx * dx));
           labelTop = Math.max(0, Math.min(labelTop, food.y - dy - labelHeight));
         }
+        if (height < 420) labelTop = Math.max(0, Math.min(labelTop, y - HAND_TARGET_SIZE / 2 - CAFE_ACTION_GAP - labelHeight));
       }
       place(button, { x: labelX, y: labelTop, width: labelWidth, height: labelHeight }, normal && !overlay, ready());
       let fontSize = compact ? 12 : 14;
@@ -379,11 +383,6 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
         fontSize -= 1;
         button.label.setFontSize(fontSize).setWordWrapWidth(Math.max(1, labelWidth - 8), true);
       }
-      const x = box.x + box.width / 2;
-      const handAbove = height < 420 && (id === 'counter' || id === 'seat' || id === 'sink');
-      const y = handAbove
-        ? Math.max(HAND_TARGET_SIZE / 2 + 4, labelTop - HAND_TARGET_SIZE / 2 - 4)
-        : Math.min(height - HAND_TARGET_SIZE / 2 - 4, Math.max(labelTop + labelHeight + HAND_TARGET_SIZE / 2 + 4, box.y + box.height * 0.65));
       const showHand = normal && !overlay && ready() && (seated ? id === 'seat' : near?.(box) === true);
       handHit.setPosition(x, y).setVisible(showHand);
       if (showHand) handHit.setInteractive(); else handHit.disableInteractive();

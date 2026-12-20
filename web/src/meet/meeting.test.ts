@@ -146,6 +146,52 @@ it('sends restored eligibility before a high five requested during the presence 
     expect(socket.messages().filter((frame) => frame.intent !== undefined)).toMatchObject([{ intent: { generation: 1, request: 1, giveFive: { to: 7 } } }]);
   } finally { meeting.destroy(); }
 });
+
+it('retains accepted public peers when the owner pauses without reopening gameplay controls', () => {
+  // fails when authoritative Pause incorrectly clears the current public group.
+  const { session: meeting, socket } = client();
+  try {
+    ready(socket);
+    socket.receive({ players: { generation: 1, sequence: 1, players: [PUBLIC_PEER] } });
+    socket.receive({ ownerSnapshot: { ...SNAPSHOT, sequence: 2, paused: true } });
+    expect(meeting.others()).toMatchObject([{ id: 7, x: 0.25 }]);
+    expect(meeting.owner()).toMatchObject({ paused: true, actor: { worldX: 200 } });
+    expect(meeting.sendIntent({ kind: 'move', direction: 1 })).toBeUndefined();
+    expect(meeting.sendIntent({ kind: 'use-selected', action: 'eat' })).toBeUndefined();
+    const sent = socket.sent.length;
+    meeting.giveFive(7);
+    expect(socket.sent).toHaveLength(sent);
+    socket.receive({ five: { generation: 1, publicSequence: 1, from: 7 } });
+    expect(meeting.takeFives()).toEqual([]);
+    expect(meeting.sendIntent({ kind: 'resume' })).toBe(1);
+    socket.receive({ ownerSnapshot: { ...SNAPSHOT, sequence: 3, appliedRequest: 1, entry: 1 } });
+    socket.receive({ intentResult: { generation: 1, request: 1, status: 1, ownerSequence: 3 } });
+    expect(meeting.sendIntent({ kind: 'move', direction: 1 })).toBe(2);
+  } finally { meeting.destroy(); }
+});
+
+it('accepts scoped paused peer updates but rejects stale entries generations and high fives', () => {
+  // fails when paused peers cannot refresh, or when visibility restores stale actions.
+  const { session: meeting, socket } = client();
+  try {
+    ready(socket);
+    socket.receive({ ownerSnapshot: { ...SNAPSHOT, sequence: 2, paused: true } });
+    socket.receive({ players: { generation: 1, sequence: 1, players: [PUBLIC_PEER] } });
+    expect(meeting.others()).toMatchObject([{ id: 7, x: 0.25 }]);
+    socket.receive({ players: { generation: 1, sequence: 2,
+      players: [{ ...PUBLIC_PEER, character: { ...PUBLIC_PEER.character, x: 0.4, busy: true } }] } });
+    expect(meeting.others()).toMatchObject([{ id: 7, x: 0.4, busy: true }]);
+    for (const scope of [{ generation: 2, entry: 0 }, { generation: 1, entry: 1 }]) {
+      socket.receive({ players: { ...scope, sequence: 99, players: [] } });
+      socket.receive({ five: { ...scope, publicSequence: 2, from: 7 } });
+    }
+    expect(meeting.others()).toMatchObject([{ id: 7, x: 0.4, busy: true }]);
+    expect(meeting.takeFives()).toEqual([]);
+    expect(meeting.sendIntent({ kind: 'jump' })).toBeUndefined();
+    socket.close();
+    expect(meeting.others()).toEqual([]);
+  } finally { meeting.destroy(); }
+});
 });
 
 describe('membership', () => {

@@ -22,7 +22,7 @@ export function inventoryLayout(width: number, height: number): readonly Box[] {
 export type ContextualItemAction = { readonly label: string; readonly use: () => void };
 
 export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot: InventorySlot) => void): {
-  readonly show: (inventory: Inventory, view: { readonly slotsVisible: boolean; readonly raiseBy?: number; readonly actionX?: number; readonly actionY?: number; readonly actionWidth?: number; readonly action?: ContextualItemAction }) => void;
+  readonly show: (inventory: Inventory, view: { readonly slotsVisible: boolean; readonly raiseBy?: number; readonly captionX?: number; readonly actionX?: number; readonly actionY?: number; readonly actionWidth?: number; readonly action?: ContextualItemAction }) => void;
   readonly targets: () => readonly ButtonPlace[];
 } {
   const slots = ([0, 1, 2, 3] as const).map((slot) => ({
@@ -70,8 +70,9 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
       const dish = DISHES.find((kind) => kind === entry?.item);
       const name = entry === undefined ? texts.inventory.empty : dish === undefined ? texts.inventory.items[entry.item as ItemPart] : texts.mcdonalds.dishes[dish];
       const top = boxes[0]?.y ?? height;
-      caption.setText(`${texts.inventory.title} · ${name}${entry?.item === 'waterBottle' ? ` · ${texts.inventory.remainingSips}: ${entry.remainingSips}` : ''}`).setPosition(width / 2, top - 5).setVisible(view.slotsVisible);
-      fitTextWidth(caption, 16, Math.min(280, width - 16));
+      const captionX = view.captionX ?? width / 2;
+      caption.setText(`${texts.inventory.title} · ${name}${entry?.item === 'waterBottle' ? ` · ${texts.inventory.remainingSips}: ${entry.remainingSips}` : ''}`).setPosition(captionX, top - 5).setVisible(view.slotsVisible);
+      fitTextWidth(caption, 16, Math.max(1, Math.min(280, 2 * Math.min(captionX, width - captionX) - 16)));
       action = view.action;
       const actionVisible = action !== undefined && width > 0 && height > 0;
       const actionX = view.actionX ?? width / 2;
@@ -87,7 +88,7 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
       } else {
         hint ??= scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#172334', backgroundColor: 'rgba(255,255,255,0.9)', align: 'center' }).setOrigin(0.5, 1).setDepth(1);
         hint.setVisible(true);
-        const maxHintWidth = Math.max(1, Math.min(300, width - 16));
+        const maxHintWidth = Math.max(1, Math.min(300, 2 * Math.min(captionX, width - captionX) - 16));
         hint.setText(texts.inventory.freeHandsHint);
         fitTextWidth(hint, 12, maxHintWidth);
         const captionHeight = Number.isFinite(caption.displayHeight) ? caption.displayHeight : 20;
@@ -101,14 +102,14 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
         const hintTop = originY === 0 ? hintY : hintY - hintHeight;
         const hintBottom = originY === 0 ? hintY + hintHeight : hintY;
         const overlapsAction = actionVisible
-          && Math.abs(width / 2 - actionX) < (hintWidth + actionWidth) / 2
+          && Math.abs(captionX - actionX) < (hintWidth + actionWidth) / 2
           && hintTop < actionY + 22
           && hintBottom > actionY - 22;
         if (overlapsAction) {
           originY = 1;
           hintY = actionY - 22 - 4;
         }
-        hint.setOrigin(0.5, originY).setPosition(width / 2, hintY);
+        hint.setOrigin(0.5, originY).setPosition(captionX, hintY);
       }
     },
     targets: () => [...slots.map(({ hit }) => hit), actionHit].filter((hit) => hit.visible).map((hit) => ({

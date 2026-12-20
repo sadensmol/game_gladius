@@ -188,7 +188,8 @@ it('keeps lesson presence suspended through global resizes until explicit resume
   game.run(1800);
   expect(publish.mock.calls.at(-1)?.[2], 'practice eligibility').toBe(true);
   game.tap(buttonLayout(game.window.width, game.window.height).settings);
-  expect(meeting.aways).toBe(1);
+  expect(meeting.aways).toBe(0);
+  expect(publish.mock.calls.at(-1)?.[2], 'settings retain the public actor as busy').toBe(true);
   const published = meeting.sent.length;
   for (const size of [{ width: 820, height: 1180 }, { width: 0, height: 0 }, { width: 1280, height: 720 }]) {
     game.resize(size);

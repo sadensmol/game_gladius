@@ -469,11 +469,20 @@ func TestAPlayerThatGoesIsGone(t *testing.T) {
 			goes := connect(t, url, openOptions{homeStop: "samgori"})
 			stays.enterCorridor(clk)
 			goes.enterCorridor(clk)
-			stays.seesPlayers(1)
+			before := stays.seesPlayers(1)[0]
 
 			leave(clk, goes)
 
-			stays.seesPlayers(0)
+			if name == "away" {
+				require.Eventually(t, func() bool {
+					p := stays.currentPlayers()
+					return p != nil && len(p.Players) == 1 && p.Players[0].Id == before.Id &&
+						p.Players[0].Character.GetX() == before.Character.GetX() && p.Players[0].Character.Busy
+				}, SOON, 5*time.Millisecond)
+				assert.True(t, goes.currentOwner().Paused)
+			} else {
+				stays.seesPlayers(0)
+			}
 		})
 	}
 }

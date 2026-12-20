@@ -2195,7 +2195,8 @@ describe('existing character-settings return', () => {
 
     game.tap(buttonLayout(game.window.width, game.window.height).settings);
     expect(launch).toHaveBeenLastCalledWith(CHARACTER_SETUP_SCENE_KEY, { resumeTraining: true });
-    expect(meeting.aways, 'pause must announce departure without relying on scene shutdown').toBe(1);
+    expect(meeting.aways, 'settings must retain the public actor without a departure').toBe(0);
+    expect(publish.mock.calls.at(-1)?.[2], 'settings keep the last valid public appearance busy').toBe(true);
     const published = publish.mock.calls.length;
     const lessonBeforePause = game.texts().filter((words) => words.includes('0 / 3') || words.startsWith('2.'));
     expect(lessonBeforePause.length).toBeGreaterThan(0);
@@ -2226,7 +2227,7 @@ describe('existing character-settings return', () => {
       place: 'club',
       character: { x: expect.any(Number), pose: 'stand', gender: 'boy', age: 50, kimono: 'black', belt: 'grey-white' },
     });
-    expect(meeting.aways).toBe(1);
+    expect(meeting.aways).toBe(0);
     expect(meeting.given).toEqual([]);
     expect(game.pictures(STAR)).toEqual([]);
     game.run(3_500);
@@ -2450,7 +2451,9 @@ describe('existing character-settings return', () => {
       const active = game.character();
       const beforeAway = meeting.aways;
       game.button(entry);
-      expect(meeting.aways).toBeGreaterThan(beforeAway);
+      expect(meeting.aways).toBe(beforeAway);
+      expect(publish.mock.calls.at(-1)?.[2], 'settings keep the last valid public appearance busy').toBe(true);
+      expect(meeting.sent.at(-1)).toEqual(initial);
       const published = publish.mock.calls.length;
       for (const size of [{ width: 820, height: 1180 }, { width: 0, height: 0 }, { width: 1280, height: 720 }]) {
         game.resize(size);

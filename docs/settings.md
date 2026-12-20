@@ -59,8 +59,9 @@ Drying and teeth brushing retain the same selected item and active-time progress
 They resume without counting hidden time, even when a character edit rebuilds the actor or device saving fails.
 Shared calendar advancement and corrections never complete these private household activities.
 
-Before either settings screen opens, public multiplayer presence hides and high fives stop; clock membership remains connected.
-Resizing a hidden room updates its layout only. Returning refreshes the character before publishing a new public-place entry.
+Both settings screens keep an already public character visible at its confirmed position, marked busy; high fives stop.
+Menus also retain public presence. Private rooms and belongings remain private; clock membership stays connected.
+Resizing a hidden room updates layout only. Explicit return refreshes validated appearance and resumes controls without a new place entry.
 
 ## Game settings
 

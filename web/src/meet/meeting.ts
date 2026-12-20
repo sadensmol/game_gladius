@@ -211,7 +211,8 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
         const value = toAppOwner(frame.payload.value);
         if (value === undefined || (session !== undefined && value.generation !== session.generation) || (view !== undefined && value.sequence <= view.sequence) || (view !== undefined && value.generation === view.generation && (value.entry < view.entry || value.appliedRequest < view.appliedRequest))) return;
         if (frame.payload.value.resumeCredential !== undefined && frame.payload.value.resumeCredential.length !== 32) return;
-        if (view?.entry !== value.entry || view.generation !== value.generation || value.paused) { peers = []; fives = []; }
+        if (view?.entry !== value.entry || view.generation !== value.generation) { peers = []; fives = []; }
+        if (value.paused) fives = [];
         view = value;
         const capability = frame.payload.value.resumeCredential;
         if (capability !== undefined && capability.length === 32) { credential = Uint8Array.from(capability); receivedCapability = true; }
@@ -247,7 +248,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
       }
       case 'players': {
         const value = toAppPlayers(frame.payload.value);
-        if (value === undefined || state.kind !== 'ready' || view === undefined || view.paused || suppressed || value.generation !== view.generation || value.entry !== view.entry || value.sequence <= publicSequence) return;
+        if (value === undefined || state.kind !== 'ready' || view === undefined || suppressed || value.generation !== view.generation || value.entry !== view.entry || value.sequence <= publicSequence) return;
         publicSequence = value.sequence;
         peers = value.players;
         fives = fives.filter((id) => peers.some((peer) => peer.id === id && canHighFive(peer)));
