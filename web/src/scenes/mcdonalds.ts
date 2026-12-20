@@ -195,7 +195,10 @@ export function startMcDonaldsVisit(scene: Phaser.Scene, texts: McDonaldsTexts, 
       const image = food.get(dish) ?? scene.add.image(0, 0, DISH_PICTURES[dish].key).setDepth(TABLE_DEPTH);
       food.set(dish, image);
       const { x, y } = trayPlace(index, tray.length, width, height);
-      image.setPosition(x, y).setDisplaySize(size, size);
+      const shift = options?.managed === undefined ? 0
+        : (width - 800 * roomScale(width, height)) / 2 + mcdonaldsLayout(800, 600).table.x * roomScale(width, height)
+          - mcdonaldsLayout(width, height).table.x;
+      image.setPosition(x + shift, y).setDisplaySize(size, size);
     });
   };
   const showSign = (width: number, height: number): void => {
@@ -221,7 +224,9 @@ export function startMcDonaldsVisit(scene: Phaser.Scene, texts: McDonaldsTexts, 
     showSign(width, height);
     if (takeaway !== undefined) {
       const visible = order.step === 'served' && order.eating === undefined && order.tray.length > 0 && options?.nearTable() === true;
-      const { table } = mcdonaldsLayout(width, height);
+      const original = mcdonaldsLayout(width, height).table;
+      const table = options?.managed === undefined ? original : { ...original,
+        x: (width - 800 * roomScale(width, height)) / 2 + mcdonaldsLayout(800, 600).table.x * roomScale(width, height) };
       const x = table.x + table.width / 2;
       const y = table.y - 28;
       takeaway.hit.setVisible(visible).setPosition(x, y).setSize(Math.max(132, Math.min(table.width, 180)), 44);

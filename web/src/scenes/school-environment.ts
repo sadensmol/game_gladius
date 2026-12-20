@@ -13,7 +13,7 @@ export function schoolRoomBoxes(width: number, height: number): Readonly<Record<
   const floor = height * 0.7;
   const at = (x: number, up: number, w: number, h: number): Box => ({ x: left + x * scale, y: floor - up * scale, width: w * scale, height: h * scale });
   return {
-    hall: leftDoorBox(width, height), classroomA: at(245, 220, 110, 220), classroomB: at(445, 220, 110, 220), cafe: at(645, 220, 110, 220),
+    hall: { ...leftDoorBox(width, height), x: left + 10 * scale }, classroomA: at(245, 220, 110, 220), classroomB: at(445, 220, 110, 220), cafe: at(645, 220, 110, 220),
     teacher: at(460, 210, 240, 240), counter: at(250, 100, 190, 140), seat: at(510, 15, 90, 150), sink: at(670, 100, 100, 140),
   };
 }

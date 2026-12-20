@@ -106,9 +106,9 @@ Back from game settings also continues the same lesson. Settings never provide a
 The lesson pauses its owned speech during settings and resumes it on return, unless the player turned sound effects off.
 Gathering and demonstration poses also pause. Hidden-room resizes change projection only, never elapsed movement or answers.
 The clock remains visible. Solo time stops while the training scene sleeps; shared server time continues.
-The character hides public presence before settings open but keeps game membership and clock updates.
-Resizes still update layout, but cannot publish presence or permit interactions while settings are open.
-Only an explicit wake refreshes the character and publishes a new place entry. The lesson keeps its progress throughout.
+The character keeps public presence, marked busy, while settings pause its actions; membership and clock updates continue.
+Resizes still update layout, but cannot publish draft edits or permit interactions while settings are open.
+Only explicit wake refreshes validated appearance and resumes controls. The lesson keeps its progress throughout.
 Leaving the club disposes the lesson; another entry follows the ordinary preparation and starts with no lesson answers.
 
 ## Language, audio and screen

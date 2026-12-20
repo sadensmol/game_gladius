@@ -23,6 +23,9 @@ The intro remains the first screen. School adds no character field or saved atte
 - The hall has a timetable and nearby doors to classroom A, classroom B and the kitchen/café.
 - Classroom A has a book board and blue mat. Classroom B uses a yellow mat. Both have a BJJ teacher.
 - Internal doors return to the hall. The hall's left exit returns to the original street.
+- The kitchen/café exit shares the centered school world with its door, hand and pointer region.
+  Pointer and Space use the same nearby school return-to-hall action, independently for each player.
+  Close the serving tray or lesson and get up from the seat before leaving.
 - Walk to a door or object to reveal its small translucent hand. Space uses the nearest available school or ordinary hand.
 - Door and object captions stay anchored at the upper edge of their own doors or objects (at or above target midpoints) with matching native tap areas, clear of the character's standing area, nearby hands, top controls and competing targets across rotations.
 - A distant tap explains Come closer. Actions recheck distance when used, including an old hand callback.

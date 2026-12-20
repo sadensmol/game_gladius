@@ -162,6 +162,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
     synchronize();
     if (!ready()) return false;
     if (seated && id !== 'seat') { showNotice('getUp'); return false; }
+    if (serving && id !== 'counter') { showNotice('closePractice'); return false; }
     if (active()) { showNotice('closePractice'); return false; }
     if (!seated && !near?.(schoolRoomBoxes(scene.scale.width, scene.scale.height)[id])) { showNotice('comeCloser'); return false; }
     return true;

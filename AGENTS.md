@@ -28,6 +28,7 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 
 ## Platform
 
+- Opening a menu or either settings screen keeps an already public character visible at its confirmed world position; settings still pause its actions, and private rooms and belongings stay private. Rules: [docs/together.md](docs/together.md) and [docs/settings.md](docs/settings.md).
 - Run needed browser checks headlessly in the remote run environment; never use a host session for browser testing.
 - Use existing GitHub permissions and credentials. Never request broader scopes, refresh authorization, switch accounts or create SSH keys for delivery.
 - The game works in Safari on iPad, and its sounds play there on the first tap.

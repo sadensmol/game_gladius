@@ -692,7 +692,7 @@ describe('walking hall pet (solo, managed, and resize continuity)', () => {
 
     const liveCenterX = walking.left + walking.width / 2;
     fixture.snapshot = hallSnapshot({ worldX: liveCenterX });
-    fixture.run(20, 20);
+    fixture.run(100, 20);
     const hand = fixture.petHand() ?? expect.fail('confirmed nearby actor sees live pet hand');
     const beforeStroke = nodeBounds(fixture.pet()).left;
     fixture.tap(hand);
@@ -733,7 +733,7 @@ describe('walking hall pet (solo, managed, and resize continuity)', () => {
     expect(nodeBounds(paused.pet())).toEqual(nodeBounds(control.pet()));
 
     paused.snapshot = hallSnapshot({ worldX: nodeBounds(paused.pet()).left + nodeBounds(paused.pet()).width / 2 });
-    paused.run(20, 20);
+    paused.run(100, 20);
     paused.tap(paused.petHand() ?? expect.fail('live cat hand before species switch'));
     paused.run(200, 100);
     expect(paused.hearts()).toHaveLength(3);

@@ -23,6 +23,9 @@ In connected play, shop entry, checkout, purchases and returns run through the a
 - The club emblem hangs on the light wall above the blue pads, also in a tall window.
 - The club has a wider, finite floor. Its view follows ordinary walking, but its controls stay fixed to the window:
   [bjj-training.md](bjj-training.md), *Larger gym*. The club door and its hand follow their world position together.
+- Connected rooms center interactive drawings on the same canonical world as the actor.
+  Doors, furniture, open overlays, stored contents and hands share their reference placement and actual vertical anchors.
+  Street door hands use the building aperture and wall baseline; scrolling changes only the view.
 
 ## Doors
 
@@ -70,6 +73,7 @@ A round button with a hand and no text. It lies right on the thing that it uses.
   It cannot select an offscreen hand. The same blocked-action rules still apply.
 - On a door that the character cannot enter, a red line crosses the hand out: *Doors*.
 - Interaction labels (such as school door and object captions) stay on or directly above the upper edge of their own doors or target objects, with matching tap areas, never anchored to the character.
+- Connected hands require both authoritative reach and displayed proximity. Interpolation never increases reach or enables an offscreen target.
 
 | Thing | Tap | Next tap |
 |---|---|---|

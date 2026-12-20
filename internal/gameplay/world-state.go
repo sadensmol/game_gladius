@@ -278,7 +278,7 @@ func (r *Runtime) publicLocked(game *gameRecord) PublicSnapshot {
 
 func (r *Runtime) visibleLocked(game *gameRecord) bool {
 	instance := r.instances[game.state.Place.Instance]
-	return game.connection != 0 && !game.state.Paused && instance != nil && instance.place.PrivateOwner == nil && instance.place.PeerVisible
+	return game.connection != 0 && instance != nil && instance.place.PrivateOwner == nil && instance.place.PeerVisible
 }
 
 func (r *Runtime) ownerViewLocked(game *gameRecord) OwnerView {
