@@ -40,6 +40,7 @@ type gameRecord struct {
 	lastFiveReceived time.Time
 	fives []FiveEvent
 	transitionDuration uint32
+	liftJourney *liftJourney
 	fault error
 }
 
@@ -457,6 +458,7 @@ func (r *Runtime) Submit(connection ConnectionID, envelope IntentEnvelope) (Comm
 		if tx.calendarJump != nil { r.calendar = *tx.calendarJump }
 		if tx.destination != nil { game.destination = tx.destination }
 		if tx.transitionDuration != 0 { game.transitionDuration = tx.transitionDuration }
+		if tx.liftJourney != nil { game.liftJourney = tx.liftJourney }
 		if tx.privatePlaces != nil { game.places = tx.privatePlaces }
 		if tx.instance != nil { if _, exists := r.instances[tx.instance.place.ID]; !exists { r.instances[tx.instance.place.ID] = tx.instance } }
 		if tx.liftCmd != nil { r.applyLiftLocked(*tx.liftCmd) }
@@ -609,7 +611,8 @@ func (r *Runtime) advanceLocked(now time.Time, notify bool) error {
 		if game.fault != nil { continue }
 		candidate := cloneOwner(game.state)
 		candidate.GameTimeMS = calendar
-		tx := &Transaction{runtime: r, game: game, state: &candidate, domain: DomainIDCore, lease: game.lease, now: now}
+		tx := &Transaction{runtime: r, game: game, state: &candidate, domain: DomainIDCore, lease: game.lease, now: now,
+			destination: game.destination, transitionDuration: game.transitionDuration, liftJourney: game.liftJourney}
 		if math.Floor(calendar/1440000) > math.Floor(game.state.GameTimeMS/1440000) {
 			before := tx.viewOf(game.state)
 			tx.lifecycle(LifecycleKindNaturalMidnight, &before, WorldTime{GameTimeMS: game.state.GameTimeMS, Shared: r.activeLocked() >= 2})
@@ -657,6 +660,11 @@ func (r *Runtime) advanceLocked(now time.Time, notify bool) error {
 			}
 		}
 		if err := tx.finish(); err != nil { game.fault = candidateFailure{cause: err}; continue }
+		game.destination, game.transitionDuration = tx.destination, tx.transitionDuration
+		if tx.instance != nil {
+			if _, exists := r.instances[tx.instance.place.ID]; !exists { r.instances[tx.instance.place.ID] = tx.instance }
+		}
+		if candidate.Place.Room != "lift" && candidate.Core.Transition == nil { game.liftJourney = nil }
 		candidate.Sequence++
 		if uint64(candidate.Sequence) > MaxSafeCounter { game.fault = ErrInternal; continue }
 		candidates[id] = candidate

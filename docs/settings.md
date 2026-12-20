@@ -51,6 +51,8 @@ Choosing no pet removes the animal, walking layers, pet hand and hearts at once,
 
 A floor edit does not change the endpoints or elapsed time of an active lift trip.
 The corridor and later trips use the new home floor.
+The server retains an occupied cabin's captured house and remaining active travel through Pause and reconnect.
+A home-stop edit cannot move that ride to another house. Shared time and empty-lift pickup continue independently.
 No settings visit clears training counters or sends the player home.
 Changing the home stop updates the current platform's home exit and future travel without moving the character to another place.
 On the retained home street, its school entrance and local dogs also follow the changed home stop.

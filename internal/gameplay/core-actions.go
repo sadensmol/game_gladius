@@ -260,6 +260,17 @@ func (t *Transaction) transition(id TargetID) Decision {
 				return Decision{Applied: true}
 			}
 			t.liftCmd = &liftCommand{station: station, from: fromFloor, to: toFloor, durationMS: duration}
+			cabin, err := t.runtime.world.Resolve(PlaceID(fmt.Sprintf("lift-%s", station)))
+			if err != nil { t.err = fmt.Errorf("cannot resolve lift cabin: %w", err); return Decision{} }
+			distance := int(toFloor) - int(fromFloor)
+			if distance < 0 { distance = -distance }
+			t.liftJourney = &liftJourney{
+				destination: place,
+				arrival: arrival,
+				state: LiftState{Trip: lift.state.Trip + 1, FromFloor: fromFloor, ToFloor: toFloor,
+					CurrentFloor: fromFloor, RemainingMS: uint32(distance) * 1000},
+			}
+			place, arrival, duration = cabin, Anchor{WorldX: 560, FloorY: cabin.FloorY}, 500
 		}
 		if duration == 0 || duration > 604800000 || kind < DoorKindDoor || kind > DoorKindLift { t.err = ErrInternal; return Decision{} }
 		instance, err := makeInstance(place)
@@ -305,16 +316,45 @@ func advanceCore(t *Transaction, delta uint32) {
 	if wash := state.Core.Wash; wash != nil {
 		if uint64(wash.ElapsedMS)+uint64(delta) >= 2000 { state.Core.Wash = nil } else { wash.ElapsedMS += delta }
 	}
-	if transition := state.Core.Transition; transition != nil {
-		duration := t.game.transitionDuration
+	for remaining := delta; remaining > 0; {
+		if state.Core.Transition == nil {
+			if state.Place.Room != "lift" || state.Place.Lift == nil || t.liftJourney == nil { break }
+			lift := state.Place.Lift
+			step := min(remaining, lift.RemainingMS)
+			lift.RemainingMS -= step
+			remaining -= step
+			distance := int(lift.ToFloor) - int(lift.FromFloor)
+			way := 1
+			if distance < 0 { distance = -distance; way = -1 }
+			lift.CurrentFloor = lift.FromFloor + int8(way*(distance-int((lift.RemainingMS+999)/1000)))
+			lift.DoorsOpen = lift.RemainingMS == 0
+			if !lift.DoorsOpen { break }
+			instance, err := makeInstance(t.liftJourney.destination)
+			if err != nil { t.err = fmt.Errorf("cannot prepare lift arrival: %w", err); return }
+			t.instance = instance
+			t.destination = &t.liftJourney.destination
+			t.transitionDuration = 500
+			state.Core.Transition = &DoorState{Kind: DoorKindLift, Target: "door", Destination: t.destination.ID,
+				Arrival: t.liftJourney.arrival, FromFloor: lift.FromFloor, ToFloor: lift.ToFloor}
+			state.Actor.Direction = DirectionStill
+			state.Actor.Running = false
+			t.lease = time.Time{}
+			continue
+		}
+		transition := state.Core.Transition
+		duration := t.transitionDuration
 		if duration == 0 { duration = 500 }
-		transition.ElapsedMS = uint32(min(uint64(transition.ElapsedMS)+uint64(delta), uint64(duration)))
-		if transition.ElapsedMS >= duration && t.game.destination != nil {
+		step := min(remaining, duration-transition.ElapsedMS)
+		transition.ElapsedMS += step
+		remaining -= step
+		if transition.ElapsedMS >= duration && t.destination != nil {
 			before := t.Owner()
-			state.Place = projectPlace(*t.game.destination)
+			state.Place = projectPlace(*t.destination)
 			t.runtime.syncPublicPlaceLocked(&state.Place, state.GameTimeMS)
+			if state.Place.Room == "lift" && t.liftJourney != nil { state.Place.Lift = copyValue(&t.liftJourney.state) }
 			state.Actor.WorldX, state.Actor.FloorY = transition.Arrival.WorldX, transition.Arrival.FloorY
 			state.Actor.Pose = PoseStand
+			if transition.Kind == DoorKindLift { state.Actor.JumpMS = 0 }
 			state.Actor.Seat = nil
 			state.Entry++
 			if transition.PortalOrigin != nil && *transition.PortalOrigin != PortalOriginNone {
@@ -324,6 +364,9 @@ func advanceCore(t *Transaction, delta uint32) {
 			state.Core.Holders = nil
 			if state.Place.Room == "club" { phase := ClubPhaseGreeting; if transition.Late { phase = ClubPhasePenalty }; state.Core.Club = ClubState{Phase: phase, FromX: state.Actor.WorldX, Practice: PracticeState{Phase: PracticePhaseIdle}} }
 			t.lifecycle(LifecycleKindPlaceCommitted, &before, t.World().Calendar)
+			if t.err != nil { return }
+		} else {
+			break
 		}
 	}
 	if state.Core.Restaurant.Step == RestaurantStepCooking {

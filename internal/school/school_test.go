@@ -310,7 +310,7 @@ func TestSchoolFullLessonCafeAndMidnightLifecycle(t *testing.T) {
 	if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "door"}); res.Status != gameplay.IntentStatusApplied {
 		t.Fatalf("ride lift: %+v", res)
 	}
-	clock.Advance(1500 * time.Millisecond)
+	clock.Advance(2000 * time.Millisecond)
 	deliver(t, rt, conn, &owner)
 	doorStep(t, rt, clock, conn, &owner, "leftDoor", 500*time.Millisecond)
 	doorStep(t, rt, clock, conn, &owner, "school", 500*time.Millisecond)

@@ -409,7 +409,7 @@ func TestClubHydrationDehydrationAndRecovery(t *testing.T) {
 	if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "door"}); res.Status != gameplay.IntentStatusApplied {
 		t.Fatalf("ride lift: %+v", res)
 	}
-	clock.Advance(1500 * time.Millisecond)
+	clock.Advance(2000 * time.Millisecond)
 	deliver(t, rt, conn, &owner)
 	enterDoor(t, rt, clock, conn, &owner, "leftDoor", 500*time.Millisecond)
 	enterDoor(t, rt, clock, conn, &owner, "door", 500*time.Millisecond)

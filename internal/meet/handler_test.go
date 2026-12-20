@@ -369,7 +369,7 @@ func (c *client) enterClub(clk *testClock, late bool) {
 		}, SOON, 2*time.Millisecond)
 		c.useTarget(clk, "door")
 	}
-	clk.Advance(1500 * time.Millisecond)
+	clk.Advance(2000 * time.Millisecond)
 	require.Eventually(c.t, func() bool { return c.currentOwner().Place.Room == "ground" }, SOON, 2*time.Millisecond)
 	c.through(clk, "leftDoor", "street", 500*time.Millisecond)
 	c.through(clk, "door", "technicalUniversity", 500*time.Millisecond)
