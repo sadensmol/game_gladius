@@ -381,10 +381,7 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
         button.label.setFontSize(fontSize).setWordWrapWidth(Math.max(1, labelWidth - 8), true);
       }
       const x = box.x + box.width / 2;
-      const handAbove = height < 420 && (id === 'counter' || id === 'seat' || id === 'sink');
-      const y = handAbove
-        ? Math.max(HAND_TARGET_SIZE / 2 + 4, labelTop - HAND_TARGET_SIZE / 2 - 4)
-        : Math.min(height - HAND_TARGET_SIZE / 2 - 4, Math.max(labelTop + labelHeight + HAND_TARGET_SIZE / 2 + 4, box.y + box.height * 0.65));
+      const y = box.y + box.height * 0.65;
       const showHand = normal && !overlay && ready() && (seated ? id === 'seat' : near?.(box) === true);
       handHit.setPosition(x, y).setVisible(showHand);
       if (showHand) handHit.setInteractive(); else handHit.disableInteractive();

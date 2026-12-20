@@ -1487,7 +1487,8 @@ export class TrainingScene extends Phaser.Scene {
       front: this.add.graphics().setDepth(-0.19).setVisible(false),
     } : undefined;
     let trip = character === undefined ? undefined : liftTrip(room, from, character.floor);
-    const lift = trip === undefined ? undefined : this.addLift(trip);
+    const lift = trip === undefined ? undefined : this.addLift(trip, (width, height) => managed === undefined ? 0
+      : shownDoorBox('door', width, height).x - doorBox(width, height).x);
     const meal = { order: startedOrder ?? NO_ORDER };
     const visit = room === 'mcdonalds' && character !== undefined ? startMcDonaldsVisit(this, TEXTS[language].mcdonalds, {
       state: meal,
@@ -3866,7 +3867,7 @@ export class TrainingScene extends Phaser.Scene {
     this.onFrame(delta);
   }
 
-  private addLift(trip: LiftTrip): RoomLift {
+  private addLift(trip: LiftTrip, horizontalShift: (width: number, height: number) => number): RoomLift {
     const sign = this.add
       .text(0, 0, String(trip.from), { fontFamily: 'sans-serif', fontStyle: 'bold', color: SIGN_COLOR })
       .setOrigin(0.5)
@@ -3877,8 +3878,9 @@ export class TrainingScene extends Phaser.Scene {
     let fontSize: number | undefined;
 
     const show = ({ floor, passedShare, arrived }: LiftRide, width: number, height: number): void => {
+      const shift = horizontalShift(width, height);
       const { x, y } = signPlace(width, height);
-      sign.setText(String(floor)).setPosition(x, y);
+      sign.setText(String(floor)).setPosition(x + shift, y);
       // each new size draws the text again, also the same one
       const size = SIGN_FONT_SIZE * roomScale(width, height);
       if (size !== fontSize) {
@@ -3888,7 +3890,7 @@ export class TrainingScene extends Phaser.Scene {
       landings(width, height, trip, passedShare).forEach(({ box, cropTop, cropHeight }, index) => {
         passing[index]
           ?.setVisible(!arrived && cropHeight > 0)
-          .setPosition(box.x, box.y)
+          .setPosition(box.x + shift, box.y)
           .setDisplaySize(box.width, box.height)
           .setCrop(0, RASTER_SCALE * LANDING_SIZE.height * cropTop, RASTER_SCALE * LANDING_SIZE.width, RASTER_SCALE * LANDING_SIZE.height * cropHeight);
       });
