@@ -4,6 +4,8 @@ import { CLUB_DOOR, CLUB_DOOR_OPEN, CLUB_WALLPAPER, GIRL, GIRL_MOVING_FRONT, GIR
 import { type Character, CHARACTER_REGISTRY_KEY } from '../character';
 import { GAME_CLOCK_KEY, GameClock } from '../game-clock';
 import { GAME_AUDIO_KEY, GameAudio } from '../game-audio';
+import { SCENE_GAMEPLAY_KEY, type SceneGameplay } from '../meet/gameplay';
+import { MEETING_KEY } from '../meet/meeting';
 import { pushUpButtonPlace } from '../scenes/club';
 import * as art from '../assets';
 import { type Station } from '../metro';
@@ -289,6 +291,7 @@ function covers(shown: Shown, { x, y }: Point): boolean {
 
 type Opening = {
   readonly clock?: GameClock;
+  readonly gameplay?: SceneGameplay;
   readonly size?: WindowSize;
   readonly player?: Partial<Character>;
   // false: every download of a sound failed
@@ -333,6 +336,8 @@ export class FakeGame {
     const registry = new Map<string, unknown>([
       [CHARACTER_REGISTRY_KEY, { ...PLAYER, ...this.opening.player }],
       [GAME_CLOCK_KEY, this.opening.clock],
+      [SCENE_GAMEPLAY_KEY, this.opening.gameplay],
+      [MEETING_KEY, this.opening.gameplay?.kind === 'managed' ? this.opening.gameplay.session : undefined],
     ]);
     const listen = (event: string, handler: Handler): void => {
       if (event === 'shutdown') {
@@ -378,6 +383,7 @@ export class FakeGame {
         audio: (key: string) => (this.opening.hasSounds ?? true) && this.loadedSounds.add(key),
       }),
       cache: withFallback({ audio: withFallback({ exists: (key: string) => this.loadedSounds.has(key), has: (key: string) => this.loadedSounds.has(key) }) }),
+      textures: { exists: (key: string) => this.textures.has(key) },
       sound: withFallback({
         locked: false,
         play,

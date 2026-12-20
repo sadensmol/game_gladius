@@ -1,7 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SIGHTS } from '../assets';
+import type { Floor } from '../character';
 import { type Station } from '../metro';
 import { FakeGame, clockAtMinute, expectPicture, goThrough, goThroughTrainDoors, jump, jumpToMinute, LEG_MS, MINUTE_MS } from '../test-support/fake-game';
+import { PublicFixture } from '../test-support/meet-server';
+import { approach, attachBrowser, commonArea, frames, intent, onlyPeer, open, publicOpen, resume, SEED, send, snapshot, state, through, tick, until, useTarget } from '../test-support/authority-harness';
+import { buttonLayout } from './training';
 
 vi.mock('phaser', () => ({
   Core: { Events: { BLUR: 'blur' } },
@@ -89,4 +93,162 @@ describe('the street of the house', () => {
     expect(game.room).toBe('corridor');
   });
 });
+});
+
+describe('managed lift journey', () => {
+  const production = new PublicFixture();
+  beforeAll(() => production.start(), 120_000);
+  afterAll(() => production.stop());
+  beforeEach(() => production.reset());
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    await production.clear();
+  });
+
+  async function rideHome(floor: Floor, nextFloor: Floor): Promise<void> {
+    // fails when managed boarding skips the playable cabin or loses the captured trip on recovery.
+    const observer = floor === 1 ? await publicOpen(production, { floor: nextFloor }) : undefined;
+    if (observer !== undefined) await commonArea(production, observer);
+    const peer = await open(production, { ...SEED, profile: { ...SEED.profile, floor } });
+    production.requireClock();
+    const inventory = state(peer).inventory;
+    await through(production, peer, 'toiletDoor', 'toilet');
+    await useTarget(production, peer, 'wardrobe');
+    await useTarget(production, peer, 'kimono');
+    await through(production, peer, 'leftDoor', 'bedroom');
+    await through(production, peer, 'door', 'hall');
+    await through(production, peer, 'door', 'kitchen');
+    await through(production, peer, 'door', 'corridor');
+    const ownedSources = state(peer).sources?.filter((source) => source.owned).map((source) => source.sourceId).sort();
+    if (floor === 1) {
+      expect(await intent(peer, { useTarget: { targetId: 'door' } }, 1)).toMatchObject({ status: 2, refusal: 3 });
+      expect(await intent(peer, { pause: {} }, 1)).toMatchObject({ status: 1 });
+      expect(await intent(peer, { useTarget: { targetId: 'door' } }, 1)).toMatchObject({ status: 2, refusal: 4 });
+      expect(await intent(peer, { resume: {} }, 1)).toMatchObject({ status: 1 });
+      expect(state(peer).place.room).toBe('corridor');
+      expect(state(peer).inventory).toEqual(inventory);
+    }
+    await approach(production, peer, 'door');
+    if (!state(peer).place.lift?.doorsOpen || (state(peer).place.lift?.currentFloor ?? 0) !== floor) {
+      expect(await intent(peer, { useTarget: { targetId: 'door' } }, 1)).toMatchObject({ status: 1 });
+      await until(production, [peer], {
+        ready: () => state(peer).place.lift?.doorsOpen === true && state(peer).place.lift?.currentFloor === floor,
+        budgetMs: 6_000, stepMs: 250, why: 'the empty lift reaches the requested landing before boarding',
+      });
+    }
+    const corridorEntry = state(peer).entry ?? 0;
+    if (floor === 1) {
+      const before = state(peer);
+      const request = (before.appliedRequest ?? 0) + 1;
+      send(peer, { intent: { generation: before.generation, request, entry: corridorEntry - 1, useTarget: { targetId: 'door' } } });
+      await expect.poll(() => frames(peer).find((frame) => frame.intentResult?.request === request)?.intentResult,
+        { timeout: 2_000, interval: 1 }).toMatchObject({ status: 3, refusal: 10 });
+      expect(state(peer).place.room).toBe('corridor');
+    }
+    const browser = await attachBrowser(production, peer);
+    try {
+      const game = new FakeGame({ room: 'corridor', from: 'kitchen' }, {
+        clock: browser.clock, player: { floor, kimono: 'black' }, gameplay: { kind: 'managed', session: browser.session },
+      });
+      game.run(120);
+      game.tapHand('right');
+      await expect.poll(() => state(browser.observation).core.transition?.target, { timeout: 2_000, interval: 1 }).toBe('door');
+      game.run(20);
+      game.tapHand('right');
+      game.tapHand('right');
+      await tick(production, [browser.observation], 500);
+      await expect.poll(() => {
+        game.run(20);
+        return { server: state(browser.observation).place.room, scene: game.room };
+      }, { timeout: 2_000, interval: 1 }).toEqual({ server: 'lift', scene: 'lift' });
+      expect(state(browser.observation).entry).toBe(corridorEntry + 1);
+      expect(state(browser.observation).place.instance).toBe('lift-varketili');
+      expect(state(browser.observation).inventory).toEqual(inventory);
+      const trip = state(browser.observation).place.lift?.trip;
+      expect(trip).toBeGreaterThan(0);
+      expect({
+        from: state(browser.observation).place.lift?.fromFloor ?? 0,
+        to: state(browser.observation).place.lift?.toFloor ?? 0,
+      }).toEqual({ from: floor, to: 0 });
+      const position = state(browser.observation).actor.worldX;
+      await browser.intent({ kind: 'move', direction: -1 });
+      await production.advance(100);
+      await browser.intent({ kind: 'move', direction: 0 });
+      expect(state(browser.observation).actor.worldX).toBeLessThan(position);
+      game.run(120);
+      game.tap(buttonLayout(game.window.width, game.window.height).up);
+      await expect.poll(() => state(browser.observation).actor.pose, { timeout: 2_000, interval: 1 }).toBe(2);
+      await tick(production, [browser.observation], 150);
+      await browser.intent({ kind: 'pause' });
+      const paused = state(browser.observation);
+      game.resize({ width: 0, height: 0 });
+      game.run(60_000, 1_000);
+      game.resize({ width: 820, height: 1180 });
+      await browser.intent({ kind: 'edit-profile', profile: { gender: 'girl', age: 30, kimono: 'black', belt: 'white', homeStop: 'varketili', floor: nextFloor } });
+      expect(state(browser.observation).place.lift).toEqual(paused.place.lift);
+      expect(state(browser.observation).inventory).toEqual(inventory);
+      expect(browser.session.owner()?.place.room).toBe('lift');
+      await browser.close();
+      vi.unstubAllGlobals();
+      const recovered = await resume(production, browser.observation);
+      expect(state(recovered).place.lift).toEqual(paused.place.lift);
+      expect(state(recovered).place.room).toBe('lift');
+      expect(await intent(recovered, { move: { direction: 1 } }, 1)).toMatchObject({ status: 2, refusal: 4 });
+      expect(await intent(recovered, { resume: {} }, 1)).toMatchObject({ status: 1 });
+      const resumedEntry = state(recovered).entry ?? 0;
+      if (floor === 1) {
+        expect(await intent(recovered, { useTarget: { targetId: 'door' } }, 1)).toMatchObject({ status: 2, refusal: 3 });
+        expect(state(recovered).place.lift?.trip).toBe(trip);
+      }
+      await tick(production, [recovered], 750);
+      await expect.poll(() => ({ room: state(recovered).place.room, floor: state(recovered).place.lift?.currentFloor ?? 0 }),
+        { timeout: 2_000, interval: 1 }).toEqual({ room: 'lift', floor: floor - 1 });
+      if (floor > 1) {
+        await tick(production, [recovered], (floor - 1) * 1_000 - 1);
+        expect(state(recovered).place.room, 'no landing before all real travel seconds').toBe('lift');
+      }
+      await until(production, [recovered], {
+        ready: () => state(recovered).place.room === 'ground',
+        budgetMs: 1_000, stepMs: 100, why: 'the cabin automatically opens at the captured ground landing',
+      });
+      const arrived = state(recovered);
+      expect(arrived.entry).toBe(resumedEntry + 1);
+      const door = arrived.place.targets?.find((target) => target.id === 'door');
+      expect(door).toBeDefined();
+      expect(Math.abs(arrived.actor.worldX - (door?.centerX ?? Infinity))).toBeGreaterThanOrEqual(door?.reach ?? Infinity);
+      expect(await intent(recovered, { useTarget: { targetId: 'door' } }, 1)).toMatchObject({ status: 2, refusal: 3 });
+      if (observer !== undefined) {
+        await expect.poll(() => snapshot(observer)?.players?.length, { timeout: 2_000, interval: 1 }).toBe(1);
+        expect(Object.keys(onlyPeer(observer).character).sort()).toEqual(['age', 'belt', 'gender', 'kimono', 'pose', 'x']);
+      }
+      await tick(production, [recovered], 500);
+      expect(state(recovered).entry).toBe(arrived.entry);
+      await through(production, recovered, 'leftDoor', 'street');
+      expect(state(recovered).place.instance).toBe('street-varketili');
+      await through(production, recovered, 'leftDoor', 'ground');
+      await useTarget(production, recovered, 'door');
+      await tick(production, [recovered], 500);
+      await expect.poll(() => ({ room: state(recovered).place.room, floor: state(recovered).place.lift?.toFloor }),
+        { timeout: 2_000, interval: 1 }).toEqual({ room: 'lift', floor: nextFloor });
+      await until(production, [recovered], {
+        ready: () => state(recovered).place.room === 'corridor',
+        budgetMs: nextFloor * 1_000 + 1_000, stepMs: 250, why: 'the return cabin reaches the currently chosen home floor',
+      });
+      expect(state(recovered).place.instance).toBe(`corridor-varketili-${nextFloor}`);
+      await through(production, recovered, 'leftDoor', 'kitchen');
+      expect(state(recovered).inventory).toEqual(inventory);
+      expect(state(recovered).actor.kimonoOn).toBe(true);
+      expect(state(recovered).profile.belt).toBe(SEED.profile.belt);
+      expect(state(recovered).sources?.filter((source) => source.owned).map((source) => source.sourceId).sort()).toEqual(ownedSources);
+      await expect.poll(() => snapshot(recovered)?.players, { timeout: 2_000, interval: 1 }).toEqual([]);
+      if (observer !== undefined) {
+        await expect.poll(() => snapshot(observer)?.players, { timeout: 2_000, interval: 1 }).toEqual([]);
+      }
+    } finally {
+      await browser.close();
+    }
+  }
+
+  it('floor 3 round trip', () => rideHome(3, 3));
+  it('floor 1 guarded trip', () => rideHome(1, 5));
 });

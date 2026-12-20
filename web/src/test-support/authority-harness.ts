@@ -254,7 +254,7 @@ export async function intent(peer: Peer, body: Record<string, unknown>, interval
   return result;
 }
 
-export async function resume(fixture: Connector, previous: Peer): Promise<Peer> {
+export async function resume(fixture: Connector, previous: Observation): Promise<Peer> {
   const current = owner(previous); assert(current !== undefined);
   const credential = frames(previous).find((value) => value.ownerSnapshot?.resumeCredential !== undefined)?.ownerSnapshot?.resumeCredential;
   assert(credential !== undefined && credential.length === 32, 'attach supplies a private recovery capability');
@@ -476,8 +476,9 @@ export async function commonArea(fixture: PublicFixture, peer: Peer): Promise<vo
       budgetMs: 6000, stepMs: 1000, why: 'the real lift completes its empty pickup before explicit boarding' });
   }
   expect(await intent(peer, { useTarget: { targetId: 'door' } }, 1)).toMatchObject({ status: 1 });
-  await tick(fixture, [peer], 1500);
-  await expect.poll(() => state(peer).place.room, { timeout: 2_000, interval: 1 }).toBe('ground');
+  await until(fixture, [peer], { ready: () => state(peer).place.room === 'ground',
+    budgetMs: 6500, stepMs: 250, why: 'the real occupied lift completes boarding, travel and automatic arrival' });
+  expect(state(peer).place.room).toBe('ground');
   expect(state(peer).actor.kimonoOn).toBe(true);
 }
 
