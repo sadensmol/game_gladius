@@ -1541,6 +1541,10 @@ describe('combat authority', () => {
     await expect.poll(() => combatPlayers(third)?.players.length, { timeout: 2_000, interval: 1 }).toBe(2);
     expect(combatPlayers(third)?.players.map(({ id }) => id)).toContain(firstID);
     expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: secondID } } })).toMatchObject({ status: 1 });
+    const exchange = combatOwner(first)?.core?.combat?.active;
+    assert(exchange !== undefined);
+    await expect.poll(() => combatOwner(second)?.core?.combat?.active, { timeout: 2_000, interval: 1 })
+      .toMatchObject({ id: exchange.id, opponentId: firstID, role: 2, phase: 1, result: 0 });
     const before = [first, second].map((peer) => combatOwner(peer)?.core?.combat);
     expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: secondID } } })).toMatchObject({ status: 2, refusal: 4 });
     expect(await combatSubmit(third, { body: { case: 'combatUse', value: { slot: 1, targetId: firstID } } })).toMatchObject({ status: 2, refusal: 4 });
