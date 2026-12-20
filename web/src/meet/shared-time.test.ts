@@ -78,6 +78,7 @@ describe('real Go binary sessions', () => {
   });
 
   it('hides away peers without removing their clock membership even after repeated away', async () => {
+    // fails when settings hide a public player; the original test identity stays for its clock and lifecycle protections.
     const first = await publicOpen(production);
     const second = await publicOpen(production);
     await commonArea(production, first);
@@ -90,12 +91,26 @@ describe('real Go binary sessions', () => {
       await browser.intent({ kind: 'select-slot', slot: 0 });
       const before = state(first).gameTimeMs;
       expect(state(browser.observation).gameTimeMs).toBe(before);
+      const publicBefore = onlyPeer(first);
+      const position = state(browser.observation).actor.worldX;
+      const inventory = state(browser.observation).inventory;
       const pauseRequest = await browser.intent({ kind: 'pause' });
-      browser.session.away();
-      expect(await browser.intent({ kind: 'pause' }), 'Away is presentation-only, not a hidden additional authoritative Pause').toBe(pauseRequest + 1);
-      await expect.poll(() => snapshot(first)?.players?.length ?? -1, { timeout: 2_000, interval: 1 }).toBe(0);
+      expect(await browser.intent({ kind: 'pause' }), 'repeated Pause keeps the same public membership').toBe(pauseRequest + 1);
+      await expect.poll(() => snapshot(first)?.players, { timeout: 2_000, interval: 1 })
+        .toEqual([{ id: publicBefore.id, character: { ...publicBefore.character, busy: true } }]);
       expect(state(browser.observation).paused).toBe(true);
-      expect(browser.session.others()).toEqual([]);
+      await expect.poll(() => browser.session.others(), { timeout: 2_000, interval: 1 })
+        .toMatchObject([{ id: onlyPeer(browser.observation).id }]);
+      expect(Object.keys(onlyPeer(first).character).sort()).toEqual(['age', 'belt', 'busy', 'gender', 'kimono', 'pose', 'x']);
+      expect(browser.session.sendIntent({ kind: 'move', direction: 1 })).toBeUndefined();
+      expect(browser.session.sendIntent({ kind: 'use-selected', action: 'eat' })).toBeUndefined();
+      expect(await intent(first, { giveFive: { to: publicBefore.id } }, 1)).toMatchObject({ status: 2, refusal: 4 });
+      expect(await intent(first, { pause: {} }, 1)).toMatchObject({ status: 1 });
+      const observerPosition = state(first).actor.worldX;
+      const observerInventory = state(first).inventory;
+      for (const body of [{ move: { direction: 1 } }, { useSelected: { action: 1 } }, { giveFive: { to: publicBefore.id } }]) {
+        expect(await intent(first, body, 1)).toMatchObject({ status: 2, refusal: 4 });
+      }
       await production.advance(3000);
       await expect.poll(() => [first, browser.observation].map((peer) => {
         const session = authorityFrames(peer).filter((value) => value.session !== undefined).at(-1)?.session;
@@ -103,6 +118,18 @@ describe('real Go binary sessions', () => {
       }), { timeout: 2_000, interval: 1 }).toEqual([{ mode: 2, time: before + 1000 }, { mode: 2, time: before + 1000 }]);
       expect(browser.clock.shared()).toBe(true);
       expect(browser.socket().readyState).toBe(WebSocket.OPEN);
+      expect(state(browser.observation).actor.worldX).toBe(position);
+      expect(state(browser.observation).inventory).toEqual(inventory);
+      expect(state(first).actor.worldX).toBe(observerPosition);
+      expect(state(first).inventory).toEqual(observerInventory);
+      expect(await intent(first, { resume: {} }, 1)).toMatchObject({ status: 1 });
+      await browser.intent({ kind: 'resume' });
+      await expect.poll(() => snapshot(first)?.players, { timeout: 2_000, interval: 1 })
+        .toEqual([{ id: publicBefore.id, character: publicBefore.character }]);
+      await browser.intent({ kind: 'move', direction: 1 });
+      await production.advance(100);
+      await browser.intent({ kind: 'move', direction: 0 });
+      expect(state(browser.observation).actor.worldX).toBeGreaterThan(position);
     } finally { await browser.close(); }
   });
 
