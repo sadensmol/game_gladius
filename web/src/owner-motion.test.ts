@@ -41,6 +41,43 @@ describe('owner-motion', () => {
     display = advanceOwnerMotion(display, { snapshot: next, deltaMs: 1000, enabled: true });
     expect(display.motion.offset).toBe(240);
     expect(next).toEqual(unchanged);
+
+    // Replacing an unfinished blend must start at the displayed center, not the previous endpoint.
+    for (const [delivery, steps] of [
+      ['regular 50 ms samples', [
+        [2, 240, 1, 0, 200],
+        [2, 240, 1, 50, 220],
+        [3, 280, 1, 0, 220],
+        [3, 280, 1, 50, 250],
+        [4, 210, -1, 0, 250],
+        [4, 210, -1, 50, 230],
+        [4, 210, -1, 49, 210.4],
+        [4, 210, -1, 1, 210],
+        [4, 210, -1, 1000, 210],
+      ]],
+      ['uneven samples and mid-blend reversal', [
+        [2, 240, 1, 0, 200],
+        [2, 240, 1, 25, 210],
+        [3, 280, 1, 0, 210],
+        [3, 280, 1, 50, 245],
+        [4, 205, -1, 0, 245],
+        [4, 205, -1, 25, 235],
+        [4, 205, -1, 74, 205.4],
+        [4, 205, -1, 1, 205],
+        [4, 205, -1, 1000, 205],
+      ]],
+    ] as const) {
+      let overlapping = advanceOwnerMotion(undefined, { snapshot: initial, deltaMs: 0, enabled: true });
+      for (const [sequence, worldX, direction, deltaMs, expectedX] of steps) {
+        const snapshot = sample({ sequence, actor: { ...initial.actor, worldX, direction } });
+        const before = overlapping.motion.offset;
+        overlapping = advanceOwnerMotion(overlapping, { snapshot, deltaMs, enabled: true });
+        expect(overlapping.motion.offset, delivery).toBeCloseTo(expectedX, 10);
+        if (deltaMs === 0) expect(overlapping.motion.offset, delivery).toBe(before);
+        expect(overlapping.motion.offset, delivery).toBeGreaterThanOrEqual(Math.min(before, worldX));
+        expect(overlapping.motion.offset, delivery).toBeLessThanOrEqual(Math.max(before, worldX));
+      }
+    }
   });
 
   it('clamps uneven samples reversals and long frames to confirmed endpoints', () => {
