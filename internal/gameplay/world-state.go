@@ -12,6 +12,12 @@ type liftRecord struct { state LiftState; elapsedMS uint32 }
 
 type liftCommand struct { station Station; from, to int8; durationMS uint32 }
 
+type liftJourney struct {
+	destination Place
+	arrival Anchor
+	state LiftState
+}
+
 func TrainStations(route TrainRoute) []Station {
 	switch route {
 	case TrainRouteFirstTrain:
@@ -154,7 +160,7 @@ func (r *Runtime) syncPublicPlaceLocked(place *PlaceState, gameTimeMS float64) {
 	if instance == nil { return }
 	place.Seats = slices.Clone(instance.seats)
 	place.NPCs = slices.Clone(instance.npcs)
-	if instance.place.Lift != nil {
+	if instance.place.Lift != nil && place.Room != "lift" {
 		lift := r.liftLocked(instance.place.Lift.Station).state
 		place.Lift = &lift
 	}

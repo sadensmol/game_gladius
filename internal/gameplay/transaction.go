@@ -28,6 +28,7 @@ type Transaction struct {
 	calendarJump *float64
 	transitionDuration uint32
 	liftCmd *liftCommand
+	liftJourney *liftJourney
 }
 
 func (t *Transaction) Owner() OwnerView {

@@ -214,6 +214,13 @@ The normal sink hand still washes hands and never refills water automatically.
 - Ride: from the corridor down to the ground floor, 0, and from there back up to the chosen floor, one floor per
   second. The sign counts, and the floors pass behind the windows: upward on the way down. At the end the doors
   open by themselves, and the character comes out beside the lift.
+- Connected boarding confirms the separate cabin after half a second. Travel then takes one real second per floor,
+  followed by half a second with open doors before automatic exit. The server owns every phase.
+- A boarded trip captures its house, departure floor and destination. Settings edits affect later trips, not that ride.
+  Settings and connection loss retain its remaining active travel time, position and private possessions.
+  Shared calendar time and empty-lift pickup remain independent; recovery never adds hidden browser frame time.
+- The occupied cabin has no usable door target. Walking and jumping remain available during travel, but boarding and exit
+  pause actions. Arrival places the character outside the landing door's reach, so repeated taps cannot board again.
 - Ground floor: the same corridor with the sign 0. In place of the door to the kitchen it has the green door of the
   house, which leads out to the street.
 

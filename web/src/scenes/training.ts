@@ -277,7 +277,7 @@ type OpenHolder = {
 };
 
 // the number of the floor over the doors of the lift, and the floors that pass behind their windows
-type RoomLift = { readonly show: (ride: LiftRide, width: number, height: number) => void };
+type RoomLift = { readonly show: (ride: LiftRide & LiftTrip, width: number, height: number) => void };
 
 // the name of the station, the time of the next train
 type RoomSign = { readonly show: (words: string, width: number, height: number) => void };
@@ -1486,8 +1486,10 @@ export class TrainingScene extends Phaser.Scene {
       back: this.add.graphics().setDepth(-0.21).setVisible(false),
       front: this.add.graphics().setDepth(-0.19).setVisible(false),
     } : undefined;
-    let trip = character === undefined ? undefined : liftTrip(room, from, character.floor);
-    const lift = trip === undefined ? undefined : this.addLift(trip, (width, height) => managed === undefined ? 0
+    const initialLift = managed?.owner()?.place.lift;
+    let trip = character === undefined ? undefined : initialLift === undefined ? liftTrip(room, from, character.floor)
+      : { from: initialLift.fromFloor, to: initialLift.toFloor };
+    const lift = trip === undefined ? undefined : this.addLift((width, height) => managed === undefined ? 0
       : shownDoorBox('door', width, height).x - doorBox(width, height).x);
     const meal = { order: startedOrder ?? NO_ORDER };
     const visit = room === 'mcdonalds' && character !== undefined ? startMcDonaldsVisit(this, TEXTS[language].mcdonalds, {
@@ -1595,7 +1597,7 @@ export class TrainingScene extends Phaser.Scene {
     let hasOpenTrain = false;
     let sign: RoomSign | undefined;
     // of real time, in the lift and behind the windows of a train; there faster on a seat
-    let rideMs = 0;
+    let rideMs = initialLift === undefined ? 0 : Math.max(0, Math.abs(initialLift.toFloor - initialLift.fromFloor) * 1000 - initialLift.remainingMs);
     // the door after the tap on it, and the time since then
     let opened: { readonly door: RoomDoor; readonly ms: number; readonly late?: boolean } | undefined;
     let isClubOpen = false;
@@ -2960,8 +2962,8 @@ export class TrainingScene extends Phaser.Scene {
     };
     const placeLift = (width: number, height: number): LiftRide | undefined => {
       const ride = trip && liftRide(rideMs, trip);
-      if (ride !== undefined) {
-        lift?.show(ride, width, height);
+      if (ride !== undefined && trip !== undefined) {
+        lift?.show({ ...ride, ...trip }, width, height);
       }
       return ride;
     };
@@ -3466,6 +3468,10 @@ export class TrainingScene extends Phaser.Scene {
           const liftState = owner.place.lift;
           trip = { from: liftState.fromFloor, to: liftState.toFloor };
           rideMs = Math.max(0, Math.abs(liftState.toFloor - liftState.fromFloor) * 1000 - liftState.remainingMs);
+          if (room === 'lift' || room === 'corridor' || room === 'ground') {
+            const open = room === 'lift' ? liftState.doorsOpen : owner.core.transition?.kind === 'lift';
+            imageOf('door')?.setTexture((open ? LIFT_DOORS_OPEN : LIFT_DOORS).key);
+          }
         } else if (owner.core.transition?.kind === 'lift') {
           trip = { from: owner.core.transition.fromFloor, to: owner.core.transition.toFloor };
           rideMs = owner.core.transition.elapsedMs;
@@ -3869,17 +3875,16 @@ export class TrainingScene extends Phaser.Scene {
     this.onFrame(delta);
   }
 
-  private addLift(trip: LiftTrip, horizontalShift: (width: number, height: number) => number): RoomLift {
+  private addLift(horizontalShift: (width: number, height: number) => number): RoomLift {
     const sign = this.add
-      .text(0, 0, String(trip.from), { fontFamily: 'sans-serif', fontStyle: 'bold', color: SIGN_COLOR })
+      .text(0, 0, '', { fontFamily: 'sans-serif', fontStyle: 'bold', color: SIGN_COLOR })
       .setOrigin(0.5)
       .setDepth(DEPTHS.door);
-    const passing =
-      trip.from === trip.to ? [] : [0, 1].map(() => this.add.image(0, 0, LIFT_LANDING.key).setOrigin(0).setDepth(DEPTHS.door));
+    const passing = [0, 1].map(() => this.add.image(0, 0, LIFT_LANDING.key).setOrigin(0).setDepth(DEPTHS.door).setVisible(false));
 
     let fontSize: number | undefined;
 
-    const show = ({ floor, passedShare, arrived }: LiftRide, width: number, height: number): void => {
+    const show = ({ floor, passedShare, arrived, from, to }: LiftRide & LiftTrip, width: number, height: number): void => {
       const shift = horizontalShift(width, height);
       const { x, y } = signPlace(width, height);
       sign.setText(String(floor)).setPosition(x + shift, y);
@@ -3889,7 +3894,7 @@ export class TrainingScene extends Phaser.Scene {
         fontSize = size;
         sign.setFontSize(`${size}px`);
       }
-      landings(width, height, trip, passedShare).forEach(({ box, cropTop, cropHeight }, index) => {
+      landings(width, height, { from, to }, passedShare).forEach(({ box, cropTop, cropHeight }, index) => {
         passing[index]
           ?.setVisible(!arrived && cropHeight > 0)
           .setPosition(box.x + shift, box.y)

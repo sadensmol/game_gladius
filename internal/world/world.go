@@ -290,6 +290,18 @@ func (w *World) Resolve(id gameplay.PlaceID) (gameplay.Place, error) {
 		}, nil
 	}
 
+	if station, ok := parsePrefixedStation(value, "lift-"); ok {
+		return gameplay.Place{
+			ID:          id,
+			Room:        "lift",
+			PeerVisible: true,
+			Width:       roomWidth,
+			FloorY:      floorY,
+			MinX:        publicMinX,
+			MaxX:        publicMaxX,
+			Lift:        &gameplay.LiftSpec{Station: station, FloorCount: 5, FloorRealMS: 1000, BoardRealMS: 500},
+		}, nil
+	}
 	if station, ok := parsePrefixedStation(value, "ground-"); ok {
 		return gameplay.Place{
 			ID:          id,

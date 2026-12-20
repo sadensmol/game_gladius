@@ -6,7 +6,7 @@ Two or more people who play at the same time, each on an own device, see each ot
 
 - Players meet in the metro, shared train runs, public streets, house common areas, McDonald's, the Varketili shop, the club and School No. 98.
 - House landings match the home station and floor. Ground floors and lifts match the station, not an apartment floor.
-  Each station has one public lift cabin identity; cabin movement and trip endpoints remain local.
+  Each station has one public lift cabin identity; the server retains occupied travel and captured endpoints per rider.
 - A resident's home street and a visitor's first city street share a place. Technical University's home exit remains separate
   from its street toward the club. Second streets and the two Station Square platforms remain distinct.
 - Two or more joined games use one server calendar. New online boardings identify a train by line, direction and absolute run origin.
