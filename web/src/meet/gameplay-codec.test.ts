@@ -6,6 +6,7 @@ import { CHARACTER, CLIENT, EPOCH, readFrame, serverFrame, encodeServerFixture, 
 import { canHighFive } from './meeting';
 import { POSE_CHARACTER, POSE_CLIENT, poseFrame as frame, readPose as read, POSE_SERVER as SERVER, call, client, PUBLIC_PEER, ready, badPublicSeat } from '../test-support/authority-harness';
 import * as wire from './gen/gladius/meet/v2/meet_pb';
+import { CombatStateSchema, PublicCombatSchema } from './gen/gladius/meet/v2/combat_pb';
 import protobuf from 'protobufjs';
 import samples from './wire-samples.json';
 
@@ -151,6 +152,69 @@ describe('gameplay-codec target bounds', () => {
       invalidSnap.actor.running = true;
     }
     expect(toAppOwner(invalidSnap)).toBeUndefined();
+  });
+});
+
+describe('combat binary state', () => {
+  it('encodes all six slot choices and distinguishes an omitted target from an explicit target', () => {
+    const header = { generation: 1, request: 2, entry: 3 };
+    for (const [slot, moves, number, start] of [
+      ['attack', ['double-leg', 'single-leg', 'body-lock'], 1, 1],
+      ['defense', ['sprawl', 'frame', 'hip-escape'], 2, 4],
+    ] as const) {
+      for (const [index, move] of moves.entries()) {
+        expect(toWireIntent({ kind: 'combat-select', slot, move }, header)).toMatchObject({
+          generation: 1n, request: 2n, entry: 3n,
+          body: { case: 'combatSelect', value: { slot: number, move: start + index } },
+        });
+      }
+      expect(toWireIntent({ kind: 'combat-use', slot }, header)).toMatchObject({
+        body: { case: 'combatUse', value: { slot: number, targetId: undefined } },
+      });
+      expect(toWireIntent({ kind: 'combat-use', slot, targetId: Number.MAX_SAFE_INTEGER }, header)).toMatchObject({
+        body: { case: 'combatUse', value: { slot: number, targetId: BigInt(Number.MAX_SAFE_INTEGER) } },
+      });
+    }
+  });
+
+  it('decodes private choices and only the visible public action without changing world positions', () => {
+    const owner = makeOwnerSnapshot(2);
+    expect(owner.core).toBeDefined();
+    if (owner.core === undefined) return;
+    owner.core.combat = create(CombatStateSchema, { attack: 2, defense: 5,
+      active: { id: 7n, opponentId: 8n, role: 1, move: 2, phase: 2, elapsedMs: 900, durationMs: 1950, result: 1 } });
+    expect(toAppOwner(owner)).toMatchObject({ core: { combat: {
+      attack: 'single-leg', defense: 'frame',
+      active: { id: 7, opponentId: 8, role: 'attacker', move: 'single-leg', phase: 'action', elapsedMs: 900, durationMs: 1950, result: 'won' },
+    } } });
+    const players = makePlayersSnapshot(2);
+    players.players = [create(wire.OtherPlayerSchema, { id: 8n, character: { x: 0.42, pose: 1, gender: 1, age: 8,
+      kimono: 'black', busy: true, combat: create(PublicCombatSchema, {
+        id: 7n, role: 2, move: 5, phase: 2, elapsedMs: 900, durationMs: 1950, result: 4,
+      }) } })];
+    expect(toAppPlayers(players)?.players).toMatchObject([{ id: 8, x: 0.42,
+      combat: { id: 7, role: 'defender', move: 'frame', phase: 'action', elapsedMs: 900, durationMs: 1950, result: 'escaped' } }]);
+  });
+
+  it('rejects malformed present combat instead of accepting an idle or partially stripped owner', () => {
+    for (const active of [
+      { id: 0n, role: 1, phase: 1, elapsedMs: 0, durationMs: 1950 },
+      { id: 9007199254740992n, role: 1, phase: 1, elapsedMs: 0, durationMs: 1950 },
+      { id: 7n, role: 1, phase: 1, elapsedMs: 900, durationMs: 1950 },
+      { id: 7n, role: 1, phase: 2, elapsedMs: 899, durationMs: 1950 },
+      { id: 7n, role: 1, phase: 3, elapsedMs: 1950, durationMs: 1950 },
+    ]) {
+      const owner = makeOwnerSnapshot(2);
+      expect(owner.core).toBeDefined();
+      if (owner.core === undefined) return;
+      owner.core.combat = create(CombatStateSchema, { attack: 1, defense: 4, active });
+      expect.soft(toAppOwner(owner)).toBeUndefined();
+    }
+    const owner = makeOwnerSnapshot(2);
+    expect(owner.core).toBeDefined();
+    if (owner.core === undefined) return;
+    owner.core.combat = create(CombatStateSchema, { attack: 4, defense: 1 });
+    expect.soft(toAppOwner(owner)).toBeUndefined();
   });
 });
 });

@@ -1,10 +1,63 @@
 import { randomBytes } from 'node:crypto';
 import protobuf from 'protobufjs';
 import { assert, expect, vi } from 'vitest';
+import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf';
+import { ClientFrameSchema, GameplayIntentSchema, ServerFrameSchema } from '../meet/gen/gladius/meet/v2/meet_pb';
 
 import { GameClock } from '../game-clock';
 import { serverMeeting } from '../meet/meeting';
 import { CLIENT as V1_CLIENT, SERVER as V1_SERVER, type Peer, type PublicFixture } from './meet-server';
+
+export function combatFrames(peer: Observation) {
+  return peer.bytes.map((bytes) => fromBinary(ServerFrameSchema, bytes));
+}
+
+export function combatOwner(peer: Observation) {
+  return combatFrames(peer).flatMap(({ payload }) => payload.case === 'ownerSnapshot' ? [payload.value] : []).at(-1);
+}
+
+export function combatPlayers(peer: Observation) {
+  const current = combatOwner(peer);
+  return combatFrames(peer).flatMap(({ payload }) => payload.case === 'players' &&
+    payload.value.generation === current?.generation && payload.value.entry === current.entry ? [payload.value] : []).at(-1);
+}
+
+export async function combatSubmit(peer: Peer, action: {
+  body: MessageInitShape<typeof GameplayIntentSchema>['body'];
+  request?: bigint;
+  entry?: bigint;
+}) {
+  const before = combatOwner(peer);
+  assert(before !== undefined);
+  const request = action.request ?? before.appliedRequest + 1n;
+  const offset = peer.bytes.length;
+  peer.socket.send(toBinary(ClientFrameSchema, create(ClientFrameSchema, {
+    version: 2,
+    payload: { case: 'intent', value: { generation: before.generation, request,
+      entry: action.entry ?? before.entry, body: action.body } },
+  })));
+  const result = () => combatFrames(peer).slice(offset).flatMap(({ payload }) =>
+    payload.case === 'intentResult' && payload.value.generation === before.generation &&
+    payload.value.request === request ? [payload.value] : []).at(-1);
+  await expect.poll(() => {
+    const received = result();
+    return peer.closeCode !== undefined || (received !== undefined &&
+      (combatOwner(peer)?.sequence ?? 0n) >= received.ownerSequence);
+  }, { timeout: 2_000, interval: 1 }).toBe(true);
+  return result();
+}
+
+export async function combatPair(fixture: PublicFixture): Promise<readonly [Peer, Peer]> {
+  const first = await publicOpen(fixture);
+  const second = await publicOpen(fixture);
+  for (const peer of [first, second]) {
+    await commonArea(fixture, peer);
+    await through(fixture, peer, 'leftDoor', 'street');
+  }
+  await walk(fixture, first, { x: state(second).actor.worldX, reach: 1 });
+  await reciprocal(first, second);
+  return [first, second];
+}
 
 // --- authority-codec ---
 const authoritySchema = protobuf.parse(`syntax = "proto3";
