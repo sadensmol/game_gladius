@@ -1,3 +1,6 @@
 {
-  "priority": "highest"
+  "priority": "highest",
+  "auto_merge": true,
+  "auto_test": true,
+  "auto_fix": true
 }
