@@ -843,6 +843,566 @@ describe('shared world and domain server authority', () => {
 });
 });
 
+  it('authoritative clothing > replaces and removes both wardrobe outfits without consuming a full inventory', async () => {
+    const { Outfit: WireOutfit } = await import('./gen/gladius/meet/v2/meet_pb');
+    const production = sharedAppFixture;
+    function clothingOwner(peer: Pick<Peer, 'bytes'>): import('./gen/gladius/meet/v2/meet_pb').OwnerSnapshot {
+      const current = peer.bytes.map(bytes => fromBinary(ServerFrameSchema, bytes))
+        .filter(frame => frame.payload.case === 'ownerSnapshot').at(-1);
+      assert(current?.payload.case === 'ownerSnapshot');
+      return current.payload.value;
+    }
+    await production.reset();
+    try {
+      const peer = await domainOpen(production, { inventory: { slots: [
+        APPLE, PLATE, { index: 2, item: 'mug', sourceId: 'kitchen.baseCabinet.mug' },
+        { index: 3, item: 'soap', sourceId: 'toilet.washCabinet.soap' },
+      ], selected: 2 } });
+      const inventory = clothingOwner(peer).inventory;
+      await through(production, peer, 'toiletDoor', 'toilet');
+      await useTarget(production, peer, 'wardrobe');
+      expect(state(peer).place.targets?.filter(target => ['kimono', 'schoolUniform'].includes(target.id)).map(target => target.id).sort())
+        .toEqual(['kimono', 'schoolUniform']);
+      for (const [targetId, outfit, kimonoOn] of [
+        ['schoolUniform', WireOutfit.SCHOOL_UNIFORM, false], ['kimono', undefined, true],
+        ['kimono', undefined, false], ['schoolUniform', WireOutfit.SCHOOL_UNIFORM, false],
+        ['schoolUniform', undefined, false],
+      ] as const) {
+        await useTarget(production, peer, targetId);
+        expect(clothingOwner(peer).actor?.outfit).toBe(outfit);
+        expect(clothingOwner(peer).actor?.kimonoOn).toBe(kimonoOn);
+        expect(clothingOwner(peer).inventory).toEqual(inventory);
+        expect(clothingOwner(peer).sources.some(source => /kimono|schoolUniform/.test(source.sourceId))).toBe(false);
+      }
+    } finally { vi.unstubAllGlobals(); await production.clear(); }
+  });
+
+  it('authoritative clothing > replays a uniform toggle once and retains closed distant and paused wardrobe guards', async () => {
+    const { Outfit: WireOutfit } = await import('./gen/gladius/meet/v2/meet_pb');
+    const production = sharedAppFixture;
+    function clothingOwner(peer: Pick<Peer, 'bytes'>): import('./gen/gladius/meet/v2/meet_pb').OwnerSnapshot {
+      const current = peer.bytes.map(bytes => fromBinary(ServerFrameSchema, bytes))
+        .filter(frame => frame.payload.case === 'ownerSnapshot').at(-1);
+      assert(current?.payload.case === 'ownerSnapshot');
+      return current.payload.value;
+    }
+    await production.reset();
+    try {
+      const peer = await publicOpen(production);
+      const observer = await publicOpen(production);
+      await commonArea(production, observer);
+      await through(production, peer, 'toiletDoor', 'toilet');
+      await useTarget(production, peer, 'wardrobe');
+      await approach(production, peer, 'wardrobe');
+      const accepted = await intent(peer, { useTarget: { targetId: 'schoolUniform' } }, 1);
+      expect(accepted).toMatchObject({ status: 1 });
+      expect(clothingOwner(peer).actor?.outfit).toBe(WireOutfit.SCHOOL_UNIFORM);
+      const before = state(peer);
+      const count = frames(peer).filter(frame => frame.intentResult !== undefined).length;
+      send(peer, { intent: { generation: before.generation, entry: before.entry ?? 0, request: accepted.request,
+        useTarget: { targetId: 'schoolUniform' } } });
+      await expect.poll(() => frames(peer).filter(frame => frame.intentResult !== undefined).length, { timeout: 2_000, interval: 1 }).toBe(count + 1);
+      expect(clothingOwner(peer).actor?.outfit).toBe(WireOutfit.SCHOOL_UNIFORM);
+      expect(await intent(peer, { pause: {} }, 1)).toMatchObject({ status: 1 });
+      expect(await intent(peer, { useTarget: { targetId: 'schoolUniform' } }, 1)).toMatchObject({ status: 2, refusal: 4 });
+      expect(await intent(peer, { resume: {} }, 1)).toMatchObject({ status: 1 });
+      await useTarget(production, peer, 'wardrobe');
+      expect(await intent(peer, { useTarget: { targetId: 'schoolUniform' } }, 1)).toMatchObject({ status: 2, refusal: 3 });
+      await useTarget(production, peer, 'wardrobe');
+      await approach(production, peer, 'leftDoor');
+      expect(await intent(peer, { useTarget: { targetId: 'schoolUniform' } }, 1)).toMatchObject({ status: 2, refusal: 3 });
+      expect(clothingOwner(peer).actor?.outfit).toBe(WireOutfit.SCHOOL_UNIFORM);
+      expect(state(peer).inventory).toEqual(before.inventory);
+      await expect.poll(() => snapshot(observer)?.players, { timeout: 2_000, interval: 1 }).toEqual([]);
+      expect(hasRawText(observer, 'schoolUniform')).toBe(false);
+      expect(hasRawText(observer, 'private-')).toBe(false);
+    } finally { vi.unstubAllGlobals(); await production.clear(); }
+  });
+
+  it('authoritative clothing > carries uniform through timed lift travel and return while home clothes still refuse departure', async () => {
+  const { Outfit: WireOutfit } = await import('./gen/gladius/meet/v2/meet_pb');
+  const production = sharedAppFixture;
+
+  function clothingOwner(peer: Pick<Peer, 'bytes'>): import('./gen/gladius/meet/v2/meet_pb').OwnerSnapshot {
+    const current = peer.bytes.map(bytes => fromBinary(ServerFrameSchema, bytes))
+      .filter(frame => frame.payload.case === 'ownerSnapshot').at(-1);
+    assert(current?.payload.case === 'ownerSnapshot');
+    return current.payload.value;
+  }
+
+  async function uniform(peer: Peer): Promise<void> {
+    await through(production, peer, 'toiletDoor', 'toilet');
+    await useTarget(production, peer, 'wardrobe');
+    await useTarget(production, peer, 'schoolUniform');
+    expect(clothingOwner(peer).actor).toMatchObject({ outfit: WireOutfit.SCHOOL_UNIFORM, kimonoOn: false });
+    await through(production, peer, 'leftDoor', 'bedroom');
+  }
+
+  async function landing(peer: Peer): Promise<void> {
+    await through(production, peer, 'door', 'hall');
+    await through(production, peer, 'door', 'kitchen');
+    await through(production, peer, 'door', 'corridor');
+    await approach(production, peer, 'door');
+    const floor = state(peer).profile.floor;
+    if (!state(peer).place.lift?.doorsOpen || (state(peer).place.lift?.currentFloor ?? 0) !== floor) {
+      expect(await intent(peer, { useTarget: { targetId: 'door' } }, 1)).toMatchObject({ status: 1 });
+      for (let elapsed = 0; elapsed < 6_000 && (!state(peer).place.lift?.doorsOpen || state(peer).place.lift?.currentFloor !== floor); elapsed += 250) {
+        await tick(production, [peer], 250);
+      }
+    }
+    expect(state(peer).place.lift).toMatchObject({ doorsOpen: true, currentFloor: floor });
+    await through(production, peer, 'door', 'lift');
+    expect(clothingOwner(peer).place?.lift).toMatchObject({ fromFloor: floor, toFloor: 0, remainingMs: floor * 1_000 });
+    await tick(production, [peer], floor * 1_000 - 1);
+    expect(state(peer).place.room).toBe('lift');
+    await tick(production, [peer], 500);
+    expect(state(peer).place.room).toBe('lift');
+    await tick(production, [peer], 1);
+    await expect.poll(() => state(peer).place.room, { timeout: 2_000, interval: 1 }).toBe('ground');
+    expect(clothingOwner(peer).actor).toMatchObject({ outfit: WireOutfit.SCHOOL_UNIFORM, kimonoOn: false });
+  }
+
+    await production.reset();
+    try {
+    const peer = await publicOpen(production, { floor: 3 });
+    await through(production, peer, 'door', 'hall');
+    await through(production, peer, 'door', 'kitchen');
+    await approach(production, peer, 'door');
+    expect(await intent(peer, { useTarget: { targetId: 'door' } }, 1)).toMatchObject({ status: 2, refusal: 8 });
+    expect(state(peer).place.room).toBe('kitchen');
+    await through(production, peer, 'leftDoor', 'hall');
+    await through(production, peer, 'leftDoor', 'bedroom');
+    await uniform(peer);
+    const inventory = state(peer).inventory;
+    await landing(peer);
+    await through(production, peer, 'leftDoor', 'street');
+    await through(production, peer, 'leftDoor', 'ground');
+    await through(production, peer, 'door', 'lift');
+    expect(clothingOwner(peer).place?.lift).toMatchObject({ fromFloor: 0, toFloor: 3, remainingMs: 3_000 });
+    await tick(production, [peer], 3_499);
+    expect(state(peer).place.room).toBe('lift');
+    await tick(production, [peer], 1);
+    await expect.poll(() => state(peer).place.instance, { timeout: 2_000, interval: 1 }).toBe('corridor-varketili-3');
+    await through(production, peer, 'leftDoor', 'kitchen');
+    expect(state(peer).inventory).toEqual(inventory);
+    expect(clothingOwner(peer).actor?.outfit).toBe(WireOutfit.SCHOOL_UNIFORM);
+    } finally { vi.unstubAllGlobals(); await production.clear(); }
+  });
+
+  it('authoritative clothing > admits a uniformed resident and preserves school education cafe and original return', async () => {
+    const { Outfit: WireOutfit } = await import('./gen/gladius/meet/v2/meet_pb');
+    const production = sharedAppFixture;
+    function clothingOwner(peer: Pick<Peer, 'bytes'>): import('./gen/gladius/meet/v2/meet_pb').OwnerSnapshot {
+      const current = peer.bytes.map(bytes => fromBinary(ServerFrameSchema, bytes))
+        .filter(frame => frame.payload.case === 'ownerSnapshot').at(-1);
+      assert(current?.payload.case === 'ownerSnapshot');
+      return current.payload.value;
+    }
+    async function uniform(peer: Peer): Promise<void> {
+      await through(production, peer, 'toiletDoor', 'toilet');
+      await useTarget(production, peer, 'wardrobe');
+      await useTarget(production, peer, 'schoolUniform');
+      expect(clothingOwner(peer).actor).toMatchObject({ outfit: WireOutfit.SCHOOL_UNIFORM, kimonoOn: false });
+      await through(production, peer, 'leftDoor', 'bedroom');
+    }
+    async function landing(peer: Peer): Promise<void> {
+      await through(production, peer, 'door', 'hall');
+      await through(production, peer, 'door', 'kitchen');
+      await through(production, peer, 'door', 'corridor');
+      await approach(production, peer, 'door');
+      const floor = state(peer).profile.floor;
+      if (!state(peer).place.lift?.doorsOpen || (state(peer).place.lift?.currentFloor ?? 0) !== floor) {
+        expect(await intent(peer, { useTarget: { targetId: 'door' } }, 1)).toMatchObject({ status: 1 });
+        for (let elapsed = 0; elapsed < 6_000 && (!state(peer).place.lift?.doorsOpen || state(peer).place.lift?.currentFloor !== floor); elapsed += 250) {
+          await tick(production, [peer], 250);
+        }
+      }
+      expect(state(peer).place.lift).toMatchObject({ doorsOpen: true, currentFloor: floor });
+      await through(production, peer, 'door', 'lift');
+      expect(clothingOwner(peer).place?.lift).toMatchObject({ fromFloor: floor, toFloor: 0, remainingMs: floor * 1_000 });
+      await tick(production, [peer], floor * 1_000 - 1);
+      expect(state(peer).place.room).toBe('lift');
+      await tick(production, [peer], 500);
+      expect(state(peer).place.room).toBe('lift');
+      await tick(production, [peer], 1);
+      await expect.poll(() => state(peer).place.room, { timeout: 2_000, interval: 1 }).toBe('ground');
+      expect(clothingOwner(peer).actor).toMatchObject({ outfit: WireOutfit.SCHOOL_UNIFORM, kimonoOn: false });
+    }
+    async function schoolStreet(peer: Peer, route: 'resident' | 'visitor'): Promise<void> {
+      await through(production, peer, 'leftDoor', 'street');
+      if (route === 'visitor') {
+        await through(production, peer, 'door', 'avlabari');
+        expect(await intent(peer, { editProfile: { profile: { ...state(peer).profile, homeStop: 'varketili' } } }, 1)).toMatchObject({ status: 1 });
+        await through(production, peer, 'leftDoor', 'avlabariStreet');
+      }
+    }
+    async function attendSchool(route: 'resident' | 'visitor'): Promise<void> {
+    const peer = await domainOpen(production, { profile: { homeStop: 'avlabari' }, soloTimeMs: 860_000 });
+    await uniform(peer);
+    await landing(peer);
+    await schoolStreet(peer, route);
+    const origin = state(peer).place;
+    await through(production, peer, 'school', 'school98');
+    expect(schoolOf(peer)).toMatchObject({ area: 2, returnRoute: route === 'resident' ? 2 : 3, phase: 1 });
+    expect([2, 3]).toContain(schoolOf(peer)?.arrival);
+    await approach(production, peer, 'classroomA');
+    expect(await domainIntent(peer, { schoolUseTarget: { expectedRevision: schoolOf(peer)?.revision, targetId: 'classroomA' } })).toMatchObject({ status: 1 });
+    await tick(production, [peer], 500);
+    await expect.poll(() => state(peer).place.room, { timeout: 2_000, interval: 1 }).toBe('school98A');
+    await approach(production, peer, 'teacher');
+    expect(await domainIntent(peer, { schoolUseTarget: { expectedRevision: schoolOf(peer)?.revision, targetId: 'teacher' } })).toMatchObject({ status: 1 });
+    const questionRevision = schoolOf(peer)?.revision;
+    expect(await domainIntent(peer, { schoolAnswer: { expectedRevision: schoolOf(peer)?.revision, answerIndex: 0 } })).toMatchObject({ status: 1 });
+    if (route === 'visitor') {
+      const feedback = schoolOf(peer);
+      expect(await domainIntent(peer, { schoolContinue: { expectedRevision: questionRevision } })).toMatchObject({ status: 2, refusal: 10 });
+      expect(schoolOf(peer)).toEqual(feedback);
+    }
+    expect(await domainIntent(peer, { schoolContinue: { expectedRevision: schoolOf(peer)?.revision } })).toMatchObject({ status: 1 });
+    await tick(production, [peer], 5_400);
+    await expect.poll(() => schoolOf(peer)?.phase, { timeout: 2_000, interval: 1 }).toBe(5);
+    for (const move of [1, 2, 3]) {
+      expect(await domainIntent(peer, { schoolChoose: { expectedRevision: schoolOf(peer)?.revision, move } })).toMatchObject({ status: 1 });
+      expect(schoolOf(peer)?.completed ?? 0).toBe(0);
+      await tick(production, [peer], 1_500);
+      await expect.poll(() => schoolOf(peer)?.phase, { timeout: 2_000, interval: 1 }).toBe(move === 3 ? 7 : 5);
+    }
+    expect(schoolOf(peer)?.completed).toBe(1);
+    expect(await domainIntent(peer, { schoolClose: { expectedRevision: schoolOf(peer)?.revision } })).toMatchObject({ status: 1 });
+    for (const [targetId, room] of [['hall', 'school98'], ['cafe', 'school98Cafe']] as const) {
+      await approach(production, peer, targetId);
+      expect(await domainIntent(peer, { schoolUseTarget: { expectedRevision: schoolOf(peer)?.revision, targetId } })).toMatchObject({ status: 1 });
+      await tick(production, [peer], 500);
+      await expect.poll(() => state(peer).place.room, { timeout: 2_000, interval: 1 }).toBe(room);
+    }
+    await approach(production, peer, 'counter');
+    expect(await domainIntent(peer, { schoolUseTarget: { expectedRevision: schoolOf(peer)?.revision, targetId: 'counter' } })).toMatchObject({ status: 1 });
+    expect(await domainIntent(peer, { schoolServe: { expectedRevision: schoolOf(peer)?.revision, snack: 1 } })).toMatchObject({ status: 1 });
+    expect(domainOwner(peer)?.inventory.slots).toEqual([{ index: 0, item: 'apple' }]);
+    await approach(production, peer, 'hall');
+    expect(await domainIntent(peer, { schoolUseTarget: { expectedRevision: schoolOf(peer)?.revision, targetId: 'hall' } })).toMatchObject({ status: 1 });
+    await tick(production, [peer], 500);
+    await expect.poll(() => state(peer).place.room, { timeout: 2_000, interval: 1 }).toBe('school98');
+    await through(production, peer, 'leftDoor', origin.room);
+    expect(state(peer).place.instance).toBe(origin.instance);
+    expect(schoolOf(peer)?.completed).toBe(1);
+    expect(clothingOwner(peer).actor?.outfit).toBe(WireOutfit.SCHOOL_UNIFORM);
+    }
+    await production.reset();
+    try { await attendSchool('resident'); } finally { vi.unstubAllGlobals(); await production.clear(); }
+  });
+
+  it('authoritative clothing > admits a uniformed visitor and preserves school education cafe and original return', async () => {
+    const { Outfit: WireOutfit } = await import('./gen/gladius/meet/v2/meet_pb');
+    const production = sharedAppFixture;
+    function clothingOwner(peer: Pick<Peer, 'bytes'>): import('./gen/gladius/meet/v2/meet_pb').OwnerSnapshot {
+      const current = peer.bytes.map(bytes => fromBinary(ServerFrameSchema, bytes))
+        .filter(frame => frame.payload.case === 'ownerSnapshot').at(-1);
+      assert(current?.payload.case === 'ownerSnapshot');
+      return current.payload.value;
+    }
+    async function uniform(peer: Peer): Promise<void> {
+      await through(production, peer, 'toiletDoor', 'toilet');
+      await useTarget(production, peer, 'wardrobe');
+      await useTarget(production, peer, 'schoolUniform');
+      expect(clothingOwner(peer).actor).toMatchObject({ outfit: WireOutfit.SCHOOL_UNIFORM, kimonoOn: false });
+      await through(production, peer, 'leftDoor', 'bedroom');
+    }
+    async function landing(peer: Peer): Promise<void> {
+      await through(production, peer, 'door', 'hall');
+      await through(production, peer, 'door', 'kitchen');
+      await through(production, peer, 'door', 'corridor');
+      await approach(production, peer, 'door');
+      const floor = state(peer).profile.floor;
+      if (!state(peer).place.lift?.doorsOpen || (state(peer).place.lift?.currentFloor ?? 0) !== floor) {
+        expect(await intent(peer, { useTarget: { targetId: 'door' } }, 1)).toMatchObject({ status: 1 });
+        for (let elapsed = 0; elapsed < 6_000 && (!state(peer).place.lift?.doorsOpen || state(peer).place.lift?.currentFloor !== floor); elapsed += 250) {
+          await tick(production, [peer], 250);
+        }
+      }
+      expect(state(peer).place.lift).toMatchObject({ doorsOpen: true, currentFloor: floor });
+      await through(production, peer, 'door', 'lift');
+      expect(clothingOwner(peer).place?.lift).toMatchObject({ fromFloor: floor, toFloor: 0, remainingMs: floor * 1_000 });
+      await tick(production, [peer], floor * 1_000 - 1);
+      expect(state(peer).place.room).toBe('lift');
+      await tick(production, [peer], 500);
+      expect(state(peer).place.room).toBe('lift');
+      await tick(production, [peer], 1);
+      await expect.poll(() => state(peer).place.room, { timeout: 2_000, interval: 1 }).toBe('ground');
+      expect(clothingOwner(peer).actor).toMatchObject({ outfit: WireOutfit.SCHOOL_UNIFORM, kimonoOn: false });
+    }
+    async function schoolStreet(peer: Peer, route: 'resident' | 'visitor'): Promise<void> {
+      await through(production, peer, 'leftDoor', 'street');
+      if (route === 'visitor') {
+        await through(production, peer, 'door', 'avlabari');
+        expect(await intent(peer, { editProfile: { profile: { ...state(peer).profile, homeStop: 'varketili' } } }, 1)).toMatchObject({ status: 1 });
+        await through(production, peer, 'leftDoor', 'avlabariStreet');
+      }
+    }
+    async function attendSchool(route: 'resident' | 'visitor'): Promise<void> {
+      const peer = await domainOpen(production, { profile: { homeStop: 'avlabari' }, soloTimeMs: 860_000 });
+      await uniform(peer);
+      await landing(peer);
+      await schoolStreet(peer, route);
+      const origin = state(peer).place;
+      await through(production, peer, 'school', 'school98');
+      expect(schoolOf(peer)).toMatchObject({ area: 2, returnRoute: route === 'resident' ? 2 : 3, phase: 1 });
+      expect([2, 3]).toContain(schoolOf(peer)?.arrival);
+      await approach(production, peer, 'classroomA');
+      expect(await domainIntent(peer, { schoolUseTarget: { expectedRevision: schoolOf(peer)?.revision, targetId: 'classroomA' } })).toMatchObject({ status: 1 });
+      await tick(production, [peer], 500);
+      await expect.poll(() => state(peer).place.room, { timeout: 2_000, interval: 1 }).toBe('school98A');
+      await approach(production, peer, 'teacher');
+      expect(await domainIntent(peer, { schoolUseTarget: { expectedRevision: schoolOf(peer)?.revision, targetId: 'teacher' } })).toMatchObject({ status: 1 });
+      const questionRevision = schoolOf(peer)?.revision;
+      expect(await domainIntent(peer, { schoolAnswer: { expectedRevision: schoolOf(peer)?.revision, answerIndex: 0 } })).toMatchObject({ status: 1 });
+      if (route === 'visitor') {
+        const feedback = schoolOf(peer);
+        expect(await domainIntent(peer, { schoolContinue: { expectedRevision: questionRevision } })).toMatchObject({ status: 2, refusal: 10 });
+        expect(schoolOf(peer)).toEqual(feedback);
+      }
+      expect(await domainIntent(peer, { schoolContinue: { expectedRevision: schoolOf(peer)?.revision } })).toMatchObject({ status: 1 });
+      await tick(production, [peer], 5_400);
+      await expect.poll(() => schoolOf(peer)?.phase, { timeout: 2_000, interval: 1 }).toBe(5);
+      for (const move of [1, 2, 3]) {
+        expect(await domainIntent(peer, { schoolChoose: { expectedRevision: schoolOf(peer)?.revision, move } })).toMatchObject({ status: 1 });
+        expect(schoolOf(peer)?.completed ?? 0).toBe(0);
+        await tick(production, [peer], 1_500);
+        await expect.poll(() => schoolOf(peer)?.phase, { timeout: 2_000, interval: 1 }).toBe(move === 3 ? 7 : 5);
+      }
+      expect(schoolOf(peer)?.completed).toBe(1);
+      expect(await domainIntent(peer, { schoolClose: { expectedRevision: schoolOf(peer)?.revision } })).toMatchObject({ status: 1 });
+      for (const [targetId, room] of [['hall', 'school98'], ['cafe', 'school98Cafe']] as const) {
+        await approach(production, peer, targetId);
+        expect(await domainIntent(peer, { schoolUseTarget: { expectedRevision: schoolOf(peer)?.revision, targetId } })).toMatchObject({ status: 1 });
+        await tick(production, [peer], 500);
+        await expect.poll(() => state(peer).place.room, { timeout: 2_000, interval: 1 }).toBe(room);
+      }
+      await approach(production, peer, 'counter');
+      expect(await domainIntent(peer, { schoolUseTarget: { expectedRevision: schoolOf(peer)?.revision, targetId: 'counter' } })).toMatchObject({ status: 1 });
+      expect(await domainIntent(peer, { schoolServe: { expectedRevision: schoolOf(peer)?.revision, snack: 1 } })).toMatchObject({ status: 1 });
+      expect(domainOwner(peer)?.inventory.slots).toEqual([{ index: 0, item: 'apple' }]);
+      await approach(production, peer, 'hall');
+      expect(await domainIntent(peer, { schoolUseTarget: { expectedRevision: schoolOf(peer)?.revision, targetId: 'hall' } })).toMatchObject({ status: 1 });
+      await tick(production, [peer], 500);
+      await expect.poll(() => state(peer).place.room, { timeout: 2_000, interval: 1 }).toBe('school98');
+      await through(production, peer, 'leftDoor', origin.room);
+      expect(state(peer).place.instance).toBe(origin.instance);
+      expect(schoolOf(peer)?.completed).toBe(1);
+      expect(clothingOwner(peer).actor?.outfit).toBe(WireOutfit.SCHOOL_UNIFORM);
+    }
+    await production.reset();
+    try { await attendSchool('visitor'); } finally { vi.unstubAllGlobals(); await production.clear(); }
+  });
+
+  it('authoritative clothing > refuses kimono at the resident school entrance without arrival credit', async () => {
+    const production = sharedAppFixture;
+    async function schoolStreet(peer: Peer, route: 'resident' | 'visitor'): Promise<void> {
+      await through(production, peer, 'leftDoor', 'street');
+      if (route === 'visitor') {
+        await through(production, peer, 'door', 'avlabari');
+        expect(await intent(peer, { editProfile: { profile: { ...state(peer).profile, homeStop: 'varketili' } } }, 1)).toMatchObject({ status: 1 });
+        await through(production, peer, 'leftDoor', 'avlabariStreet');
+      }
+    }
+    async function refuseSchool(route: 'resident' | 'visitor'): Promise<void> {
+    const peer = await domainOpen(production, { profile: { homeStop: 'avlabari' }, soloTimeMs: 860_000 });
+    await commonArea(production, peer);
+    await schoolStreet(peer, route);
+    await approach(production, peer, 'school');
+    const before = state(peer);
+    const school = schoolOf(peer);
+    expect(await intent(peer, { useTarget: { targetId: 'school' } }, 1)).toMatchObject({ status: 2, refusal: 8 });
+    await tick(production, [peer], 500);
+    expect(state(peer).place).toEqual(before.place);
+    expect(state(peer).entry).toBe(before.entry);
+    expect(state(peer).core.transition).toBeUndefined();
+    expect(schoolOf(peer)).toEqual(school);
+    expect(schoolOf(peer)?.arrival).toBe(1);
+    }
+    await production.reset();
+    try { await refuseSchool('resident'); } finally { vi.unstubAllGlobals(); await production.clear(); }
+  });
+
+  it('authoritative clothing > refuses kimono at the visitor school entrance without arrival credit', async () => {
+    const production = sharedAppFixture;
+    async function schoolStreet(peer: Peer, route: 'resident' | 'visitor'): Promise<void> {
+      await through(production, peer, 'leftDoor', 'street');
+      if (route === 'visitor') {
+        await through(production, peer, 'door', 'avlabari');
+        expect(await intent(peer, { editProfile: { profile: { ...state(peer).profile, homeStop: 'varketili' } } }, 1)).toMatchObject({ status: 1 });
+        await through(production, peer, 'leftDoor', 'avlabariStreet');
+      }
+    }
+    async function refuseSchool(route: 'resident' | 'visitor'): Promise<void> {
+      const peer = await domainOpen(production, { profile: { homeStop: 'avlabari' }, soloTimeMs: 860_000 });
+      await commonArea(production, peer);
+      await schoolStreet(peer, route);
+      await approach(production, peer, 'school');
+      const before = state(peer);
+      const school = schoolOf(peer);
+      expect(await intent(peer, { useTarget: { targetId: 'school' } }, 1)).toMatchObject({ status: 2, refusal: 8 });
+      await tick(production, [peer], 500);
+      expect(state(peer).place).toEqual(before.place);
+      expect(state(peer).entry).toBe(before.entry);
+      expect(state(peer).core.transition).toBeUndefined();
+      expect(schoolOf(peer)).toEqual(school);
+      expect(schoolOf(peer)?.arrival).toBe(1);
+    }
+    await production.reset();
+    try { await refuseSchool('visitor'); } finally { vi.unstubAllGlobals(); await production.clear(); }
+  });
+
+  it('authoritative clothing > refuses uniform club entry before late push-ups or automatic training can start', async () => {
+    const { Outfit: WireOutfit } = await import('./gen/gladius/meet/v2/meet_pb');
+    const production = sharedAppFixture;
+    function clothingOwner(peer: Pick<Peer, 'bytes'>): import('./gen/gladius/meet/v2/meet_pb').OwnerSnapshot {
+      const current = peer.bytes.map(bytes => fromBinary(ServerFrameSchema, bytes))
+        .filter(frame => frame.payload.case === 'ownerSnapshot').at(-1);
+      assert(current?.payload.case === 'ownerSnapshot');
+      return current.payload.value;
+    }
+    async function uniform(peer: Peer): Promise<void> {
+      await through(production, peer, 'toiletDoor', 'toilet');
+      await useTarget(production, peer, 'wardrobe');
+      await useTarget(production, peer, 'schoolUniform');
+      expect(clothingOwner(peer).actor).toMatchObject({ outfit: WireOutfit.SCHOOL_UNIFORM, kimonoOn: false });
+      await through(production, peer, 'leftDoor', 'bedroom');
+    }
+    async function landing(peer: Peer): Promise<void> {
+      await through(production, peer, 'door', 'hall');
+      await through(production, peer, 'door', 'kitchen');
+      await through(production, peer, 'door', 'corridor');
+      await approach(production, peer, 'door');
+      const floor = state(peer).profile.floor;
+      if (!state(peer).place.lift?.doorsOpen || (state(peer).place.lift?.currentFloor ?? 0) !== floor) {
+        expect(await intent(peer, { useTarget: { targetId: 'door' } }, 1)).toMatchObject({ status: 1 });
+        for (let elapsed = 0; elapsed < 6_000 && (!state(peer).place.lift?.doorsOpen || state(peer).place.lift?.currentFloor !== floor); elapsed += 250) {
+          await tick(production, [peer], 250);
+        }
+      }
+      expect(state(peer).place.lift).toMatchObject({ doorsOpen: true, currentFloor: floor });
+      await through(production, peer, 'door', 'lift');
+      expect(clothingOwner(peer).place?.lift).toMatchObject({ fromFloor: floor, toFloor: 0, remainingMs: floor * 1_000 });
+      await tick(production, [peer], floor * 1_000 - 1);
+      expect(state(peer).place.room).toBe('lift');
+      await tick(production, [peer], 500);
+      expect(state(peer).place.room).toBe('lift');
+      await tick(production, [peer], 1);
+      await expect.poll(() => state(peer).place.room, { timeout: 2_000, interval: 1 }).toBe('ground');
+      expect(clothingOwner(peer).actor).toMatchObject({ outfit: WireOutfit.SCHOOL_UNIFORM, kimonoOn: false });
+    }
+    await production.reset();
+    try {
+    const peer = await publicOpen(production, { homeStop: 'technicalUniversity' }, 2_041_000);
+    await uniform(peer);
+    await landing(peer);
+    await through(production, peer, 'leftDoor', 'street');
+    await through(production, peer, 'door', 'technicalUniversity');
+    await through(production, peer, 'door', 'universityStreet');
+    await through(production, peer, 'door', 'clubStreet');
+    await approach(production, peer, 'leftDoor');
+    const before = clothingOwner(peer);
+    expect(await intent(peer, { useTarget: { targetId: 'leftDoor' } }, 1)).toMatchObject({ status: 2, refusal: 8 });
+    for (const club of [{ action: 1 }, { action: 2 }, { action: 3 }, { action: 5, move: 1 }]) {
+      expect(await intent(peer, { club }, 1)).toMatchObject({ status: 2, refusal: 2 });
+    }
+    await tick(production, [peer], 2_000);
+    expect(clothingOwner(peer).core?.club).toEqual(before.core?.club);
+    expect(state(peer).place.room).toBe('clubStreet');
+    expect(state(peer).entry).toBe(Number(before.entry));
+    expect(state(peer).actor.pose).toBe(1);
+    } finally { vi.unstubAllGlobals(); await production.clear(); }
+  });
+
+  it('authoritative clothing > publishes only confirmed uniform appearance through profile edits pause and reconnect', async () => {
+    const { Outfit: WireOutfit } = await import('./gen/gladius/meet/v2/meet_pb');
+    const production = sharedAppFixture;
+    function clothingOwner(peer: Pick<Peer, 'bytes'>): import('./gen/gladius/meet/v2/meet_pb').OwnerSnapshot {
+      const current = peer.bytes.map(bytes => fromBinary(ServerFrameSchema, bytes))
+        .filter(frame => frame.payload.case === 'ownerSnapshot').at(-1);
+      assert(current?.payload.case === 'ownerSnapshot');
+      return current.payload.value;
+    }
+    async function uniform(peer: Peer): Promise<void> {
+      await through(production, peer, 'toiletDoor', 'toilet');
+      await useTarget(production, peer, 'wardrobe');
+      await useTarget(production, peer, 'schoolUniform');
+      expect(clothingOwner(peer).actor).toMatchObject({ outfit: WireOutfit.SCHOOL_UNIFORM, kimonoOn: false });
+      await through(production, peer, 'leftDoor', 'bedroom');
+    }
+    async function landing(peer: Peer): Promise<void> {
+      await through(production, peer, 'door', 'hall');
+      await through(production, peer, 'door', 'kitchen');
+      await through(production, peer, 'door', 'corridor');
+      await approach(production, peer, 'door');
+      const floor = state(peer).profile.floor;
+      if (!state(peer).place.lift?.doorsOpen || (state(peer).place.lift?.currentFloor ?? 0) !== floor) {
+        expect(await intent(peer, { useTarget: { targetId: 'door' } }, 1)).toMatchObject({ status: 1 });
+        for (let elapsed = 0; elapsed < 6_000 && (!state(peer).place.lift?.doorsOpen || state(peer).place.lift?.currentFloor !== floor); elapsed += 250) {
+          await tick(production, [peer], 250);
+        }
+      }
+      expect(state(peer).place.lift).toMatchObject({ doorsOpen: true, currentFloor: floor });
+      await through(production, peer, 'door', 'lift');
+      expect(clothingOwner(peer).place?.lift).toMatchObject({ fromFloor: floor, toFloor: 0, remainingMs: floor * 1_000 });
+      await tick(production, [peer], floor * 1_000 - 1);
+      expect(state(peer).place.room).toBe('lift');
+      await tick(production, [peer], 500);
+      expect(state(peer).place.room).toBe('lift');
+      await tick(production, [peer], 1);
+      await expect.poll(() => state(peer).place.room, { timeout: 2_000, interval: 1 }).toBe('ground');
+      expect(clothingOwner(peer).actor).toMatchObject({ outfit: WireOutfit.SCHOOL_UNIFORM, kimonoOn: false });
+    }
+    await production.reset();
+    try {
+    const peer = await publicOpen(production, { belt: 3 });
+    const observer = await publicOpen(production);
+    await commonArea(production, observer);
+    const firstPeerFrame = observer.bytes.length;
+    await uniform(peer);
+    expect(snapshot(observer)?.players ?? []).toEqual([]);
+    await landing(peer);
+    await reciprocal(peer, observer);
+    const publicClothing = () => observer.bytes.map(bytes => fromBinary(ServerFrameSchema, bytes))
+      .filter(frame => frame.payload.case === 'players').at(-1)?.payload;
+    await expect.poll(() => {
+      const payload = publicClothing();
+      return payload?.case === 'players' ? payload.value.players[0]?.character?.outfit : undefined;
+    }, { timeout: 2_000, interval: 1 }).toBe(WireOutfit.SCHOOL_UNIFORM);
+    const browser = await attachBrowser(production, peer);
+    try {
+      expect(browser.session.owner()?.actor).toMatchObject({ outfit: 'schoolUniform', kimonoOn: false });
+      await browser.intent({ kind: 'pause' });
+      const paused = browser.session.owner();
+      expect(paused?.actor.outfit).toBe('schoolUniform');
+      expect(await intent(observer, { useTarget: { targetId: 'schoolUniform' } }, 1)).toMatchObject({ status: 2, refusal: 3 });
+      await browser.intent({ kind: 'edit-profile', profile: { gender: 'girl', age: 8, kimono: 'blue', belt: 'grey-white', homeStop: 'varketili', floor: 1 } });
+      expect(browser.session.owner()?.actor).toEqual(paused?.actor);
+      await expect.poll(() => {
+        const payload = publicClothing();
+        const character = payload?.case === 'players' ? payload.value.players[0]?.character : undefined;
+        return { outfit: character?.outfit, belt: character?.belt, kimono: character?.kimono, busy: character?.busy };
+      }, { timeout: 2_000, interval: 1 }).toEqual({ outfit: WireOutfit.SCHOOL_UNIFORM, belt: undefined, kimono: 'blue', busy: true });
+      await browser.intent({ kind: 'resume' });
+      await browser.close();
+      vi.unstubAllGlobals();
+      const recovered = await resume(production, browser.observation);
+      expect(clothingOwner(recovered).actor).toMatchObject({ outfit: WireOutfit.SCHOOL_UNIFORM, kimonoOn: false });
+      expect(clothingOwner(recovered).inventory).toEqual(clothingOwner(browser.observation).inventory);
+      const publicFrames = observer.bytes.slice(firstPeerFrame).map(bytes => fromBinary(ServerFrameSchema, bytes))
+        .filter(frame => frame.payload.case === 'players');
+      for (const frame of publicFrames) {
+        if (frame.payload.case !== 'players') continue;
+        expect(frame.payload.value.players.every(player => player.character?.belt === undefined)).toBe(true);
+      }
+      for (const text of ['schoolUniform', 'wardrobe', 'kitchen.fridge', 'resumeCredential', 'school-day']) {
+        expect(observer.bytes.slice(firstPeerFrame).some(bytes => new TextDecoder().decode(bytes).includes(text))).toBe(false);
+      }
+    } finally { await browser.close(); }
+    } finally { vi.unstubAllGlobals(); await production.clear(); }
+  });
+
 describe('server', () => {
 const APP_SEED: BootstrapSeed = {
   soloTimeMs: 480_000,
