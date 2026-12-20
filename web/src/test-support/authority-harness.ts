@@ -2,14 +2,23 @@ import { randomBytes } from 'node:crypto';
 import protobuf from 'protobufjs';
 import { assert, expect, vi } from 'vitest';
 import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf';
-import { ClientFrameSchema, GameplayIntentSchema, ServerFrameSchema } from '../meet/gen/gladius/meet/v2/meet_pb';
+import { ClientFrameSchema, GameplayIntentSchema, ServerFrameSchema, type ServerFrame } from '../meet/gen/gladius/meet/v2/meet_pb';
 
 import { GameClock } from '../game-clock';
 import { serverMeeting } from '../meet/meeting';
 import { CLIENT as V1_CLIENT, SERVER as V1_SERVER, type Peer, type PublicFixture } from './meet-server';
 
+const combatCache = new WeakMap<Observation, ServerFrame[]>();
+
 export function combatFrames(peer: Observation) {
-  return peer.bytes.map((bytes) => fromBinary(ServerFrameSchema, bytes));
+  const decoded = combatCache.get(peer) ?? [];
+  for (let index = decoded.length; index < peer.bytes.length; index += 1) {
+    const bytes = peer.bytes[index];
+    assert(bytes !== undefined);
+    decoded.push(fromBinary(ServerFrameSchema, bytes));
+  }
+  combatCache.set(peer, decoded);
+  return decoded;
 }
 
 export function combatOwner(peer: Observation) {
