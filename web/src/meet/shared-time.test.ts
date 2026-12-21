@@ -2399,4 +2399,28 @@ describe('combat authority', () => {
     expect(await intent(second, { move: { direction: 0 } }, 1)).toMatchObject({ status: 1 });
     expect(state(second).actor.worldX).toBeGreaterThan(x);
   });
+
+  it('refuses a second attacker on a just-released target and lets the target move first', async () => {
+    // Regression: TECH-173 B1, two attackers taking turns froze one target indefinitely.
+    const [first, second] = await combatPair(production);
+    const target = BigInt(onlyPeer(first).id);
+    const third = await publicOpen(production);
+    await commonArea(production, third);
+    await through(production, third, 'leftDoor', 'street');
+    await walk(production, third, { x: state(second).actor.worldX, reach: 1 });
+    await expect.poll(() => combatPlayers(third)?.players.map(({ id }) => id), { timeout: 2_000, interval: 1 }).toContain(target);
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } })).toMatchObject({ status: 1 });
+    const settled = combatOwner(first)?.core?.combat?.active?.id;
+    await production.advance(1950);
+    expect(await combatSubmit(third, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } })).toMatchObject({ status: 2, refusal: 4 });
+    expect(combatOwner(third)?.core?.combat?.active).toBeUndefined();
+    await expect.poll(() => combatOwner(second)?.core?.combat?.active, { timeout: 2_000, interval: 1 }).toBeUndefined();
+    expect(combatFrames(second).some(({ payload }) => payload.case === 'ownerSnapshot' &&
+      payload.value.core?.combat?.active !== undefined && payload.value.core.combat.active.id !== settled)).toBe(false);
+    const x = state(second).actor.worldX;
+    expect(await intent(second, { move: { direction: 1 } }, 1)).toMatchObject({ status: 1 });
+    await production.advance(200);
+    expect(await intent(second, { move: { direction: 0 } }, 1)).toMatchObject({ status: 1 });
+    expect(state(second).actor.worldX).toBeGreaterThan(x);
+  });
 });
