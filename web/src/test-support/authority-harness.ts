@@ -336,12 +336,14 @@ export async function attachBrowser(fixture: PublicFixture, previous: Peer) {
     confirmedSequence: before.sequence, credential: Buffer.from(credential).toString('base64url') })]]);
   const observations: Observation[] = [];
   const sockets: WebSocket[] = [];
+  const transmitted: { observation: Observation; generation: number; request: number; after: number }[] = [];
   const NativeSocket = globalThis.WebSocket;
   class CapturedSocket extends NativeSocket {
+    private readonly observation: Observation = { bytes: [], closeCode: undefined };
     constructor(url: string | URL, protocols?: string | string[]) {
       super(url, protocols);
       this.binaryType = 'arraybuffer';
-      const observation: Observation = { bytes: [], closeCode: undefined };
+      const observation = this.observation;
       observations.push(observation); sockets.push(this);
       this.addEventListener('message', ({ data }: MessageEvent<unknown>) => {
         assert(data instanceof ArrayBuffer, 'the real browser receives binary production frames');
@@ -349,7 +351,14 @@ export async function attachBrowser(fixture: PublicFixture, previous: Peer) {
       });
       this.addEventListener('close', (event) => { observation.closeCode = event.code; });
     }
+    override send(data: Parameters<WebSocket['send']>[0]): void {
+      const sent = data instanceof Uint8Array ? decode(data, 'Client').intent : undefined;
+      if (sent !== undefined) transmitted.push({ observation: this.observation, generation: Number(sent.generation ?? 0), request: Number(sent.request ?? 0), after: this.observation.bytes.length });
+      super.send(data);
+    }
   }
+  const settled = (): boolean => transmitted.every((sent) => sent.observation.closeCode !== undefined
+    || frames(sent.observation).slice(sent.after).some((frame) => frame.intentResult?.generation === sent.generation && frame.intentResult.request === sent.request));
   vi.stubGlobal('sessionStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); }, removeItem: (key: string) => { store.delete(key); } });
   vi.stubGlobal('location', new URL(fixture.address));
   vi.stubGlobal('WebSocket', CapturedSocket);
@@ -368,11 +377,13 @@ export async function attachBrowser(fixture: PublicFixture, previous: Peer) {
     session, clock, observation,
     socket: (): WebSocket => { const socket = sockets.at(-1); assert(socket !== undefined); return socket; },
     intent: async (value: Record<string, unknown>): Promise<number> => {
+      await expect.poll(settled, { timeout: 2_000, interval: 1 }).toBe(true);
+      const after = frames(observation).length;
       const request = call(session, 'sendIntent', value);
       assert(typeof request === 'number' && request > 0, 'the real managed queue accepts the current action');
       await expect.poll(() => {
         const current = owner(observation);
-        const result = frames(observation).find((frame) => current !== undefined && frame.intentResult !== undefined && frame.intentResult.generation === current.generation && frame.intentResult.request === request)?.intentResult;
+        const result = frames(observation).slice(after).find((frame) => current !== undefined && frame.intentResult !== undefined && frame.intentResult.generation === current.generation && frame.intentResult.request === request)?.intentResult;
         return result !== undefined && current !== undefined && result.status === 1 && current.sequence >= result.ownerSequence && (current.appliedRequest ?? 0) >= request;
       }, { timeout: 2_000, interval: 1 }).toBe(true);
       return request;
