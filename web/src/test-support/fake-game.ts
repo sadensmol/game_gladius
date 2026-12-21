@@ -185,6 +185,8 @@ export function retreatRendered(target: Approach): void {
 export type Shown = {
   readonly kind: 'image' | 'circle' | 'rectangle' | 'triangle' | 'graphics' | 'text';
   key: string;
+  // the name that the scene gives, if any
+  name?: string;
   text: string;
   fontSize: number;
   x: number;
@@ -250,6 +252,7 @@ function gameObject(shown: Shown, textures: ReadonlyMap<string, Texture>): objec
       setAngle: (angle = 0) => set({ angle }),
       setRotation: (radians = 0) => set({ angle: (radians * 180) / Math.PI }),
       setAlpha: (alpha = 1) => set({ alpha }),
+      setName: (name: string) => set({ name }),
       setDepth: (depth = 0) => set({ depth }),
       setVisible: (visible: boolean) => set({ visible }),
       setFlipX: (flipX: boolean) => set({ flipX }),

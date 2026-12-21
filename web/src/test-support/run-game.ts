@@ -13,7 +13,7 @@ import {
 import { type Character, CHARACTER_REGISTRY_KEY } from '../character';
 import { CHARACTER_SETUP_SCENE_KEY, GAME_SETTINGS_SCENE_KEY } from '../scenes/scene-keys';
 import { buttonLayout, type RoomName, TrainingScene } from '../scenes/training';
-import { combatButtons } from './combat-buttons';
+import { isCombatButton } from './combat-buttons';
 
 export const FRAME_MS = 20;
 
@@ -68,6 +68,8 @@ type HitCallback = (area: unknown, x: number, y: number) => boolean;
 export type Shown = {
   readonly kind: 'image' | 'circle' | 'rectangle' | 'text' | 'other';
   key: string;
+  // the name that the scene gives, if any
+  name?: string;
   text: string;
   x: number;
   y: number;
@@ -186,6 +188,7 @@ function makeObject(shown: Shown): object {
       disableInteractive: () => set({ interactive: false, hitArea: undefined, hitCallback: undefined }),
       setText: (text: string | number) => set({ text: String(text) }),
       setTexture: (key: string) => set({ key }),
+      setName: (name: string) => set({ name }),
       destroy: () => set({ visible: false, interactive: false }),
       on: (event: string, handler: Handler, context?: unknown) => shown.listeners.push({ event, handler, context }) && self,
     }),
@@ -546,11 +549,12 @@ export class FakeRunGame {
   }
 
   interactiveHands(): readonly Shown[] {
-    const controls = [...Object.values(buttonLayout(this.window.width, this.window.height)), ...combatButtons(this.window.width, this.window.height)];
+    const controls = Object.values(buttonLayout(this.window.width, this.window.height));
     return this.shown().filter(
       (shown) =>
         shown.kind === 'circle' &&
         shown.interactive &&
+        !isCombatButton(shown) &&
         controls.every((control) => Math.hypot(shown.x - control.x, shown.y - control.y) > 2),
     );
   }

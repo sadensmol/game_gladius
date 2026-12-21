@@ -19,7 +19,8 @@ Attack and defense are two round buttons in the bottom-right control area, in th
 a half-transparent white disc with a black rim, the black picture of the selected move and no text.
 Attack sits right above jump, defense right above the food or push-up slot, at the size of jump and at least 44 pixels wide.
 They never cover another button, an inventory slot, a school target, a visible hand or a door picture, whatever the door hand shows (a tap anywhere on a door reaches the door, also to show its notice): the pair moves up the right edge
-in small steps instead, and hides only when no free place is left below the clock.
+in small steps instead. When a tall door leaves no free step above jump, the pair sits side by side in the lowest free row
+of the right side, as far right as it can, left of jump and the food or push-up slot. It hides only when no free place is left below the clock.
 The selector opens right above the pair, right-aligned: a column in a tall window, a row in a short one.
 Its choices keep picture and name, in the same white-and-black style.
 The hint, the incoming-attack line and the result sit right above the pair, or above the open selector.

@@ -38,22 +38,46 @@ const HOLD_MS = 400;
 const SLIDE = 8;
 const DIMMED = 0.65;
 const OPEN_RIM = 0x287fb5;
+// the name of the attack and the defense button, so that a test tells them from a hand
+export const COMBAT_BUTTON_NAME = 'combatButton';
 
 function covers(box: Box, { x, y, radius }: ButtonPlace): boolean {
   return Math.hypot(x - Math.max(box.x, Math.min(x, box.x + box.width)), y - Math.max(box.y, Math.min(y, box.y + box.height))) < radius;
 }
 
-// attack right above jump and defense right above the action slot; they move up together past anything shown under them
+function boxAround({ x, y, radius }: ButtonPlace): Box {
+  return { x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius };
+}
+
+// every place of the pair, in the order of choice: attack right above jump and defense right above the action slot,
+// moving up together past anything shown under them. When nothing above jump is free (a tall door), they sit side by side
+// in the lowest free row of the right side: from jump they move left past jump, the action slot and anything shown,
+// and then one row up at a time.
+export function* combatButtonCandidates(
+  width: number, height: number, { jump, action }: Readonly<{ jump: ButtonPlace; action: ButtonPlace }>,
+): Generator<CombatButtonPlaces> {
+  if (width < SMALLEST_SIDE || height < SMALLEST_SIDE) return;
+  const radius = Math.max(SMALLEST_RADIUS, jump.radius);
+  const top = clockStripHeight(width, height) + CLOCK_GAP;
+  const pitch = Math.max(BUTTON_PITCH * roomScale(width, height), 2 * radius + PAIR_GAP);
+  for (let y = jump.y - pitch; y - radius >= top; y -= PAIR_STEP) {
+    yield { attack: { x: jump.x, y, radius }, defense: { x: action.x, y, radius } };
+  }
+  for (let y = action.y; y - radius >= top; y -= PAIR_STEP) {
+    for (let x = jump.x; x - pitch - radius >= EDGE; x -= PAIR_STEP) {
+      yield { attack: { x, y, radius }, defense: { x: x - pitch, y, radius } };
+    }
+  }
+}
+
+// the first place of the pair that covers nothing reserved, jump or the action slot; none when no place is free
 export function combatButtonPlaces(
   width: number, height: number, { jump, action, reserved }: Readonly<{ jump: ButtonPlace; action: ButtonPlace; reserved: readonly Box[] }>,
 ): CombatButtonPlaces | undefined {
-  if (width < SMALLEST_SIDE || height < SMALLEST_SIDE) return undefined;
   const radius = Math.max(SMALLEST_RADIUS, jump.radius);
-  const top = clockStripHeight(width, height) + CLOCK_GAP;
-  for (let y = jump.y - Math.max(BUTTON_PITCH * roomScale(width, height), 2 * radius + PAIR_GAP); y - radius >= top; y -= PAIR_STEP) {
-    const attack = { x: jump.x, y, radius };
-    const defense = { x: action.x, y, radius };
-    if (!reserved.some((box) => covers(box, attack) || covers(box, defense))) return { attack, defense };
+  const taken = [...reserved, boxAround(jump), boxAround({ ...action, radius: Math.max(action.radius, radius) })];
+  for (const places of combatButtonCandidates(width, height, { jump, action })) {
+    if (!taken.some((box) => covers(box, places.attack) || covers(box, places.defense))) return places;
   }
   return undefined;
 }
@@ -62,7 +86,8 @@ export function addCombatControls(scene: Phaser.Scene, language: Language, callb
   const texts = COMBAT_TEXTS[language];
   const slots = (['attack', 'defense'] as const).map((slot) => ({
     slot,
-    hit: scene.add.circle(0, 0, BUTTON_RADIUS, 0xffffff, BUTTON_ALPHA).setStrokeStyle(BUTTON_BORDER_WIDTH, 0x000000).setDepth(1).setVisible(false),
+    hit: scene.add.circle(0, 0, BUTTON_RADIUS, 0xffffff, BUTTON_ALPHA).setStrokeStyle(BUTTON_BORDER_WIDTH, 0x000000).setDepth(1).setVisible(false)
+      .setName(COMBAT_BUTTON_NAME),
     icon: scene.add.graphics().setDepth(2).setVisible(false),
     drawn: undefined as CombatMove | undefined,
   }));

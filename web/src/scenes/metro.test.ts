@@ -8,7 +8,7 @@ import { roomScale } from './room-geometry';
 import { TRAIN_SEATS, type TrainSeat, trainSeatBox } from './train-seats';
 import { handPlace, type RoomName, TrainingScene, buttonLayout } from './training';
 import { boxOf, FakeGame, type Shown, portalBox, portalCenter, goThrough, clockAtMinute, DOOR_TIME_MS, goThroughTrainDoors, isHandAt, jump, jumpToMinute, LEG_MS, MINUTE_MS, tapHand, walkTo, words, type End, expectDoorOnlyInFront, expectPicture, EVERY_WINDOW, FLOOR_TOP, type Picture, ROOM_HEIGHT, TOLERANCE, sceneAsset, expectStreetBackdrop, IPAD_LANDSCAPE, expectHand, type Box } from '../test-support/fake-game';
-import { combatButtons } from '../test-support/combat-buttons';
+import { isCombatButton } from '../test-support/combat-buttons';
 import { BOY_PLAYER, FakeMeeting, meetIn, otherBodies, otherBody, otherHands } from '../test-support/meet-server';
 import { FakeKeyboardGame } from '../test-support/scene-helpers';
 import { TEXTS } from '../texts';
@@ -52,8 +52,8 @@ function portal(game: FakeGame, part: Portal, homeStop: Station = 'varketili'): 
 
 function portalHand(game: FakeGame, image: Shown): Shown | undefined {
   const box = boxOf(image);
-  const controls = [...Object.values(buttonLayout(game.window.width, game.window.height)), ...combatButtons(game.window.width, game.window.height)];
-  return game.shown().find(({ kind, interactive, x, y }) => kind === 'circle' && interactive
+  const controls = Object.values(buttonLayout(game.window.width, game.window.height));
+  return game.shown().find(({ kind, interactive, x, y, name }) => kind === 'circle' && interactive && !isCombatButton({ name })
     && x >= box.left && x <= box.left + box.width && y >= box.top && y <= box.top + box.height
     && controls.every((control) => Math.hypot(x - control.x, y - control.y) > 1));
 }
