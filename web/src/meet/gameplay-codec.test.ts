@@ -235,6 +235,29 @@ describe('combat binary state', () => {
     ]);
   });
 
+  it('confirmed clothing boundary > decodes a released main peer outfit at field 11 without combat state', async () => {
+    // Regression: TECH-173 moved Character.outfit off released field 11, so main-encoded peers lost their outfit.
+    const { readAuthorityFrame } = await import('./authority-wire');
+    const { toBinary } = await import('@bufbuild/protobuf');
+    const released = protobuf.parse(`syntax = "proto3";
+      message Character { optional double x = 1; uint32 pose = 2; uint32 gender = 3; uint32 age = 4; string kimono = 5; optional uint32 outfit = 11; }
+      message OtherPlayer { uint64 id = 1; Character character = 2; }
+      message PlayersPart { repeated OtherPlayer players = 2; }
+      message Frame { uint32 version = 1; bytes players = 3; }`).root;
+    const peer = released.lookupType('PlayersPart').encode({ players: [{ id: 7, character: {
+      x: 0.5, pose: 1, gender: 1, age: 20, kimono: 'black', outfit: wire.Outfit.SCHOOL_UNIFORM } }] }).finish();
+    const players = makePlayersSnapshot(2);
+    const bytes = released.lookupType('Frame').encode({ version: 2,
+      players: Uint8Array.from([...toBinary(wire.PlayersSchema, players), ...peer]) }).finish();
+    const frame = readAuthorityFrame(bytes);
+    expect(frame?.payload.case).toBe('players');
+    if (frame?.payload.case !== 'players') return;
+    expect(frame.payload.value.players[0]?.character?.combat).toBeUndefined();
+    expect(toAppPlayers(frame.payload.value)?.players).toEqual([
+      { id: 7, x: 0.5, pose: 'stand', gender: 'girl', age: 20, kimono: 'black', outfit: 'schoolUniform' },
+    ]);
+  });
+
   it('confirmed clothing boundary > rejects contradictory and unknown owner clothing instead of authorizing it', () => {
     for (const [outfit, kimonoOn] of [
       [wire.Outfit.SCHOOL_UNIFORM, true], [wire.Outfit.HOME, true], [wire.Outfit.KIMONO, false], [99, false],
