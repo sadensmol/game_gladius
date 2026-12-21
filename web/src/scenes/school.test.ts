@@ -60,7 +60,12 @@ describe('school goal scene ownership', () => {
   });
 
   it('retains one registration and replaces the owned display on repeated room journeys', () => {
-    const game = new SchoolGame({ room: 'avlabariStreet', from: 'avlabari', kimonoOn: true });
+    const wardrobe = new SchoolGame({ room: 'toilet' });
+    wardrobe.use('wardrobe');
+    wardrobe.use('schoolUniform');
+    wardrobe.use('leftDoor');
+    expect(wardrobe.data).toMatchObject({ outfit: 'schoolUniform', kimonoOn: false });
+    const game = new SchoolGame({ room: 'avlabariStreet', from: 'avlabari', outfit: wardrobe.data.outfit, kimonoOn: false });
     const hud = game.scene.scene.get(SCHOOL_GOAL_SCENE_KEY);
     for (let visit = 0; visit < 3; visit += 1) {
       const previous = game.shown().find(({ text }) => text === GOAL);
@@ -156,17 +161,27 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('school gameplay integration', () => {
   it('enters from the visitor street and exits to the same street', () => {
-    const game = new SchoolGame({ room: 'avlabariStreet', from: 'avlabari', kimonoOn: true, carried: 'mug' });
+    const wardrobe = new SchoolGame({ room: 'toilet' });
+    wardrobe.use('wardrobe');
+    wardrobe.use('schoolUniform');
+    wardrobe.use('leftDoor');
+    expect(wardrobe.data).toMatchObject({ outfit: 'schoolUniform', kimonoOn: false });
+    const game = new SchoolGame({ room: 'avlabariStreet', from: 'avlabari', outfit: wardrobe.data.outfit, kimonoOn: false, carried: 'mug' });
     const door = portalBox(game.data.room, 'school', game.shown())!;
     expect(door.width, 'the school has a usable door aperture').toBeGreaterThan(0);
     game.use('school');
     expect(game.data.room).toBe('school98');
     game.use('leftDoor');
-    expect(game.data).toMatchObject({ room: 'avlabariStreet', kimonoOn: true, carried: 'mug' });
+    expect(game.data).toMatchObject({ room: 'avlabariStreet', outfit: 'schoolUniform', kimonoOn: false, carried: 'mug' });
   });
 
   it('refuses a distant visitor door tap with come closer instead of entering', () => {
-    const game = new SchoolGame({ room: 'avlabariStreet', from: 'avlabari', kimonoOn: true });
+    const wardrobe = new SchoolGame({ room: 'toilet' });
+    wardrobe.use('wardrobe');
+    wardrobe.use('schoolUniform');
+    wardrobe.use('leftDoor');
+    expect(wardrobe.data).toMatchObject({ outfit: 'schoolUniform', kimonoOn: false });
+    const game = new SchoolGame({ room: 'avlabariStreet', from: 'avlabari', outfit: wardrobe.data.outfit, kimonoOn: false });
     game.retreat('school');
     const door = portalBox(game.data.room, 'school', game.shown())!;
     const x = door.left + door.width / 2;
@@ -178,7 +193,12 @@ describe('school gameplay integration', () => {
   });
 
   it('uses the same public school from an Avlabari home and returns home', () => {
-    const game = new SchoolGame({ room: 'street', from: 'ground', kimonoOn: true }, undefined, { homeStop: 'avlabari' });
+    const wardrobe = new SchoolGame({ room: 'toilet' });
+    wardrobe.use('wardrobe');
+    wardrobe.use('schoolUniform');
+    wardrobe.use('leftDoor');
+    expect(wardrobe.data).toMatchObject({ outfit: 'schoolUniform', kimonoOn: false });
+    const game = new SchoolGame({ room: 'street', from: 'ground', outfit: wardrobe.data.outfit, kimonoOn: false }, undefined, { homeStop: 'avlabari' });
     game.use('school');
     expect(game.data.room).toBe('school98');
     expect(SCHOOL_PLACE).toEqual({ id: 'school98', type: 'school', access: 'public' });
@@ -187,7 +207,12 @@ describe('school gameplay integration', () => {
   });
 
   it('refuses a distant home-school tap and opens only once after repeated near taps', () => {
-    const game = new SchoolGame({ room: 'street', from: 'ground', kimonoOn: true }, undefined, { homeStop: 'avlabari' });
+    const wardrobe = new SchoolGame({ room: 'toilet' });
+    wardrobe.use('wardrobe');
+    wardrobe.use('schoolUniform');
+    wardrobe.use('leftDoor');
+    expect(wardrobe.data).toMatchObject({ outfit: 'schoolUniform', kimonoOn: false });
+    const game = new SchoolGame({ room: 'street', from: 'ground', outfit: wardrobe.data.outfit, kimonoOn: false }, undefined, { homeStop: 'avlabari' });
     game.retreat('school');
     const door = portalBox(game.data.room, 'school', game.shown(), 'avlabari')!;
     game.tapPoint({ x: door.left + door.width / 2, y: door.top + door.height * 0.8 });
@@ -271,7 +296,12 @@ describe('school gameplay integration', () => {
   });
 
   it('preserves daily credit and first arrival when leaving and returning', () => {
-    const game = inSchool();
+    const wardrobe = new SchoolGame({ room: 'toilet' });
+    wardrobe.use('wardrobe');
+    wardrobe.use('schoolUniform');
+    wardrobe.use('leftDoor');
+    expect(wardrobe.data).toMatchObject({ outfit: 'schoolUniform', kimonoOn: false });
+    const game = new SchoolGame({ room: 'school98', from: 'avlabariStreet', schoolArea: 'classroomA', outfit: wardrobe.data.outfit, kimonoOn: false });
     startSchoolDrill(game);
     finish(game, ['frame', 'hip-escape', 'technical-stand-up'], 0);
     useSchool(game, 'hall');

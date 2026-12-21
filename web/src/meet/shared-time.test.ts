@@ -692,7 +692,23 @@ describe('shared world and domain server authority', () => {
     const student = await domainOpen(production, { profile: { homeStop: 'avlabari' }, soloTimeMs: SCHOOL_OPEN_TIME_MS });
     const observer = await domainOpen(production, { profile: { homeStop: 'varketili' } });
 
-    await commonArea(production, student);
+    await through(production, student, 'toiletDoor', 'toilet');
+    await useTarget(production, student, 'wardrobe');
+    await useTarget(production, student, 'schoolUniform');
+    await through(production, student, 'leftDoor', 'bedroom');
+    for (const room of ['hall', 'kitchen', 'corridor']) await through(production, student, 'door', room);
+    await approach(production, student, 'door');
+    const floor = state(student).profile.floor;
+    if (!state(student).place.lift?.doorsOpen || state(student).place.lift?.currentFloor !== floor) {
+      expect(await intent(student, { useTarget: { targetId: 'door' } }, 1)).toMatchObject({ status: 1 });
+      for (let elapsed = 0; elapsed < 6_000 && (!state(student).place.lift?.doorsOpen || state(student).place.lift?.currentFloor !== floor); elapsed += 250) {
+        await tick(production, [student, observer], 250);
+      }
+    }
+    expect(state(student).place.lift).toMatchObject({ doorsOpen: true, currentFloor: floor });
+    await through(production, student, 'door', 'lift');
+    await tick(production, [student, observer], floor * 1_000 + 500);
+    await expect.poll(() => state(student).place.room, { timeout: 2_000, interval: 1 }).toBe('ground');
     await through(production, student, 'leftDoor', 'street');
     await through(production, student, 'school', 'school98');
 
@@ -747,7 +763,23 @@ describe('shared world and domain server authority', () => {
     expect(domainOwner(student)?.place.room).toBe('bedroom');
     expect(schoolOf(student)?.phase).toBe(1);
 
-    await commonArea(production, student);
+    await through(production, student, 'toiletDoor', 'toilet');
+    await useTarget(production, student, 'wardrobe');
+    await useTarget(production, student, 'schoolUniform');
+    await through(production, student, 'leftDoor', 'bedroom');
+    for (const room of ['hall', 'kitchen', 'corridor']) await through(production, student, 'door', room);
+    await approach(production, student, 'door');
+    const floor = state(student).profile.floor;
+    if (!state(student).place.lift?.doorsOpen || state(student).place.lift?.currentFloor !== floor) {
+      expect(await intent(student, { useTarget: { targetId: 'door' } }, 1)).toMatchObject({ status: 1 });
+      for (let elapsed = 0; elapsed < 6_000 && (!state(student).place.lift?.doorsOpen || state(student).place.lift?.currentFloor !== floor); elapsed += 250) {
+        await tick(production, [student], 250);
+      }
+    }
+    expect(state(student).place.lift).toMatchObject({ doorsOpen: true, currentFloor: floor });
+    await through(production, student, 'door', 'lift');
+    await tick(production, [student], floor * 1_000 + 500);
+    await expect.poll(() => state(student).place.room, { timeout: 2_000, interval: 1 }).toBe('ground');
     await through(production, student, 'leftDoor', 'street');
     await through(production, student, 'school', 'school98');
 

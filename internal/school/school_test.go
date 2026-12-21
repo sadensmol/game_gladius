@@ -294,8 +294,8 @@ func TestSchoolFullLessonCafeAndMidnightLifecycle(t *testing.T) {
 	if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "wardrobe"}); res.Status != gameplay.IntentStatusApplied {
 		t.Fatalf("wardrobe: %+v", res)
 	}
-	if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "kimono"}); res.Status != gameplay.IntentStatusApplied {
-		t.Fatalf("kimono: %+v", res)
+	if res := submit(t, rt, conn, &owner, gameplay.UseTargetIntent{TargetID: "schoolUniform"}); res.Status != gameplay.IntentStatusApplied {
+		t.Fatalf("school uniform: %+v", res)
 	}
 	doorStep(t, rt, clock, conn, &owner, "leftDoor", 500*time.Millisecond)
 	doorStep(t, rt, clock, conn, &owner, "door", 500*time.Millisecond)
