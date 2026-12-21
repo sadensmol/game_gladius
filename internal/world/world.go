@@ -32,6 +32,7 @@ const (
 	streetWidth = 3200.0
 	clubWidth   = 2400.0
 	floorY      = 580.0
+	trainSeatY  = 400.0
 	publicMinX  = 100.0
 	publicMaxX  = 700.0
 	streetMinX  = 100.0
@@ -441,10 +442,10 @@ func (w *World) Resolve(id gameplay.PlaceID) (gameplay.Place, error) {
 			MaxX:        publicMaxX,
 			Targets:     []gameplay.TargetSpec{trainDoorTarget(false)},
 			SeatAnchors: []gameplay.SeatAnchor{
-				{Seat: gameplay.TrainSeatSeat1, Anchor: gameplay.Anchor{WorldX: 122.5, FloorY: floorY}},
-				{Seat: gameplay.TrainSeatSeat2, Anchor: gameplay.Anchor{WorldX: 247.5, FloorY: floorY}},
-				{Seat: gameplay.TrainSeatSeat3, Anchor: gameplay.Anchor{WorldX: 552.5, FloorY: floorY}},
-				{Seat: gameplay.TrainSeatSeat4, Anchor: gameplay.Anchor{WorldX: 677.5, FloorY: floorY}},
+				{Seat: gameplay.TrainSeatSeat1, Anchor: gameplay.Anchor{WorldX: 122.5, FloorY: trainSeatY}},
+				{Seat: gameplay.TrainSeatSeat2, Anchor: gameplay.Anchor{WorldX: 247.5, FloorY: trainSeatY}},
+				{Seat: gameplay.TrainSeatSeat3, Anchor: gameplay.Anchor{WorldX: 552.5, FloorY: trainSeatY}},
+				{Seat: gameplay.TrainSeatSeat4, Anchor: gameplay.Anchor{WorldX: 677.5, FloorY: trainSeatY}},
 			},
 			Train: &gameplay.TrainSpec{
 				Route:        route,
