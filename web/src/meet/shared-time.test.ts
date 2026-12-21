@@ -2378,4 +2378,23 @@ describe('combat authority', () => {
     await production.advance(900);
     await expect.poll(() => combatOwner(peer)?.core?.combat?.active, { timeout: 2_000, interval: 1 }).toMatchObject({ id: exchange?.id, phase: 2, result: 7 });
   });
+
+  it('refuses an immediate re-attack on the same target and lets the target move first', async () => {
+    // Regression: TECH-173 B1, an attacker re-engaged the same target at 1950 ms and froze it indefinitely.
+    const [first, second] = await combatPair(production);
+    const target = BigInt(onlyPeer(first).id);
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } })).toMatchObject({ status: 1 });
+    const settled = combatOwner(first)?.core?.combat?.active?.id;
+    await production.advance(1950);
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } })).toMatchObject({ status: 2, refusal: 4 });
+    expect(combatOwner(first)?.core?.combat?.active).toBeUndefined();
+    await expect.poll(() => combatOwner(second)?.core?.combat?.active, { timeout: 2_000, interval: 1 }).toBeUndefined();
+    expect(combatFrames(second).some(({ payload }) => payload.case === 'ownerSnapshot' &&
+      payload.value.core?.combat?.active !== undefined && payload.value.core.combat.active.id !== settled)).toBe(false);
+    const x = state(second).actor.worldX;
+    expect(await intent(second, { move: { direction: 1 } }, 1)).toMatchObject({ status: 1 });
+    await production.advance(200);
+    expect(await intent(second, { move: { direction: 0 } }, 1)).toMatchObject({ status: 1 });
+    expect(state(second).actor.worldX).toBeGreaterThan(x);
+  });
 });
