@@ -21,7 +21,9 @@ Each one answers a tap that the game refuses. The words are in [language.md](lan
 | take, select, return or cook while an inventory portion is in use | finish using the current item |
 | a world action or inventory selection while the phone viewer is open | close the phone first |
 | Drink from an empty water bottle | refill at the kitchen sink |
-| the door out of the flat, without the kimono | put on the kimono |
+| the door out of the flat, in home clothes | wear a kimono or school uniform |
+| either school entrance, without uniform | wear school uniform; kimono is not allowed |
+| the club entrance or training, without kimono | put on the kimono |
 | the club door, on a day without training | no training today |
 | the door out of the club, during the push-ups | do the push-ups |
 | an arrow or the jump button, from the first push-up to the last | do the push-ups |

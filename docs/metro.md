@@ -9,8 +9,8 @@ A left door leads one place back, a right door one place on. On the second stree
 round: the character comes out at the right end and walks to the left. Trains go both ways.
 Settings preserve the current location; they do not provide a shortcut home.
 
-The character wears the kimono in all these places, because the door out of the flat opens only in it:
-[rooms.md](rooms.md), *Wardrobe*. Character settings keep the kimono on and apply its edited color.
+The character wears either the kimono or school uniform in outdoor and metro places:
+[rooms.md](rooms.md), *Wardrobe*. Character settings preserve the worn outfit and update selected kimono appearance without equipping it.
 
 | Place | Left | Right | Train |
 |---|---|---|---|
@@ -188,6 +188,9 @@ This is TECH-141's autonomous implementation choice for public meetings, not a n
   it stands up.
 
 ## The club
+
+Club entry requires kimono before any knock, late penalty or automatic preparation begins.
+School uniform refuses entry with the localized kimono requirement. The player can still return along the ordinary street.
 
 - A McDonald's with its yellow arches stands in the middle of the second street, between the corner and the club. The
   character can go in: [mcdonalds.md](mcdonalds.md).

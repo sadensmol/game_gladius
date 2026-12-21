@@ -154,6 +154,67 @@ describe('gameplay-codec target bounds', () => {
   });
 });
 
+  it('confirmed clothing boundary > decodes uniform owner and peer clothing without repurposing kimono color', () => {
+    const owner = makeOwnerSnapshot(2);
+    expect(owner.actor).toBeDefined();
+    if (owner.actor === undefined) return;
+    owner.actor.outfit = wire.Outfit.SCHOOL_UNIFORM;
+    expect(toAppOwner(owner)?.actor).toMatchObject({ outfit: 'schoolUniform', kimonoOn: false });
+    expect(toAppOwner(owner)?.profile).toMatchObject({ kimono: 'black' });
+    const players = makePlayersSnapshot(2);
+    players.players = [create(wire.OtherPlayerSchema, { id: 7n,
+      character: { x: 0.5, pose: 1, gender: 1, age: 20, kimono: 'black', outfit: wire.Outfit.SCHOOL_UNIFORM } })];
+    expect(toAppPlayers(players)?.players).toEqual([
+      { id: 7, x: 0.5, pose: 'stand', gender: 'girl', age: 20, kimono: 'black', outfit: 'schoolUniform' },
+    ]);
+  });
+
+  it('confirmed clothing boundary > rejects contradictory and unknown owner clothing instead of authorizing it', () => {
+    for (const [outfit, kimonoOn] of [
+      [wire.Outfit.SCHOOL_UNIFORM, true], [wire.Outfit.HOME, true], [wire.Outfit.KIMONO, false], [99, false],
+    ] as const) {
+      const owner = makeOwnerSnapshot(2);
+      expect(owner.actor).toBeDefined();
+      if (owner.actor === undefined) return;
+      Object.assign(owner.actor, { outfit, kimonoOn });
+      expect(toAppOwner(owner), `outfit=${outfit}, kimonoOn=${kimonoOn}`).toBeUndefined();
+    }
+  });
+
+  it('confirmed clothing boundary > rejects unknown public clothing instead of guessing a drawable outfit', () => {
+    const players = makePlayersSnapshot(2);
+    const character = create(wire.CharacterSchema, { x: 0.5, pose: 1, gender: 1, age: 20, kimono: 'black' });
+    Object.assign(character, { outfit: 99 });
+    players.players = [create(wire.OtherPlayerSchema, { id: 7n, character })];
+    expect(toAppPlayers(players)).toBeUndefined();
+  });
+
+  it('confirmed clothing boundary > keeps confirmed uniform state when malformed binary clothing updates arrive', async () => {
+    const { toBinary } = await import('@bufbuild/protobuf');
+    const browser = client();
+    try {
+      ready(browser.socket);
+      const owner = makeOwnerSnapshot(2);
+      owner.sequence = 2n;
+      expect(owner.actor).toBeDefined();
+      if (owner.actor === undefined) return;
+      owner.actor.outfit = wire.Outfit.SCHOOL_UNIFORM;
+      browser.socket.raw(toBinary(wire.ServerFrameSchema, create(wire.ServerFrameSchema, {
+        version: 2, payload: { case: 'ownerSnapshot', value: owner },
+      })));
+      expect(browser.session.owner()?.actor).toMatchObject({ outfit: 'schoolUniform', kimonoOn: false });
+      const accepted = browser.session.owner();
+      owner.sequence = 3n;
+      owner.actor.kimonoOn = true;
+      browser.socket.raw(toBinary(wire.ServerFrameSchema, create(wire.ServerFrameSchema, {
+        version: 2, payload: { case: 'ownerSnapshot', value: owner },
+      })));
+      expect(browser.session.owner()).toEqual(accepted);
+    } finally {
+      browser.session.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
 describe('train seat contact bounds', () => {
   function makeTrainPlace(firstAnchor = { worldX: 122.5, floorY: 400 }): wire.PlaceState {
     return create(wire.PlaceStateSchema, {

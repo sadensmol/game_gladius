@@ -6,6 +6,7 @@ import {
   FRIDGE_OPEN,
   JAM,
   KIMONO,
+  SCHOOL_UNIFORM,
   KITCHEN_BASE_CABINET_OPEN,
   KITCHEN_WALL_CABINET_OPEN,
   MILK,
@@ -51,7 +52,7 @@ export type ItemPart =
   | 'toothbrush';
 
 // a thing that the character puts on
-export type ClothesPart = 'kimono';
+export type ClothesPart = 'kimono' | 'schoolUniform';
 
 export type StoredPart = ItemPart | ClothesPart;
 
@@ -84,13 +85,14 @@ export const STORED: Readonly<Record<StoredPart, Stored>> = {
   soap: { picture: SOAP, size: 60, holder: 'washCabinet', place: { x: 0.49, y: 0.58 } },
   shampoo: { picture: SHAMPOO, size: 60, holder: 'washCabinet', place: { x: 0.86, y: 0.58 } },
   kimono: { picture: KIMONO, size: 120, holder: 'wardrobe', place: { x: 0.5, y: 0.33 } },
+  schoolUniform: { picture: SCHOOL_UNIFORM, size: 64, holder: 'wardrobe', place: { x: 0.7, y: 0.67 } },
   towel: { picture: TOWEL, size: 60, holder: 'wardrobe', place: { x: 0.3, y: 0.48 } },
   phone: { picture: PHONE, size: 40, holder: 'bedsideTable', place: { x: 0.35, y: 0.77 } },
   toothbrush: { picture: TOOTHBRUSH, size: 44, holder: 'washCabinet', place: { x: 0.12, y: 0.9 } },
   waterBottle: { picture: WATER_BOTTLE, size: 44, holder: 'fridge', place: { x: 0.5, y: 0.34 } },
 };
 
-export const STORED_PARTS: readonly StoredPart[] = ['plate', 'cookies', 'mug', 'jam', 'pasta', 'apple', 'milk', 'cake', 'waterBottle', 'soap', 'shampoo', 'kimono', 'towel', 'toothbrush', 'phone'];
+export const STORED_PARTS: readonly StoredPart[] = ['plate', 'cookies', 'mug', 'jam', 'pasta', 'apple', 'milk', 'cake', 'waterBottle', 'soap', 'shampoo', 'kimono', 'schoolUniform', 'towel', 'toothbrush', 'phone'];
 
 export const BUILT_IN: Readonly<Record<BuiltInPart, { readonly size: Size; readonly openPicture: Picture }>> = {
   wallCabinet: { size: { width: 204, height: 92 }, openPicture: KITCHEN_WALL_CABINET_OPEN },

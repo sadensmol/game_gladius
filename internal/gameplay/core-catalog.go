@@ -94,6 +94,7 @@ func storedTarget(source coreSource, place Place) TargetSpec {
 	case ItemKindPhone: x, y, size = .35, .77, 40
 	case "waterBottle": x, y, size = .5, .34, 44
 	case "kimono": x, y, size = .5, .33, 120
+	case "schoolUniform": x, y, size = .7, .67, 64
 	}
 	if source.target == "bedsideCookies" { x, y = .65, .5 }
 	parent := TargetID(source.holder)

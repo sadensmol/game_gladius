@@ -258,7 +258,7 @@ describe('a tap from afar on a door that the character cannot enter', () => {
   it('names the kimono in the kitchen (TECH-134 AC4)', () => {
     const game = new FakeGame({ room: 'kitchen', from: 'hall' });
     tapFarDoor(game, 'right');
-    expect(shownNotices()).toEqual(['putOnKimono']);
+    expect(shownNotices()).toEqual(['outdoorClothes']);
     expect(game.opened, 'rooms opened').toEqual([]);
   });
 
@@ -314,6 +314,8 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmp
     closePractice: 'ჯერ დახურე მოძრაობების ვარჯიში.',
     finishWarmUp: 'ჯერ გახურება დაასრულე!',
     putOnKimono: 'ჯერ კიმონო ჩაიცვი! ის საპირფარეშოს კარადაშია.',
+    outdoorClothes: 'გარეთ გასასვლელად კიმონო ან სკოლის ფორმა ჩაიცვი. ორივე საპირფარეშოს კარადაშია.',
+    schoolUniform: 'სკოლაში შესასვლელად სკოლის ფორმა ჩაიცვი. კიმონოთი შესვლა არ შეიძლება.',
     noTraining: 'დღეს ვარჯიში არ არის. მოდი სამშაბათს ან ხუთშაბათს 10:00-ზე ან შაბათს 17:00-ზე.',
     doPushUps: 'ჯერ ასი აჯიმანია გააკეთე!',
     trainMoving: 'კარი დაკეტილია: მატარებელი ჯერ კიდევ მოძრაობს.',
@@ -338,6 +340,8 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmp
     closePractice: 'Сначала закрой упражнение.',
     finishWarmUp: 'Сначала закончи разминку!',
     putOnKimono: 'Сначала надень кимоно! Оно в шкафу в туалете.',
+    outdoorClothes: 'Для выхода надень кимоно или школьную форму. Они в шкафу в туалете.',
+    schoolUniform: 'Для входа в школу надень школьную форму. В кимоно входить нельзя.',
     noTraining: 'Сегодня нет тренировки. Приходи во вторник или в четверг в 10:00 или в субботу в 17:00.',
     doPushUps: 'Сначала отожмись сто раз!',
     trainMoving: 'Двери закрыты: поезд ещё едет.',
@@ -362,6 +366,8 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmp
     closePractice: 'Спочатку закрий вправу.',
     finishWarmUp: 'Спочатку закінчи розминку!',
     putOnKimono: 'Спочатку одягни кімоно! Воно в шафі в туалеті.',
+    outdoorClothes: 'Для виходу одягни кімоно або шкільну форму. Вони в шафі в туалеті.',
+    schoolUniform: 'Для входу до школи одягни шкільну форму. У кімоно входити не можна.',
     noTraining: 'Сьогодні немає тренування. Приходь у вівторок або четвер о 10:00 чи в суботу о 17:00.',
     doPushUps: 'Спочатку віджмися сто разів!',
     trainMoving: 'Двері зачинені: поїзд ще їде.',
@@ -386,6 +392,8 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmp
     closePractice: 'Close practice first.',
     finishWarmUp: 'Finish the warm-up first!',
     putOnKimono: 'Put on the kimono first! It is in the wardrobe in the toilet room.',
+    outdoorClothes: 'Wear a kimono or school uniform to go outside. Both are in the toilet-room wardrobe.',
+    schoolUniform: 'Wear your school uniform to enter school. You cannot enter in a kimono.',
     noTraining: 'No training today. Come on Tuesday or Thursday at 10:00 or on Saturday at 17:00.',
     doPushUps: 'Do the hundred push-ups first!',
     trainMoving: 'The doors are closed: the train is still moving.',
@@ -644,12 +652,12 @@ describe('the notification of a room', () => {
 
   it('names the kimono at the closed door out of the flat (TECH-134 AC4)', () => {
     const game = kitchen(false);
-    expectRefused(game, 'putOnKimono', { 'the hand': () => game.tapHand('right') });
+    expectRefused(game, 'outdoorClothes', { 'the hand': () => game.tapHand('right') });
   });
 
   it('names the kimono after a tap on the door itself (TECH-134 AC4)', () => {
     const game = kitchen(false);
-    expectRefused(game, 'putOnKimono', { 'the door': () => tapDoorPicture(game, 'right') });
+    expectRefused(game, 'outdoorClothes', { 'the door': () => tapDoorPicture(game, 'right') });
   });
 
   it('says at the club that there is no training (TECH-134 AC5)', () => {
@@ -772,7 +780,7 @@ describe('the notification of a room', () => {
     barred.tap(buttonLayout(barred.window.width, barred.window.height).up);
     expect(shownNotices(), 'before the refused tap').toEqual([]);
     barred.tapHand('right');
-    expectOnly('putOnKimono', 'the refused tap');
+    expectOnly('outdoorClothes', 'the refused tap');
   });
 });
 });

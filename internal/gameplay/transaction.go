@@ -215,7 +215,7 @@ func (t *Transaction) reaches(id TargetID) bool {
 				return t.reachesSpec(storedTarget(coreSource{item: "waterBottle", holder: HolderIDFridge, target: "waterBottle"}, place))
 			}
 		}
-		if id == "kimono" && place.Room == "toilet" && slices.Contains(t.state.Core.Holders, HolderIDWardrobe) { return t.reachesSpec(storedTarget(coreSource{item: "kimono", holder: HolderIDWardrobe, target: "kimono"}, place)) }
+		if (id == "kimono" || id == "schoolUniform") && place.Room == "toilet" && slices.Contains(t.state.Core.Holders, HolderIDWardrobe) { return t.reachesSpec(storedTarget(coreSource{item: ItemKind(id), holder: HolderIDWardrobe, target: id}, place)) }
 		return false
 	}
 	for _, target := range t.state.Place.Targets {
@@ -284,8 +284,10 @@ func (t *Transaction) finish() error {
 			}
 		}
 		if place.Room == "toilet" && slices.Contains(t.state.Core.Holders, HolderIDWardrobe) {
-			target := storedTarget(coreSource{item: "kimono", holder: HolderIDWardrobe, target: "kimono"}, place)
-			if t.reachesSpec(target) { targets = append(targets, target) }
+			for _, id := range []TargetID{"kimono", "schoolUniform"} {
+				target := storedTarget(coreSource{item: ItemKind(id), holder: HolderIDWardrobe, target: id}, place)
+				if t.reachesSpec(target) { targets = append(targets, target) }
+			}
 		}
 		const maxPrivateTargets = 24
 		if len(targets) > maxPrivateTargets { targets = targets[:maxPrivateTargets] }

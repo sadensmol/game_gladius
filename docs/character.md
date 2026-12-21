@@ -81,7 +81,7 @@ The room of the training screen follows the gender and the age.
   out beside the door: [rooms.md](rooms.md), *Doors*.
 - Clothes: a white T-shirt and blue trousers for a boy and a girl, at any age and with any kimono
   and belt answer. It wears no kimono and no belt.
-  It can put on the kimono from the wardrobe with the selected white or grey-white belt.
+  It can put on the kimono from the wardrobe with the selected white or grey-white belt, or wear the separate school uniform without a belt.
   The explicit "no belt" choice stays beltless: [rooms.md](rooms.md), *Wardrobe*.
 - Height, the details of the age group and the grey hair and beard follow the age, as in *Picture*.
 - Buttons: left and right in the bottom-left corner, up in the bottom-right corner, with arrows

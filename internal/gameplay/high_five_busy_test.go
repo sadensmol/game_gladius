@@ -219,7 +219,32 @@ func TestGiveFiveRefusesVictimInRestaurantMenuAndSchoolLesson(t *testing.T) {
 		{sVictimConn, &sVictim},
 		{sPeerConn, &sPeer},
 	} {
-		travelHomeToStreet(t, rt2, clock2, p.conn, p.owner)
+		enterDoor(t, rt2, clock2, p.conn, p.owner, "toiletDoor", 500*time.Millisecond)
+		walkTo(t, rt2, clock2, p.conn, p.owner, 662)
+		if res := submit(t, rt2, p.conn, p.owner, gameplay.UseTargetIntent{TargetID: "wardrobe"}); res.Status != gameplay.IntentStatusApplied {
+			t.Fatalf("wardrobe: %+v", res)
+		}
+		if res := submit(t, rt2, p.conn, p.owner, gameplay.UseTargetIntent{TargetID: "schoolUniform"}); res.Status != gameplay.IntentStatusApplied {
+			t.Fatalf("school uniform: %+v", res)
+		}
+		enterDoor(t, rt2, clock2, p.conn, p.owner, "leftDoor", 500*time.Millisecond)
+		enterDoor(t, rt2, clock2, p.conn, p.owner, "door", 500*time.Millisecond)
+		enterDoor(t, rt2, clock2, p.conn, p.owner, "door", 500*time.Millisecond)
+		enterDoor(t, rt2, clock2, p.conn, p.owner, "door", 500*time.Millisecond)
+		walkTo(t, rt2, clock2, p.conn, p.owner, 662)
+		if res := submit(t, rt2, p.conn, p.owner, gameplay.UseTargetIntent{TargetID: "door"}); res.Status != gameplay.IntentStatusApplied {
+			t.Fatalf("summon lift: %+v", res)
+		}
+		clock2.Advance(1000 * time.Millisecond)
+		deliver(t, rt2, sVictimConn, &sVictim)
+		deliver(t, rt2, sPeerConn, &sPeer)
+		if res := submit(t, rt2, p.conn, p.owner, gameplay.UseTargetIntent{TargetID: "door"}); res.Status != gameplay.IntentStatusApplied {
+			t.Fatalf("ride lift: %+v", res)
+		}
+		clock2.Advance(2000 * time.Millisecond)
+		deliver(t, rt2, sVictimConn, &sVictim)
+		deliver(t, rt2, sPeerConn, &sPeer)
+		enterDoor(t, rt2, clock2, p.conn, p.owner, "leftDoor", 500*time.Millisecond)
 		enterDoor(t, rt2, clock2, p.conn, p.owner, "school", 500*time.Millisecond)
 		walkTo(t, rt2, clock2, p.conn, p.owner, 260)
 		var rev uint64

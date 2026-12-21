@@ -1,10 +1,10 @@
 import type { Language } from '../language';
 
-export const ITEM_CUE_TEXTS: Readonly<Record<Language, { readonly take: string; readonly giveBack: string; readonly wear: string; readonly remove: string; readonly kimono: string }>> = {
-  ka: { take: 'აღება', giveBack: 'დაბრუნება', wear: 'ჩაცმა', remove: 'გახდა', kimono: 'კიმონო' },
-  ru: { take: 'Взять', giveBack: 'Вернуть', wear: 'Надеть', remove: 'Снять', kimono: 'Кимоно' },
-  uk: { take: 'Взяти', giveBack: 'Повернути', wear: 'Одягнути', remove: 'Зняти', kimono: 'Кімоно' },
-  en: { take: 'Take', giveBack: 'Return', wear: 'Wear', remove: 'Remove', kimono: 'Kimono' },
+export const ITEM_CUE_TEXTS: Readonly<Record<Language, { readonly take: string; readonly giveBack: string; readonly wear: string; readonly remove: string; readonly kimono: string; readonly schoolUniform: string }>> = {
+  ka: { take: 'აღება', giveBack: 'დაბრუნება', wear: 'ჩაცმა', remove: 'გახდა', kimono: 'კიმონო', schoolUniform: 'სკოლის ფორმა' },
+  ru: { take: 'Взять', giveBack: 'Вернуть', wear: 'Надеть', remove: 'Снять', kimono: 'Кимоно', schoolUniform: 'Школьная форма' },
+  uk: { take: 'Взяти', giveBack: 'Повернути', wear: 'Одягнути', remove: 'Зняти', kimono: 'Кімоно', schoolUniform: 'Шкільна форма' },
+  en: { take: 'Take', giveBack: 'Return', wear: 'Wear', remove: 'Remove', kimono: 'Kimono', schoolUniform: 'School uniform' },
 };
 
 export const AUTHORITY_UNAVAILABLE: Readonly<Record<Language, string>> = {

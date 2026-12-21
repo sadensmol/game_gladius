@@ -173,9 +173,13 @@ func (t *Transaction) useTarget(id TargetID) Decision {
 	case "toilet":
 		if !t.state.Core.Rest.ToiletOpen { t.state.Core.Rest.ToiletOpen = true; return Decision{Applied: true} }
 		return t.ToggleRest(id, RestKindToilet)
-	case "kimono":
+	case "kimono", "schoolUniform":
 		if !slices.Contains(t.state.Core.Holders, HolderIDWardrobe) { return Decision{Refusal: RefusalBlocked} }
-		t.state.Actor.KimonoOn = !t.state.Actor.KimonoOn
+		outfit := OutfitKimono
+		if id == "schoolUniform" { outfit = OutfitSchoolUniform }
+		if t.state.Actor.EffectiveOutfit() == outfit { outfit = OutfitHome }
+		t.state.Actor.Outfit = outfit
+		t.state.Actor.KimonoOn = outfit == OutfitKimono
 		return Decision{Applied: true}
 	case "stove":
 		pasta := t.state.Inventory.Selected != nil && t.state.Inventory.Slots[*t.state.Inventory.Selected] != nil && t.state.Inventory.Slots[*t.state.Inventory.Selected].Item == ItemKindPasta
@@ -231,7 +235,8 @@ func (t *Transaction) transition(id TargetID) Decision {
 			if reciprocal == "leftDoor" { arrival.WorldX = target.Bounds.X + target.Bounds.Width + 10 + place.MinX } else { arrival.WorldX = target.Bounds.X - 10 - place.MinX }
 		}
 	} else {
-		if room == "kitchen" && id == "door" && !t.state.Actor.KimonoOn { return Decision{Refusal: RefusalBlocked} }
+		if room == "kitchen" && id == "door" && !t.state.Actor.EffectiveOutfit().CanGoOutside() { return Decision{Refusal: RefusalBlocked} }
+		if id == "school" && !t.state.Actor.EffectiveOutfit().CanEnterSchool() { return Decision{Refusal: RefusalBlocked} }
 		if t.runtime.world == nil { return Decision{Refusal: RefusalNotReady} }
 		resolved, err := t.runtime.world.Transition(t.Owner(), id, t.World().Calendar)
 		if err != nil {
@@ -280,6 +285,7 @@ func (t *Transaction) transition(id TargetID) Decision {
 	if !finite(arrival.WorldX) || arrival.WorldX < place.MinX || arrival.WorldX > place.MaxX || arrival.FloorY != place.FloorY { t.err = ErrInternal; return Decision{} }
 	late := false
 	if place.Room == "club" {
+		if !t.state.Actor.EffectiveOutfit().CanTrain() { return Decision{Refusal: RefusalBlocked} }
 		day := int64(t.state.GameTimeMS/1440000) % 7
 		start := 600000.0
 		if day == 5 { start = 1020000 } else if day != 1 && day != 3 { return Decision{Refusal: RefusalBlocked} }

@@ -1,4 +1,5 @@
 import type { Belt, Gender, Kimono } from '../character';
+import type { Outfit } from '../clothing';
 import type { PublicMotion, TrainSeat } from './gameplay';
 import type { RosterPage } from './meeting';
 
@@ -17,6 +18,7 @@ export type SharedCharacter = {
 export type SharedAppearance = SharedCharacter & {
   readonly belt?: Belt;
   readonly motion?: PublicMotion;
+  readonly outfit?: Outfit;
 };
 
 export type OtherPlayer = SharedAppearance & {

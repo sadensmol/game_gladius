@@ -17,9 +17,9 @@ export function loadInventory(): Inventory {
       if (typeof entry !== 'object' || entry === null) return undefined;
       const item: unknown = Reflect.get(entry, 'item');
       const sourceId: unknown = Reflect.get(entry, 'sourceId');
-      const stored = (Object.keys(STORED) as (keyof typeof STORED)[]).find((key) => key !== 'kimono' && key === item);
+      const stored = (Object.keys(STORED) as (keyof typeof STORED)[]).find((key) => key !== 'kimono' && key !== 'schoolUniform' && key === item);
       const dish = DISHES.find((key) => key === item);
-      if ((stored === undefined && dish === undefined) || stored === 'kimono') return undefined;
+      if ((stored === undefined && dish === undefined) || stored === 'kimono' || stored === 'schoolUniform') return undefined;
       if (sourceId !== undefined) {
         if (typeof sourceId !== 'string' || seen.has(sourceId)) return undefined;
         if (stored === undefined || !matchesItemSource(stored, sourceId)) return undefined;
