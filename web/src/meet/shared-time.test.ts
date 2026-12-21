@@ -11,6 +11,7 @@ import { TRAIN_DOORS_OPEN } from '../assets';
 import { TEXTS } from '../texts';
 import { FakeGame, goThroughTrainDoors } from '../test-support/fake-game';
 import { englishDevice } from '../test-support/school-harness';
+import { combatFrames, combatOwner, combatPair, combatPlayers, combatSubmit } from '../test-support/authority-harness';
 
 vi.mock('phaser', () => ({
   Core: { Events: { BLUR: 'blur' } },
@@ -1954,5 +1955,472 @@ describe('testserver fixture cleanup', () => {
     vi.spyOn(fixture, 'clear').mockRejectedValueOnce(new Error('socket close timeout'));
     await expect(fixture.stop()).rejects.toThrow('socket close timeout');
     expect(() => process.kill(pid, 0)).toThrow();
+  });
+});
+
+describe('combat authority', () => {
+  const production = sharedAppFixture;
+  beforeEach(() => production.reset());
+  afterEach(async () => { vi.unstubAllGlobals(); await production.clear(); });
+
+  async function uniformStreetPair(): Promise<readonly [Peer, Peer]> {
+    const fighter = await publicOpen(production);
+    const pupil = await publicOpen(production);
+    await commonArea(production, fighter);
+    await through(production, fighter, 'leftDoor', 'street');
+    await through(production, pupil, 'toiletDoor', 'toilet');
+    await useTarget(production, pupil, 'wardrobe');
+    await useTarget(production, pupil, 'schoolUniform');
+    expect(combatOwner(pupil)?.actor).toMatchObject({ outfit: 3, kimonoOn: false });
+    await through(production, pupil, 'leftDoor', 'bedroom');
+    for (const room of ['hall', 'kitchen', 'corridor']) await through(production, pupil, 'door', room);
+    await approach(production, pupil, 'door');
+    const floor = state(pupil).profile.floor;
+    if (!state(pupil).place.lift?.doorsOpen || state(pupil).place.lift?.currentFloor !== floor) {
+      expect(await intent(pupil, { useTarget: { targetId: 'door' } }, 1)).toMatchObject({ status: 1 });
+      for (let elapsed = 0; elapsed < 6_000 && (!state(pupil).place.lift?.doorsOpen || state(pupil).place.lift?.currentFloor !== floor); elapsed += 250) {
+        await tick(production, [pupil], 250);
+      }
+    }
+    await through(production, pupil, 'door', 'lift');
+    await tick(production, [pupil], floor * 1_000 + 500);
+    await expect.poll(() => state(pupil).place.room, { timeout: 2_000, interval: 1 }).toBe('ground');
+    await through(production, pupil, 'leftDoor', 'street');
+    await walk(production, pupil, { x: state(fighter).actor.worldX, reach: 1 });
+    await reciprocal(fighter, pupil);
+    expect([combatOwner(fighter)?.actor?.kimonoOn, combatOwner(pupil)?.actor?.outfit]).toEqual([true, 3]);
+    return [fighter, pupil];
+  }
+
+  it('keeps attack and defense choices independent and owner private', async () => {
+    const [first, second] = await combatPair(production);
+    const inventory = combatOwner(first)?.inventory;
+    expect(await combatSubmit(first, { body: { case: 'combatSelect', value: { slot: 1, move: 2 } } })).toMatchObject({ status: 1 });
+    expect(combatOwner(first)?.core?.combat).toMatchObject({ attack: 2, defense: 4 });
+    expect(await combatSubmit(first, { body: { case: 'combatSelect', value: { slot: 2, move: 5 } } })).toMatchObject({ status: 1 });
+    expect(combatOwner(first)?.core?.combat).toMatchObject({ attack: 2, defense: 5 });
+    expect(combatOwner(first)?.core?.combat?.active).toBeUndefined();
+    expect(combatOwner(first)?.inventory).toEqual(inventory);
+    await expect.poll(() => combatPlayers(second)?.players.length, { timeout: 2_000, interval: 1 }).toBe(1);
+    expect(combatPlayers(second)?.players[0]?.character?.combat).toBeUndefined();
+    expect(combatOwner(second)?.core?.combat?.active).toBeUndefined();
+  });
+
+  it('refuses a move when the chosen kimono is not actually worn', async () => {
+    const peer = await publicOpen(production);
+    const before = combatOwner(peer);
+    expect(before?.profile?.kimono).toBe('black');
+    expect(before?.actor?.kimonoOn).toBe(false);
+    expect(await combatSubmit(peer, { body: { case: 'combatUse', value: { slot: 1 } } })).toMatchObject({ status: 2, refusal: 8 });
+    expect(combatOwner(peer)?.actor).toEqual(before?.actor);
+    expect(combatOwner(peer)?.inventory).toEqual(before?.inventory);
+  });
+
+  it('demonstrates alone in a private room without changing possessions lessons or shared pace', async () => {
+    const peer = await domainOpen(production, { inventory: { slots: [
+      { index: 0, item: 'apple', sourceId: 'kitchen.fridge.apple' },
+      { index: 1, item: 'plate', sourceId: 'kitchen.wallCabinet.plate' },
+      { index: 2, item: 'waterBottle', sourceId: 'kitchen.fridge.waterBottle', waterBottle: { remainingSips: 7 } },
+      { index: 3, item: 'soap', sourceId: 'toilet.washCabinet.soap' },
+    ], selected: 2 } });
+    const observer = await open(production, { ...SEED, inventory: { ...SEED.inventory, using: { slot: 0, elapsedMs: 400 } } });
+    expect(await intent(observer, { pause: {} }, 1)).toMatchObject({ status: 1 });
+    await through(production, peer, 'toiletDoor', 'toilet');
+    await useTarget(production, peer, 'wardrobe');
+    await useTarget(production, peer, 'kimono');
+    const before = combatOwner(peer);
+    const other = combatOwner(observer);
+    expect(await combatSubmit(peer, { body: { case: 'combatUse', value: { slot: 2 } } })).toMatchObject({ status: 1 });
+    expect(combatOwner(peer)?.core?.combat?.active).toMatchObject({ role: 1, move: 4, phase: 1, durationMs: 1950 });
+    expect(combatOwner(peer)?.core?.combat?.active?.opponentId).toBeUndefined();
+    await production.advance(900);
+    await expect.poll(() => combatOwner(peer)?.core?.combat?.active, { timeout: 2_000, interval: 1 }).toMatchObject({ phase: 2, result: 7 });
+    await production.advance(1050);
+    await expect.poll(() => combatOwner(peer)?.core?.combat?.active, { timeout: 2_000, interval: 1 }).toBeUndefined();
+    await expect.poll(() => combatOwner(observer)?.gameTimeMs, { timeout: 2_000, interval: 1 }).toBeCloseTo((other?.gameTimeMs ?? 0) + 650, 1);
+    expect(combatOwner(peer)?.inventory).toEqual(before?.inventory);
+    expect(combatOwner(peer)?.sources).toEqual(before?.sources);
+    expect(combatOwner(peer)?.domains).toEqual(before?.domains);
+    expect(combatOwner(peer)?.core?.club).toEqual(before?.core?.club);
+    expect(combatOwner(observer)?.inventory).toEqual(other?.inventory);
+    expect(snapshot(peer)?.players ?? []).toEqual([]);
+    expect(snapshot(observer)?.players ?? []).toEqual([]);
+    expect(authorityFrames(observer).filter((frame) => frame.session !== undefined).at(-1)?.session?.mode).toBe(2);
+  });
+
+  it('refuses paused combat without advancing unfinished private use or changing another owner', async () => {
+    const first = await open(production, SEED);
+    const second = await publicOpen(production);
+    await commonArea(production, first);
+    expect(await intent(first, { useSelected: { action: 1 } }, 1)).toMatchObject({ status: 1 });
+    expect(await intent(first, { pause: {} }, 1)).toMatchObject({ status: 1 });
+    const before = combatOwner(first);
+    const other = combatOwner(second);
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1 } } })).toMatchObject({ status: 2, refusal: 4 });
+    expect(combatOwner(first)?.inventory).toEqual(before?.inventory);
+    expect(combatOwner(first)?.actor).toEqual(before?.actor);
+    expect(combatOwner(second)?.domains).toEqual(other?.domains);
+    expect(combatOwner(second)?.actor).toEqual(other?.actor);
+  });
+
+  it('refuses combat during unfinished item use without replacing the selected portion', async () => {
+    const peer = await open(production, SEED);
+    await commonArea(production, peer);
+    expect(await intent(peer, { useSelected: { action: 1 } }, 1)).toMatchObject({ status: 1 });
+    await production.advance(400);
+    await expect.poll(() => combatOwner(peer)?.inventory?.using?.elapsedMs, { timeout: 2_000, interval: 1 }).toBe(400);
+    const before = combatOwner(peer);
+    expect(await combatSubmit(peer, { body: { case: 'combatUse', value: { slot: 1 } } })).toMatchObject({ status: 2, refusal: 4 });
+    expect(combatOwner(peer)?.inventory).toEqual(before?.inventory);
+    expect(combatOwner(peer)?.sources).toEqual(before?.sources);
+  });
+
+  it('resolves a timely defense once through action recovery and the ordinary eligibility boundary', async () => {
+    const [first, second] = await combatPair(production);
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: BigInt(onlyPeer(first).id) } } })).toMatchObject({ status: 1 });
+    const id = combatOwner(first)?.core?.combat?.active?.id;
+    expect(id).toBeGreaterThan(0n);
+    await production.advance(899);
+    expect(await combatSubmit(second, { body: { case: 'combatUse', value: { slot: 2, targetId: BigInt(onlyPeer(second).id) } } })).toMatchObject({ status: 1 });
+    await production.advance(1);
+    await expect.poll(() => [first, second].map((peer) => combatOwner(peer)?.core?.combat?.active), { timeout: 2_000, interval: 1 })
+      .toEqual([expect.objectContaining({ id, phase: 2, result: 3, elapsedMs: 900 }), expect.objectContaining({ id, phase: 2, result: 3, elapsedMs: 900 })]);
+    await production.advance(449);
+    await expect.poll(() => combatOwner(first)?.core?.combat?.active?.elapsedMs, { timeout: 2_000, interval: 1 }).toBe(1349);
+    expect(combatOwner(first)?.core?.combat?.active?.phase).toBe(2);
+    await production.advance(1);
+    await expect.poll(() => combatOwner(first)?.core?.combat?.active?.phase, { timeout: 2_000, interval: 1 }).toBe(3);
+    await production.advance(599);
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1 } } })).toMatchObject({ status: 2, refusal: 4 });
+    await production.advance(1);
+    await expect.poll(() => [first, second].map((peer) => combatOwner(peer)?.core?.combat?.active), { timeout: 2_000, interval: 1 }).toEqual([undefined, undefined]);
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1 } } })).toMatchObject({ status: 1 });
+  });
+
+  it('refuses late reciprocal attacks and defenses without replacing the original exchange', async () => {
+    const [first, second] = await combatPair(production);
+    for (const { delay, slot } of [{ delay: 150, slot: 1 }, { delay: 900, slot: 2 }]) {
+      expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: BigInt(onlyPeer(first).id) } } })).toMatchObject({ status: 1 });
+      const id = combatOwner(first)?.core?.combat?.active?.id;
+      await production.advance(delay);
+      expect(await combatSubmit(second, { body: { case: 'combatUse', value: { slot, targetId: BigInt(onlyPeer(second).id) } } })).toMatchObject({ status: 2, refusal: 4 });
+      expect(combatOwner(first)?.core?.combat?.active?.id).toBe(id);
+      expect(combatOwner(second)?.core?.combat?.active?.id).toBe(id);
+      if (delay === 150) {
+        await production.advance(749);
+        expect(await combatSubmit(second, { body: { case: 'combatUse', value: { slot: 2, targetId: BigInt(onlyPeer(second).id) } } })).toMatchObject({ status: 1 });
+      }
+      await production.advance(1950);
+      await expect.poll(() => [first, second].map((peer) => combatOwner(peer)?.core?.combat?.active), { timeout: 2_000, interval: 1 }).toEqual([undefined, undefined]);
+      await production.advance(1000);
+    }
+  });
+
+  it('resolves all simultaneous move matchups and equal-move draws independently of receipt order', async () => {
+    const [first, second] = await combatPair(production);
+    for (const { left, right, result } of [
+      { left: 1, right: 3, result: 1 }, { left: 3, right: 2, result: 1 }, { left: 2, right: 1, result: 1 },
+      { left: 3, right: 1, result: 2 }, { left: 2, right: 3, result: 2 }, { left: 1, right: 2, result: 2 },
+      { left: 1, right: 1, result: 5 }, { left: 2, right: 2, result: 5 }, { left: 3, right: 3, result: 5 },
+    ]) {
+      for (const order of [[first, second], [second, first]] as const) {
+        expect(await combatSubmit(first, { body: { case: 'combatSelect', value: { slot: 1, move: left } } })).toMatchObject({ status: 1 });
+        expect(await combatSubmit(second, { body: { case: 'combatSelect', value: { slot: 1, move: right } } })).toMatchObject({ status: 1 });
+        expect(await combatSubmit(order[0], { body: { case: 'combatUse', value: { slot: 1, targetId: BigInt(onlyPeer(order[0]).id) } } })).toMatchObject({ status: 1 });
+        await production.advance(149);
+        expect(await combatSubmit(order[1], { body: { case: 'combatUse', value: { slot: 1, targetId: BigInt(onlyPeer(order[1]).id) } } })).toMatchObject({ status: 1 });
+        await production.advance(751);
+        await expect.poll(() => [first, second].map((peer) => combatOwner(peer)?.core?.combat?.active?.result), { timeout: 2_000, interval: 1 })
+          .toEqual([result, result === 5 ? 5 : result === 1 ? 2 : 1]);
+        expect(combatOwner(first)?.core?.combat?.active?.id).toBe(combatOwner(second)?.core?.combat?.active?.id);
+        await production.advance(1050);
+        await expect.poll(() => [first, second].map((peer) => combatOwner(peer)?.core?.combat?.active), { timeout: 2_000, interval: 1 }).toEqual([undefined, undefined]);
+      }
+    }
+  });
+
+  it('replays a resolved attack without allocating another exchange or restarting its elapsed time', async () => {
+    const [first, second] = await combatPair(production);
+    const body = { case: 'combatUse', value: { slot: 1, targetId: BigInt(onlyPeer(first).id) } } as const;
+    const [result, response] = await Promise.all([
+      combatSubmit(first, { body }),
+      combatSubmit(second, { body: { case: 'combatUse', value: { slot: 1, targetId: BigInt(onlyPeer(second).id) } } }),
+    ]);
+    expect(result).toMatchObject({ status: 1 });
+    expect(response).toMatchObject({ status: 1 });
+    assert(result !== undefined);
+    await production.advance(900);
+    await expect.poll(() => [first, second].map((peer) => combatOwner(peer)?.core?.combat?.active?.result), { timeout: 2_000, interval: 1 }).toEqual([5, 5]);
+    const before = [first, second].map((peer) => combatOwner(peer)?.core?.combat);
+    expect(await combatSubmit(first, { body, request: result.request })).toMatchObject({ status: 1, request: result.request });
+    expect([first, second].map((peer) => combatOwner(peer)?.core?.combat)).toEqual(before);
+  });
+
+  it('refuses repeated use and a third participant without splitting either owner', async () => {
+    const [first, second] = await combatPair(production);
+    const firstID = BigInt(onlyPeer(second).id);
+    const secondID = BigInt(onlyPeer(first).id);
+    const third = await publicOpen(production);
+    await commonArea(production, third);
+    await through(production, third, 'leftDoor', 'street');
+    await walk(production, third, { x: state(first).actor.worldX, reach: 1 });
+    await expect.poll(() => combatPlayers(third)?.players.length, { timeout: 2_000, interval: 1 }).toBe(2);
+    expect(combatPlayers(third)?.players.map(({ id }) => id)).toContain(firstID);
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: secondID } } })).toMatchObject({ status: 1 });
+    const exchange = combatOwner(first)?.core?.combat?.active;
+    assert(exchange !== undefined);
+    await expect.poll(() => combatOwner(second)?.core?.combat?.active, { timeout: 2_000, interval: 1 })
+      .toMatchObject({ id: exchange.id, opponentId: firstID, role: 2, phase: 1, result: 0 });
+    const before = [first, second].map((peer) => combatOwner(peer)?.core?.combat);
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: secondID } } })).toMatchObject({ status: 2, refusal: 4 });
+    expect(await combatSubmit(third, { body: { case: 'combatUse', value: { slot: 1, targetId: firstID } } })).toMatchObject({ status: 2, refusal: 4 });
+    expect([first, second].map((peer) => combatOwner(peer)?.core?.combat)).toEqual(before);
+    expect(combatOwner(third)?.core?.combat?.active).toBeUndefined();
+  });
+
+  it('cancels both unfinished participants on settings and disconnect without awarding a win', async () => {
+    const [first, second] = await combatPair(production);
+    for (const reason of ['settings', 'disconnect']) {
+      expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: BigInt(onlyPeer(first).id) } } })).toMatchObject({ status: 1 });
+      await production.advance(100);
+      if (reason === 'settings') {
+        expect(await intent(first, { pause: {} }, 1)).toMatchObject({ status: 1 });
+      } else {
+        first.socket.close();
+        await expect.poll(() => first.closeCode, { timeout: 2_000, interval: 1 }).toBeDefined();
+      }
+      await expect.poll(() => combatOwner(second)?.core?.combat?.active?.result, { timeout: 2_000, interval: 1 }).toBe(6);
+      const recovered = reason === 'settings' ? first : await resume(production, first);
+      expect(combatOwner(recovered)?.core?.combat?.active?.result).toBe(6);
+      expect(await intent(recovered, { resume: {} }, 1)).toMatchObject({ status: 1 });
+      await production.advance(600);
+      await expect.poll(() => [recovered, second].map((peer) => combatOwner(peer)?.core?.combat?.active), { timeout: 2_000, interval: 1 }).toEqual([undefined, undefined]);
+      await reciprocal(recovered, second);
+      await production.advance(1000);
+    }
+  });
+
+  it('keeps an already settled result when settings opens during recovery', async () => {
+    const [first, second] = await combatPair(production);
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: BigInt(onlyPeer(first).id) } } })).toMatchObject({ status: 1 });
+    await production.advance(1350);
+    await expect.poll(() => [first, second].map((peer) => combatOwner(peer)?.core?.combat?.active?.result), { timeout: 2_000, interval: 1 }).toEqual([1, 2]);
+    expect(await intent(first, { pause: {} }, 1)).toMatchObject({ status: 1 });
+    expect([first, second].map((peer) => combatOwner(peer)?.core?.combat?.active?.result)).toEqual([1, 2]);
+  });
+
+  it('delivers one browser-confirmed street exchange and a drawing-only public projection', async () => {
+    const [first, second] = await combatPair(production);
+    const browser = await attachBrowser(production, first);
+    try {
+      await reciprocal(browser.observation, second);
+      const positions = [combatOwner(browser.observation)?.actor?.worldX, combatOwner(second)?.actor?.worldX];
+      await browser.intent({ kind: 'combat-select', slot: 'attack', move: 'single-leg' });
+      await browser.intent({ kind: 'combat-use', slot: 'attack', targetId: onlyPeer(browser.observation).id });
+      await production.advance(900);
+      await expect.poll(() => browser.session.owner()?.core.combat?.active?.result, { timeout: 2_000, interval: 1 }).toBe('won');
+      await expect.poll(() => combatOwner(second)?.core?.combat?.active?.result, { timeout: 2_000, interval: 1 }).toBe(2);
+      await expect.poll(() => combatPlayers(second)?.players[0]?.character?.combat, { timeout: 2_000, interval: 1 }).toMatchObject({ move: 2, phase: 2, result: 1 });
+      const drawing = combatPlayers(second)?.players[0]?.character?.combat;
+      expect(Object.keys(drawing ?? {}).sort()).toEqual(['$typeName', 'durationMs', 'elapsedMs', 'id', 'move', 'phase', 'result', 'role']);
+      expect([combatOwner(browser.observation)?.actor?.worldX, combatOwner(second)?.actor?.worldX]).toEqual(positions);
+      expect(browser.session.owner()?.core.combat?.active?.id).toBe(Number(combatOwner(second)?.core?.combat?.active?.id));
+      expect(combatPlayers(second)?.players[0]?.character?.x).toBeCloseTo((positions[0] ?? 0) / state(second).place.width, 6);
+      expect(second.bytes.every((bytes) => bytes.length <= 4096)).toBe(true);
+    } finally { await browser.close(); }
+  });
+
+  it('refuses a nonexistent explicit target instead of inventing solo practice', async () => {
+    const peer = await publicOpen(production);
+    await commonArea(production, peer);
+    const before = combatOwner(peer);
+    expect(await combatSubmit(peer, { body: { case: 'combatUse', value: { slot: 1, targetId: BigInt(Number.MAX_SAFE_INTEGER) } } })).toMatchObject({ status: 2, refusal: 2 });
+    expect(combatOwner(peer)?.core?.combat?.active).toBeUndefined();
+    expect(combatOwner(peer)?.inventory).toEqual(before?.inventory);
+    expect(combatOwner(peer)?.actor).toEqual(before?.actor);
+  });
+
+  it('refuses a roster-visible private player without creating a peer or a fabricated practice exchange', async () => {
+    const first = await publicOpen(production);
+    const second = await publicOpen(production);
+    await through(production, first, 'toiletDoor', 'toilet');
+    await useTarget(production, first, 'wardrobe');
+    await useTarget(production, first, 'kimono');
+    const generation = combatOwner(second)?.generation;
+    assert(generation !== undefined);
+    second.socket.send(toBinary(ClientFrameSchema, create(ClientFrameSchema, { version: 2,
+      payload: { case: 'profile', value: { generation, name: 'Private neighbor' } } })));
+    expect(await intent(second, { selectSlot: { slot: 0 } }, 1)).toMatchObject({ status: 1 });
+    first.socket.send(toBinary(ClientFrameSchema, create(ClientFrameSchema, { version: 2,
+      payload: { case: 'rosterRequest', value: { generation: combatOwner(first)?.generation, requestId: 1n } } })));
+    await expect.poll(() => combatFrames(first).flatMap(({ payload }) => payload.case === 'roster' ? payload.value.players : [])
+      .find(({ name }) => name === 'Private neighbor')?.id, { timeout: 2_000, interval: 1 }).toBeDefined();
+    const target = combatFrames(first).flatMap(({ payload }) => payload.case === 'roster' ? payload.value.players : [])
+      .find(({ name }) => name === 'Private neighbor')?.id;
+    assert(target !== undefined);
+    const before = [first, second].map((peer) => combatOwner(peer)?.inventory);
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } })).toMatchObject({ status: 2, refusal: 2 });
+    expect([first, second].map((peer) => combatOwner(peer)?.core?.combat?.active)).toEqual([undefined, undefined]);
+    expect([first, second].map((peer) => combatOwner(peer)?.inventory)).toEqual(before);
+    expect(snapshot(first)?.players ?? []).toEqual([]);
+    expect(snapshot(second)?.players ?? []).toEqual([]);
+  });
+
+  it('refuses combat during a real school question without changing answers or credits', async () => {
+    const peer = await domainOpen(production, { profile: { homeStop: 'avlabari' }, soloTimeMs: 860_000 });
+    await through(production, peer, 'toiletDoor', 'toilet');
+    await useTarget(production, peer, 'wardrobe');
+    await useTarget(production, peer, 'schoolUniform');
+    expect(combatOwner(peer)?.actor).toMatchObject({ outfit: 3, kimonoOn: false });
+    await through(production, peer, 'leftDoor', 'bedroom');
+    for (const room of ['hall', 'kitchen', 'corridor']) await through(production, peer, 'door', room);
+    await approach(production, peer, 'door');
+    const floor = state(peer).profile.floor;
+    if (!state(peer).place.lift?.doorsOpen || state(peer).place.lift?.currentFloor !== floor) {
+      expect(await intent(peer, { useTarget: { targetId: 'door' } }, 1)).toMatchObject({ status: 1 });
+      for (let elapsed = 0; elapsed < 6_000 && (!state(peer).place.lift?.doorsOpen || state(peer).place.lift?.currentFloor !== floor); elapsed += 250) {
+        await tick(production, [peer], 250);
+      }
+    }
+    expect(state(peer).place.lift).toMatchObject({ doorsOpen: true, currentFloor: floor });
+    await through(production, peer, 'door', 'lift');
+    await tick(production, [peer], floor * 1_000 + 500);
+    await expect.poll(() => state(peer).place.room, { timeout: 2_000, interval: 1 }).toBe('ground');
+    await through(production, peer, 'leftDoor', 'street');
+    await through(production, peer, 'school', 'school98');
+    await approach(production, peer, 'classroomA');
+    expect(await domainIntent(peer, { schoolUseTarget: { expectedRevision: schoolOf(peer)?.revision, targetId: 'classroomA' } })).toMatchObject({ status: 1 });
+    await tick(production, [peer], 500);
+    await expect.poll(() => state(peer).place.room, { timeout: 2_000, interval: 1 }).toBe('school98A');
+    await approach(production, peer, 'teacher');
+    expect(await domainIntent(peer, { schoolUseTarget: { expectedRevision: schoolOf(peer)?.revision, targetId: 'teacher' } })).toMatchObject({ status: 1 });
+    const lesson = schoolOf(peer);
+    expect(lesson?.phase).toBe(2);
+    expect(await combatSubmit(peer, { body: { case: 'combatUse', value: { slot: 1 } } })).toMatchObject({ status: 2, refusal: 4 });
+    expect(schoolOf(peer)).toEqual(lesson);
+  });
+
+  it('cancels a cabin demonstration at automatic arrival without delaying the captured lift journey', async () => {
+    const peer = await publicOpen(production);
+    await commonArea(production, peer);
+    await useTarget(production, peer, 'door');
+    await tick(production, [peer], 500);
+    await expect.poll(() => state(peer).place.room, { timeout: 2_000, interval: 1 }).toBe('lift');
+    const trip = state(peer).place.lift?.trip;
+    await tick(production, [peer], 800);
+    expect(await combatSubmit(peer, { body: { case: 'combatUse', value: { slot: 1 } } })).toMatchObject({ status: 1 });
+    await tick(production, [peer], 700);
+    await expect.poll(() => state(peer).place.room, { timeout: 2_000, interval: 1 }).toBe('corridor');
+    expect(state(peer).place.lift?.trip).toBe(trip);
+    expect(combatOwner(peer)?.core?.combat?.active?.result).not.toBe(1);
+    expect(combatFrames(peer).some(({ payload }) => payload.case === 'ownerSnapshot' && payload.value.core?.combat?.active?.result === 6)).toBe(true);
+  });
+
+  it('refuses combat during lift boarding without replacing or delaying the transition', async () => {
+    const peer = await publicOpen(production);
+    await commonArea(production, peer);
+    await useTarget(production, peer, 'door');
+    const transition = state(peer).core.transition;
+    expect(transition?.target).toBe('door');
+    expect(await combatSubmit(peer, { body: { case: 'combatUse', value: { slot: 1 } } })).toMatchObject({ status: 2, refusal: 4 });
+    expect(state(peer).core.transition).toEqual(transition);
+    await tick(production, [peer], 500);
+    await expect.poll(() => state(peer).place.room, { timeout: 2_000, interval: 1 }).toBe('lift');
+  });
+
+  it('demonstrates in a real wardrobe kimono after it replaces the school uniform', async () => {
+    const peer = await publicOpen(production);
+    await through(production, peer, 'toiletDoor', 'toilet');
+    await useTarget(production, peer, 'wardrobe');
+    await useTarget(production, peer, 'schoolUniform');
+    expect(combatOwner(peer)?.actor).toMatchObject({ outfit: 3, kimonoOn: false });
+    await tick(production, [peer], 1_000);
+    await useTarget(production, peer, 'kimono');
+    expect(combatOwner(peer)?.actor?.kimonoOn).toBe(true);
+    expect(combatOwner(peer)?.actor?.outfit).toBeUndefined();
+    const inventory = combatOwner(peer)?.inventory;
+    expect(await combatSubmit(peer, { body: { case: 'combatUse', value: { slot: 1 } } })).toMatchObject({ status: 1 });
+    expect(combatOwner(peer)?.core?.combat?.active).toMatchObject({ role: 1, move: 1, phase: 1 });
+    expect(combatOwner(peer)?.inventory).toEqual(inventory);
+  });
+
+  it('refuses a real school uniform attacker without starting an exchange or changing either owner', async () => {
+    const [fighter, pupil] = await uniformStreetPair();
+    const before = [fighter, pupil].map((peer) => combatOwner(peer));
+    expect(await combatSubmit(pupil, { body: { case: 'combatUse', value: { slot: 1, targetId: BigInt(onlyPeer(pupil).id) } } })).toMatchObject({ status: 2, refusal: 8 });
+    expect(await combatSubmit(pupil, { body: { case: 'combatUse', value: { slot: 1 } } })).toMatchObject({ status: 2, refusal: 8 });
+    expect([fighter, pupil].map((peer) => combatOwner(peer)?.core?.combat?.active)).toEqual([undefined, undefined]);
+    expect([fighter, pupil].map((peer) => combatOwner(peer)?.actor)).toEqual(before.map((owner) => owner?.actor));
+    expect([fighter, pupil].map((peer) => combatOwner(peer)?.inventory)).toEqual(before.map((owner) => owner?.inventory));
+    expect(combatPlayers(fighter)?.players[0]?.character?.combat).toBeUndefined();
+  });
+
+  it('refuses a kimono attack on a real school uniform recipient without changing either owner', async () => {
+    const [fighter, pupil] = await uniformStreetPair();
+    const before = [fighter, pupil].map((peer) => combatOwner(peer));
+    expect(await combatSubmit(fighter, { body: { case: 'combatUse', value: { slot: 1, targetId: BigInt(onlyPeer(fighter).id) } } })).toMatchObject({ status: 2, refusal: 8 });
+    expect([fighter, pupil].map((peer) => combatOwner(peer)?.core?.combat?.active)).toEqual([undefined, undefined]);
+    expect([fighter, pupil].map((peer) => combatOwner(peer)?.actor)).toEqual(before.map((owner) => owner?.actor));
+    expect(combatPlayers(pupil)?.players[0]?.character?.combat).toBeUndefined();
+  });
+
+  it('refuses a wardrobe outfit change during a kimono windup and keeps the exchange', async () => {
+    const peer = await publicOpen(production);
+    await through(production, peer, 'toiletDoor', 'toilet');
+    await useTarget(production, peer, 'wardrobe');
+    await useTarget(production, peer, 'kimono');
+    await approach(production, peer, 'schoolUniform');
+    expect(await combatSubmit(peer, { body: { case: 'combatUse', value: { slot: 1 } } })).toMatchObject({ status: 1 });
+    const exchange = combatOwner(peer)?.core?.combat?.active;
+    expect(exchange).toMatchObject({ role: 1, phase: 1 });
+    expect(await intent(peer, { useTarget: { targetId: 'schoolUniform' } }, 1)).toMatchObject({ status: 2, refusal: 4 });
+    expect(combatOwner(peer)?.actor?.kimonoOn).toBe(true);
+    expect(combatOwner(peer)?.actor?.outfit).toBeUndefined();
+    expect(combatOwner(peer)?.core?.combat?.active?.id).toBe(exchange?.id);
+    await production.advance(900);
+    await expect.poll(() => combatOwner(peer)?.core?.combat?.active, { timeout: 2_000, interval: 1 }).toMatchObject({ id: exchange?.id, phase: 2, result: 7 });
+  });
+
+  it('refuses an immediate re-attack on the same target and lets the target move first', async () => {
+    // Regression: TECH-173 B1, an attacker re-engaged the same target at 1950 ms and froze it indefinitely.
+    const [first, second] = await combatPair(production);
+    const target = BigInt(onlyPeer(first).id);
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } })).toMatchObject({ status: 1 });
+    const settled = combatOwner(first)?.core?.combat?.active?.id;
+    await production.advance(1950);
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } })).toMatchObject({ status: 2, refusal: 4 });
+    expect(combatOwner(first)?.core?.combat?.active).toBeUndefined();
+    await expect.poll(() => combatOwner(second)?.core?.combat?.active, { timeout: 2_000, interval: 1 }).toBeUndefined();
+    expect(combatFrames(second).some(({ payload }) => payload.case === 'ownerSnapshot' &&
+      payload.value.core?.combat?.active !== undefined && payload.value.core.combat.active.id !== settled)).toBe(false);
+    const x = state(second).actor.worldX;
+    expect(await intent(second, { move: { direction: 1 } }, 1)).toMatchObject({ status: 1 });
+    await production.advance(200);
+    expect(await intent(second, { move: { direction: 0 } }, 1)).toMatchObject({ status: 1 });
+    expect(state(second).actor.worldX).toBeGreaterThan(x);
+  });
+
+  it('refuses a second attacker on a just-released target and lets the target move first', async () => {
+    // Regression: TECH-173 B1, two attackers taking turns froze one target indefinitely.
+    const [first, second] = await combatPair(production);
+    const target = BigInt(onlyPeer(first).id);
+    const third = await publicOpen(production);
+    await commonArea(production, third);
+    await through(production, third, 'leftDoor', 'street');
+    await walk(production, third, { x: state(second).actor.worldX, reach: 1 });
+    await expect.poll(() => combatPlayers(third)?.players.map(({ id }) => id), { timeout: 2_000, interval: 1 }).toContain(target);
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } })).toMatchObject({ status: 1 });
+    const settled = combatOwner(first)?.core?.combat?.active?.id;
+    await production.advance(1950);
+    expect(await combatSubmit(third, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } })).toMatchObject({ status: 2, refusal: 4 });
+    expect(combatOwner(third)?.core?.combat?.active).toBeUndefined();
+    await expect.poll(() => combatOwner(second)?.core?.combat?.active, { timeout: 2_000, interval: 1 }).toBeUndefined();
+    expect(combatFrames(second).some(({ payload }) => payload.case === 'ownerSnapshot' &&
+      payload.value.core?.combat?.active !== undefined && payload.value.core.combat.active.id !== settled)).toBe(false);
+    const x = state(second).actor.worldX;
+    expect(await intent(second, { move: { direction: 1 } }, 1)).toMatchObject({ status: 1 });
+    await production.advance(200);
+    expect(await intent(second, { move: { direction: 0 } }, 1)).toMatchObject({ status: 1 });
+    expect(state(second).actor.worldX).toBeGreaterThan(x);
   });
 });

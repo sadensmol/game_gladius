@@ -32,8 +32,8 @@ Every comparison still requires a real resolved commit; missing, empty and nonco
 v2 ClientFrame tags: version 1, OpenGame 7, GameplayIntent 8, OwnerAck 9, Profile 24, RosterRequest 25 (legacy v1 tags 2–6 are rejected on live `/meet`).
 v2 ServerFrame tags: version 1, Session 2, Players 3, TakeFive 4, OwnerSnapshot 5, IntentResult 6, OpenResult 7, Roster 24.
 Session contains epoch 1, sequence 2, mode 3, game_time_ms 4 and generation 5.
-Character contains x 1, pose 2, gender 3, age 4, kimono 5, push_up_ms 6, busy 7, optional belt 8, optional seat 9 and optional motion 10.
-It also accepts optional Outfit at tag 11. Owner ActorState accepts optional Outfit at tag 10, keeping kimono_on at tag 8.
+Character contains x 1, pose 2, gender 3, age 4, kimono 5, push_up_ms 6, busy 7, optional belt 8, optional seat 9, optional motion 10, optional Outfit 11 and optional public combat 12.
+Outfit stays at tag 11 as released on main; public combat takes tag 12. Owner ActorState accepts optional Outfit at tag 10, keeping kimono_on at tag 8.
 Outfit values are unspecified 0, home 1, kimono 2 and school uniform 3.
 The server emits the extra owner field for uniform only; legacy home/kimono encodings stay unchanged.
 Public uniform carries only drawable appearance and no worn belt; wardrobe, inventory and school progress stay private.
@@ -51,6 +51,10 @@ Age is 3–50, x is finite in [0,1], and push-up progress is 0–600 only in tha
 Invalid browser input leaves the last valid state intact. Selected-belt optional-field rules appear in [multiplayer-appearance.md](multiplayer-appearance.md).
 
 ## Membership and authority
+
+CombatSelect44 and CombatUse45 run through the same authoritative core transaction.
+Owner-private CoreState combat9 holds selected moves and the current exchange; peers receive drawing state only.
+Timing, eligibility, lifecycle and privacy rules: [combat.md](combat.md).
 
 Multiplayer gameplay decisions, including private inventory actions, belong to the server.
 A client's final state or its private recipient does not establish authority.

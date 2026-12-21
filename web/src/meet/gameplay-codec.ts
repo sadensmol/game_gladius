@@ -1,6 +1,9 @@
 import { create } from '@bufbuild/protobuf';
 import * as wire from './gen/gladius/meet/v2/meet_pb';
 import * as common from './gen/gladius/meet/v2/common_pb';
+import type * as combatWire from './gen/gladius/meet/v2/combat_pb';
+import { COMBAT_MOVES, combatChoice } from '../combat';
+import type { CombatExchange, CombatState, PublicCombat } from './gameplay';
 import { WholeBottleSchema, KitchenWaterSeedSchema } from './gen/gladius/meet/v2/hydration_pb';
 import { BELTS, HOME_STOPS, KIMONO_COLORS } from '../character';
 import type { Inventory, InventoryEntry, InventorySlot } from '../inventory';
@@ -48,6 +51,19 @@ export function toWireIntent(intent: GameplayIntent, header: IntentHeader): wire
   if (![header.generation, header.request, header.entry].every(Number.isSafeInteger) || header.generation < 1 || header.request < 1 || header.entry < 0) return undefined;
   const base = { generation: BigInt(header.generation), request: BigInt(header.request), entry: BigInt(header.entry) };
   switch (intent.kind) {
+    case 'combat-select': {
+      if ((intent.slot !== 'attack' && intent.slot !== 'defense') || !combatChoice(intent.slot, intent.move)) return undefined;
+      return create(wire.GameplayIntentSchema, { ...base, body: { case: 'combatSelect', value: {
+        slot: intent.slot === 'attack' ? 1 : 2, move: COMBAT_MOVES.indexOf(intent.move) + 1,
+      } } });
+    }
+    case 'combat-use': {
+      if ((intent.slot !== 'attack' && intent.slot !== 'defense') ||
+        (intent.targetId !== undefined && (!Number.isSafeInteger(intent.targetId) || intent.targetId < 1))) return undefined;
+      return create(wire.GameplayIntentSchema, { ...base, body: { case: 'combatUse', value: {
+        slot: intent.slot === 'attack' ? 1 : 2, ...(intent.targetId === undefined ? {} : { targetId: BigInt(intent.targetId) }),
+      } } });
+    }
     case 'move': if (intent.direction !== -1 && intent.direction !== 0 && intent.direction !== 1) return undefined;
       if (intent.running && intent.direction === 0) return undefined;
       return create(wire.GameplayIntentSchema, { ...base, body: { case: 'move', value: { direction: intent.direction, ...(intent.running ? { running: true } : {}) } } });
@@ -202,8 +218,43 @@ function toAppMotion(value: wire.PublicMotion | undefined): PublicMotion | undef
   return { kind, elapsedMs: value.elapsedMs, durationMs: value.durationMs, floorY: value.floorY, sizeShare: value.sizeShare };
 }
 
+function toAppCombat(value: combatWire.PublicCombat | combatWire.CombatExchange): PublicCombat | undefined {
+  const move = value.move === undefined ? undefined : COMBAT_MOVES[value.move - 1];
+  const role = (['attacker', 'defender'] as const)[value.role - 1];
+  const phase = (['windup', 'action', 'recovery'] as const)[value.phase - 1];
+  const result = (['won', 'lost', 'defended', 'escaped', 'draw', 'cancelled', 'practice'] as const)[value.result - 1];
+  if (!safe(value.id, true) || role === undefined || phase === undefined || value.durationMs !== 1950 ||
+    !Number.isInteger(value.elapsedMs) || value.elapsedMs < 0 || value.elapsedMs >= 1950 ||
+    (value.move !== undefined && move === undefined) || (role === 'attacker' && move === undefined) ||
+    (value.result !== 0 && result === undefined)) return undefined;
+  if ((phase === 'windup' && (value.elapsedMs >= 900 || result !== undefined)) ||
+    (phase === 'action' && (value.elapsedMs < 900 || value.elapsedMs >= 1350 || result === undefined)) ||
+    (phase === 'recovery' && (value.elapsedMs < 1350 || result === undefined))) return undefined;
+  return { id: Number(value.id), role, phase, elapsedMs: value.elapsedMs, durationMs: value.durationMs,
+    ...(move === undefined ? {} : { move }), ...(result === undefined ? {} : { result }) };
+}
+
+function toAppCombatState(value: combatWire.CombatState): CombatState | undefined {
+  const attack = COMBAT_MOVES[value.attack - 1];
+  const defense = COMBAT_MOVES[value.defense - 1];
+  if (attack === undefined || defense === undefined || !combatChoice('attack', attack) || !combatChoice('defense', defense)) return undefined;
+  let active: CombatExchange | undefined;
+  if (value.active !== undefined) {
+    const raw = value.active;
+    const publicPart = toAppCombat(raw);
+    const incomingMove = raw.incomingMove === undefined ? undefined : COMBAT_MOVES[raw.incomingMove - 1];
+    if (publicPart === undefined || (raw.opponentId !== undefined && !safe(raw.opponentId, true)) ||
+      (raw.incomingMove !== undefined && incomingMove === undefined)) return undefined;
+    active = { ...publicPart, ...(raw.opponentId === undefined ? {} : { opponentId: Number(raw.opponentId) }),
+      ...(incomingMove === undefined ? {} : { incomingMove }) };
+  }
+  return { attack, defense, ...(active === undefined ? {} : { active }) };
+}
+
 function toAppCore(value: wire.CoreState | undefined): CoreState | undefined {
   if (value?.rest === undefined || value.restaurant === undefined || value.club?.practice === undefined) return undefined;
+  const combat = value.combat === undefined ? undefined : toAppCombatState(value.combat);
+  if (value.combat !== undefined && combat === undefined) return undefined;
   const rest = RESTS[value.rest.kind - 1];
   if (rest === undefined || !Number.isFinite(value.rest.preRestX) || value.holders.length > 6) return undefined;
   const holders: HolderID[] = [];
@@ -264,6 +315,7 @@ function toAppCore(value: wire.CoreState | undefined): CoreState | undefined {
     ...(wash === undefined ? {} : { wash: { part: wash.part === 1 ? 'sink' : 'washbasin', elapsedMs: wash.elapsedMs } }),
     ...(transition === undefined || transition.arrival === undefined ? {} : { transition: { kind: transition.kind === 1 ? 'door' : transition.kind === 2 ? 'knock' : 'lift', target: transition.target, destination: transition.destination, elapsedMs: transition.elapsedMs, fromFloor: transition.fromFloor, toFloor: transition.toFloor, late: transition.late, arrival: { worldX: transition.arrival.worldX, floorY: transition.arrival.floorY } } }),
     ...(navigation === undefined ? {} : { navigation }),
+    ...(combat === undefined ? {} : { combat }),
   };
 }
 
@@ -417,9 +469,11 @@ export function toAppPlayers(value: wire.Players): PublicSnapshot | undefined {
     const profile = toAppProfile(create(wire.GameplayProfileSchema, { gender: character.gender, age: character.age, kimono: character.kimono, ...(character.belt === undefined || character.belt < 1 || character.belt > 3 ? {} : { belt: character.belt }), homeStop: 'varketili', floor: 1 }));
     const seat = character.seat === undefined ? undefined : SEATS[character.seat - 1];
     const motion = toAppMotion(character.motion);
+    const combat = character.combat === undefined ? undefined : toAppCombat(character.combat);
+    if (character.combat !== undefined && (combat === undefined || !character.busy)) return undefined;
     if (profile === undefined || (character.pose === 4 && seat === undefined && value.world?.room !== 'club' && value.world?.room !== 'school98Cafe') || (character.seat !== undefined && seat === undefined) || (character.motion !== undefined && motion === undefined)) return undefined;
     if (seat !== undefined && !world?.seats.some((current) => current.seat === seat && current.occupant === 'player' && current.publicPlayerId === Number(peer.id) && current.anchor !== undefined)) return undefined;
-    players.push({ id: Number(peer.id), x: character.x, pose: character.pose === 1 ? 'stand' : character.pose === 2 ? 'jump' : character.pose === 3 ? 'pushUp' : 'sit', gender: profile.gender, age: profile.age, kimono: profile.kimono, ...(outfit === undefined ? {} : { outfit }), ...(profile.belt === undefined ? {} : { belt: profile.belt }), ...(character.pushUpMs === 0 ? {} : { pushUpMs: character.pushUpMs }), ...(character.busy ? { busy: true } : {}), ...(seat === undefined ? {} : { seat }), ...(motion === undefined ? {} : { motion }) });
+    players.push({ id: Number(peer.id), x: character.x, pose: character.pose === 1 ? 'stand' : character.pose === 2 ? 'jump' : character.pose === 3 ? 'pushUp' : 'sit', gender: profile.gender, age: profile.age, kimono: profile.kimono, ...(outfit === undefined ? {} : { outfit }), ...(profile.belt === undefined ? {} : { belt: profile.belt }), ...(character.pushUpMs === 0 ? {} : { pushUpMs: character.pushUpMs }), ...(character.busy ? { busy: true } : {}), ...(seat === undefined ? {} : { seat }), ...(motion === undefined ? {} : { motion }), ...(combat === undefined ? {} : { combat }) });
   }
   return freeze({ generation: Number(value.generation), sequence: Number(value.sequence), entry: Number(value.entry), players, ...(world === undefined ? {} : { world }) });
 }

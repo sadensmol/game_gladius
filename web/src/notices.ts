@@ -1,4 +1,8 @@
 export type Notice =
+  | 'combatBusy'
+  | 'combatKimono'
+  | 'combatTarget'
+  | 'combatUnavailable'
   | 'chooseShopItem'
   | 'shopUnavailable'
   | 'shopCloseFirst'

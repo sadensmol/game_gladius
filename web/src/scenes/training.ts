@@ -93,6 +93,11 @@ import { BACKGROUND_MUSIC, GAME_AUDIO_KEY, type GameAudio, LOCATION_SOUNDS } fro
 import { loadLanguage } from '../language';
 import { NO_ORDER, type Order, passTime as passOrderTime } from '../mcdonalds-order';
 import { type Meeting, type GameSession, MEETING_KEY } from '../meet/meeting';
+import { DEFAULT_COMBAT, advancePractice, practiceCombat } from '../combat';
+import { COMBAT_TEXTS } from '../combat-texts';
+import type { CombatSlot, CombatState } from '../meet/gameplay';
+import { addCombatControls } from './combat-controls';
+import { combatActorPlace } from './combat-movement';
 import { SCENE_GAMEPLAY_KEY, type GameplayIntent, type OwnerSnapshot, type SceneGameplay, type ShopSource } from '../meet/gameplay';
 import { toInventoryView } from '../meet/gameplay-codec';
 import type { MeetingPose, SharedAppearance } from '../meet/wire';
@@ -1284,6 +1289,19 @@ export class TrainingScene extends Phaser.Scene {
     const configured: SceneGameplay | undefined = this.gameplay ?? this.registry.get(SCENE_GAMEPLAY_KEY);
     const managed = configured?.kind === 'managed' ? configured.session : undefined;
     let managedOwner: OwnerSnapshot | undefined;
+    let localCombat: CombatState = this.registry.get('combat-loadout') ?? DEFAULT_COMBAT;
+    let practiceID = 0;
+    let heldCombatTarget: number | undefined;
+    const combatTargetMark = managed === undefined ? undefined : this.add.graphics().setDepth(-1);
+    let combatControls: ReturnType<typeof addCombatControls> | undefined;
+    const combatRequests = new Set<number>();
+    const currentCombat = (): CombatState => {
+      if (managed === undefined) return localCombat;
+      const combat = managed.owner()?.core.combat ?? DEFAULT_COMBAT;
+      const authority = managed.authority();
+      return authority.kind === 'ready' ? combat : { attack: combat.attack, defense: combat.defense };
+    };
+    const combatActive = (): boolean => currentCombat().active !== undefined;
     let ownerMotion: OwnerMotion | undefined;
     const pendingActions = new Set<number>();
     const pendingIntents = new Map<number, GameplayIntent>();
@@ -1571,6 +1589,7 @@ export class TrainingScene extends Phaser.Scene {
       onChange: () => layOut(this.scale.width, this.scale.height),
     }) : undefined;
     const bar = character === undefined ? undefined : addInventoryBar(this, TEXTS[language], (slot) => {
+      if (combatActive() || combatControls?.opened()) { showNotice('combatBusy'); return; }
       if (shopCatalogue?.isOpen() || shop?.isOpen()) return;
       if (managed !== undefined) {
         if (!managedReady() || inSettings) return;
@@ -1686,7 +1705,7 @@ export class TrainingScene extends Phaser.Scene {
 
     // from the first push-up to the end of the last one
     const isInPushUp = (): boolean => pushUps !== undefined && pushUps.done > 0;
-    const isBusy = (): boolean => inSettings || meetingSuspended || phoneMove !== undefined || isInPushUp() || isWarmingUp() || lesson?.active === true || (room === 'club' && hydration.phase === 'recovering') || visit?.isMenuOpen() === true || shopCatalogue?.isOpen() === true || (room === 'varketiliShop' && shopBlocked()) || shop?.isOpen() === true || school?.shown === true || school?.seat !== undefined || schoolTransition !== undefined;
+    const isBusy = (): boolean => combatActive() || combatControls?.opened() === true || inSettings || meetingSuspended || phoneMove !== undefined || isInPushUp() || isWarmingUp() || lesson?.active === true || (room === 'club' && hydration.phase === 'recovering') || visit?.isMenuOpen() === true || shopCatalogue?.isOpen() === true || (room === 'varketiliShop' && shopBlocked()) || shop?.isOpen() === true || school?.shown === true || school?.seat !== undefined || schoolTransition !== undefined;
     const jump = (): boolean => {
       if (managed !== undefined) { if (managedReady() && !inSettings) submit({ kind: 'jump' }); return false; }
       if (rest !== undefined || isBusy()) return false;
@@ -1708,6 +1727,7 @@ export class TrainingScene extends Phaser.Scene {
             ...(managed === undefined ? {} : { requestFive: (id: number) => managed.giveFive(id) }),
           });
     const isHandShown = (part: HandName): boolean => {
+      if (combatActive() || combatControls?.opened()) return false;
       if (shopCatalogue?.isOpen() || shop?.isOpen()) return false;
       if (phoneMove !== undefined) return false;
       if (managed !== undefined) {
@@ -1822,6 +1842,7 @@ export class TrainingScene extends Phaser.Scene {
     };
     // a tap on the picture of a door, from anywhere in the room
     const tapDoor = (door: RoomDoor): void => {
+      if (combatActive() || combatControls?.opened()) { showNotice('combatBusy'); return; }
       if (phoneMove !== undefined) { showNotice('closePhone'); return; }
       if (shopCatalogue?.isOpen()) { showNotice('shopCloseFirst'); return; }
       if (opened !== undefined) {
@@ -2041,6 +2062,7 @@ export class TrainingScene extends Phaser.Scene {
     };
     // what a tap on the button would eat
     const foodToEat = (): Food | undefined => {
+      if (combatActive() || combatControls?.opened()) return undefined;
       if (!managedReady()) return undefined;
       if (shopCatalogue?.isOpen() || (room === 'varketiliShop' && shopBlocked())) return undefined;
       if (inSettings || meetingSuspended || phoneMove !== undefined) return undefined;
@@ -2048,6 +2070,7 @@ export class TrainingScene extends Phaser.Scene {
       return carried !== undefined && isFood(carried) && eatenMs === undefined && isButtonFree && !isCovered(rest) ? carried : undefined;
     };
     const canUsePhone = (): boolean => {
+      if (combatActive() || combatControls?.opened()) return false;
       const layout = phoneLayout(this.scale.width, this.scale.height);
       return isTrain(room) && carried === 'phone' && rest === undefined && motion.jumpedMs === undefined
         && !inSettings && !isBusy() && opened === undefined && inventory.using === undefined
@@ -2080,7 +2103,7 @@ export class TrainingScene extends Phaser.Scene {
       });
       layOut(this.scale.width, this.scale.height);
     };
-    const canUseHousehold = (): boolean => !inSettings && !meetingSuspended && phoneMove === undefined && rest === undefined && opened === undefined && wash === undefined
+    const canUseHousehold = (): boolean => !combatActive() && !combatControls?.opened() && !inSettings && !meetingSuspended && phoneMove === undefined && rest === undefined && opened === undefined && wash === undefined
       && !shopCatalogue?.isOpen() && !(room === 'varketiliShop' && shopBlocked())
       && pushUps === undefined && !isWarmingUp() && !lesson?.active && !school?.shown && school?.seat === undefined && !school?.washing
       && !(room === 'club' && hydration.phase === 'recovering') && schoolTransition === undefined && shop?.isOpen() !== true && (visit === undefined || visit.isFoodButtonFree());
@@ -2111,6 +2134,7 @@ export class TrainingScene extends Phaser.Scene {
       }
     };
     const waterSlot = (): InventorySlot | undefined => {
+      if (combatActive() || combatControls?.opened()) return undefined;
       if (shopCatalogue?.isOpen() || (room === 'varketiliShop' && shopBlocked())) return undefined;
       if (inSettings || meetingSuspended || phoneMove !== undefined || opened !== undefined || this.scale.width <= 0 || this.scale.height <= 0 || isCovered(rest) || visit?.isMenuOpen() || shop?.isOpen() === true || school?.shown || schoolTransition !== undefined) return undefined;
       if ((pushUps !== undefined || isWarmingUp()) && !(room === 'club' && hydration.phase === 'recovering')) return undefined;
@@ -2432,9 +2456,9 @@ export class TrainingScene extends Phaser.Scene {
     const useNearest = (): void => {
       nearestTarget()?.use();
     };
-    const slotsVisible = (): boolean => managedReady() && !meetingSuspended && !lesson?.active && !school?.shown && !(room === 'club' && hydration.phase === 'recovering') && (meal.order.step !== 'choosing') && !shopCatalogue?.isOpen() && !(room === 'varketiliShop' && shopBlocked()) && shop?.isOpen() !== true;
+    const slotsVisible = (): boolean => !combatActive() && !combatControls?.opened() && managedReady() && !meetingSuspended && !lesson?.active && !school?.shown && !(room === 'club' && hydration.phase === 'recovering') && (meal.order.step !== 'choosing') && !shopCatalogue?.isOpen() && !(room === 'varketiliShop' && shopBlocked()) && shop?.isOpen() !== true;
     // the menu covers the buttons
-    const areKeysOff = (): boolean => inSettings || meetingSuspended || visit?.isMenuOpen() === true || shopCatalogue?.isOpen() === true || (room === 'varketiliShop' && shopBlocked()) || shop?.isOpen() === true;
+    const areKeysOff = (): boolean => combatActive() || combatControls?.opened() === true || inSettings || meetingSuspended || visit?.isMenuOpen() === true || shopCatalogue?.isOpen() === true || (room === 'varketiliShop' && shopBlocked()) || shop?.isOpen() === true;
     this.onKeyPress = (key) => {
       if (!managedReady()) return;
       if (areKeysOff()) {
@@ -2510,6 +2534,10 @@ export class TrainingScene extends Phaser.Scene {
           if (shop?.isOpen()) return;
           if (inSettings) {
             return;
+          }
+          combatControls?.cancel();
+          if (managed === undefined && localCombat.active?.phase === 'windup') {
+            localCombat = { ...localCombat, active: { ...localCombat.active, phase: 'recovery', elapsedMs: 1350, result: 'cancelled' } };
           }
           if (managed === undefined) { synchronizeHydration(); saveInventory(inventory); }
           else { pendingResume = false; resumeRequest = undefined; pendingProfileEdit = undefined; editProfileRequest = undefined; managed.sendIntent({ kind: 'pause' }); }
@@ -2745,6 +2773,12 @@ export class TrainingScene extends Phaser.Scene {
         } else {
           person.show({ ...standing, size: box.width, rest: 'chair1', floorPose: undefined, carried: undefined, kimonoOn, outfit }, AT_REST, scale);
         }
+      } else if (currentCombat().active !== undefined) {
+        const active = currentCombat().active;
+        if (active !== undefined) {
+          const shown = combatActorPlace(active, { middleX: standing.x + box.width / 2, floorY: box.y + box.height, size: box.width });
+          person.show({ ...shown, rest: undefined, floorPose: shown.pose, carried: undefined, kimonoOn }, AT_REST, scale);
+        }
       } else if (!isWarmingUp()) {
         person.show(practicePlace === undefined
           ? { ...place, size: box.width, rest: playerRest, floorPose: pose, carried, eating, kimonoOn, outfit, running: isRunning,
@@ -2794,8 +2828,23 @@ export class TrainingScene extends Phaser.Scene {
           pushUpButtonPlace(width, height),
           ...hands.filter(({ part }) => isHandShown(part)).map(({ part }) => shownHandPlace(part, width, height)),
           ...(bar?.targets() ?? []),
+          ...(combatControls?.targets() ?? []),
         ],
       });
+    };
+    const nearestCombatTarget = () => {
+      const owner = managed?.owner();
+      if (owner === undefined || !managedReady() || combatActive() || !clothingEligibility(outfitOf(owner.actor)).fighting) return undefined;
+      const scale = roomScale(this.scale.width, this.scale.height);
+      return managed?.others().map((peer) => ({ peer, x: peer.x * owner.place.width }))
+        .filter(({ peer, x }) => !peer.busy && peer.pose === 'stand' && clothingEligibility(peer.outfit ?? 'kimono').fighting &&
+          Math.abs(x - owner.actor.worldX) < 75 &&
+          Math.abs(x - (ownerMotion?.motion.offset ?? owner.actor.worldX)) < 75)
+        .filter(({ x }) => {
+          const projected = exterior || room === 'club' ? x * scale - viewOffset : roomLeft(this.scale.width, this.scale.height) + x * scale;
+          return projected >= 22 && projected <= this.scale.width - 22;
+        })
+        .sort((a, b) => Math.abs(a.x - owner.actor.worldX) - Math.abs(b.x - owner.actor.worldX) || a.peer.id - b.peer.id)[0];
     };
     const placeFoodButton = (width: number, height: number): void => {
       const food = foodToEat();
@@ -2903,6 +2952,7 @@ export class TrainingScene extends Phaser.Scene {
         }
       } };
       if (canUsePhone()) action = { label: TEXTS[language].phone.use, use: openPhone };
+      if (combatActive() || combatControls?.opened()) action = undefined;
       bar?.show(inventory, {
         slotsVisible: slotsVisible(),
         ...(room === 'school98' && width < 600 ? { raiseBy: (inventoryLayout(width, height)[0]?.y ?? 0) - (height < 420 ? height - 64 : clockStripHeight(width, height) + 76) } : {}),
@@ -3048,6 +3098,38 @@ export class TrainingScene extends Phaser.Scene {
         sign.show(words, width, height);
       }
     };
+    const placeCombat = (width: number, height: number): void => {
+      const combatTarget = nearestCombatTarget();
+      combatTargetMark?.clear();
+      if (combatTarget !== undefined && !inSettings && !meetingSuspended && !isBusy() && clothingEligibility(outfit).fighting) {
+        const scale = roomScale(width, height);
+        const x = exterior || room === 'club' ? combatTarget.x * scale - viewOffset : roomLeft(width, height) + combatTarget.x * scale;
+        const box = personBox(width, height, heightShare);
+        combatTargetMark?.lineStyle(3, 0xd59c22).strokeEllipse(x, box.y + box.height, Math.max(24, box.width * 0.45), 12);
+      }
+      const combat = currentCombat();
+      const active = combat.active;
+      combatControls?.show(combat, {
+        visible: managedReady() && !inSettings && !meetingSuspended && !lesson?.active && !school?.shown &&
+          pushUps === undefined && !isWarmingUp() && greetingMs === undefined &&
+          phoneMove === undefined && !visit?.isMenuOpen() && !shopCatalogue?.isOpen() && !shop?.isOpen() &&
+          !(room === 'club' && hydration.phase === 'recovering'),
+        message: active?.result !== undefined ? COMBAT_TEXTS[language].results[active.result]
+          : active?.role === 'defender' ? COMBAT_TEXTS[language].incoming : '',
+        reserved: [
+          ...buttons.filter(({ circle }) => circle.visible).map(({ circle }) => ({
+            x: circle.x - circle.displayWidth / 2, y: circle.y - circle.displayHeight / 2,
+            width: circle.displayWidth, height: circle.displayHeight,
+          })),
+          ...(bar?.targets() ?? []).map(({ x, y, radius }) => ({ x: x - radius, y: y - radius - 40, width: radius * 2, height: radius * 2 + 80 })),
+          ...(school?.targets() ?? []).map(({ box }) => box),
+          ...allHands().filter(({ circle }) => circle.visible).map(({ circle }) => ({
+            x: circle.x - circle.displayWidth / 2, y: circle.y - circle.displayHeight / 2,
+            width: circle.displayWidth, height: circle.displayHeight,
+          })),
+        ],
+      });
+    };
     const layOut = (width: number, height: number, deltaMs = 0): void => {
       if (authorityNotice !== undefined) { authorityNotice.setPosition(width / 2, clockStripHeight(width, height) + 8); fitTextWidth(authorityNotice, 16, Math.max(1, width - 16)); }
       if (managed !== undefined && managedOwner !== undefined && roomScale(width, height) > 0) {
@@ -3181,6 +3263,7 @@ export class TrainingScene extends Phaser.Scene {
       placePet(width, height);
       placeLift(width, height);
       placePushUps(width, height);
+      placeCombat(width, height);
       const trainer = room === 'club' ? clubBox('trainer', width, height) : undefined;
       speech?.layOut(width, height, trainer === undefined ? 0 : trainer.x - clubLayout(width, height).trainer.x);
       speech?.setVisible(!lesson?.shown && trainer !== undefined && trainer.x + trainer.width > 0 && trainer.x < width);
@@ -3197,7 +3280,7 @@ export class TrainingScene extends Phaser.Scene {
           return clothingEligibility(outfit).training && hydration.phase !== 'recovering';
         },
         player: () => character ?? player,
-        ready: () => clothingEligibility(outfit).training && practiceReady && warmUp?.isOver === true && pushUps === undefined && opened === undefined,
+        ready: () => clothingEligibility(outfit).training && !combatActive() && !combatControls?.opened() && practiceReady && warmUp?.isOver === true && pushUps === undefined && opened === undefined,
         onStart: () => {
           synchronizeHydration();
           clearPointerMotion();
@@ -3223,7 +3306,7 @@ export class TrainingScene extends Phaser.Scene {
         player: () => character ?? player,
         area: schoolArea,
         near: (box) => {
-          if (inSettings || meetingSuspended || opened !== undefined || schoolTransition !== undefined) return false;
+          if (combatActive() || combatControls?.opened() || inSettings || meetingSuspended || opened !== undefined || schoolTransition !== undefined) return false;
           const scale = roomScale(this.scale.width, this.scale.height);
           if (scale <= 0) return false;
           if (managed !== undefined) {
@@ -3279,7 +3362,61 @@ export class TrainingScene extends Phaser.Scene {
       }
     }
 
+    const combatAvailable = (): boolean => {
+      if (!managedReady()) { showNotice('combatUnavailable'); return false; }
+      if (inSettings || meetingSuspended || rest !== undefined || opened !== undefined || wash !== undefined ||
+        phoneMove !== undefined || inventory.using !== undefined || managedHousehold !== undefined || motion.jumpedMs !== undefined ||
+        pushUps !== undefined || isWarmingUp() || greetingMs !== undefined || lesson?.active || school?.shown || school?.seat !== undefined ||
+        schoolTransition !== undefined || visit?.isMenuOpen() || shopCatalogue?.isOpen() || shop?.isOpen() ||
+        (room === 'club' && hydration.phase === 'recovering') || (managedOwner?.core.transition !== undefined)) {
+        showNotice('combatBusy'); return false;
+      }
+      const owner = managed?.owner();
+      if (!clothingEligibility(owner === undefined ? outfit : outfitOf(owner.actor)).fighting) { showNotice('combatKimono'); return false; }
+      return true;
+    };
+    const useCombat = (slot: CombatSlot): void => {
+      if (!combatAvailable()) return;
+      const active = currentCombat().active;
+      if (managed === undefined) {
+        if (active !== undefined) { showNotice('combatBusy'); return; }
+        localCombat = { ...localCombat, active: practiceCombat(localCombat[slot], ++practiceID) };
+        return;
+      }
+      let targetId = active?.opponentId;
+      if (active === undefined && slot === 'attack') {
+        targetId = heldCombatTarget;
+        if (targetId !== undefined && nearestCombatTarget()?.peer.id !== targetId) { showNotice('combatTarget'); return; }
+      }
+      const request = submit({ kind: 'combat-use', slot, ...(targetId === undefined ? {} : { targetId }) });
+      if (request !== undefined) combatRequests.add(request);
+    };
+    if (character !== undefined) combatControls = addCombatControls(this, language, {
+      release: () => {
+        heldCombatTarget = nearestCombatTarget()?.peer.id;
+        clearAllMotion();
+        if (managed !== undefined && (lastDirection !== 0 || lastRunning)) {
+          submit({ kind: 'move', direction: 0 }, true);
+          lastDirection = 0; lastRunning = false;
+        }
+      },
+      select: (slot, move) => {
+        if (combatActive()) { showNotice('combatBusy'); return; }
+        if (managed !== undefined) {
+          const request = submit({ kind: 'combat-select', slot, move });
+          if (request !== undefined) combatRequests.add(request);
+        } else {
+          localCombat = { ...localCombat, [slot]: move };
+          this.registry.set('combat-loadout', localCombat);
+        }
+      },
+      use: useCombat,
+    });
+    layOut(this.scale.width, this.scale.height);
     this.onFrame = (deltaMs) => {
+      if (managed === undefined && !inSettings && !meetingSuspended && this.scale.width > 0 && this.scale.height > 0 && localCombat.active !== undefined) {
+        localCombat = { ...localCombat, active: advancePractice(localCombat.active, deltaMs) };
+      }
       if (managed !== undefined) {
         inputMs += deltaMs;
         sceneElapsedMs += deltaMs;
@@ -3301,6 +3438,12 @@ export class TrainingScene extends Phaser.Scene {
           if (result.request === isaniShopRequest) {
             isaniShopRequest = undefined;
             if (result.status === 'applied') shop?.closeCatalogue();
+          }
+          if (combatRequests.delete(result.request)) {
+            if (result.status !== 'applied') showNotice(result.refusal === 'blocked' ? (clothingEligibility(outfit).fighting ? 'combatTarget' : 'combatKimono')
+              : result.refusal === 'notReady' ? 'combatUnavailable'
+                : result.refusal === 'busy' ? 'combatBusy' : 'combatTarget');
+            continue;
           }
           if (result.refusal === 'notReady') showAuthorityUnavailable();
           else if (result.status === 'refused' || result.status === 'unsupported') {
@@ -3650,6 +3793,7 @@ export class TrainingScene extends Phaser.Scene {
         layOut(this.scale.width, this.scale.height, deltaMs);
       } else {
         placePerson(this.scale.width, this.scale.height);
+        placeCombat(this.scale.width, this.scale.height);
         meetOthers(deltaMs);
         if (lesson !== undefined) {
           for (const { name, circle, icon } of buttons) {
@@ -3661,6 +3805,10 @@ export class TrainingScene extends Phaser.Scene {
       if (room === 'lift') {
         rideMs += deltaMs;
         if (placeLift(this.scale.width, this.scale.height)?.arrived) {
+          combatControls?.cancel();
+          if (localCombat.active?.phase === 'windup') {
+            localCombat = { ...localCombat, active: { ...localCombat.active, phase: 'recovery', elapsedMs: 1350, result: 'cancelled' } };
+          }
           openDoor(DOORS.lift.find(({ leadsTo }) => leadsTo !== (from ?? 'corridor')));
         }
       }

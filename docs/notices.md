@@ -17,6 +17,10 @@ Each one answers a tap that the game refuses. The words are in [language.md](lan
 
 | Tap | Notification |
 |---|---|
+| combat during another activity or recovery | finish the current activity first |
+| combat without an actually worn kimono | wear a kimono before BJJ combat |
+| combat with a stale, distant or unavailable target | come closer to an available player |
+| combat while managed authority is unavailable | connection unavailable; combat has stopped |
 | take an item or takeaway into four occupied inventory slots | inventory is full; return an item to its original place |
 | take, select, return or cook while an inventory portion is in use | finish using the current item |
 | a world action or inventory selection while the phone viewer is open | close the phone first |
@@ -43,6 +47,8 @@ Each one answers a tap that the game refuses. The words are in [language.md](lan
 | "no kimono" on the character setup screen | no kimono is chosen. It stays an answer |
 
 ## A new notification
+
+Combat uses these same notices and the four-language combat catalogue: [combat.md](combat.md).
 
 An unmet twelve-minute club hydration deadline also shows a notification automatically.
 It explains the illness and three-game-minute rest. The persistent water status retains the recovery countdown: [hydration.md](hydration.md).

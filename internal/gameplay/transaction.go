@@ -29,6 +29,9 @@ type Transaction struct {
 	transitionDuration uint32
 	liftCmd *liftCommand
 	liftJourney *liftJourney
+	combatOthers map[OwnerID]*OwnerSnapshot
+	combatID uint64
+	combatTarget *gameRecord
 }
 
 func (t *Transaction) Owner() OwnerView {
@@ -71,6 +74,12 @@ func (t *Transaction) World() WorldView {
 	return WorldView{Now: now, Calendar: WorldTime{GameTimeMS: t.state.GameTimeMS, Shared: t.runtime.activeLocked() >= 2}, Place: t.Owner().Place}
 }
 func (t *Transaction) gate(intent Intent) Refusal {
+	if activeCombat(*t.state) != nil {
+		switch intent.(type) {
+		case CombatUseIntent, PauseIntent, ResumeIntent, EditProfileIntent:
+		default: return RefusalBusy
+		}
+	}
 	for _, reg := range t.runtime.domains {
 		if reg.Gate != nil {
 			if refusal := reg.Gate(t.Owner(), t.World(), intent); refusal != RefusalNone { return refusal }
@@ -198,6 +207,7 @@ func (t *Transaction) can(operation CoreOperation) bool {
 	return false
 }
 func (t *Transaction) busy() bool {
+	if activeCombat(*t.state) != nil { return true }
 	if t.state.Paused || t.state.Inventory.Using != nil || t.state.Core.Transition != nil || t.state.Core.Restaurant.Step == RestaurantStepChoosing { return true }
 	if t.state.Place.Room == "club" && t.state.Core.Club.Phase != ClubPhaseIdle && t.state.Core.Club.Phase != ClubPhaseReady { return true }
 	return t.runtime.clubPolicy != nil && t.runtime.clubPolicy.Busy(t.Owner())

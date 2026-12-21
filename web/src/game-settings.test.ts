@@ -395,6 +395,10 @@ function runningGame(data: RoomData) {
         x, y, width, height, originX: 0.5, originY: 0.5, visible: true, interactive: false, depth: 0, handlers: new Map(),
       };
       state(key).nodes.push(node);
+      Object.defineProperties(node, {
+        displayWidth: { get: () => node.width },
+        displayHeight: { get: () => node.height },
+      });
       const set = (changes: Partial<Node>) => Object.assign(node, changes) && object;
       const object: object = fluent(Object.assign(node, {
         setPosition: (x: number, y: number) => set({ x, y }),

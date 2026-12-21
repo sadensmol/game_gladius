@@ -16,6 +16,8 @@ const (
 	IntentKindGiveFive IntentKind = 41
 	IntentKindRestaurant IntentKind = 42
 	IntentKindClub IntentKind = 43
+	IntentKindCombatSelect IntentKind = 44
+	IntentKindCombatUse IntentKind = 45
 	IntentKindShopBuy IntentKind = 50
 	IntentKindShopReturn IntentKind = 51
 	IntentKindSchoolUseTarget IntentKind = 60
@@ -48,6 +50,8 @@ type ReturnSourceIntent struct { SourceID SourceID }
 type GiveFiveIntent struct { To uint64 }
 type RestaurantIntent struct { Action RestaurantAction; Dish *Dish }
 type ClubIntent struct { Action ClubAction; Move *BjjMove }
+type CombatSelectIntent struct { Slot CombatSlot; Move CombatMove }
+type CombatUseIntent struct { Slot CombatSlot; TargetID *uint64 }
 
 func (v MoveIntent) Kind() IntentKind { return IntentKindMove }
 func (v JumpIntent) Kind() IntentKind { return IntentKindJump }
@@ -63,3 +67,5 @@ func (v ReturnSourceIntent) Kind() IntentKind { return IntentKindReturnSource }
 func (v GiveFiveIntent) Kind() IntentKind { return IntentKindGiveFive }
 func (v RestaurantIntent) Kind() IntentKind { return IntentKindRestaurant }
 func (v ClubIntent) Kind() IntentKind { return IntentKindClub }
+func (v CombatSelectIntent) Kind() IntentKind { return IntentKindCombatSelect }
+func (v CombatUseIntent) Kind() IntentKind { return IntentKindCombatUse }

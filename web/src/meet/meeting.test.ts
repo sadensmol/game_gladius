@@ -16,6 +16,8 @@ import { BufferedSocket, sessionFrame } from '../test-support/combined-game';
 import { onNotice, type Notice } from '../notices';
 import { comeInWithSettings } from '../test-support/scene-helpers';
 import { addOthers, type OthersStage } from '../scenes/others';
+import { create, toBinary } from '@bufbuild/protobuf';
+import { ServerFrameSchema } from './gen/gladius/meet/v2/meet_pb';
 
 vi.mock('phaser', () => ({
   Core: { Events: { BLUR: 'blur' } },
@@ -50,6 +52,46 @@ it('waits for membership before applying an early current-entry snapshot', () =>
     expect(meeting.others()).toMatchObject([{ id: 7, x: 0.25 }]);
     meeting.stop();
   } finally { meeting.destroy(); }
+});
+
+it('adopts current combat while paused without enabling writes or using a managed recovery fallback', () => {
+  const { session, socket } = client();
+  try {
+    ready(socket);
+    socket.raw(toBinary(ServerFrameSchema, create(ServerFrameSchema, { version: 2, payload: { case: 'players',
+      value: { generation: 1n, sequence: 1n, entry: 0n, players: [{ id: 7n, character: {
+        ...PUBLIC_PEER.character, busy: true,
+        combat: { id: 9n, role: 1, move: 2, phase: 1, elapsedMs: 100, durationMs: 1950 },
+      } }] } } })));
+    expect(session.others()).toMatchObject([{ id: 7, combat: { id: 9, move: 'single-leg', phase: 'windup' } }]);
+    socket.receive({ ownerSnapshot: { ...SNAPSHOT, sequence: 2, paused: true } });
+    expect(session.sendIntent({ kind: 'combat-use', slot: 'attack', targetId: 7 })).toBeUndefined();
+    expect(session.others()).toMatchObject([{ combat: { id: 9 } }]);
+    socket.close();
+    expect(session.authority()).toMatchObject({ kind: 'recovering' });
+    expect(session.others()).toEqual([]);
+    expect(session.sendIntent({ kind: 'combat-use', slot: 'attack' })).toBeUndefined();
+  } finally { session.destroy(); }
+});
+
+it('keeps confirmed combat when stale or malformed public updates arrive', () => {
+  const { session, socket } = client();
+  try {
+    ready(socket);
+    for (const [generation, entry, sequence, id, elapsedMs] of [
+      [1n, 0n, 2n, 9n, 100],
+      [1n, 0n, 1n, 8n, 50],
+      [2n, 0n, 3n, 10n, 100],
+      [1n, 1n, 3n, 10n, 100],
+      [1n, 0n, 3n, 10n, 900],
+    ] as const) {
+      socket.raw(toBinary(ServerFrameSchema, create(ServerFrameSchema, { version: 2, payload: { case: 'players',
+        value: { generation, sequence, entry, players: [{ id: 7n, character: { ...PUBLIC_PEER.character, busy: true,
+          combat: { id, role: 1, move: 2, phase: 1, elapsedMs, durationMs: 1950 },
+        } }] } } })));
+      expect(session.others()).toMatchObject([{ id: 7, combat: { id: 9, elapsedMs: 100, phase: 'windup' } }]);
+    }
+  } finally { session.destroy(); }
 });
 
 it.each(['another place', 'the same place after leaving'])('rejects snapshots from a previous entry into %s', (transition) => {

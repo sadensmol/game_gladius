@@ -39,6 +39,10 @@ func decodeCore(kind gameplay.IntentKind, bytes []byte) (gameplay.Intent, error)
 	value := &meetv2.GameplayIntent{}
 	if err := proto.Unmarshal(frame, value); err != nil { return nil, fmt.Errorf("cannot decode core payload: %w", err) }
 	switch body := value.Body.(type) {
+	case *meetv2.GameplayIntent_CombatSelect:
+		return gameplay.CombatSelectIntent{Slot: gameplay.CombatSlot(body.CombatSelect.Slot), Move: gameplay.CombatMove(body.CombatSelect.Move)}, nil
+	case *meetv2.GameplayIntent_CombatUse:
+		return gameplay.CombatUseIntent{Slot: gameplay.CombatSlot(body.CombatUse.Slot), TargetID: body.CombatUse.TargetId}, nil
 	case *meetv2.GameplayIntent_Move:
 		if body.Move.Direction < -1 || body.Move.Direction > 1 || (body.Move.Running && body.Move.Direction == 0) { return nil, gameplay.ErrPolicy }
 		return gameplay.MoveIntent{Direction: gameplay.Direction(body.Move.Direction), Running: body.Move.Running}, nil
@@ -253,6 +257,16 @@ func toWireCore(value gameplay.CoreState) *meetv2.CoreState {
 		core.Navigation = &meetv2.NavigationState{Origin: meetv2.PortalOrigin(value.Navigation.Origin)}
 		if retained := value.Navigation.RetainedTrain; retained != nil { core.Navigation.RetainedTrain = &meetv2.RetainedTrainArrival{Train: string(retained.Train), OriginGameMs: retained.OriginGameMS, Stop: string(retained.Stop), RemainingOpenGameMs: retained.RemainingOpenGameMS, Publishable: retained.Publishable} }
 	}
+	if state := value.Combat; state != nil && (state.Active != nil || state.Attack != gameplay.CombatMoveDoubleLeg || state.Defense != gameplay.CombatMoveSprawl) {
+		core.Combat = &meetv2.CombatState{Attack: meetv2.CombatMove(state.Attack), Defense: meetv2.CombatMove(state.Defense)}
+		if e := state.Active; e != nil {
+			active := &meetv2.CombatExchange{Id: e.ID, OpponentId: e.OpponentID, Role: meetv2.CombatRole(e.Role),
+				Phase: meetv2.CombatPhase(e.Phase), ElapsedMs: e.ElapsedMS, DurationMs: e.DurationMS, Result: meetv2.CombatResult(e.Result)}
+			if e.Move != nil { move := meetv2.CombatMove(*e.Move); active.Move = &move }
+			if e.IncomingMove != nil { move := meetv2.CombatMove(*e.IncomingMove); active.IncomingMove = &move }
+			core.Combat.Active = active
+		}
+	}
 	return core
 }
 
@@ -274,6 +288,11 @@ func ToWirePublic(value gameplay.PublicSnapshot) (*meetv2.Players, error) {
 		if player.Outfit == gameplay.OutfitHome { outfit := meetv2.Outfit_OUTFIT_HOME; character.Outfit = &outfit; character.Belt = nil }
 		if player.Seat != nil { seat := wireSeat(*player.Seat); character.Seat = &seat }
 		if player.Motion != nil { character.Motion = toWireMotion(*player.Motion) }
+		if e := player.Combat; e != nil {
+			character.Combat = &meetv2.PublicCombat{Id: e.ID, Phase: meetv2.CombatPhase(e.Phase), ElapsedMs: e.ElapsedMS,
+				DurationMs: e.DurationMS, Result: meetv2.CombatResult(e.Result), Role: meetv2.CombatRole(e.Role)}
+			if e.Move != nil { move := meetv2.CombatMove(*e.Move); character.Combat.Move = &move }
+		}
 		result.Players = append(result.Players, &meetv2.OtherPlayer{Id: player.ID, Character: character})
 	}
 	return result, nil

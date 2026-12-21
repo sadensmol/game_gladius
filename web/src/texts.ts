@@ -1,4 +1,5 @@
 import type * as Phaser from 'phaser';
+import { COMBAT_TEXTS } from './combat-texts';
 
 import type { BjjMove } from './bjj-training';
 import type { Gender } from './character';
@@ -231,6 +232,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       dehydrated: 'წყალი არ დალიე და ცუდად ხარ. ვარჯიშის სამ წუთს გამოტოვებ.',
       inventoryFull: 'ინვენტარი სავსეა. ჯერ ნივთი თავის ადგილზე დააბრუნე.',
       inventoryBusy: 'ჯერ დაასრულე ნივთის გამოყენება.',
+      combatBusy: COMBAT_TEXTS.ka.busy, combatKimono: COMBAT_TEXTS.ka.kimono,
+      combatTarget: COMBAT_TEXTS.ka.target, combatUnavailable: COMBAT_TEXTS.ka.unavailable,
       closePractice: 'ჯერ დახურე მოძრაობების ვარჯიში.',
       closePhone: 'ჯერ ტელეფონი დახურე.',
       schoolWait: 'გაკვეთილები იწყება 14:20-ზე. ჯერ მოიცადე.',
@@ -332,6 +335,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       dehydrated: 'Без воды тебе стало плохо. Пропусти три минуты тренировки и отдохни.',
       inventoryFull: 'Инвентарь полон. Сначала верни вещь на её место.',
       inventoryBusy: 'Сначала закончи использовать вещь.',
+      combatBusy: COMBAT_TEXTS.ru.busy, combatKimono: COMBAT_TEXTS.ru.kimono,
+      combatTarget: COMBAT_TEXTS.ru.target, combatUnavailable: COMBAT_TEXTS.ru.unavailable,
       closePractice: 'Сначала закрой упражнение.',
       closePhone: 'Сначала закрой телефон.',
       schoolWait: 'Уроки начинаются в 14:20. Подожди немного.',
@@ -433,6 +438,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       dehydrated: 'Без води тобі стало зле. Пропусти три хвилини тренування та відпочинь.',
       inventoryFull: 'Інвентар повний. Спочатку поверни річ на її місце.',
       inventoryBusy: 'Спочатку закінчи використовувати річ.',
+      combatBusy: COMBAT_TEXTS.uk.busy, combatKimono: COMBAT_TEXTS.uk.kimono,
+      combatTarget: COMBAT_TEXTS.uk.target, combatUnavailable: COMBAT_TEXTS.uk.unavailable,
       closePractice: 'Спочатку закрий вправу.',
       closePhone: 'Спочатку закрий телефон.',
       schoolWait: 'Уроки починаються о 14:20. Зачекай трохи.',
@@ -534,6 +541,8 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       dehydrated: 'You feel unwell without water. Rest and miss three training minutes.',
       inventoryFull: 'Inventory is full. Return an item to its original place first.',
       inventoryBusy: 'Finish using the current item first.',
+      combatBusy: COMBAT_TEXTS.en.busy, combatKimono: COMBAT_TEXTS.en.kimono,
+      combatTarget: COMBAT_TEXTS.en.target, combatUnavailable: COMBAT_TEXTS.en.unavailable,
       closePractice: 'Close practice first.',
       closePhone: 'Close the phone first.',
       schoolWait: 'Lessons start at 14:20. Please wait.',

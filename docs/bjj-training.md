@@ -10,6 +10,8 @@ Each school success credits only its own lesson after the final movement finishe
 
 ## The lesson
 
+The separate attack/defense slots do not answer lessons or grant lesson credit: [combat.md](combat.md).
+Active lessons and combat cannot overlap.
 Club participation requires the worn kimono, not merely a selected kimono color or belt.
 The clothing gate applies before entry preparation and rechecks explicit training actions.
 School-uniform educational lessons remain the separate school curriculum, without club training or fighting eligibility.
