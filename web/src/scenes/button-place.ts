@@ -8,6 +8,9 @@ export const BUTTON_RADIUS = 50;
 // from the middle of a corner button to both edges of the window
 export const BUTTON_INSET = 70;
 export const BUTTON_PITCH = 120;
+// of the white disc of a button, and the width of its black rim
+export const BUTTON_ALPHA = 0.6;
+export const BUTTON_BORDER_WIDTH = 4;
 
 const HAND_RADIUS = 30;
 

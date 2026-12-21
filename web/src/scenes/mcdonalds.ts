@@ -53,6 +53,8 @@ export type McDonaldsVisit = {
   readonly layOut: () => void;
   // the dish that the character eats is at its mouth
   readonly placeEaten: (mouth: Point) => void;
+  // the shown buttons of the visit, which other controls keep clear of
+  readonly targets: () => readonly Box[];
 };
 
 // in the 800x600 room
@@ -251,6 +253,10 @@ export function startMcDonaldsVisit(scene: Phaser.Scene, texts: McDonaldsTexts, 
     passTime: (ms) => change(passTime(order, ms)),
     sync: (next) => change(next),
     layOut,
+    targets: () => takeaway?.hit.visible === true ? [{
+      x: takeaway.hit.x - takeaway.hit.displayWidth / 2, y: takeaway.hit.y - takeaway.hit.displayHeight / 2,
+      width: takeaway.hit.displayWidth, height: takeaway.hit.displayHeight,
+    }] : [],
     placeEaten: ({ x, y }) => {
       if (order.step !== 'served' || order.eating === undefined) {
         return;

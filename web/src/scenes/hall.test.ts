@@ -12,6 +12,7 @@ import { BUTTON_INSET, BUTTON_PITCH, BUTTON_RADIUS } from './button-place';
 import { hallLayout, hallPetPose } from './hall';
 import { roomScale } from './room-geometry';
 import { buttonLayout, TrainingScene } from './training';
+import { isCombatButton } from '../test-support/combat-buttons';
 
 vi.mock('phaser', () => ({
   Core: { Events: { BLUR: 'blur' } },
@@ -136,7 +137,7 @@ describe('walking hall pet (solo, managed, and resize continuity)', () => {
   type PetNode = {
     kind: string; key: string; x: number; y: number; originX: number; originY: number;
     displayWidth: number; displayHeight: number; visible: boolean; interactive: boolean;
-    alpha: number; depth: number; flipX: boolean; angle: number; text: string;
+    alpha: number; depth: number; flipX: boolean; angle: number; text: string; name?: string;
     listeners: Listener[];
   };
 
@@ -332,6 +333,7 @@ describe('walking hall pet (solo, managed, and resize continuity)', () => {
         setScale: (x: number, y = x) => set({ displayWidth: x * width, displayHeight: y * height }),
         setVisible: (visible: boolean) => set({ visible }),
         setAlpha: (alpha: number) => set({ alpha }),
+        setName: (name: string) => set({ name }),
         setDepth: (depth: number) => set({ depth }),
         setFlipX: (flipX: boolean) => set({ flipX }),
         setAngle: (angle: number) => set({ angle }),
@@ -381,7 +383,7 @@ describe('walking hall pet (solo, managed, and resize continuity)', () => {
     }
     petHand(): PetNode | undefined {
       const box = nodeBounds(this.pet());
-      return this.shown().find((node) => node.kind === 'circle' && node.interactive &&
+      return this.shown().find((node) => node.kind === 'circle' && node.interactive && !isCombatButton(node) &&
         node.x >= box.left && node.x <= box.left + box.width && node.y >= box.top && node.y <= box.top + box.height);
     }
     run(ms: number, frameMs = 20): void {

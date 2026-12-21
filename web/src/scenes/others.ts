@@ -12,7 +12,7 @@ import { isTrain, metroLayout } from './metro-rooms';
 import { HAND_REACH, personBox, personMiddle, type StandingPerson, walkLimits, worldViewOf } from './person-place';
 import { pushUpPlace, pushUpPose } from './person-push-up';
 import { ROOM_HEIGHT, ROOM_WIDTH, roomScale } from './room-geometry';
-import { combatActorPlace } from './combat-movement';
+import { combatActorPlace, combatFacing } from './combat-movement';
 import type { HandButton, PersonLook, RoomPerson } from './training';
 
 export type OthersStage = {
@@ -33,6 +33,8 @@ export type OthersMoment = {
   // the other buttons of the screen
   readonly buttons: readonly ButtonPlace[];
   readonly world?: PlaceState;
+  // in world units, while this player's character is in a BJJ exchange
+  readonly fighterX?: number;
 };
 
 export type Others = {
@@ -134,7 +136,7 @@ function moved(other: Other, deltaMs: number, size: StandingPerson, placeState?:
   };
 }
 
-function show({ player, person, heightShare, motion }: Other, view: StandingPerson, placeState: PlaceState | undefined): void {
+function show({ player, person, heightShare, motion }: Other, view: StandingPerson, placeState: PlaceState | undefined, fighterXs: readonly number[]): void {
   const { width, height } = view;
   const world = worldViewOf(view);
   const box = personBox(width, height, heightShare);
@@ -173,7 +175,8 @@ function show({ player, person, heightShare, motion }: Other, view: StandingPers
     scale,
   );
   if (player.combat !== undefined) {
-    const shown = combatActorPlace(player.combat, { middleX: standing.x + box.width / 2, floorY: box.y + box.height, size: box.width });
+    const facing = placeState === undefined ? 1 : combatFacing(player.x * placeState.width, fighterXs);
+    const shown = combatActorPlace(player.combat, { middleX: standing.x + box.width / 2, floorY: box.y + box.height, size: box.width }, facing);
     person.show({ ...shown, rest: undefined, floorPose: shown.pose, carried: undefined, kimonoOn: true }, AT_REST, scale);
   }
 }
@@ -326,8 +329,12 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
       for (const id of meeting.takeFives()) {
         celebrate(id, me);
       }
+      const fighterXs = moment.world === undefined ? [] : [
+        ...[...others.values()].filter(({ player }) => player.combat !== undefined).map(({ player }) => player.x * (moment.world?.width ?? 0)),
+        ...(moment.fighterX === undefined ? [] : [moment.fighterX]),
+      ];
       for (const other of others.values()) {
-        show(other, me, moment.world);
+        show(other, me, moment.world, fighterXs);
       }
       placeHand(moment);
       placeStars(deltaMs, me);

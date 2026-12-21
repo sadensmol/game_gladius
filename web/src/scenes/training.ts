@@ -96,8 +96,8 @@ import { type Meeting, type GameSession, MEETING_KEY } from '../meet/meeting';
 import { DEFAULT_COMBAT, advancePractice, practiceCombat } from '../combat';
 import { COMBAT_TEXTS } from '../combat-texts';
 import type { CombatSlot, CombatState } from '../meet/gameplay';
-import { addCombatControls } from './combat-controls';
-import { combatActorPlace } from './combat-movement';
+import { addCombatControls, combatButtonPlaces } from './combat-controls';
+import { combatActorPlace, combatFacing } from './combat-movement';
 import { SCENE_GAMEPLAY_KEY, type GameplayIntent, type OwnerSnapshot, type SceneGameplay, type ShopSource } from '../meet/gameplay';
 import { toInventoryView } from '../meet/gameplay-codec';
 import type { MeetingPose, SharedAppearance } from '../meet/wire';
@@ -127,7 +127,7 @@ import {
 import { addPushUp, arePushUpsOver, movePushUps, NO_PUSH_UPS, PUSH_UP_MS, pushUpDepth, type PushUps } from '../push-ups';
 import { fitTextWidth, TEXTS } from '../texts';
 import { CLASSMATES, type Classmate, type WarmUp, warmUpAt, type WarmUpPerson, type WarmUpStart } from '../warm-up';
-import { BUTTON_INSET, BUTTON_PITCH, BUTTON_RADIUS, type ButtonPlace, handRadius } from './button-place';
+import { BUTTON_ALPHA, BUTTON_BORDER_WIDTH, BUTTON_INSET, BUTTON_PITCH, BUTTON_RADIUS, type ButtonPlace, handRadius } from './button-place';
 import { bjjStage, type BjjLesson, startBjjLesson } from './bjj-training';
 import { clockStripHeight } from './clock-place';
 import { addSpeech, CLUB_SIZES, CLUB_TRAINING_X, CLUB_WORLD_WIDTH, clubLayout, type ClubPart, clubPictures, pushUpButtonPlace } from './club';
@@ -173,7 +173,7 @@ import {
 } from './metro-rooms';
 import { addOthers } from './others';
 import { addPhone, phoneLayout, type PhoneView } from './phone';
-import { carriedPoint, drawLimbs, FOREARM, type Point, SHOULDER_Y, UPPER_ARM } from './person-limbs';
+import { carriedPoint, drawLimbs, FOREARM, type Point, SHOULDER_Y, turnedExtent, UPPER_ARM } from './person-limbs';
 import { drawnPerson, HAND_REACH, PERSON_DRAWN_SHARE, personBox, personMiddle, type StandingPerson, walkedShare, walkLimits } from './person-place';
 import { pushUpPlace, pushUpPose } from './person-push-up';
 import { rollPlace, rollPose } from './person-roll';
@@ -532,8 +532,6 @@ const EMBLEM_DOOR_GAP = 10;
 // between a door and the person that came through it
 const BESIDE_DOOR_GAP = 10;
 
-const BUTTON_ALPHA = 0.6;
-const BUTTON_BORDER_WIDTH = 4;
 const HAND_ALPHA = 0.5;
 const TOUCH_TAP_MAX_MS = 300;
 const TOUCH_GAP_MAX_MS = 300;
@@ -2776,7 +2774,10 @@ export class TrainingScene extends Phaser.Scene {
       } else if (currentCombat().active !== undefined) {
         const active = currentCombat().active;
         if (active !== undefined) {
-          const shown = combatActorPlace(active, { middleX: standing.x + box.width / 2, floorY: box.y + box.height, size: box.width });
+          const fighterXs = managedOwner === undefined ? [] : (managed?.others() ?? []).filter(({ combat }) => combat !== undefined)
+            .map(({ x }) => x * (managedOwner?.place.width ?? 0));
+          const facing = managedOwner === undefined ? 1 : combatFacing(managedOwner.actor.worldX, fighterXs);
+          const shown = combatActorPlace(active, { middleX: standing.x + box.width / 2, floorY: box.y + box.height, size: box.width }, facing);
           person.show({ ...shown, rest: undefined, floorPose: shown.pose, carried: undefined, kimonoOn }, AT_REST, scale);
         }
       } else if (!isWarmingUp()) {
@@ -2822,6 +2823,7 @@ export class TrainingScene extends Phaser.Scene {
       others?.move(deltaMs, {
         me,
         ...(managedOwner === undefined ? {} : { world: managedOwner.place }),
+        ...(managedOwner === undefined || currentCombat().active === undefined ? {} : { fighterX: managedOwner.actor.worldX }),
         isBusy: rest !== undefined || isBusy(),
         buttons: [
           ...buttons.filter(({ circle }) => circle.visible).map(({ circle }) => ({ x: circle.x, y: circle.y, radius: circle.displayWidth / 2 })),
@@ -3109,6 +3111,22 @@ export class TrainingScene extends Phaser.Scene {
       }
       const combat = currentCombat();
       const active = combat.active;
+      const jumpCircle = buttons.find(({ name }) => name === 'up')?.circle;
+      const boxOf = ({ x, y, displayWidth, displayHeight }: Phaser.GameObjects.Arc): Box =>
+        ({ x: x - displayWidth / 2, y: y - displayHeight / 2, width: displayWidth, height: displayHeight });
+      const places = jumpCircle === undefined ? undefined : combatButtonPlaces(width, height, {
+        jump: { x: jumpCircle.x, y: jumpCircle.y, radius: jumpCircle.displayWidth / 2 },
+        action: pushUpButtonPlace(width, height),
+        reserved: [
+          ...buttons.filter(({ name, circle }) => circle.visible && name !== 'up').map(({ circle }) => boxOf(circle)),
+          ...(bar?.targets() ?? []).map(({ x, y, radius }) => ({ x: x - radius, y: y - radius - 40, width: radius * 2, height: radius * 2 + 80 })),
+          ...(school?.targets() ?? []).map(({ box }) => box),
+          ...(visit?.targets() ?? []),
+          ...allHands().filter(({ circle }) => circle.visible).map(({ circle }) => boxOf(circle)),
+          // a tap anywhere on a door picture must reach the door, whatever its hand shows
+          ...(hasHands ? doors : []).map(({ part }) => shownDoorBox(part, width, height)),
+        ],
+      });
       combatControls?.show(combat, {
         visible: managedReady() && !inSettings && !meetingSuspended && !lesson?.active && !school?.shown &&
           pushUps === undefined && !isWarmingUp() && greetingMs === undefined &&
@@ -3116,18 +3134,7 @@ export class TrainingScene extends Phaser.Scene {
           !(room === 'club' && hydration.phase === 'recovering'),
         message: active?.result !== undefined ? COMBAT_TEXTS[language].results[active.result]
           : active?.role === 'defender' ? COMBAT_TEXTS[language].incoming : '',
-        reserved: [
-          ...buttons.filter(({ circle }) => circle.visible).map(({ circle }) => ({
-            x: circle.x - circle.displayWidth / 2, y: circle.y - circle.displayHeight / 2,
-            width: circle.displayWidth, height: circle.displayHeight,
-          })),
-          ...(bar?.targets() ?? []).map(({ x, y, radius }) => ({ x: x - radius, y: y - radius - 40, width: radius * 2, height: radius * 2 + 80 })),
-          ...(school?.targets() ?? []).map(({ box }) => box),
-          ...allHands().filter(({ circle }) => circle.visible).map(({ circle }) => ({
-            x: circle.x - circle.displayWidth / 2, y: circle.y - circle.displayHeight / 2,
-            width: circle.displayWidth, height: circle.displayHeight,
-          })),
-        ],
+        ...(places === undefined ? {} : { places }),
       });
     };
     const layOut = (width: number, height: number, deltaMs = 0): void => {
@@ -4181,7 +4188,7 @@ export class TrainingScene extends Phaser.Scene {
     let personDepth = 0;
 
     const show = (personPlace: PersonPlace, motion: PersonMotion, scale: number): void => {
-      const { x, y: floorY, angle, size, rest, floorPose, carried, eating, household, kimonoOn, running } = personPlace;
+      const { x: frameX, y: floorY, angle, size, rest, floorPose, carried, eating, household, kimonoOn, running } = personPlace;
       const activeGait = running ? runningGait(gait) : gait;
       const frameScale = size / PERSON_FRAME;
       let pose = floorPose ?? personPose(motion, activeGait);
@@ -4204,7 +4211,10 @@ export class TrainingScene extends Phaser.Scene {
           lower: Math.atan2(dx - UPPER_ARM * Math.sin(upper), dy - UPPER_ARM * Math.cos(upper)) * 180 / Math.PI,
         } } };
       }
-      const y = floorY - scale * heightAboveFloor(motion, activeGait);
+      // a lying figure turned to the left is the mirror picture of the same place turned to the right, around its own middle
+      const mirrored = floorPose !== undefined && pose.turn < 0;
+      const x = mirrored ? frameX + 2 * frameScale * turnedExtent(pose, -angle).middle - size * Math.cos(radians(angle)) : frameX;
+      const y = floorY - scale * heightAboveFloor(motion, activeGait) - (mirrored ? size * Math.sin(radians(angle)) : 0);
       const movingPicture = pose.turn === 0 ? pictures.movingFront : pictures.movingSide;
       body
         .setTexture(roomKey(pose.moving ? movingPicture : isSitting(rest) ? pictures.bodySitting : pictures.body))

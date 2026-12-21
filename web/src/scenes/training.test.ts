@@ -20,7 +20,8 @@ import { ITEM_SOURCES } from '../item-sources';
 import { onNotice, type Notice } from '../notices';
 import { TEXTS } from '../texts';
 import { type Belt, type Character } from '../character';
-import { FakeGame, type Shown, type Box, boxOf, use } from '../test-support/fake-game';
+import { DOOR_TIME_MS, FakeGame, type Shown, type Box, boxOf, portalBox, use } from '../test-support/fake-game';
+import { combatButtons } from '../test-support/combat-buttons';
 import { englishDevice, SchoolGame, approachSchool, startSchoolDrill, useSchool } from '../test-support/school-harness';
 import type * as Phaser from 'phaser';
 
@@ -945,6 +946,7 @@ const CROSS_ROOM_MS = 10_000;
 const KNOWN_BUTTONS = [
   ...Object.values(buttonLayout(WINDOW.width, WINDOW.height)),
   pushUpButtonPlace(WINDOW.width, WINDOW.height),
+  ...combatButtons(WINDOW.width, WINDOW.height),
   ...(['door', 'leftDoor', 'trainDoor', 'restaurant'] as const).map((part) => handPlace(part, WINDOW.width, WINDOW.height)),
 ];
 
@@ -2688,5 +2690,49 @@ describe('7x run boundaries, invariants, and non-touch pointer guard', () => {
     const stoppedX = streetWorldX(game);
     game.run(SAMPLE_MS);
     expect(streetWorldX(game)).toBe(stoppedX);
+  });
+});
+
+describe('door bottom beside the combat buttons', () => {
+  // fails when the attack or defense button takes a tap on the bottom of a door that its plain hand opens (TECH-178 B1)
+  it('opens the bedroom door with a tap on its bottom in every landscape window', () => {
+    for (const size of [{ width: 1180, height: 820 }, { width: 844, height: 390 }, { width: 1440, height: 900 }, { width: 1024, height: 768 }]) {
+      const game = new FakeGame({ room: 'bedroom' }, { size });
+      game.approach('right');
+      const { left, top, width, height } = game.doorAt('right');
+      game.tap({ x: left + width / 2, y: top + 0.95 * height });
+      game.run(DOOR_TIME_MS);
+      expect(game.opened, `${size.width}x${size.height}: rooms opened`).toEqual(['hall']);
+    }
+  });
+});
+
+describe('combat buttons in home rooms', () => {
+  // fails when the attack and defense buttons hide in a home room because its tall doors leave no free step above jump (TECH-178 B3)
+  it('shows attack and defense clear of every door in the bedroom, hall and kitchen in landscape windows', () => {
+    const doors = { bedroom: ['door', 'toiletDoor'], hall: ['leftDoor', 'door'], kitchen: ['leftDoor', 'door'] } as const;
+    for (const size of [{ width: 844, height: 390 }, { width: 1024, height: 768 }, { width: 1180, height: 820 }, { width: 1440, height: 900 }]) {
+      const controls = [...Object.values(buttonLayout(size.width, size.height)), pushUpButtonPlace(size.width, size.height)];
+      const diameter = 2 * Math.max(22, buttonLayout(size.width, size.height).up.radius);
+      for (const room of ['bedroom', 'hall', 'kitchen'] as const) {
+        const game = new FakeGame({ room }, { size });
+        game.run(200);
+        const where = `${room} ${size.width}x${size.height}`;
+        // a disc at the size of jump that is no movement, settings or action button
+        const discs = game.shown().filter((shown) => shown.kind === 'circle' && shown.visible && shown.interactive
+          && Math.abs(shown.displayWidth - diameter) < 1 && controls.every((control) => Math.hypot(shown.x - control.x, shown.y - control.y) > 1));
+        expect(discs, `${where}: attack and defense shown`).toHaveLength(2);
+        for (const part of doors[room]) {
+          const door = portalBox(room, part, game.shown());
+          if (door === undefined) return expect.fail(`${where}: no ${part} picture`);
+          for (const disc of discs) {
+            const nearestX = Math.max(door.left, Math.min(disc.x, door.left + door.width));
+            const nearestY = Math.max(door.top, Math.min(disc.y, door.top + door.height));
+            expect(Math.hypot(disc.x - nearestX, disc.y - nearestY), `${where}: disc at (${Math.round(disc.x)}, ${Math.round(disc.y)}) off the ${part}`)
+              .toBeGreaterThanOrEqual(diameter / 2);
+          }
+        }
+      }
+    }
   });
 });

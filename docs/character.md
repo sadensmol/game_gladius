@@ -85,7 +85,8 @@ The room of the training screen follows the gender and the age.
   The explicit "no belt" choice stays beltless: [rooms.md](rooms.md), *Wardrobe*.
 - Height, the details of the age group and the grey hair and beard follow the age, as in *Picture*.
 - Buttons: left and right in the bottom-left corner, up in the bottom-right corner, with arrows
-  and no text.
+  and no text. Attack sits right above up and defense right above the food or push-up slot, as round
+  buttons of the same design with the picture of the selected move: [combat.md](combat.md), *Controls*.
 - Character settings: the button in the top-left corner, with a person and a gear and no text. A tap
   opens the setup screen with the saved answers. Done updates the character and continues the same paused room and activity.
   The worn kimono uses the updated selected belt; "no belt" removes it without resetting progress.

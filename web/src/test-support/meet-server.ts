@@ -8,6 +8,7 @@ import { type Meeting, MEETING_KEY } from '../meet/meeting';
 import type { OtherPlayer, SharedCharacter } from '../meet/wire';
 import { pushUpButtonPlace } from '../scenes/club';
 import { buttonLayout, handPlace, TrainingScene } from '../scenes/training';
+import { isCombatButton } from './combat-buttons';
 import type { FakeGame, Shown } from './fake-game';
 
 export const REPO = fileURLToPath(new URL('../../../', import.meta.url));
@@ -386,5 +387,5 @@ export function otherHands(game: FakeGame): readonly Shown[] {
   ];
   return game
     .shown()
-    .filter(({ kind, interactive, x, y }) => kind === 'circle' && interactive && known.every((place) => Math.hypot(place.x - x, place.y - y) > SAME_PLACE));
+    .filter((shown) => shown.kind === 'circle' && shown.interactive && !isCombatButton(shown) && known.every(({ x, y }) => Math.hypot(x - shown.x, y - shown.y) > SAME_PLACE));
 }

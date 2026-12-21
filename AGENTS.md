@@ -56,6 +56,7 @@ Autopilot may push this project and open pull requests on GitHub without another
 - The player's character starts in home clothes: a white T-shirt and blue trousers, without a belt, until it changes at the wardrobe. Rules: [docs/character.md](docs/character.md).
 - Whenever the player wears the kimono, it wears the selected BJJ belt in every gameplay scene and animation. Preserve the supported belt color, stripes and rank details. “No belt” stays beltless. The belt follows its actor's position and scale. Rules: [docs/rooms.md](docs/rooms.md).
 - The training screen has left and right movement buttons, a jump button, the existing top-left character settings button, and a separate top-right game settings button. Character movement stays natural. Rules: [docs/character.md](docs/character.md) and [docs/settings.md](docs/settings.md).
+- Attack and defense are round buttons in the bottom-right control area beside jump and left/right, in the same design as the movement buttons, on every screen with combat. Rules: [docs/combat.md](docs/combat.md).
 - Character settings and game settings are separate. Character edits continue the same running game, location, clock and progress instead of starting again. Rules: [docs/settings.md](docs/settings.md).
 - The player's room has two doors on the right: the right one to the hall and, next to it, a smaller one with a toilet sign to the toilet room. When the character comes to a door, a hand appears right on the door; a tap on the hand or on the door opens it and leads to the next room. Rules: [docs/rooms.md](docs/rooms.md).
 - The toilet room looks beautiful: patterned tiles, flowers and a gold mirror. The character can use the toilet, wash its hands and take a bath there. Its door, on the left, leads back to the player's room. Rules: [docs/rooms.md](docs/rooms.md).
@@ -122,6 +123,7 @@ Autopilot may push this project and open pull requests on GitHub without another
 - Pictures are flat vector drawings in the style of the title fighter. New characters and animals use the same style.
 - Metro landmarks form coherent flat vector scenery with their surrounding terrain and houses, using consistent scale, perspective and depth. Never paste rectangular landmark pictures over unrelated buildings. Rules: [docs/metro.md](docs/metro.md).
 - The title fighter wears an orange kimono.
+- Combat animations show the real BJJ technique of every move and its outcome, smooth and natural, in the flat-vector style. Rules: [docs/combat.md](docs/combat.md).
 
 ## Language
 

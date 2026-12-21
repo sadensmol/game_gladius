@@ -1,54 +1,99 @@
 import { EventEmitter } from 'node:events';
 import type * as Phaser from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { COMBAT_ATTACKS } from '../combat';
 import { COMBAT_TEXTS } from '../combat-texts';
 import type { Language } from '../language';
-import type { CombatMove, CombatSlot, CombatState } from '../meet/gameplay';
-import { addCombatControls } from './combat-controls';
+import type { CombatExchange, CombatMove, CombatSlot, CombatState } from '../meet/gameplay';
+import { BUTTON_INSET, BUTTON_PITCH, BUTTON_RADIUS, type ButtonPlace } from './button-place';
+import { clockStripHeight } from './clock-place';
+import { pushUpButtonPlace } from './club';
+import { addCombatControls, type CombatButtonPlaces, combatButtonPlaces } from './combat-controls';
+import { inventoryLayout } from './inventory-bar';
+import { type Box, roomScale } from './room-geometry';
+
+const CHAINED = /^(set|fill|stroke|line|clear|begin|close|move|arc|draw|translate|rotate|save|restore|slice)/;
 
 class Drawing extends EventEmitter {
   x = 0;
   y = 0;
+  radius = 0;
   displayWidth = 1;
   displayHeight = 1;
   visible = false;
   interactive = false;
   depth = 0;
+  alpha = 1;
   text = '';
   width = 0;
   setPosition(x: number, y: number) { this.x = x; this.y = y; return this; }
-  setSize(width: number, height: number) { this.displayWidth = width; this.displayHeight = height; return this; }
+  setSize(width: number, height: number) { this.displayWidth = width; this.displayHeight = height; this.radius = width / 2; return this; }
   setDisplaySize(width: number, height: number) { return this.setSize(width, height); }
+  setRadius(radius: number) { return this.setSize(2 * radius, 2 * radius); }
   setVisible(visible: boolean) { this.visible = visible; return this; }
   setInteractive() { this.interactive = true; return this; }
   disableInteractive() { this.interactive = false; return this; }
   setDepth(depth: number) { this.depth = depth; return this; }
+  setAlpha(alpha: number) { this.alpha = alpha; return this; }
   setText(text: string) { this.text = text; return this; }
-  setOrigin() { return this; }
-  setStrokeStyle() { return this; }
-  setScale() { return this; }
-  setAlpha() { return this; }
-  setWordWrapWidth() { return this; }
-  setFontSize() { return this; }
-  clear() { return this; }
-  fillStyle() { return this; }
-  fillRoundedRect() { return this; }
-  lineStyle() { return this; }
-  lineBetween() { return this; }
-  fillCircle() { return this; }
 }
 
-function controlsAt(language: Language = 'en') {
+function chained(drawing: Drawing): Drawing {
+  const proxy: Drawing = new Proxy(drawing, {
+    get(target, name, receiver) {
+      if (typeof name === 'string' && !(name in target) && CHAINED.test(name)) return () => proxy;
+      const value: unknown = Reflect.get(target, name, receiver);
+      if (typeof value !== 'function') return value;
+      return (...args: unknown[]) => {
+        const result: unknown = value.apply(target, args);
+        return result === target ? proxy : result;
+      };
+    },
+  });
+  return proxy;
+}
+
+type Size = Readonly<{ width: number; height: number }>;
+
+const WIDE: Size = { width: 1024, height: 768 };
+const SHORT: Size = { width: 844, height: 390 };
+const NARROW: Size = { width: 390, height: 844 };
+const PLACES: ReadonlyMap<string, CombatButtonPlaces> = new Map([
+  ['1024x768', { attack: { x: 934, y: 525, radius: 64 }, defense: { x: 794, y: 525, radius: 64 } }],
+  ['844x390', { attack: { x: 798, y: 266, radius: 32 }, defense: { x: 727, y: 266, radius: 32 } }],
+  ['390x844', { attack: { x: 356, y: 749, radius: 24 }, defense: { x: 302, y: 749, radius: 24 } }],
+]);
+
+function placesOf({ width, height }: Size): CombatButtonPlaces {
+  return PLACES.get(`${width}x${height}`) ?? expect.unreachable(`no places for ${width}x${height}`);
+}
+
+function pairTop({ attack, defense }: CombatButtonPlaces): number {
+  return Math.min(attack.y - attack.radius, defense.y - defense.radius);
+}
+
+type ControlsOptions = Readonly<{ language?: Language; size?: Size; places?: CombatButtonPlaces }>;
+
+function controlsAt({ language = 'en', size = WIDE, places = placesOf(size) }: ControlsOptions = {}) {
   let now = 0;
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   const drawings: Drawing[] = [];
-  const add = (): Drawing => { const drawing = new Drawing(); drawings.push(drawing); return drawing; };
+  const create = (...args: unknown[]): Drawing => {
+    const drawing = new Drawing();
+    const [x, y, radius] = args;
+    if (typeof x === 'number' && typeof y === 'number') drawing.setPosition(x, y);
+    if (typeof radius === 'number') drawing.setRadius(radius);
+    drawings.push(drawing);
+    return chained(drawing);
+  };
+  const add = new Proxy({}, { get: () => create });
   const input = Object.assign(new EventEmitter(), { keyboard: new EventEmitter() });
   const events = new EventEmitter();
   const game = { events: new EventEmitter() };
-  const scale = Object.assign(new EventEmitter(), { width: 1024, height: 768 });
-  const scene = { add: { rectangle: add, graphics: add, text: add }, input, events, game, scale };
+  const scale = Object.assign(new EventEmitter(), { ...size });
+  const scene = { add, input, events, game, scale };
   let state: CombatState = { attack: 'single-leg', defense: 'sprawl' };
+  let view = { visible: true, message: '', places: places as CombatButtonPlaces | undefined };
   const selections: { slot: CombatSlot; move: CombatMove }[] = [];
   const uses: CombatSlot[] = [];
   const controls = addCombatControls(scene as unknown as Phaser.Scene, language, {
@@ -56,14 +101,14 @@ function controlsAt(language: Language = 'en') {
     use: (slot) => uses.push(slot),
     release: () => undefined,
   });
-  const frame = (): void => controls.show(state, {
-    visible: true, message: '', reserved: [{ x: 0, y: 550, width: 1024, height: 218 }],
-  });
+  const frame = (): void => controls.show(state, view);
+  const shownText = (text: string) => drawings.find((drawing) => drawing.visible && drawing.text === text);
   const point = (text: string) => {
-    const label = drawings.find((drawing) => drawing.visible && drawing.text === text);
-    if (label === undefined) throw new Error(`missing visible control: ${text}`);
+    const label = shownText(text) ?? expect.unreachable(`missing visible control: ${text}`);
     return { x: label.x, y: label.y };
   };
+  const discAt = ({ x, y }: ButtonPlace) => drawings.find((drawing) => drawing.visible && drawing.interactive &&
+    Math.abs(drawing.x - x) <= 1 && Math.abs(drawing.y - y) <= 1);
   const down = (position: { x: number; y: number }, id = 1): void => {
     const pointer = { ...position, id };
     const hit = drawings.filter((drawing) => drawing.visible && drawing.interactive &&
@@ -80,10 +125,39 @@ function controlsAt(language: Language = 'en') {
   const hold = (): void => { now += 450; frame(); };
   frame();
   return {
-    controls, selections, uses, input, events, game, scale, frame, point, down, up, hold,
+    controls, drawings, selections, uses, input, events, game, scale, frame, point, shownText, discAt, down, up, hold,
     state: () => state,
-    attack: () => point(`${COMBAT_TEXTS[language].attack}\n${COMBAT_TEXTS[language].moves[state.attack]}`),
+    setState: (next: CombatState) => { state = next; frame(); },
+    setView: (next: Partial<typeof view>) => { view = { ...view, ...next }; frame(); },
+    attack: () => ({ x: places.attack.x, y: places.attack.y }),
   };
+}
+
+function overlapsDisc(a: ButtonPlace, b: ButtonPlace): boolean {
+  return Math.hypot(a.x - b.x, a.y - b.y) < a.radius + b.radius;
+}
+
+function overlapsBox({ x, y, radius }: ButtonPlace, box: Box): boolean {
+  const nearX = Math.max(box.x, Math.min(x, box.x + box.width));
+  const nearY = Math.max(box.y, Math.min(y, box.y + box.height));
+  return Math.hypot(x - nearX, y - nearY) < radius;
+}
+
+function movementButtons({ width, height }: Size) {
+  const scale = roomScale(width, height);
+  const inset = BUTTON_INSET * scale;
+  const place = (x: number, y: number): ButtonPlace => ({ x, y, radius: BUTTON_RADIUS * scale });
+  return {
+    left: place(inset, height - inset),
+    right: place((BUTTON_INSET + BUTTON_PITCH) * scale, height - inset),
+    jump: place(width - inset, height - inset),
+    settings: place(inset, inset),
+    gameSettings: place(width - inset, inset),
+  };
+}
+
+function boxAround({ x, y, radius }: ButtonPlace): Box {
+  return { x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -91,7 +165,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('combat controls', () => {
   // fails when selector reflow turns an unmoved held press into a choice.
   it.each(['en', 'ka', 'ru', 'uk'] as const)('preserves the selected attack after stationary hold/release in %s', (language) => {
-    const view = controlsAt(language);
+    const view = controlsAt({ language });
     const pressed = view.attack();
     view.down(pressed);
     view.hold();
@@ -150,4 +224,155 @@ describe('combat controls', () => {
       expect(view.uses).toEqual([]);
     },
   );
+
+  it('draws attack and defense as round buttons at their places with no text on them', () => {
+    const view = controlsAt();
+    const places = placesOf(WIDE);
+    const texts = COMBAT_TEXTS.en;
+    expect(view.discAt(places.attack), 'attack button').toBeDefined();
+    expect(view.discAt(places.defense), 'defense button').toBeDefined();
+    const shownTexts = view.drawings.filter((drawing) => drawing.visible && drawing.text !== '');
+    expect(shownTexts.filter(({ x, y }) => [places.attack, places.defense].some((place) =>
+      Math.hypot(x - place.x, y - place.y) <= place.radius)), 'text on a button').toEqual([]);
+    expect(shownTexts.filter(({ text }) => text.includes(texts.attack) || text.includes(texts.defense)), 'slot cards').toEqual([]);
+    expect(view.controls.targets()).toEqual(expect.arrayContaining([places.attack, places.defense].map(({ x, y, radius }) =>
+      expect.objectContaining({ x: expect.closeTo(x, 0), y: expect.closeTo(y, 0), radius: expect.closeTo(radius, 0) }))));
+  });
+
+  it('shows no combat control anywhere when no place is free for the buttons', () => {
+    const view = controlsAt();
+    view.setView({ places: undefined });
+    expect(view.drawings.filter((drawing) => drawing.visible), 'shown combat drawings').toEqual([]);
+    expect(view.controls.targets()).toEqual([]);
+  });
+
+  it('puts attack right above jump and defense right above the action slot, in the movement button size', () => {
+    const jump = movementButtons(WIDE).jump;
+    const action = pushUpButtonPlace(WIDE.width, WIDE.height);
+    const places = combatButtonPlaces(WIDE.width, WIDE.height, { jump, action, reserved: [] });
+    expect(places, 'free places').toBeDefined();
+    const { attack, defense } = places ?? expect.unreachable('no places');
+    expect(attack.x).toBeCloseTo(jump.x, 0);
+    expect(attack.y).toBeLessThan(jump.y);
+    expect(Math.hypot(attack.x - jump.x, attack.y - jump.y) - attack.radius - jump.radius).toBeGreaterThanOrEqual(0);
+    expect(Math.hypot(attack.x - jump.x, attack.y - jump.y) - attack.radius - jump.radius).toBeLessThanOrEqual(40);
+    expect(defense.x).toBeCloseTo(action.x, 0);
+    expect(defense.y).toBeCloseTo(attack.y, 0);
+    expect(attack.radius).toBeCloseTo(jump.radius, 0);
+    expect(defense.radius).toBeCloseTo(jump.radius, 0);
+  });
+
+  it.each([
+    { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 820, height: 1180 },
+    { width: 1180, height: 820 }, { width: 1440, height: 900 },
+  ])('keeps the buttons clear of every other control in a $width x $height window', (size) => {
+    const { width, height } = size;
+    const buttons = movementButtons(size);
+    const action = pushUpButtonPlace(width, height);
+    const inventory = inventoryLayout(width, height);
+    const places = combatButtonPlaces(width, height, {
+      jump: buttons.jump, action, reserved: [...inventory, boxAround(buttons.settings), boxAround(buttons.gameSettings)],
+    });
+    expect(places, 'free places').toBeDefined();
+    const { attack, defense } = places ?? expect.unreachable('no places');
+    for (const [name, place] of [['attack', attack], ['defense', defense]] as const) {
+      expect(2 * place.radius, `${name} touch size`).toBeGreaterThanOrEqual(44);
+      expect(place.y - place.radius, `${name} under the clock`).toBeGreaterThanOrEqual(clockStripHeight(width, height));
+      expect(place.x - place.radius, `${name} inside the window`).toBeGreaterThanOrEqual(0);
+      expect(place.x + place.radius, `${name} inside the window`).toBeLessThanOrEqual(width);
+      expect(place.y + place.radius, `${name} inside the window`).toBeLessThanOrEqual(height);
+      for (const [other, disc] of [...Object.entries(buttons), ['action', action]] as const) {
+        expect(overlapsDisc(place, disc), `${name} over ${other}`).toBe(false);
+      }
+      expect(inventory.filter((box) => overlapsBox(place, box)), `${name} over inventory`).toEqual([]);
+    }
+    expect(overlapsDisc(attack, defense), 'attack over defense').toBe(false);
+  });
+
+  it('moves the pair up the right edge when a visible hand lies under it', () => {
+    const jump = movementButtons(WIDE).jump;
+    const action = pushUpButtonPlace(WIDE.width, WIDE.height);
+    const hand: Box = { x: 900, y: 500, width: 70, height: 60 };
+    const free = combatButtonPlaces(WIDE.width, WIDE.height, { jump, action, reserved: [] });
+    const places = combatButtonPlaces(WIDE.width, WIDE.height, { jump, action, reserved: [hand] });
+    expect(free, 'free places').toBeDefined();
+    expect(places, 'places beside the hand').toBeDefined();
+    const before = free ?? expect.unreachable('no free places');
+    const { attack, defense } = places ?? expect.unreachable('no places');
+    expect(attack.x).toBeCloseTo(before.attack.x, 0);
+    expect(defense.x).toBeCloseTo(before.defense.x, 0);
+    expect(attack.y).toBeLessThan(before.attack.y);
+    expect(defense.y).toBeCloseTo(attack.y, 0);
+    expect(overlapsBox(attack, hand), 'attack over the hand').toBe(false);
+    expect(overlapsBox(defense, hand), 'defense over the hand').toBe(false);
+    expect(attack.y - attack.radius).toBeGreaterThanOrEqual(clockStripHeight(WIDE.width, WIDE.height));
+  });
+
+  it.each([WIDE, SHORT, NARROW])('opens the attack choices right above the pair inside a $width x $height window', (size) => {
+    const view = controlsAt({ size });
+    const places = placesOf(size);
+    view.down(view.attack());
+    view.hold();
+    expect(view.controls.opened()).toBe(true);
+    const labels = COMBAT_ATTACKS.map((move) => view.shownText(COMBAT_TEXTS.en.moves[move]));
+    expect(labels.filter((label) => label === undefined), 'missing choices').toEqual([]);
+    const shown = labels.filter((label) => label !== undefined);
+    for (const { x, y, text } of shown) {
+      expect(x, `${text} inside the window`).toBeGreaterThan(0);
+      expect(x, `${text} inside the window`).toBeLessThan(size.width);
+      expect(y, `${text} under the clock`).toBeGreaterThan(clockStripHeight(size.width, size.height));
+      expect(y, `${text} above the pair`).toBeLessThan(pairTop(places));
+    }
+    expect(Math.max(...shown.map(({ y }) => y)), 'nearest choice').toBeGreaterThan(pairTop(places) - 100);
+    expect(Math.max(...shown.map(({ x }) => x)), 'right side').toBeGreaterThan(size.width / 2);
+  });
+
+  it.each(['en', 'ka', 'ru', 'uk'] as const)('shows the incoming attack line right above the pair in %s', (language) => {
+    const view = controlsAt({ language });
+    const places = placesOf(WIDE);
+    const message = COMBAT_TEXTS[language].incoming;
+    view.setView({ message });
+    const line = view.shownText(message) ?? expect.unreachable(`missing line: ${message}`);
+    expect(line.x).toBeGreaterThan(WIDE.width / 2);
+    expect(line.x).toBeLessThanOrEqual(WIDE.width);
+    expect(line.y).toBeLessThan(pairTop(places));
+    expect(line.y).toBeGreaterThan(pairTop(places) - 60);
+  });
+
+  it('moves the hint line above the open choices', () => {
+    const view = controlsAt();
+    view.down(view.attack());
+    view.hold();
+    const choices = COMBAT_ATTACKS.map((move) => view.point(COMBAT_TEXTS.en.moves[move]));
+    const line = view.shownText(COMBAT_TEXTS.en.hold) ?? expect.unreachable('missing hint');
+    expect(line.y).toBeLessThan(Math.min(...choices.map(({ y }) => y)));
+    expect(line.x).toBeGreaterThan(WIDE.width / 2);
+  });
+
+  const EXCHANGE: CombatExchange = { id: 1, role: 'attacker', move: 'single-leg', phase: 'action', elapsedMs: 1000, durationMs: 1950 };
+  const RESPONSE_DUE: CombatExchange = { id: 2, role: 'defender', phase: 'windup', elapsedMs: 300, durationMs: 1950, incomingMove: 'double-leg' };
+
+  it.each([
+    { when: 'an exchange runs', active: EXCHANGE, dimmed: true },
+    { when: 'a response is due', active: RESPONSE_DUE, dimmed: false },
+  ])('dims both buttons ($dimmed) while $when', ({ active, dimmed }) => {
+    const view = controlsAt();
+    const places = placesOf(WIDE);
+    view.setState({ attack: 'single-leg', defense: 'sprawl', active });
+    for (const place of [places.attack, places.defense]) {
+      const disc = view.discAt(place) ?? expect.unreachable('missing button');
+      if (dimmed) expect(disc.alpha).toBeLessThan(1);
+      else expect(disc.alpha).toBe(1);
+    }
+  });
+
+  it('hides both buttons while the view is hidden and brings them back when it shows again', () => {
+    const view = controlsAt();
+    const places = placesOf(WIDE);
+    view.setView({ visible: false });
+    expect(view.drawings.filter((drawing) => drawing.visible && drawing.interactive), 'touchable while hidden').toEqual([]);
+    view.setView({ visible: true });
+    expect(view.discAt(places.attack), 'attack button').toBeDefined();
+    expect(view.discAt(places.defense), 'defense button').toBeDefined();
+  });
 });
