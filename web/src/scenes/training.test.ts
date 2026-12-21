@@ -21,6 +21,7 @@ import { onNotice, type Notice } from '../notices';
 import { TEXTS } from '../texts';
 import { type Belt, type Character } from '../character';
 import { FakeGame, type Shown, type Box, boxOf, use } from '../test-support/fake-game';
+import { combatButtons } from '../test-support/combat-buttons';
 import { englishDevice, SchoolGame, approachSchool, startSchoolDrill, useSchool } from '../test-support/school-harness';
 import type * as Phaser from 'phaser';
 
@@ -945,6 +946,7 @@ const CROSS_ROOM_MS = 10_000;
 const KNOWN_BUTTONS = [
   ...Object.values(buttonLayout(WINDOW.width, WINDOW.height)),
   pushUpButtonPlace(WINDOW.width, WINDOW.height),
+  ...combatButtons(WINDOW.width, WINDOW.height),
   ...(['door', 'leftDoor', 'trainDoor', 'restaurant'] as const).map((part) => handPlace(part, WINDOW.width, WINDOW.height)),
 ];
 

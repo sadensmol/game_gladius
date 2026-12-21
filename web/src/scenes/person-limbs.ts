@@ -157,6 +157,18 @@ export function turnedOutline({ arms, legs }: PersonPose): readonly RoundPoint[]
   ];
 }
 
+// of a person turned to the right and turned by the angle around the top left corner of its frame
+export function turnedExtent(pose: PersonPose, angle: number): { readonly middle: number; readonly bottom: number } {
+  const turn = radians(angle);
+  const outline = turnedOutline(pose).map(({ x, y, radius }) => ({
+    x: x * Math.cos(turn) - y * Math.sin(turn), y: x * Math.sin(turn) + y * Math.cos(turn), radius,
+  }));
+  return {
+    middle: (Math.min(...outline.map(({ x, radius }) => x - radius)) + Math.max(...outline.map(({ x, radius }) => x + radius))) / 2,
+    bottom: Math.max(...outline.map(({ y, radius }) => y + radius)),
+  };
+}
+
 // the middle of a thing that the person carries, in the frame of the person
 export function carriedPoint(gender: Gender, { moving, turn, arms }: PersonPose, isSitting: boolean): Point {
   if (isSitting) {

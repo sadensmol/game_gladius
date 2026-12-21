@@ -5,11 +5,11 @@ import type { BjjMove } from '../bjj-training';
 import { PERSON_FRAME, type PersonPose, radians } from '../person-motion';
 import { drawLimbs, turnedOutline } from './person-limbs';
 
-type Angles = readonly [number, number, number, number];
+export type Angles = readonly [number, number, number, number];
 export type Frame = { readonly angle: number; readonly shift: number; readonly arms: Angles; readonly legs: Angles };
 
-const STAND: Frame = { angle: 0, shift: 0, arms: [15, -15, 10, 15], legs: [0, 0, 0, 0] };
-const FRAMES: Readonly<Record<BjjMove, readonly Frame[]>> = {
+export const STAND: Frame = { angle: 0, shift: 0, arms: [15, -15, 10, 15], legs: [0, 0, 0, 0] };
+export const BJJ_FRAMES: Readonly<Record<BjjMove, readonly Frame[]>> = {
   frame: [STAND,
     { angle: -6, shift: -8, arms: [65, -150, 35, -145], legs: [15, -12, -12, 12] },
     { angle: -10, shift: -12, arms: [45, -165, 65, -155], legs: [22, -20, -18, 15] },
@@ -32,9 +32,6 @@ const FRAMES: Readonly<Record<BjjMove, readonly Frame[]>> = {
     { angle: 12, shift: 18, arms: [30, 10, -35, -10], legs: [-75, 65, 90, -60] }, STAND],
 };
 
-export function blendFrames(_frames: readonly Frame[], _progress: number): Frame {
-  return STAND;
-}
 
 export type BjjAction = { readonly move: BjjMove; readonly progress: number };
 export type BjjActorPlace = {
@@ -45,24 +42,20 @@ export type BjjActorPlace = {
   readonly pose: PersonPose;
 };
 
-export function bjjMovement({ move, progress }: BjjAction): Frame {
-  const position = Math.min(1, Math.max(0, progress)) * (FRAMES[move].length - 1);
-  const index = Math.min(FRAMES[move].length - 2, Math.floor(position));
-  const from = FRAMES[move][index] ?? STAND;
-  const to = FRAMES[move][index + 1] ?? STAND;
+export function blendFrames(frames: readonly Frame[], progress: number): Frame {
+  const position = Math.min(1, Math.max(0, progress)) * (frames.length - 1);
+  const index = Math.max(0, Math.min(frames.length - 2, Math.floor(position)));
+  const from = frames[index] ?? STAND;
+  const to = frames[index + 1] ?? from;
   const share = (1 - Math.cos(Math.PI * (position - index))) / 2;
-  const arms: Angles = [
-    from.arms[0] + share * (to.arms[0] - from.arms[0]), from.arms[1] + share * (to.arms[1] - from.arms[1]),
-    from.arms[2] + share * (to.arms[2] - from.arms[2]), from.arms[3] + share * (to.arms[3] - from.arms[3]),
+  const mix = (a: Angles, b: Angles): Angles => [
+    a[0] + share * (b[0] - a[0]), a[1] + share * (b[1] - a[1]), a[2] + share * (b[2] - a[2]), a[3] + share * (b[3] - a[3]),
   ];
-  const legs: Angles = [
-    from.legs[0] + share * (to.legs[0] - from.legs[0]), from.legs[1] + share * (to.legs[1] - from.legs[1]),
-    from.legs[2] + share * (to.legs[2] - from.legs[2]), from.legs[3] + share * (to.legs[3] - from.legs[3]),
-  ];
-  return { angle: from.angle + share * (to.angle - from.angle), shift: from.shift + share * (to.shift - from.shift), arms, legs };
+  return { angle: from.angle + share * (to.angle - from.angle), shift: from.shift + share * (to.shift - from.shift),
+    arms: mix(from.arms, to.arms), legs: mix(from.legs, to.legs) };
 }
 
-function toPose({ arms, legs }: Frame): PersonPose {
+export function toPose({ arms, legs }: Frame): PersonPose {
   return {
     moving: true, turn: 1,
     arms: { right: { upper: arms[0], lower: arms[1] }, left: { upper: arms[2], lower: arms[3] } },
@@ -77,7 +70,7 @@ export type BjjPlacement = {
 };
 
 export function bjjActorPlace(action: BjjAction, { middleX, floorY, size }: BjjPlacement): BjjActorPlace {
-  const frame = bjjMovement(action);
+  const frame = blendFrames(BJJ_FRAMES[action.move], action.progress);
   const pose = toPose(frame);
   const turn = radians(frame.angle);
   const unit = size / PERSON_FRAME;

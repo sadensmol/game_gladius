@@ -8,6 +8,7 @@ import { type Meeting, MEETING_KEY } from '../meet/meeting';
 import type { OtherPlayer, SharedCharacter } from '../meet/wire';
 import { pushUpButtonPlace } from '../scenes/club';
 import { buttonLayout, handPlace, TrainingScene } from '../scenes/training';
+import { combatButtons } from './combat-buttons';
 import type { FakeGame, Shown } from './fake-game';
 
 export const REPO = fileURLToPath(new URL('../../../', import.meta.url));
@@ -382,6 +383,7 @@ export function otherHands(game: FakeGame): readonly Shown[] {
   const known = [
     ...Object.values(buttonLayout(width, height)),
     pushUpButtonPlace(width, height),
+    ...combatButtons(width, height),
     ...(['door', 'leftDoor', 'trainDoor', 'restaurant'] as const).map((part) => handPlace(part, width, height)),
   ];
   return game

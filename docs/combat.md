@@ -15,12 +15,41 @@ Outside taps and Escape dismiss the selector. Cancellation, blur, resize and sce
 The selector releases movement controls and captures gameplay input without pausing shared time.
 Existing movement keys and inventory digits keep their meanings.
 
-The ordinary light controls avoid inventory, school targets and nearby hands.
+Attack and defense are two round buttons in the bottom-right control area, in the design of the movement buttons:
+a half-transparent white disc with a black rim, the black picture of the selected move and no text.
+Attack sits right above jump, defense right above the food or push-up slot, at the size of jump and at least 44 pixels wide.
+They never cover another button, an inventory slot, a school target or a visible hand: the pair moves up the right edge
+in small steps instead, and hides only when no free place is left below the clock.
+The selector opens right above the pair, right-aligned: a column in a tall window, a row in a short one.
+Its choices keep picture and name, in the same white-and-black style.
+The hint, the incoming-attack line and the result sit right above the pair, or above the open selector.
 Selection shows only confirmed owner choices online.
 The closest current on-screen peer within 75 world units receives a gold floor marker.
 An attack checks that target again on release. A stale target refuses instead of selecting another player.
 A defense during an incoming exchange addresses only that exchange's opponent.
 Without a target, either slot demonstrates its move alone, with no victory or fabricated opponent.
+
+## Animation
+
+Each exchange draws its own public state only: move, role, phase, elapsed time and result.
+Every move has its own key poses, blended smoothly through windup, action and recovery:
+
+| Move | Key poses |
+|---|---|
+| Double-leg | Level change; penetration step with the lead knee to the mat, head to the side, both arms around both thighs; drive forward |
+| Single-leg | Level change; knee down, both hands clasped on one leg; rise and lift the leg |
+| Body-lock | Step in chest to chest; hands locked at the waist, hips low; leg trip |
+| Sprawl | Hips drop; both legs straight back and wide, chest heavy toward the partner, arms pressing down; hop back to stance |
+| Frame | Hands up; both forearms out at chest height, hips back, legs staggered; step back to stance |
+| Hip escape | Sit down; post one hand, slide the hips away; technical stand-up |
+
+A defender without a response waits in a guarded stance.
+Recovery shows the outcome: a winner follows to a top kneel, a taken-down player falls to the back with guard frames
+and stands up technically, a sprawled double-leg shooter is flattened, a draw is a collar-tie clinch, and other
+results return to stance. Every exchange ends standing, at the height of the ordinary standing picture.
+Each screen turns a fighter toward the nearest other fighter within 75 world units, from positions it already draws;
+with none, the fighter faces right. A figure turned left is the mirror picture of the same place turned right.
+Drawing shifts never change world positions.
 
 ## Eligibility
 
