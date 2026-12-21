@@ -2112,6 +2112,7 @@ describe('combat authority', () => {
       }
       await production.advance(1950);
       await expect.poll(() => [first, second].map((peer) => combatOwner(peer)?.core?.combat?.active), { timeout: 2_000, interval: 1 }).toEqual([undefined, undefined]);
+      await production.advance(1000);
     }
   });
 
@@ -2195,6 +2196,7 @@ describe('combat authority', () => {
       await production.advance(600);
       await expect.poll(() => [recovered, second].map((peer) => combatOwner(peer)?.core?.combat?.active), { timeout: 2_000, interval: 1 }).toEqual([undefined, undefined]);
       await reciprocal(recovered, second);
+      await production.advance(1000);
     }
   });
 
