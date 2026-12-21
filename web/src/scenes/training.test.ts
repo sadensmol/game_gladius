@@ -711,7 +711,7 @@ describe('the space key', () => {
 describe('the keys in the rooms', () => {
   it('walk and jump in every room (TECH-133 AC5)', () => {
     for (const room of EVERY_ROOM) {
-      const game = new FakeKeyboardGame({ room });
+      const game = new FakeKeyboardGame({ room, kimonoOn: room === 'club' });
       if (room === 'club') {
         for (let passed = 0; passed < WARM_UP_LIMIT_MS && !game.isTextShown(TRAINER_START); passed += FRAME_MS) {
           game.run(FRAME_MS);

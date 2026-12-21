@@ -1258,7 +1258,7 @@ describe('travel through actual scrolling street portals', () => {
 
   it('returns from school beside the matching doorway on both scrolled Avlabari streets with the carried item', () => {
     for (const room of ['street', 'avlabariStreet'] as const) {
-      const game = new FakeGame({ room, from: room === 'street' ? 'ground' : 'avlabari', kimonoOn: true, carried: 'mug' }, { size: { width: 800, height: 600 }, player: { homeStop: room === 'street' ? 'avlabari' : 'varketili' } });
+      const game = new FakeGame({ room, from: room === 'street' ? 'ground' : 'avlabari', outfit: 'schoolUniform', carried: 'mug' }, { size: { width: 800, height: 600 }, player: { homeStop: room === 'street' ? 'avlabari' : 'varketili' } });
       const school = portal(game, 'school', 'avlabari');
       const initial = school.x;
       game.holdButton('right', 12_000, 100);
@@ -1274,7 +1274,7 @@ describe('travel through actual scrolling street portals', () => {
 
   it('preserves the school return world position across rotation and refuses immediate reentry from beside the door', () => {
     notices.length = 0;
-    const game = new FakeGame({ room: 'avlabariStreet', from: 'avlabari', kimonoOn: true }, { size: { width: 800, height: 600 } });
+    const game = new FakeGame({ room: 'avlabariStreet', from: 'avlabari', outfit: 'schoolUniform' }, { size: { width: 800, height: 600 } });
     const school = portal(game, 'school');
     const initial = school.x;
     game.holdButton('right', 12_000, 100);

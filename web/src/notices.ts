@@ -12,6 +12,8 @@ export type Notice =
   | 'closePhone'
   | 'finishWarmUp'
   | 'putOnKimono'
+  | 'outdoorClothes'
+  | 'schoolUniform'
   | 'noTraining'
   | 'doPushUps'
   | 'trainMoving'

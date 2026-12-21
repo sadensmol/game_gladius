@@ -27,7 +27,7 @@ School No. 98 uses its stable public school-place identity: [school.md](school.m
 Its independent standalone lessons retain local progress. Managed lessons require the actual owner-private server adapter; answers and progress never enter peers or roster.
 Active lessons block high fives; apartments remain private.
 
-- Another character has its own sex, age and kimono color, and always wears the kimono. It stands behind the own
+- Another character has its own sex, age and confirmed worn outfit. Uniform has no BJJ belt; kimono keeps its selected color and belt. It stands behind the own
   character. A character that sits in a train renders seated at its server-assigned seat anchor on other screens.
 - A walk, a jump and push-ups of one player show to the other one within half a second.
 - Push-ups share the current repetition's progress, not a repeating remote timer. A pause stays on straight arms until another tap.

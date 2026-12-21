@@ -7,10 +7,14 @@ export type ClothingEligibility = Readonly<{
   fighting: boolean;
 }>;
 
-export function outfitOf(_state: Readonly<{ outfit?: Outfit; kimonoOn: boolean }>): Outfit {
-  return 'home';
+export function outfitOf(state: Readonly<{ outfit?: Outfit; kimonoOn: boolean }>): Outfit {
+  return state.outfit ?? (state.kimonoOn ? 'kimono' : 'home');
 }
 
-export function clothingEligibility(_outfit: Outfit): ClothingEligibility {
-  return { outdoor: false, school: false, training: false, fighting: false };
+export function clothingEligibility(outfit: Outfit): ClothingEligibility {
+  switch (outfit) {
+    case 'home': return { outdoor: false, school: false, training: false, fighting: false };
+    case 'kimono': return { outdoor: true, school: false, training: true, fighting: true };
+    case 'schoolUniform': return { outdoor: true, school: true, training: false, fighting: false };
+  }
 }

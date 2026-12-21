@@ -79,8 +79,8 @@ const STARS: readonly (readonly [number, number])[] = [
 const STARS_LINE = 154;
 
 // a new look is another person
-function personKey({ id, gender, age, kimono, belt }: OtherPlayer): string {
-  return [id, gender, age, kimono, belt].join(' ');
+function personKey({ id, gender, age, kimono, belt, outfit }: OtherPlayer): string {
+  return [id, gender, age, kimono, belt, outfit].join(' ');
 }
 
 function offsetOf({ x }: OtherPlayer, heightShare: number, person: StandingPerson, placeState?: PlaceState): number {
@@ -158,11 +158,12 @@ function show({ player, person, heightShare, motion }: Other, view: StandingPers
     {
       ...place,
       size: box.width,
-      rest: player.pose === 'sit' && anchor !== undefined ? player.seat : undefined,
+      rest: player.pose === 'sit' ? player.seat ?? 'chair1' : undefined,
       floorPose: depth === undefined ? undefined : pushUpPose(depth),
       carried: undefined,
       eating: undefined,
-      kimonoOn: true,
+      kimonoOn: player.outfit === undefined || player.outfit === 'kimono',
+      outfit: player.outfit,
     },
     motion,
     scale,

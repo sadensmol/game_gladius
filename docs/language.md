@@ -1,6 +1,14 @@
 # Language
 
 Storage cues include localized Take, Return, Wear and Remove labels. Contextual inventory actions include Cook and Wash hands.
+School-uniform clothing cues and refusals use these additional texts:
+
+| Text | Georgian | Russian | Ukrainian | English |
+|---|---|---|---|---|
+| Uniform | სკოლის ფორმა | Школьная форма | Шкільна форма | School uniform |
+| Outdoor clothing | გარეთ გასასვლელად კიმონო ან სკოლის ფორმა ჩაიცვი. ორივე საპირფარეშოს კარადაშია. | Для выхода надень кимоно или школьную форму. Они в шкафу в туалете. | Для виходу одягни кімоно або шкільну форму. Вони в шафі в туалеті. | Wear a kimono or school uniform to go outside. Both are in the toilet-room wardrobe. |
+| School clothing | სკოლაში შესასვლელად სკოლის ფორმა ჩაიცვი. კიმონოთი შესვლა არ შეიძლება. | Для входа в школу надень школьную форму. В кимоно входить нельзя. | Для входу до школи одягни шкільну форму. У кімоно входити не можна. | Wear your school uniform to enter school. You cannot enter in a kimono. |
+
 The managed unavailable-state message also exists in all four languages. Numeric slot labels use the same digits in every language.
 
 The game speaks Georgian, Russian, Ukrainian or English.

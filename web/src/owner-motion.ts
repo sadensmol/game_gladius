@@ -24,7 +24,7 @@ export type OwnerMotionParams = {
 export function advanceOwnerMotion(previous: OwnerMotion | undefined, { snapshot, deltaMs, enabled }: OwnerMotionParams): OwnerMotion {
   const { actor, core, profile, place } = snapshot;
   enabled = enabled && !snapshot.paused;
-  const continuityKey = JSON.stringify([profile, place.room, place.width, actor.kimonoOn, actor.seat,
+  const continuityKey = JSON.stringify([profile, place.room, place.width, actor.kimonoOn, actor.outfit, actor.seat,
     core.rest.kind, core.transition?.kind, core.transition?.target, core.club.phase,
     snapshot.domains.map((domain) => domain.domain === 'school' ? [domain.domain, domain.value.phase, domain.value.serving]
       : [domain.domain, domain.value.phase])]);

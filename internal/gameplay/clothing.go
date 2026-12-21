@@ -10,21 +10,27 @@ const (
 )
 
 func (a ActorState) EffectiveOutfit() Outfit {
-	return OutfitUnspecified
+	if a.Outfit != OutfitUnspecified {
+		return a.Outfit
+	}
+	if a.KimonoOn {
+		return OutfitKimono
+	}
+	return OutfitHome
 }
 
 func (o Outfit) CanGoOutside() bool {
-	return false
+	return o == OutfitKimono || o == OutfitSchoolUniform
 }
 
 func (o Outfit) CanEnterSchool() bool {
-	return false
+	return o == OutfitSchoolUniform
 }
 
 func (o Outfit) CanTrain() bool {
-	return false
+	return o == OutfitKimono
 }
 
 func (o Outfit) CanFight() bool {
-	return false
+	return o == OutfitKimono
 }

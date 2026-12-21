@@ -33,6 +33,12 @@ v2 ClientFrame tags: version 1, OpenGame 7, GameplayIntent 8, OwnerAck 9, Profil
 v2 ServerFrame tags: version 1, Session 2, Players 3, TakeFive 4, OwnerSnapshot 5, IntentResult 6, OpenResult 7, Roster 24.
 Session contains epoch 1, sequence 2, mode 3, game_time_ms 4 and generation 5.
 Character contains x 1, pose 2, gender 3, age 4, kimono 5, push_up_ms 6, busy 7, optional belt 8, optional seat 9 and optional motion 10.
+It also accepts optional Outfit at tag 11. Owner ActorState accepts optional Outfit at tag 10, keeping kimono_on at tag 8.
+Outfit values are unspecified 0, home 1, kimono 2 and school uniform 3.
+The server emits the extra owner field for uniform only; legacy home/kimono encodings stay unchanged.
+Public uniform carries only drawable appearance and no worn belt; wardrobe, inventory and school progress stay private.
+Absent owner outfit follows kimono_on; absent public outfit retains legacy kimono drawing.
+Explicit owner outfit must agree with kimono_on. Unknown or contradictory clothing snapshots never replace accepted state.
 Keep all existing numbers and meanings. Envelope tags 24/25 hold the generation-bound roster extension; tag 20 remains unknown.
 Unused client tags 100–127 remain available for additive unknown-field forward compatibility.
 

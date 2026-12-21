@@ -46,6 +46,7 @@ func warmupCourse(profile GameplayProfile, fromX, doorX, elapsed float64) (float
 
 func advanceClub(t *Transaction, delta uint32) {
 	if t.state.Place.Room != "club" { return }
+	if !t.state.Actor.EffectiveOutfit().CanTrain() { return }
 	club := &t.state.Core.Club
 	if delta == 0 { return }
 	if club.RepeatMS > 0 { club.RepeatMS -= uint16(min(delta, uint32(club.RepeatMS))) }

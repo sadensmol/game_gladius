@@ -45,10 +45,10 @@ In connected play, shop entry, checkout, purchases and returns run through the a
   It leads to the toilet room. The emblem never hangs behind it.
 
 - The door from the kitchen to the corridor leads out of the flat. It opens only while the character wears the
-  kimono from the wardrobe.
+  kimono or school uniform from the wardrobe.
 - A door that the character cannot enter has a crossed-out hand. A tap on the hand or on the door does not open it: a
   notification says why ([notices.md](notices.md)).
-  Now these are the door out of the flat, while the character wears no kimono, and the door of the club on a day without
+  These include the door out of the flat in home clothes, the school door without a uniform, and the club door without a kimono or on a day without
   training and, from inside, during the push-ups and warm-up: [metro.md](metro.md), *The club*, *Push-ups*, *Warm-up*.
   During active [BJJ practice](bjj-training.md), an exit tap asks the player to close practice first.
   Close returns to the ordinary controls before the player can use the exit.
@@ -83,7 +83,7 @@ A round button with a hand and no text. It lies right on the thing that it uses.
 | fridge, kitchen cabinet on the wall or under the sink, cabinet under the washbasin | opens, and stays open until the player leaves the room | closes |
 | wardrobe | opens, and stays open until the player leaves the room | closes |
 | thing in open furniture | the character takes it | goes back to its place |
-| kimono in the open wardrobe | the character puts it on | goes back to its place |
+| kimono or school uniform in the open wardrobe | the character wears it instead of the other outfit | returns it and wears home clothes |
 | sofa | the character sits on its left seat; a walking pet continues its patrol | the character stands where it stood before |
 | free seat in a train | the character sits on it; time accelerates only alone: [metro.md](metro.md), *Seats* | the character stands where it stood before |
 | chair | the character sits on it, behind the table | the character stands where it stood before |
@@ -161,6 +161,19 @@ The normal sink hand still washes hands and never refills water automatically.
 - The washbasin cabinet's opening hand sits at its upper-left edge, clear of the toothbrush hand below it and soap and shampoo to its right.
 
 ## Wardrobe
+
+- The wardrobe also holds a school uniform: navy jacket, white shirt and dark trousers, for every age and gender.
+  Its separate nearby hand and localized Wear/Remove cue stay clear of the kimono, towel and wardrobe-opening hand.
+- Wearing either outfit replaces the other. Removing the worn outfit restores home clothes. Neither outfit uses inventory slots.
+  A full bag does not prevent dressing; unfinished item use, settings, distance and a closed wardrobe still prevent it.
+- Both outfits permit leaving home, using the complete lift cabin and outdoor travel.
+  School requires the uniform and refuses kimono or home clothes with a clear notice.
+  The club requires kimono before entry, late penalties, warm-up or practice. Uniform never grants fighting eligibility.
+  The existing school questions and educational solo movements remain available in uniform.
+- Uniform has no BJJ belt. Its jacket, trousers and sleeves follow the same body, movement, sitting and school poses as the actor.
+  The kimono retains its selected color and belt. Editing these selections does not replace the worn uniform.
+- The running game retains its outfit across rooms, both settings screens and server reconnect.
+  Fresh games still start in home clothes; clothing adds no device-save record.
 
 - It stands in the toilet room, at the right end. The kimono that the player chose hangs in it, white for
   "no kimono". It is the only kimono of the flat, and the character never carries it in its hand.
