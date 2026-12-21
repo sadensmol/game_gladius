@@ -4,7 +4,13 @@ import type { PersonPose } from '../person-motion';
 import { turnedOutline } from './person-limbs';
 import type { BjjActorPlace, BjjPlacement } from './bjj-movement';
 
-export function combatActorPlace(action: PublicCombat, { middleX, floorY, size }: BjjPlacement): BjjActorPlace {
+export type Facing = -1 | 1;
+
+export function combatFacing(_selfX: number, _fighterXs: readonly number[]): Facing {
+  return 1;
+}
+
+export function combatActorPlace(action: PublicCombat, { middleX, floorY, size }: BjjPlacement, _facing: Facing): BjjActorPlace {
   const progress = action.elapsedMs < 900 ? action.elapsedMs / 900
     : action.elapsedMs < 1350 ? 1 : (1950 - action.elapsedMs) / 600;
   const bend = Math.sin(Math.max(0, Math.min(1, progress)) * Math.PI / 2);

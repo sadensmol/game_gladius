@@ -2776,7 +2776,7 @@ export class TrainingScene extends Phaser.Scene {
       } else if (currentCombat().active !== undefined) {
         const active = currentCombat().active;
         if (active !== undefined) {
-          const shown = combatActorPlace(active, { middleX: standing.x + box.width / 2, floorY: box.y + box.height, size: box.width });
+          const shown = combatActorPlace(active, { middleX: standing.x + box.width / 2, floorY: box.y + box.height, size: box.width }, 1);
           person.show({ ...shown, rest: undefined, floorPose: shown.pose, carried: undefined, kimonoOn }, AT_REST, scale);
         }
       } else if (!isWarmingUp()) {

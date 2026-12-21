@@ -6,7 +6,7 @@ import { PERSON_FRAME, type PersonPose, radians } from '../person-motion';
 import { drawLimbs, turnedOutline } from './person-limbs';
 
 type Angles = readonly [number, number, number, number];
-type Frame = { readonly angle: number; readonly shift: number; readonly arms: Angles; readonly legs: Angles };
+export type Frame = { readonly angle: number; readonly shift: number; readonly arms: Angles; readonly legs: Angles };
 
 const STAND: Frame = { angle: 0, shift: 0, arms: [15, -15, 10, 15], legs: [0, 0, 0, 0] };
 const FRAMES: Readonly<Record<BjjMove, readonly Frame[]>> = {
@@ -31,6 +31,10 @@ const FRAMES: Readonly<Record<BjjMove, readonly Frame[]>> = {
     { angle: 0, shift: 0, arms: [-20, 0, 20, 0], legs: [70, -75, -70, 75] },
     { angle: 12, shift: 18, arms: [30, 10, -35, -10], legs: [-75, 65, 90, -60] }, STAND],
 };
+
+export function blendFrames(_frames: readonly Frame[], _progress: number): Frame {
+  return STAND;
+}
 
 export type BjjAction = { readonly move: BjjMove; readonly progress: number };
 export type BjjActorPlace = {

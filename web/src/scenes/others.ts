@@ -173,7 +173,7 @@ function show({ player, person, heightShare, motion }: Other, view: StandingPers
     scale,
   );
   if (player.combat !== undefined) {
-    const shown = combatActorPlace(player.combat, { middleX: standing.x + box.width / 2, floorY: box.y + box.height, size: box.width });
+    const shown = combatActorPlace(player.combat, { middleX: standing.x + box.width / 2, floorY: box.y + box.height, size: box.width }, 1);
     person.show({ ...shown, rest: undefined, floorPose: shown.pose, carried: undefined, kimonoOn: true }, AT_REST, scale);
   }
 }

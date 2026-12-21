@@ -15,13 +15,20 @@ type Callbacks = Readonly<{
   release: () => void;
 }>;
 
-type CombatView = Readonly<{ visible: boolean; message: string; reserved: readonly Box[] }>;
+export type CombatButtonPlaces = Readonly<{ attack: ButtonPlace; defense: ButtonPlace }>;
+type CombatView = Readonly<{ visible: boolean; message: string; places?: CombatButtonPlaces; reserved?: readonly Box[] }>;
 type CombatControls = Readonly<{
   cancel: () => void;
   opened: () => boolean;
   targets: () => readonly ButtonPlace[];
   show: (state: CombatState, view: CombatView) => void;
 }>;
+
+export function combatButtonPlaces(
+  _width: number, _height: number, _around: Readonly<{ jump: ButtonPlace; action: ButtonPlace; reserved: readonly Box[] }>,
+): CombatButtonPlaces | undefined {
+  return undefined;
+}
 
 export function addCombatControls(scene: Phaser.Scene, language: Language, callbacks: Callbacks): CombatControls {
   const texts = COMBAT_TEXTS[language];
@@ -118,7 +125,7 @@ export function addCombatControls(scene: Phaser.Scene, language: Language, callb
         (_, index) => height - 100 - index * 12)];
       const y = open !== undefined ? Math.max(clockBottom + (height < 500 ? 80 : 210), preferred)
         : rows.find((top) => top >= clockBottom + 20 && top + 90 < height &&
-          !view.reserved.some((box) => box.x < width / 2 + side + 8 && box.x + box.width > width / 2 - side - 8 &&
+          !(view.reserved ?? []).some((box) => box.x < width / 2 + side + 8 && box.x + box.width > width / 2 - side - 8 &&
             box.y < top + 90 && box.y + box.height > top - 8));
       if (y === undefined) {
         for (const card of [...slots, ...choices]) {
