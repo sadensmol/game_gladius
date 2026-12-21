@@ -18,7 +18,7 @@ Existing movement keys and inventory digits keep their meanings.
 Attack and defense are two round buttons in the bottom-right control area, in the design of the movement buttons:
 a half-transparent white disc with a black rim, the black picture of the selected move and no text.
 Attack sits right above jump, defense right above the food or push-up slot, at the size of jump and at least 44 pixels wide.
-They never cover another button, an inventory slot, a school target, a visible hand or a door that its plain hand opens (a tap anywhere on that door opens it): the pair moves up the right edge
+They never cover another button, an inventory slot, a school target, a visible hand or a door picture, whatever the door hand shows (a tap anywhere on a door reaches the door, also to show its notice): the pair moves up the right edge
 in small steps instead, and hides only when no free place is left below the clock.
 The selector opens right above the pair, right-aligned: a column in a tall window, a row in a short one.
 Its choices keep picture and name, in the same white-and-black style.

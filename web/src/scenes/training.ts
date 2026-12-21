@@ -1006,10 +1006,6 @@ function isHandPart(part: PicturePart): part is Extract<PicturePart, HandName> {
   return part in HAND_SHARES;
 }
 
-function isDoorPart(part: HandName): part is DoorPart {
-  return part in DOOR_PLACES;
-}
-
 function isStored(part: HandName): part is StoredPart {
   return part in STORED;
 }
@@ -3127,8 +3123,8 @@ export class TrainingScene extends Phaser.Scene {
           ...(school?.targets() ?? []).map(({ box }) => box),
           ...(visit?.targets() ?? []),
           ...allHands().filter(({ circle }) => circle.visible).map(({ circle }) => boxOf(circle)),
-          // a tap anywhere on a door that its plain hand opens must reach the door
-          ...hands.flatMap(({ part, circle }) => circle.visible && isDoorPart(part) && !crossedParts.has(part) ? [shownDoorBox(part, width, height)] : []),
+          // a tap anywhere on a door picture must reach the door, whatever its hand shows
+          ...(hasHands ? doors : []).map(({ part }) => shownDoorBox(part, width, height)),
         ],
       });
       combatControls?.show(combat, {
