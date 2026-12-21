@@ -1914,3 +1914,45 @@ describe('v2 seated intents, peer decoding, and addOthers projection', () => {
   });
 });
 });
+
+describe('peer combat facing', () => {
+  const street: PlaceState = { room: 'clubStreet', instance: 'club-street', width: 800, floorY: 580, minX: 40, maxX: 760, targets: [], seats: [], npcs: [] };
+  const shownObject = () => ({
+    setPosition() { return this; }, setDisplaySize() { return this; }, setScale() { return this; },
+    setVisible() { return this; }, setAlpha() { return this; }, on() { return this; }, destroy() { return this; },
+  });
+  it('turns two peers in one exchange toward each other', () => {
+    const exchange = (role: 'attacker' | 'defender') => ({ id: 3, role, move: role === 'attacker' ? 'double-leg' as const : 'sprawl' as const,
+      phase: 'action' as const, elapsedMs: 1100, durationMs: 1950 });
+    const players: readonly OtherPlayer[] = [
+      { id: 7, x: 0.4, pose: 'stand', gender: 'girl', age: 30, kimono: 'black', belt: 'white', combat: exchange('attacker') },
+      { id: 8, x: 0.43, pose: 'stand', gender: 'boy', age: 30, kimono: 'white', belt: 'white', combat: exchange('defender') },
+    ];
+    const shows: Parameters<RoomPerson['show']>[0][][] = [];
+    const stage: OthersStage = {
+      loadPerson: () => true,
+      addPerson: () => {
+        const shown: Parameters<RoomPerson['show']>[0][] = [];
+        shows.push(shown);
+        return {
+          gait: { walkSpeed: 200, jumpHeight: 80, jumpMs: 400, stepMs: 400, stepSwing: 0.5 },
+          show: (place) => { shown.push(place); },
+          setDepth: () => undefined,
+          destroy: () => undefined,
+        };
+      },
+      addHand: () => ({ circle: shownObject(), drawing: shownObject() }) as unknown as HandButton,
+      addStar: () => shownObject() as unknown as ReturnType<OthersStage['addStar']>,
+      jump: () => true,
+    };
+    const meeting: Meeting = { others: () => players, here: () => undefined, away: () => undefined, giveFive: () => undefined, takeFives: () => [] };
+    const others = addOthers(meeting, stage);
+    const width = 1280;
+    const height = 720;
+    const me: StandingPerson = { width, height, heightShare: characterLook('girl', { age: 30 }).heightShare, offset: 0 };
+    others.move(0, { me, isBusy: false, buttons: [], world: street });
+    const fighters = shows.map((shown) => shown.at(-1)).filter((place) => place !== undefined).sort((a, b) => a.x - b.x);
+    expect(fighters, 'drawn fighters').toHaveLength(2);
+    expect(fighters.map((place) => place.floorPose?.turn), 'facing of the left and the right fighter').toEqual([1, -1]);
+  });
+});
