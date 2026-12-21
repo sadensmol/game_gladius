@@ -20,7 +20,7 @@ import { ITEM_SOURCES } from '../item-sources';
 import { onNotice, type Notice } from '../notices';
 import { TEXTS } from '../texts';
 import { type Belt, type Character } from '../character';
-import { FakeGame, type Shown, type Box, boxOf, use } from '../test-support/fake-game';
+import { DOOR_TIME_MS, FakeGame, type Shown, type Box, boxOf, use } from '../test-support/fake-game';
 import { combatButtons } from '../test-support/combat-buttons';
 import { englishDevice, SchoolGame, approachSchool, startSchoolDrill, useSchool } from '../test-support/school-harness';
 import type * as Phaser from 'phaser';
@@ -2690,5 +2690,19 @@ describe('7x run boundaries, invariants, and non-touch pointer guard', () => {
     const stoppedX = streetWorldX(game);
     game.run(SAMPLE_MS);
     expect(streetWorldX(game)).toBe(stoppedX);
+  });
+});
+
+describe('door bottom beside the combat buttons', () => {
+  // fails when the attack or defense button takes a tap on the bottom of a door that its plain hand opens (TECH-178 B1)
+  it('opens the bedroom door with a tap on its bottom in every landscape window', () => {
+    for (const size of [{ width: 1180, height: 820 }, { width: 844, height: 390 }, { width: 1440, height: 900 }, { width: 1024, height: 768 }]) {
+      const game = new FakeGame({ room: 'bedroom' }, { size });
+      game.approach('right');
+      const { left, top, width, height } = game.doorAt('right');
+      game.tap({ x: left + width / 2, y: top + 0.95 * height });
+      game.run(DOOR_TIME_MS);
+      expect(game.opened, `${size.width}x${size.height}: rooms opened`).toEqual(['hall']);
+    }
   });
 });

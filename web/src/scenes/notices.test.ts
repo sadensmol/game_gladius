@@ -581,9 +581,7 @@ function walkToHand(game: FakeGame, end: End, part: HandName): void {
 // below the hand
 function tapDoorPicture(game: FakeGame, end: End): void {
   const { left, top, width, height } = game.doorAt(end);
-  const point = [0.95, 0.85, 0.75, 0.65].map((share) => ({ x: left + width / 2, y: top + share * height }))
-    .find(({ x, y }) => !game.shown().some((shown) => shown.kind === 'circle' && shown.interactive && Math.hypot(shown.x - x, shown.y - y) <= shown.displayWidth / 2));
-  game.tap(point ?? expect.fail('no door picture point free of round controls'));
+  game.tap({ x: left + width / 2, y: top + 0.95 * height });
 }
 
 function expectOnly(notice: Notice, label: string): void {
