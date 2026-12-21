@@ -63,8 +63,8 @@ message Character {
   optional Belt belt = 8;
   optional TrainSeat seat = 9;
   PublicMotion motion = 10;
-  PublicCombat combat = 11;
-  optional Outfit outfit = 12;
+  optional Outfit outfit = 11;
+  PublicCombat combat = 12;
 }
 message OtherPlayer {
   uint64 id = 1;

@@ -1866,8 +1866,8 @@ type Character struct {
 	Belt          *Belt                  `protobuf:"varint,8,opt,name=belt,proto3,enum=gladius.meet.v2.Belt,oneof" json:"belt,omitempty"`
 	Seat          *TrainSeat             `protobuf:"varint,9,opt,name=seat,proto3,enum=gladius.meet.v2.TrainSeat,oneof" json:"seat,omitempty"`
 	Motion        *PublicMotion          `protobuf:"bytes,10,opt,name=motion,proto3" json:"motion,omitempty"`
-	Combat        *PublicCombat          `protobuf:"bytes,11,opt,name=combat,proto3" json:"combat,omitempty"`
-	Outfit        *Outfit                `protobuf:"varint,12,opt,name=outfit,proto3,enum=gladius.meet.v2.Outfit,oneof" json:"outfit,omitempty"`
+	Outfit        *Outfit                `protobuf:"varint,11,opt,name=outfit,proto3,enum=gladius.meet.v2.Outfit,oneof" json:"outfit,omitempty"`
+	Combat        *PublicCombat          `protobuf:"bytes,12,opt,name=combat,proto3" json:"combat,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1972,18 +1972,18 @@ func (x *Character) GetMotion() *PublicMotion {
 	return nil
 }
 
-func (x *Character) GetCombat() *PublicCombat {
-	if x != nil {
-		return x.Combat
-	}
-	return nil
-}
-
 func (x *Character) GetOutfit() Outfit {
 	if x != nil && x.Outfit != nil {
 		return *x.Outfit
 	}
 	return Outfit_OUTFIT_UNSPECIFIED
+}
+
+func (x *Character) GetCombat() *PublicCombat {
+	if x != nil {
+		return x.Combat
+	}
+	return nil
 }
 
 type OtherPlayer struct {
@@ -6405,9 +6405,9 @@ const file_gladius_meet_v2_meet_proto_rawDesc = "" +
 	"\x04belt\x18\b \x01(\x0e2\x15.gladius.meet.v2.BeltH\x01R\x04belt\x88\x01\x01\x123\n" +
 	"\x04seat\x18\t \x01(\x0e2\x1a.gladius.meet.v2.TrainSeatH\x02R\x04seat\x88\x01\x01\x125\n" +
 	"\x06motion\x18\n" +
-	" \x01(\v2\x1d.gladius.meet.v2.PublicMotionR\x06motion\x125\n" +
-	"\x06combat\x18\v \x01(\v2\x1d.gladius.meet.v2.PublicCombatR\x06combat\x124\n" +
-	"\x06outfit\x18\f \x01(\x0e2\x17.gladius.meet.v2.OutfitH\x03R\x06outfit\x88\x01\x01B\x04\n" +
+	" \x01(\v2\x1d.gladius.meet.v2.PublicMotionR\x06motion\x124\n" +
+	"\x06outfit\x18\v \x01(\x0e2\x17.gladius.meet.v2.OutfitH\x03R\x06outfit\x88\x01\x01\x125\n" +
+	"\x06combat\x18\f \x01(\v2\x1d.gladius.meet.v2.PublicCombatR\x06combatB\x04\n" +
 	"\x02_xB\a\n" +
 	"\x05_beltB\a\n" +
 	"\x05_seatB\t\n" +
@@ -7109,8 +7109,8 @@ var file_gladius_meet_v2_meet_proto_depIdxs = []int32{
 	90,  // 21: gladius.meet.v2.Character.belt:type_name -> gladius.meet.v2.Belt
 	91,  // 22: gladius.meet.v2.Character.seat:type_name -> gladius.meet.v2.TrainSeat
 	71,  // 23: gladius.meet.v2.Character.motion:type_name -> gladius.meet.v2.PublicMotion
-	92,  // 24: gladius.meet.v2.Character.combat:type_name -> gladius.meet.v2.PublicCombat
-	7,   // 25: gladius.meet.v2.Character.outfit:type_name -> gladius.meet.v2.Outfit
+	7,   // 24: gladius.meet.v2.Character.outfit:type_name -> gladius.meet.v2.Outfit
+	92,  // 25: gladius.meet.v2.Character.combat:type_name -> gladius.meet.v2.PublicCombat
 	28,  // 26: gladius.meet.v2.OtherPlayer.character:type_name -> gladius.meet.v2.Character
 	29,  // 27: gladius.meet.v2.Players.players:type_name -> gladius.meet.v2.OtherPlayer
 	74,  // 28: gladius.meet.v2.Players.world:type_name -> gladius.meet.v2.PlaceState

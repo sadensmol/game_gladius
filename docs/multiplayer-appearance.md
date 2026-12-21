@@ -2,7 +2,7 @@
 
 ## Live worn clothing
 
-The live v2 protocol adds optional Outfit to Character tag 12 and ActorState tag 10.
+The live v2 protocol adds optional Outfit to Character tag 11 and ActorState tag 10.
 Values are home 1, kimono 2 and school uniform 3; zero means unspecified.
 Selected kimono color remains a separate profile appearance choice. Actual worn equipment determines clothing eligibility.
 Uniform peers have no belt and use uniform torso and limb drawings. Missing public outfit keeps the legacy kimono appearance.
