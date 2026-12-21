@@ -85,7 +85,7 @@ it('finishes remote position catch-up within half a second across window shapes'
 it('sends bounded push-up progress, pauses, and the next tap without changing the penalty', () => {
   const meeting = new FakeMeeting();
   meetIn(meeting);
-  const game = new FakeGame({ room: 'club', from: 'clubStreet', late: true });
+  const game = new FakeGame({ room: 'club', from: 'clubStreet', late: true, kimonoOn: true });
   live(game, 1500);
   game.tapPushUp();
   live(game, 300);

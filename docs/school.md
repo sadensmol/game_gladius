@@ -20,6 +20,8 @@ The intro remains the first screen. School adds no character field or saved atte
 - A character living at Avlabari sees the same school on its home street instead.
 - A book and the digits 98 identify the flat vector facade. Street scenery has no new words.
 - Come close to its door to see the hand. Tap the hand or door to enter. A distant tap shows Come closer.
+- Both resident and visitor entrances require the school uniform. A kimono or home-clothed attempt shows the localized uniform requirement,
+  starts no door transition and records no arrival. Internal education, café and exit keep their existing rules.
 - The hall has a timetable and nearby doors to classroom A, classroom B and the kitchen/café.
 - Classroom A has a book board and blue mat. Classroom B uses a yellow mat. Both have a BJJ teacher.
 - Internal doors return to the hall. The hall's left exit returns to the original street.
@@ -30,7 +32,7 @@ The intro remains the first screen. School adds no character field or saved atte
 - Door and object captions stay anchored at the upper edge of their own doors or objects (at or above target midpoints) with matching native tap areas, clear of the character's standing area, nearby hands, top controls and competing targets across rotations.
 - A distant tap explains Come closer. Actions recheck distance when used, including an old hand callback.
 - Internal transitions take half a real second and ignore repeated taps. Arrival spawns beside the destination door, outside return-hand reach.
-- The exit returns to the original street, including after character settings. The kimono and carried item remain with the character.
+- The exit returns to the original street, including after character settings. The worn outfit and carried item remain with the character.
 
 ## Arrival and timetable
 

@@ -381,6 +381,7 @@ type ActorState struct {
 	JumpMS, PushUpMS uint32
 	KimonoOn bool
 	Running bool
+	Outfit Outfit
 }
 type PublicMotion struct {
 	Kind MotionKind
@@ -509,6 +510,7 @@ type PublicPlayer struct {
 	Seat *TrainSeat
 	Motion *PublicMotion
 	Combat *PublicCombat
+	Outfit Outfit
 }
 type PublicSnapshot struct { Generation Generation; Sequence Sequence; Entry Entry; Players []PublicPlayer; World *PlaceState }
 type Decision struct { Applied bool; Refusal Refusal }

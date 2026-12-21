@@ -1,4 +1,6 @@
 import * as Phaser from 'phaser';
+import { clothingEligibility, outfitOf, type Outfit } from '../clothing';
+import { UNIFORM_FRONT, UNIFORM_SITTING, UNIFORM_MOVING_FRONT, UNIFORM_MOVING_SIDE } from '../assets';
 
 import {
   BATH_FRONT,
@@ -244,8 +246,7 @@ type RoomDoorPart = 'door' | 'leftDoor' | 'toiletDoor';
 
 type DoorPart = RoomDoorPart | 'trainDoor' | 'restaurant' | 'school' | 'shop' | 'shopping';
 
-// a door that needs the kimono opens only while the character wears it
-type RoomDoor = { readonly part: DoorPart; readonly leadsTo: RoomName; readonly needsKimono?: boolean };
+type RoomDoor = { readonly part: DoorPart; readonly leadsTo: RoomName; readonly needsOutdoor?: boolean };
 
 // the room to show, the room the character comes from, the thing in its hand, whether it wears the kimono, whether it comes
 // late to the training in the club, and what is on the stove
@@ -256,6 +257,7 @@ type RoomData = {
   readonly inventory?: Inventory;
   readonly hydration?: TrainingHydration;
   readonly kimonoOn?: boolean;
+  readonly outfit?: Outfit;
   readonly late?: boolean;
   readonly cooking?: Cooking;
   readonly order?: Order;
@@ -378,7 +380,7 @@ const DOORS: Readonly<Record<Exclude<RoomName, StopRoomName | 'street' | 'varket
   ],
   kitchen: [
     { part: 'leftDoor', leadsTo: 'hall' },
-    { part: 'door', leadsTo: 'corridor', needsKimono: true },
+    { part: 'door', leadsTo: 'corridor', needsOutdoor: true },
   ],
   toilet: [{ part: 'leftDoor', leadsTo: 'bedroom' }],
   mcdonalds: [{ part: 'leftDoor', leadsTo: 'clubStreet' }],
@@ -717,6 +719,7 @@ type PersonPlace = RestPlace & {
   readonly household?: { readonly kind: HouseholdActivity; readonly elapsedMs: number };
   readonly kimonoOn: boolean;
   readonly running?: boolean;
+  readonly outfit?: Outfit;
 };
 
 // what the pictures of a person need to know
@@ -818,7 +821,11 @@ function itemTint(item: StoredPart, kimono: Character['kimono']): number {
   return item === 'kimono' ? kimonoHex(kimono) : WHITE_COLOR;
 }
 
-function clothesPicture(pictures: PersonPictures, { moving, turn }: PersonPose, { rest, kimonoOn }: PersonPlace): Picture {
+function clothesPicture(pictures: PersonPictures, { moving, turn }: PersonPose, { rest, kimonoOn, outfit }: PersonPlace): Picture {
+  if (outfit === 'schoolUniform') {
+    if (moving) return turn === 0 ? UNIFORM_MOVING_FRONT : UNIFORM_MOVING_SIDE;
+    return isSitting(rest) ? UNIFORM_SITTING : UNIFORM_FRONT;
+  }
   if (!kimonoOn) {
     return isSitting(rest) ? pictures.clothesSitting : pictures.clothes;
   }
@@ -860,7 +867,7 @@ function personLayers(character: PersonLook): readonly PersonLayer[] {
 function personPictures(character: PersonLook): readonly Picture[] {
   const { body, bodySitting, clothesSitting, movingFront, movingSide, kimono, kimonoSitting, kimonoMovingFront, kimonoMovingSide } =
     PERSONS[character.gender];
-  const worn = [kimono, kimonoSitting, kimonoMovingFront, kimonoMovingSide];
+  const worn = [kimono, kimonoSitting, kimonoMovingFront, kimonoMovingSide, UNIFORM_FRONT, UNIFORM_SITTING, UNIFORM_MOVING_FRONT, UNIFORM_MOVING_SIDE];
   return [body, bodySitting, clothesSitting, movingFront, movingSide, ...worn, ...personLayers(character).map(({ picture }) => picture)];
 }
 
@@ -1211,7 +1218,7 @@ export class TrainingScene extends Phaser.Scene {
       }
     }
     for (const gender of GENDERS) {
-      for (const picture of [...Object.values(PERSONS[gender]), ...DETAIL_PICTURES[gender].map(({ asset }) => asset), WORN_BELT_WHITE, WORN_BELT_GREY_WHITE]) {
+      for (const picture of [...Object.values(PERSONS[gender]), ...DETAIL_PICTURES[gender].map(({ asset }) => asset), WORN_BELT_WHITE, WORN_BELT_GREY_WHITE, UNIFORM_FRONT, UNIFORM_SITTING, UNIFORM_MOVING_FRONT, UNIFORM_MOVING_SIDE]) {
         loadAt({ key: roomKey(picture), url: picture.url }, { width: PERSON_SIZE, height: PERSON_SIZE });
       }
     }
@@ -1275,7 +1282,7 @@ export class TrainingScene extends Phaser.Scene {
     }
   }
 
-  create({ room = 'bedroom', from, carried: broughtItem, inventory: broughtInventory, hydration: broughtHydration, kimonoOn: wornKimono = false, late = false, cooking: startedCooking, order: startedOrder, arrival: startedArrival, schoolFrom: enteredSchoolFrom, shopFrom: enteredShopFrom, sharedTrain: enteredTrain, schoolArea = 'hall', schoolEntry }: RoomData = {}): void {
+  create({ room = 'bedroom', from, carried: broughtItem, inventory: broughtInventory, hydration: broughtHydration, kimonoOn: wornKimono = false, outfit: wornOutfit, late = false, cooking: startedCooking, order: startedOrder, arrival: startedArrival, schoolFrom: enteredSchoolFrom, shopFrom: enteredShopFrom, sharedTrain: enteredTrain, schoolArea = 'hall', schoolEntry }: RoomData = {}): void {
     const schoolFrom = enteredSchoolFrom ?? (from === 'street' ? 'street' : 'avlabariStreet');
     const shopFrom = enteredShopFrom ?? (from === 'street' ? 'street' : 'varketiliStreet');
     let character: Character | undefined = this.registry.get(CHARACTER_REGISTRY_KEY);
@@ -1297,6 +1304,7 @@ export class TrainingScene extends Phaser.Scene {
     const combatActive = (): boolean => currentCombat().active !== undefined;
     let ownerMotion: OwnerMotion | undefined;
     const pendingActions = new Set<number>();
+    const pendingIntents = new Map<number, GameplayIntent>();
     let lastMoveMs = 0;
     let inputMs = 0;
     let lastDirection = 0;
@@ -1321,7 +1329,7 @@ export class TrainingScene extends Phaser.Scene {
     const submit = (intent: GameplayIntent, movement = false): number | undefined => {
       if (managed === undefined || (!movement && pendingActions.size > 0)) return undefined;
       const request = managed.sendIntent(intent);
-      if (request !== undefined && !movement) pendingActions.add(request);
+      if (request !== undefined && !movement) { pendingActions.add(request); pendingIntents.set(request, intent); }
       return request;
     };
     if (managed !== undefined && character !== undefined) {
@@ -1361,7 +1369,8 @@ export class TrainingScene extends Phaser.Scene {
           ...(isTrain(room) ? TRAIN_SEATS : []),
         ]
       : [];
-    let kimonoOn = wornKimono;
+    let outfit = outfitOf({ kimonoOn: wornKimono, outfit: wornOutfit });
+    let kimonoOn = outfit === 'kimono';
     // only until a late player has done all of them
     let pushUps: PushUps | undefined = room === 'club' && late ? NO_PUSH_UPS : undefined;
     let lesson: BjjLesson | undefined;
@@ -1411,7 +1420,7 @@ export class TrainingScene extends Phaser.Scene {
     let doors = doorsOf(room, homeStop, { schoolFrom, shopFrom });
     const shopBlocked = (): boolean => managed === undefined && membership !== undefined;
     const shopSourceOf = (sku: ShopSku): ShopSource => sku === 'waterBottle' ? 'varketiliShop.water' : `varketiliShop.${sku}`;
-    const barredBy = ({ leadsTo, needsKimono = false }: RoomDoor): Notice | undefined => {
+    const barredBy = ({ leadsTo, needsOutdoor = false }: RoomDoor): Notice | undefined => {
       if (shopBlocked() && (room === 'varketiliShop' || leadsTo === 'varketiliShop')) return 'shopUnavailable';
       if (school?.seat !== undefined) return 'getUp';
       if (school?.shown) return 'closePractice';
@@ -1424,9 +1433,9 @@ export class TrainingScene extends Phaser.Scene {
       if (lesson?.active) {
         return 'closePractice';
       }
-      if (needsKimono && !kimonoOn) {
-        return 'putOnKimono';
-      }
+      if (needsOutdoor && !clothingEligibility(outfit).outdoor) return 'outdoorClothes';
+      if (leadsTo === 'school98' && !clothingEligibility(outfit).school) return 'schoolUniform';
+      if (leadsTo === 'club' && !clothingEligibility(outfit).training) return 'putOnKimono';
       return leadsTo === 'club' && clubDoorState(gameClock()) === 'barred' ? 'noTraining' : undefined;
     };
     const isPartBarred = (part: HandName): boolean => doors.some((door) => door.part === part && barredBy(door) !== undefined);
@@ -1930,6 +1939,7 @@ export class TrainingScene extends Phaser.Scene {
       placePerson(this.scale.width, this.scale.height);
     };
     const doPushUp = (): void => {
+      if (!clothingEligibility(outfit).training) { showNotice('putOnKimono'); return; }
       if (pushUps === undefined || hydration.phase === 'recovering') {
         return;
       }
@@ -2238,7 +2248,9 @@ export class TrainingScene extends Phaser.Scene {
       drawWash(drawing, ms);
     };
     const toggleKimono = (): void => {
-      kimonoOn = !kimonoOn;
+      if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
+      outfit = outfit === 'kimono' ? 'home' : 'kimono';
+      kimonoOn = outfit === 'kimono';
       layOut(this.scale.width, this.scale.height);
     };
     const storedItems = (): readonly StoredItem[] => [...[...openHolders.values()].flatMap(({ items }) => items), ...(dish === undefined ? [] : [dish]), ...(outdoor === undefined ? [] : [outdoor])];
@@ -2276,13 +2288,14 @@ export class TrainingScene extends Phaser.Scene {
         const x = (columns === 1 ? Math.max(8, left) : 8 + column * (panelWidth + 8)) + panelWidth / 2;
         const box = shownPartBox(hand.part, width, height);
         const words = ITEM_CUE_TEXTS[language];
-        const owned = item === 'kimono' ? kimonoOn : inventory.slots.some((entry) => entry?.sourceId === sourceOf(item));
-        const name = item === 'kimono' ? words.kimono : TEXTS[language].inventory.items[item];
-        const action = item === 'kimono' ? owned ? words.remove : words.wear : owned ? words.giveBack : words.take;
+        const owned = item === 'kimono' ? kimonoOn : item === 'schoolUniform' ? outfit === 'schoolUniform' : inventory.slots.some((entry) => entry?.sourceId === sourceOf(item));
+        const name = item === 'kimono' ? words.kimono : item === 'schoolUniform' ? words.schoolUniform : TEXTS[language].inventory.items[item];
+        const action = item === 'kimono' || item === 'schoolUniform' ? owned ? words.remove : words.wear : owned ? words.giveBack : words.take;
         cue.place = { x, y: y + 30, radius };
         cue.card.setVisible(true).setPosition(x, y + 30).setSize(panelWidth, 60).setDisplaySize(panelWidth, 60).setInteractive();
         cue.icon.setVisible(true).clear().setPosition(x, y + 20).setScale(0.5);
         if (item === 'kimono') cue.icon.fillStyle(kimonoHex(character?.kimono ?? 'none')).fillRect(-30, -30, 60, 60).lineStyle(3, BLACK_COLOR).strokeRect(-30, -30, 60, 60).lineBetween(-20, -30, 0, 0).lineBetween(20, -30, 0, 0);
+        else if (item === 'schoolUniform') cue.icon.fillStyle(0x243b60).fillRect(-30, -30, 60, 45).fillStyle(WHITE_COLOR).fillTriangle(-12, -30, 12, -30, 0, 0).fillStyle(0x303743).fillRect(-25, 15, 20, 18).fillRect(5, 15, 20, 18);
         else if (isFood(item)) drawFoodIcon(cue.icon, item); else drawObject(cue.icon, item);
         cue.text.setVisible(true).setPosition(x, y + 43).setText(`${action} · ${name}`);
         fitTextWidth(cue.text, 13, panelWidth - 8);
@@ -2361,6 +2374,12 @@ export class TrainingScene extends Phaser.Scene {
       pet: strokePet,
       wardrobe: () => toggleHolder('wardrobe'),
       kimono: toggleKimono,
+      schoolUniform: () => {
+        if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
+        outfit = outfit === 'schoolUniform' ? 'home' : 'schoolUniform';
+        kimonoOn = false;
+        layOut(this.scale.width, this.scale.height);
+      },
       fridge: () => toggleHolder('fridge'),
       stove: cook,
       sink: () => startWash('sink'),
@@ -2750,9 +2769,9 @@ export class TrainingScene extends Phaser.Scene {
           const stage = bjjStage(width, height, lesson.state.phase === 'choosing' || lesson.state.phase === 'moving');
           const size = Math.max(0, Math.min(stage.size, (stage.floorY - stage.top - 144) / 0.9)) * 0.85 * heightShare;
           person.show({ x: width * 0.62 - size / 2, y: stage.floorY - size, size, angle: 0,
-            rest: 'chair1', floorPose: undefined, carried: undefined, kimonoOn }, AT_REST, scale);
+            rest: 'chair1', floorPose: undefined, carried: undefined, kimonoOn, outfit }, AT_REST, scale);
         } else {
-          person.show({ ...standing, size: box.width, rest: 'chair1', floorPose: undefined, carried: undefined, kimonoOn }, AT_REST, scale);
+          person.show({ ...standing, size: box.width, rest: 'chair1', floorPose: undefined, carried: undefined, kimonoOn, outfit }, AT_REST, scale);
         }
       } else if (currentCombat().active !== undefined) {
         const active = currentCombat().active;
@@ -2762,11 +2781,11 @@ export class TrainingScene extends Phaser.Scene {
         }
       } else if (!isWarmingUp()) {
         person.show(practicePlace === undefined
-          ? { ...place, size: box.width, rest: playerRest, floorPose: pose, carried, eating, kimonoOn, running: isRunning,
+          ? { ...place, size: box.width, rest: playerRest, floorPose: pose, carried, eating, kimonoOn, outfit, running: isRunning,
             household: managed !== undefined
               ? (managedHousehold === undefined ? undefined : { kind: managedHousehold.kind, elapsedMs: managedHousehold.elapsedMs })
               : (canUseHousehold() && inventory.using?.kind !== undefined ? { kind: inventory.using.kind, elapsedMs: inventory.using.elapsedMs } : undefined) }
-          : { ...practicePlace, rest: undefined, floorPose: practicePlace.pose, carried: undefined, kimonoOn },
+          : { ...practicePlace, rest: undefined, floorPose: practicePlace.pose, carried: undefined, kimonoOn, outfit },
         practicePlace === undefined ? motion : AT_REST, scale);
       }
       placeWarmUp(width, height);
@@ -2815,10 +2834,10 @@ export class TrainingScene extends Phaser.Scene {
     };
     const nearestCombatTarget = () => {
       const owner = managed?.owner();
-      if (owner === undefined || !managedReady() || combatActive()) return undefined;
+      if (owner === undefined || !managedReady() || combatActive() || !clothingEligibility(outfitOf(owner.actor)).fighting) return undefined;
       const scale = roomScale(this.scale.width, this.scale.height);
       return managed?.others().map((peer) => ({ peer, x: peer.x * owner.place.width }))
-        .filter(({ peer, x }) => !peer.busy && peer.pose === 'stand' &&
+        .filter(({ peer, x }) => !peer.busy && peer.pose === 'stand' && clothingEligibility(peer.outfit ?? 'kimono').fighting &&
           Math.abs(x - owner.actor.worldX) < 75 &&
           Math.abs(x - (ownerMotion?.motion.offset ?? owner.actor.worldX)) < 75)
         .filter(({ x }) => {
@@ -3082,7 +3101,7 @@ export class TrainingScene extends Phaser.Scene {
     const placeCombat = (width: number, height: number): void => {
       const combatTarget = nearestCombatTarget();
       combatTargetMark?.clear();
-      if (combatTarget !== undefined && !inSettings && !meetingSuspended && !isBusy() && kimonoOn) {
+      if (combatTarget !== undefined && !inSettings && !meetingSuspended && !isBusy() && clothingEligibility(outfit).fighting) {
         const scale = roomScale(width, height);
         const x = exterior || room === 'club' ? combatTarget.x * scale - viewOffset : roomLeft(width, height) + combatTarget.x * scale;
         const box = personBox(width, height, heightShare);
@@ -3205,7 +3224,7 @@ export class TrainingScene extends Phaser.Scene {
         image
           .setPosition(hand.part === 'streetApple' ? shownHandPlace(hand.part, width, height).x : box.x + place.x * box.width, box.y + place.y * box.height)
           .setDisplaySize(side, side)
-          .setVisible(item === 'kimono' ? !kimonoOn : !inventory.slots.some((entry) => entry?.sourceId === sourceOf(item)));
+          .setVisible(item === 'kimono' ? !kimonoOn : item === 'schoolUniform' ? outfit !== 'schoolUniform' : !inventory.slots.some((entry) => entry?.sourceId === sourceOf(item)));
       }
       visit?.layOut();
       shopCatalogue?.layOut();
@@ -3258,10 +3277,10 @@ export class TrainingScene extends Phaser.Scene {
         itemAction: true,
         canParticipate: () => {
           synchronizeHydration();
-          return hydration.phase !== 'recovering';
+          return clothingEligibility(outfit).training && hydration.phase !== 'recovering';
         },
         player: () => character ?? player,
-        ready: () => !combatActive() && !combatControls?.opened() && practiceReady && warmUp?.isOver === true && pushUps === undefined && opened === undefined,
+        ready: () => clothingEligibility(outfit).training && !combatActive() && !combatControls?.opened() && practiceReady && warmUp?.isOver === true && pushUps === undefined && opened === undefined,
         onStart: () => {
           synchronizeHydration();
           clearPointerMotion();
@@ -3334,7 +3353,9 @@ export class TrainingScene extends Phaser.Scene {
     watchDoors();
     watchStove();
     if (managed === undefined && speech !== undefined && character !== undefined) {
-      if (pushUps === undefined) {
+      if (!clothingEligibility(outfit).training) {
+        showNotice('putOnKimono');
+      } else if (pushUps === undefined) {
         greet();
       } else {
         say(TEXTS[language].trainerLate[character.gender], TRAINER_LATE[language][character.gender]);
@@ -3350,7 +3371,8 @@ export class TrainingScene extends Phaser.Scene {
         (room === 'club' && hydration.phase === 'recovering') || (managedOwner?.core.transition !== undefined)) {
         showNotice('combatBusy'); return false;
       }
-      if (!kimonoOn) { showNotice('combatKimono'); return false; }
+      const owner = managed?.owner();
+      if (!clothingEligibility(owner === undefined ? outfit : outfitOf(owner.actor)).fighting) { showNotice('combatKimono'); return false; }
       return true;
     };
     const useCombat = (slot: CombatSlot): void => {
@@ -3399,6 +3421,8 @@ export class TrainingScene extends Phaser.Scene {
         inputMs += deltaMs;
         sceneElapsedMs += deltaMs;
         for (const result of managed.takeResults()) {
+          const attempted = pendingIntents.get(result.request);
+          pendingIntents.delete(result.request);
           pendingActions.delete(result.request);
           if (result.request === resumeRequest) {
             resumeRequest = undefined;
@@ -3416,13 +3440,22 @@ export class TrainingScene extends Phaser.Scene {
             if (result.status === 'applied') shop?.closeCatalogue();
           }
           if (combatRequests.delete(result.request)) {
-            if (result.status !== 'applied') showNotice(result.refusal === 'blocked' ? (kimonoOn ? 'combatTarget' : 'combatKimono')
+            if (result.status !== 'applied') showNotice(result.refusal === 'blocked' ? (clothingEligibility(outfit).fighting ? 'combatTarget' : 'combatKimono')
               : result.refusal === 'notReady' ? 'combatUnavailable'
                 : result.refusal === 'busy' ? 'combatBusy' : 'combatTarget');
             continue;
           }
           if (result.refusal === 'notReady') showAuthorityUnavailable();
-          else if (result.status === 'refused' || result.status === 'unsupported') showNotice(result.refusal === 'full' ? 'inventoryFull' : result.refusal === 'outOfReach' ? 'comeCloser' : 'inventoryBusy');
+          else if (result.status === 'refused' || result.status === 'unsupported') {
+            const door = attempted?.kind === 'use-target' ? doors.find(({ part }) => part === attempted.targetId) : undefined;
+            const confirmed = managed.owner();
+            const allowed = clothingEligibility(confirmed === undefined ? outfit : outfitOf(confirmed.actor));
+            const clothingNotice = result.refusal !== 'blocked' ? undefined
+              : (door?.leadsTo === 'school98' && !allowed.school) ? 'schoolUniform'
+              : ((door?.leadsTo === 'club' || attempted?.kind === 'club') && !allowed.training) ? 'putOnKimono'
+              : door?.needsOutdoor && !allowed.outdoor ? 'outdoorClothes' : undefined;
+            showNotice(clothingNotice ?? (result.refusal === 'full' ? 'inventoryFull' : result.refusal === 'outOfReach' ? 'comeCloser' : 'inventoryBusy'));
+          }
         }
         const authority = managed.authority();
         const owner = managed.owner();
@@ -3433,6 +3466,7 @@ export class TrainingScene extends Phaser.Scene {
         if (owner === undefined || authority.kind !== 'ready' || owner.generation !== authority.generation) { ownerMotion = undefined; layOut(this.scale.width, this.scale.height); return; }
         if (managedOwner?.generation !== owner.generation || managedOwner.entry !== owner.entry) {
           pendingActions.clear();
+          pendingIntents.clear();
           resumeRequest = undefined;
           editProfileRequest = undefined;
           hydrationContinueRequest = undefined;
@@ -3467,6 +3501,7 @@ export class TrainingScene extends Phaser.Scene {
         authorityNoticeMs = Math.max(0, authorityNoticeMs - deltaMs);
         authorityNotice?.setVisible(authorityNoticeMs > 0);
         kimonoOn = owner.actor.kimonoOn;
+        outfit = outfitOf(owner.actor);
         if (character !== undefined) {
           const ownerBelt = owner.profile.belt ?? 'none';
           const currentBelt = character.belt ?? 'none';
@@ -3781,7 +3816,7 @@ export class TrainingScene extends Phaser.Scene {
         schoolTransition = { ...schoolTransition, ms: schoolTransition.ms + deltaMs };
         if (schoolTransition.ms >= DOOR_OPENS_MS) {
           saveInventory(inventory);
-          this.scene.restart({ room: 'school98', from: 'school98', inventory, hydration, carried, kimonoOn, cooking, order: meal.order,
+          this.scene.restart({ room: 'school98', from: 'school98', inventory, hydration, carried, kimonoOn, outfit, cooking, order: meal.order,
             schoolFrom, schoolArea: schoolTransition.area, schoolEntry: schoolArea } satisfies RoomData);
         }
         return;
@@ -3800,7 +3835,7 @@ export class TrainingScene extends Phaser.Scene {
       if (ms < DOOR_OPENS_MS && opened.ms >= DOOR_OPENS_MS) {
         saveInventory(inventory);
         this.scene.restart({
-          room: door.leadsTo, from: room, inventory, hydration, carried, kimonoOn, late: isLate, cooking, order: meal.order,
+          room: door.leadsTo, from: room, inventory, hydration, carried, kimonoOn, outfit, late: isLate, cooking, order: meal.order,
           schoolFrom: door.leadsTo === 'school98' ? (room === 'street' ? 'street' : 'avlabariStreet') : schoolFrom,
           shopFrom: door.leadsTo === 'varketiliShop' ? (room === 'street' ? 'street' : 'varketiliStreet') : shopFrom,
           ...(boardingTrain === undefined ? {} : { sharedTrain: boardingTrain }),
@@ -4184,7 +4219,7 @@ export class TrainingScene extends Phaser.Scene {
       const faceY = y + faceShift * Math.sin(radians(angle));
       for (const { place, image } of layers) {
         image
-          .setVisible(place !== 'clothes' || kimonoOn || !pose.moving)
+          .setVisible(place !== 'clothes' || kimonoOn || personPlace.outfit === 'schoolUniform' || !pose.moving)
           // the ponytail and the knot of the headband are drawn on the right, behind a head that turns left
           .setFlipX(place === 'back-of-head' ? pose.turn > 0 : pose.turn < 0)
           .setPosition(place === 'face' ? faceX : x, place === 'face' ? faceY : y)
@@ -4211,6 +4246,7 @@ export class TrainingScene extends Phaser.Scene {
           gender,
           pose,
           kimonoColor: kimonoOn ? kimonoColor : undefined,
+          outfit: personPlace.outfit,
           height: frameUnits * heightAboveFloor(motion, activeGait),
           stepLift: frameUnits * stepLift(motion, activeGait),
           jumpPoseShare: floorPose === undefined ? jumpPoseShare(motion, activeGait) : 1,

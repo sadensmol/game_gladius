@@ -64,6 +64,7 @@ message Character {
   optional TrainSeat seat = 9;
   PublicMotion motion = 10;
   PublicCombat combat = 11;
+  optional Outfit outfit = 12;
 }
 message OtherPlayer {
   uint64 id = 1;
@@ -311,6 +312,12 @@ message DomainState {
     HydrationState hydration = 70;
   }
 }
+enum Outfit {
+  OUTFIT_UNSPECIFIED = 0;
+  OUTFIT_HOME = 1;
+  OUTFIT_KIMONO = 2;
+  OUTFIT_SCHOOL_UNIFORM = 3;
+}
 message ActorState {
   double world_x = 1;
   double floor_y = 2;
@@ -321,6 +328,7 @@ message ActorState {
   uint32 push_up_ms = 7;
   bool kimono_on = 8;
   bool running = 9;
+  optional Outfit outfit = 10;
 }
 message SourceState {
   string source_id = 1;

@@ -32,7 +32,7 @@ func (t *Transaction) combatEligibility() Refusal {
 			if refusal := reg.Gate(t.Owner(), t.World(), GiveFiveIntent{}); refusal != RefusalNone { return refusal }
 		}
 	}
-	if !s.Actor.KimonoOn { return RefusalBlocked }
+	if !s.Actor.EffectiveOutfit().CanFight() { return RefusalBlocked }
 	return RefusalNone
 }
 

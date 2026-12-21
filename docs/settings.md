@@ -23,6 +23,8 @@ The existing missing-answer hint explains invalid Done taps. Notices clear when 
 On the first setup, Done starts the bedroom.
 During a game, Done wakes the same room instead of starting another one.
 The character keeps its reached position, carried item, worn clothes and current activity.
+This includes school uniform. Editing kimono color or belt does not equip the kimono over it.
+Managed wardrobe changes require confirmed owner state; settings, transport loss and a queued request never equip clothing locally.
 The four inventory slots, selected slot and unfinished item use stay in the retained scene, even if browser saving fails.
 An open [phone viewer](phone.md) also retains its current picture and standing train position through either settings screen.
 Returning refreshes the character before restoring phone activity; hidden resizes do not enable viewer callbacks.

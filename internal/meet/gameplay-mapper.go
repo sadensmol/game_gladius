@@ -165,6 +165,7 @@ func ToWireOwner(value gameplay.OwnerSnapshot, codecs []OwnerCodec) (*meetv2.Own
 	result := &meetv2.OwnerSnapshot{Generation: uint64(value.Generation), Sequence: uint64(value.Sequence), AppliedRequest: uint64(value.AppliedRequest), Entry: uint64(value.Entry), GameTimeMs: value.GameTimeMS,
 		Profile: toWireProfile(value.Profile), Paused: value.Paused, Place: toWirePlace(value.Place), Core: toWireCore(value.Core),
 		Actor: &meetv2.ActorState{WorldX: value.Actor.WorldX, FloorY: value.Actor.FloorY, Pose: meetv2.Pose(value.Actor.Pose), Direction: int32(value.Actor.Direction), JumpMs: value.Actor.JumpMS, PushUpMs: value.Actor.PushUpMS, KimonoOn: value.Actor.KimonoOn, Running: value.Actor.Running}, Inventory: &meetv2.InventoryState{}}
+	if value.Actor.EffectiveOutfit() == gameplay.OutfitSchoolUniform { outfit := meetv2.Outfit_OUTFIT_SCHOOL_UNIFORM; result.Actor.Outfit = &outfit }
 	if value.Actor.Seat != nil { seat := wireSeat(*value.Actor.Seat); result.Actor.Seat = &seat }
 	for index, entry := range value.Inventory.Slots {
 		if entry == nil { continue }
@@ -283,6 +284,8 @@ func ToWirePublic(value gameplay.PublicSnapshot) (*meetv2.Players, error) {
 	for _, player := range value.Players {
 		profile := toWireProfile(gameplay.GameplayProfile{Gender: player.Gender, Age: player.Age, Kimono: player.Kimono, Belt: player.Belt})
 		character := &meetv2.Character{X: &player.X, Pose: meetv2.Pose(player.Pose), Gender: profile.Gender, Age: profile.Age, Kimono: profile.Kimono, Belt: profile.Belt, Busy: player.Busy, PushUpMs: player.PushUpMS}
+		if player.Outfit == gameplay.OutfitSchoolUniform { outfit := meetv2.Outfit_OUTFIT_SCHOOL_UNIFORM; character.Outfit = &outfit; character.Belt = nil }
+		if player.Outfit == gameplay.OutfitHome { outfit := meetv2.Outfit_OUTFIT_HOME; character.Outfit = &outfit; character.Belt = nil }
 		if player.Seat != nil { seat := wireSeat(*player.Seat); character.Seat = &seat }
 		if player.Motion != nil { character.Motion = toWireMotion(*player.Motion) }
 		if e := player.Combat; e != nil {

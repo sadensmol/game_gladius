@@ -1,6 +1,7 @@
 import type * as Phaser from 'phaser';
 
 import type { Gender } from '../character';
+import type { Outfit } from '../clothing';
 import { mixColors } from '../character-look';
 import { type LimbPose, PERSON_FRAME, type PersonPose, radians, SHIN, THIGH } from '../person-motion';
 
@@ -20,8 +21,7 @@ type HomeColors = { readonly skin: number; readonly sleeve: number; readonly tro
 type LimbClothes = HomeColors & {
   readonly sleeveOutline: number;
   readonly trousersOutline: number;
-  // the sleeves and the trousers of a kimono are long
-  readonly isKimono: boolean;
+  readonly longClothes: boolean;
 };
 
 export const MIDDLE_X = PERSON_FRAME / 2;
@@ -93,8 +93,8 @@ export type LimbDrawing = {
 export type LimbParams = {
   readonly gender: Gender;
   readonly pose: PersonPose;
-  // undefined in the home clothes
   readonly kimonoColor: number | undefined;
+  readonly outfit?: Outfit;
   // how far the frame of the person is above the floor, in its own units, and the part of it that a step lifts
   readonly height: number;
   readonly stepLift: number;
@@ -104,12 +104,15 @@ export type LimbParams = {
   readonly isLying: boolean;
 };
 
-function limbClothes(home: HomeColors, kimonoColor: number | undefined): LimbClothes {
+function limbClothes(home: HomeColors, kimonoColor: number | undefined, outfit?: Outfit): LimbClothes {
+  if (outfit === 'schoolUniform') {
+    return { skin: home.skin, sleeve: 0x243b60, trousers: 0x303743, sleeveOutline: 0x14253e, trousersOutline: 0x182333, longClothes: true };
+  }
   if (kimonoColor === undefined) {
-    return { ...home, sleeveOutline: SLEEVE_OUTLINE, trousersOutline: TROUSERS_OUTLINE, isKimono: false };
+    return { ...home, sleeveOutline: SLEEVE_OUTLINE, trousersOutline: TROUSERS_OUTLINE, longClothes: false };
   }
   const outline = mixColors(kimonoColor, SHADOW_COLOR, KIMONO_OUTLINE_SHADE);
-  return { skin: home.skin, sleeve: kimonoColor, trousers: kimonoColor, sleeveOutline: outline, trousersOutline: outline, isKimono: true };
+  return { skin: home.skin, sleeve: kimonoColor, trousers: kimonoColor, sleeveOutline: outline, trousersOutline: outline, longClothes: true };
 }
 
 function toward({ x, y }: Point, angle: number, length: number, side: Side): Point {
@@ -182,21 +185,21 @@ function drawClothes(graphics: Phaser.GameObjects.Graphics, points: readonly Poi
   drawStroke(graphics, points, width, color);
 }
 
-function drawArm(graphics: Phaser.GameObjects.Graphics, [shoulder, elbow, wrist]: Joints, { skin, sleeve, sleeveOutline, isKimono }: LimbClothes): void {
+function drawArm(graphics: Phaser.GameObjects.Graphics, [shoulder, elbow, wrist]: Joints, { skin, sleeve, sleeveOutline, longClothes }: LimbClothes): void {
   drawStroke(graphics, [shoulder, elbow, wrist], ARM_WIDTH, skin);
   graphics.fillCircle(wrist.x, wrist.y, HAND_RADIUS);
-  const covered = isKimono ? [shoulder, elbow, between(elbow, wrist, KIMONO_SLEEVE_SHARE)] : [shoulder, between(shoulder, elbow, SLEEVE_SHARE)];
+  const covered = longClothes ? [shoulder, elbow, between(elbow, wrist, KIMONO_SLEEVE_SHARE)] : [shoulder, between(shoulder, elbow, SLEEVE_SHARE)];
   drawClothes(graphics, covered, SLEEVE_WIDTH, sleeve, sleeveOutline);
 }
 
-function drawLeg(graphics: Phaser.GameObjects.Graphics, [hip, knee, ankle]: Joints, side: Side, { skin, trousers, trousersOutline, isKimono }: LimbClothes): void {
+function drawLeg(graphics: Phaser.GameObjects.Graphics, [hip, knee, ankle]: Joints, side: Side, { skin, trousers, trousersOutline, longClothes }: LimbClothes): void {
   drawStroke(graphics, [knee, ankle], ARM_WIDTH, skin);
   graphics.fillEllipse(ankle.x + side * TOES, ankle.y + SOLE_UNDER_ANKLE - FOOT_HEIGHT / 2, FOOT_WIDTH, FOOT_HEIGHT);
-  drawClothes(graphics, [hip, knee, between(knee, ankle, isKimono ? KIMONO_TROUSERS_SHARE : TROUSERS_SHARE)], TROUSERS_WIDTH, trousers, trousersOutline);
+  drawClothes(graphics, [hip, knee, between(knee, ankle, longClothes ? KIMONO_TROUSERS_SHARE : TROUSERS_SHARE)], TROUSERS_WIDTH, trousers, trousersOutline);
 }
 
 // in the frame of the person, like its pictures: the caller puts both drawings where the pictures are
-export function drawLimbs({ behind, inFront }: LimbDrawing, { gender, pose, kimonoColor, height, stepLift, jumpPoseShare, isLying }: LimbParams): void {
+export function drawLimbs({ behind, inFront }: LimbDrawing, { gender, pose, kimonoColor, outfit, height, stepLift, jumpPoseShare, isLying }: LimbParams): void {
   behind.clear();
   inFront.clear();
   if (!pose.moving) {
@@ -208,7 +211,7 @@ export function drawLimbs({ behind, inFront }: LimbDrawing, { gender, pose, kimo
 
   const { arms, legs, turn } = pose;
   const leg = (x: number, limb: LimbPose, side: Side): Joints => joints({ x, y: HIP_Y }, limb, side, [THIGH, SHIN]);
-  const near = limbClothes(NEAR_COLORS[gender], kimonoColor);
+  const near = limbClothes(NEAR_COLORS[gender], kimonoColor, outfit);
   if (turn === 0) {
     // the left of a person who faces the player is on the right of the window
     for (const [own, side] of [
@@ -222,7 +225,7 @@ export function drawLimbs({ behind, inFront }: LimbDrawing, { gender, pose, kimo
   }
 
   const [nearSide, farSide] = turn === 1 ? (['right', 'left'] as const) : (['left', 'right'] as const);
-  const far = limbClothes(FAR_COLORS[gender], kimonoColor && mixColors(kimonoColor, SHADOW_COLOR, KIMONO_FAR_SHADE));
+  const far = limbClothes(FAR_COLORS[gender], kimonoColor && mixColors(kimonoColor, SHADOW_COLOR, KIMONO_FAR_SHADE), outfit);
   const nearLeg = leg(MIDDLE_X, legs[nearSide], turn);
   const farLeg = leg(MIDDLE_X, legs[farSide], turn);
   // spread legs reach less deep: the hips go down under the T-shirt until the lower foot is on the floor

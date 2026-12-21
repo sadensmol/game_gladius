@@ -17,7 +17,8 @@ The fridge, both kitchen cabinets, washbasin cabinet, wardrobe towel and cooked 
 The fridge holds raw pasta, apple, milk and ready-to-eat cake, each with its own source hand.
 The bedside table holds cookies and a small phone, each with its own hand. An apple lies on the home street.
 These sources are separate from the kitchen cookies and fridge apple.
-The kimono and belt remain equipment, not inventory entries.
+The kimono, selected worn belt and school uniform remain clothing, not inventory entries.
+Switching or removing outfits changes no slots, selected item, source ownership or water amount.
 
 A pickup fills the first empty slot and selects it. It never returns another object automatically.
 An owned source hides its object but keeps its nearby return hand.

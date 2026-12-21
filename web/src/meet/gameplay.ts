@@ -1,4 +1,5 @@
 import type { Belt, Floor, Gender, Kimono } from '../character';
+import type { Outfit } from '../clothing';
 import type { Station } from '../metro';
 import type { Inventory, InventorySlot } from '../inventory';
 import type { Dish } from '../mcdonalds-order';
@@ -126,7 +127,7 @@ export type IntentResult = Readonly<{ generation: number; request: number; statu
 export type OpenResult = Readonly<{ status: 'created' | 'resumed' | 'expired' | 'full' | 'invalidSeed' | 'notReady'; generation: number; ownerSequence: number }>;
 export type MotionKind = 'walk' | 'run' | 'forwardRoll' | 'backRoll' | 'frame' | 'hipEscape' | 'technicalStandUp' | 'bridge' | 'hipSwitch';
 export type PublicMotion = Readonly<{ kind: MotionKind; elapsedMs: number; durationMs: number; floorY: number; sizeShare: number }>;
-export type ActorState = Readonly<{ worldX: number; floorY: number; pose: MeetingPose; seat?: TrainSeat; direction: Direction; jumpMs: number; pushUpMs: number; kimonoOn: boolean; running?: boolean }>;
+export type ActorState = Readonly<{ worldX: number; floorY: number; pose: MeetingPose; seat?: TrainSeat; direction: Direction; jumpMs: number; pushUpMs: number; kimonoOn: boolean; running?: boolean; outfit?: Outfit }>;
 export type TargetSpec = Readonly<{ id: TargetID; bounds: Box; centerX: number; centerY: number; reach: number; reachKind: 'center' | 'drawnEdge'; enabled: boolean }>;
 export type Anchor = Readonly<{ worldX: number; floorY: number }>;
 export type SeatState = Readonly<{ seat: TrainSeat; occupant: 'empty' | 'player' | 'npc'; publicPlayerId?: number; npc?: number; anchor?: Anchor }>;

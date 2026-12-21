@@ -1,4 +1,15 @@
 import petCatWalkingUrl from './assets/images/pet-cat-walking.svg';
+import schoolUniformUrl from './assets/images/school-uniform.svg';
+import uniformFrontUrl from './assets/images/uniform-front.svg';
+import uniformSittingUrl from './assets/images/uniform-sitting.svg';
+import uniformMovingFrontUrl from './assets/images/uniform-moving-front.svg';
+import uniformMovingSideUrl from './assets/images/uniform-moving-side.svg';
+
+export const SCHOOL_UNIFORM = { key: 'school-uniform', url: schoolUniformUrl };
+export const UNIFORM_FRONT = { key: 'uniform-front', url: uniformFrontUrl };
+export const UNIFORM_SITTING = { key: 'uniform-sitting', url: uniformSittingUrl };
+export const UNIFORM_MOVING_FRONT = { key: 'uniform-moving-front', url: uniformMovingFrontUrl };
+export const UNIFORM_MOVING_SIDE = { key: 'uniform-moving-side', url: uniformMovingSideUrl };
 import petDogWalkingUrl from './assets/images/pet-dog-walking.svg';
 import petRabbitWalkingUrl from './assets/images/pet-rabbit-walking.svg';
 import ageCheeksUrl from './assets/images/age-cheeks.svg';

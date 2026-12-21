@@ -57,6 +57,7 @@ func (t *Transaction) restaurant(intent RestaurantIntent) Decision {
 
 func (t *Transaction) club(intent ClubIntent) Decision {
 	if t.state.Place.Room != "club" { return Decision{Refusal: RefusalWrongPlace} }
+	if intent.Action != ClubActionClose && !t.state.Actor.EffectiveOutfit().CanTrain() { return Decision{Refusal: RefusalBlocked} }
 	if t.state.Paused || t.state.Inventory.Using != nil || t.state.Core.Rest.Kind != RestKindNone || t.state.Core.Transition != nil { return Decision{Refusal: RefusalBusy} }
 	if policy := t.runtime.clubPolicy; policy != nil {
 		decision := policy.Allow(t.Owner(), intent.Action)

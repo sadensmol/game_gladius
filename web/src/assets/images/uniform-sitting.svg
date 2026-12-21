@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <path d="M134 282H178L176 338H134ZM222 282H268L266 338H224Z" fill="#303743" stroke="#182333" stroke-width="4"/>
+  <rect x="128" y="240" width="64" height="60" rx="26" fill="#303743" stroke="#182333" stroke-width="4"/>
+  <rect x="208" y="240" width="64" height="60" rx="26" fill="#303743" stroke="#182333" stroke-width="4"/>
+  <path d="M150 150L118 214L113 246M250 150L282 214L287 246" fill="none" stroke="#14253e" stroke-width="34" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M150 150L118 214L113 246M250 150L282 214L287 246" fill="none" stroke="#243b60" stroke-width="26" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M148 140Q200 126 252 140L257 264H143Z" fill="#243b60" stroke="#14253e" stroke-width="4"/>
+  <path d="M182 134L200 151L218 134L209 215H191Z" fill="#fff" stroke="#c6d1de" stroke-width="3"/>
+  <path d="M181 135L167 160L190 187M219 135L233 160L210 187M200 215V261" fill="none" stroke="#89a1be" stroke-width="3"/>
+  <circle cx="200" cy="230" r="3" fill="#ddb45b"/><circle cx="200" cy="249" r="3" fill="#ddb45b"/>
+</svg>

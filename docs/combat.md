@@ -33,8 +33,10 @@ Combat blocks unrelated gameplay actions until recovery ends.
 The same rule applies in all eligible rooms, streets, trains and occupied lift cabins.
 Existing place, station, floor, train-run and reciprocal visibility boundaries remain unchanged.
 Private apartments allow solo demonstrations only.
-TECH-174 owns uniform equipment and school admission. Combat consumes its effective worn-clothing boundary after integration.
-Actual uniform interoperability needs that separate implementation and fresh integration evidence.
+TECH-174 owns uniform equipment and school admission.
+Combat uses `EffectiveOutfit().CanFight()` on the server and `clothingEligibility(outfitOf(owner.actor)).fighting` in the browser.
+School uniform and home clothes block initiation and receipt. Lost eligibility cancels both participants during windup.
+Actual merged uniform interoperability still requires fresh integration evidence.
 
 ## Server timing
 
