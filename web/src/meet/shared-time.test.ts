@@ -868,6 +868,7 @@ describe('shared world and domain server authority', () => {
         ['kimono', undefined, false], ['schoolUniform', WireOutfit.SCHOOL_UNIFORM, false],
         ['schoolUniform', undefined, false],
       ] as const) {
+        await tick(production, [peer], 1_000);
         await useTarget(production, peer, targetId);
         expect(clothingOwner(peer).actor?.outfit).toBe(outfit);
         expect(clothingOwner(peer).actor?.kimonoOn).toBe(kimonoOn);
@@ -889,8 +890,9 @@ describe('shared world and domain server authority', () => {
     await production.reset();
     try {
       const peer = await publicOpen(production);
-      const observer = await publicOpen(production);
-      await commonArea(production, observer);
+      const arrivingObserver = await publicOpen(production);
+      await commonArea(production, arrivingObserver);
+      const observer = await resume(production, arrivingObserver);
       await through(production, peer, 'toiletDoor', 'toilet');
       await useTarget(production, peer, 'wardrobe');
       await approach(production, peer, 'wardrobe');
@@ -903,12 +905,14 @@ describe('shared world and domain server authority', () => {
         useTarget: { targetId: 'schoolUniform' } } });
       await expect.poll(() => frames(peer).filter(frame => frame.intentResult !== undefined).length, { timeout: 2_000, interval: 1 }).toBe(count + 1);
       expect(clothingOwner(peer).actor?.outfit).toBe(WireOutfit.SCHOOL_UNIFORM);
+      await tick(production, [peer], 1_000);
       expect(await intent(peer, { pause: {} }, 1)).toMatchObject({ status: 1 });
       expect(await intent(peer, { useTarget: { targetId: 'schoolUniform' } }, 1)).toMatchObject({ status: 2, refusal: 4 });
       expect(await intent(peer, { resume: {} }, 1)).toMatchObject({ status: 1 });
       await useTarget(production, peer, 'wardrobe');
       expect(await intent(peer, { useTarget: { targetId: 'schoolUniform' } }, 1)).toMatchObject({ status: 2, refusal: 3 });
       await useTarget(production, peer, 'wardrobe');
+      await tick(production, [peer], 1_000);
       await approach(production, peer, 'leftDoor');
       expect(await intent(peer, { useTarget: { targetId: 'schoolUniform' } }, 1)).toMatchObject({ status: 2, refusal: 3 });
       expect(clothingOwner(peer).actor?.outfit).toBe(WireOutfit.SCHOOL_UNIFORM);
