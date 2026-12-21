@@ -49,11 +49,12 @@ The server measures receipt time, not client clocks or animation callbacks.
 | Action and resolved result | 900–1349 ms |
 | Recovery | 1350–1949 ms |
 | Ordinary eligibility | from 1950 ms |
-| Same attacker on the same target refused as busy | 1000 ms after the exchange ends |
+| Any attack on the released target refused as busy | 1000 ms after the exchange ends |
 
 Only one response counts. Repeated use never queues another exchange.
-After an exchange ends, its starter cannot start a new exchange on the same target for 1000 real milliseconds (`combatReattackWindow`).
-The target gets free ticks to move or act. The starter can still engage other targets or practice alone, and the target can still act, including starting its own attack.
+After an exchange ends, settled or cancelled, no player can start a new exchange on its target for 1000 real milliseconds (`combatReattackWindow`).
+Attackers who take turns therefore cannot keep the target frozen: it gets free ticks to move or act.
+The protection belongs to the target only. The starter gets no window; the target can still act at once, including attacking the starter.
 An unanswered attack wins; the recipient loses.
 A matching defense gives both participants `defended`. Another timely defense gives both `escaped`.
 

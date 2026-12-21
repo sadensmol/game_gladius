@@ -31,6 +31,7 @@ type Transaction struct {
 	liftJourney *liftJourney
 	combatOthers map[OwnerID]*OwnerSnapshot
 	combatID uint64
+	combatTarget *gameRecord
 }
 
 func (t *Transaction) Owner() OwnerView {
