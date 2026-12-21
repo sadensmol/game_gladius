@@ -1963,6 +1963,35 @@ describe('combat authority', () => {
   beforeEach(() => production.reset());
   afterEach(async () => { vi.unstubAllGlobals(); await production.clear(); });
 
+  async function uniformStreetPair(): Promise<readonly [Peer, Peer]> {
+    const fighter = await publicOpen(production);
+    const pupil = await publicOpen(production);
+    await commonArea(production, fighter);
+    await through(production, fighter, 'leftDoor', 'street');
+    await through(production, pupil, 'toiletDoor', 'toilet');
+    await useTarget(production, pupil, 'wardrobe');
+    await useTarget(production, pupil, 'schoolUniform');
+    expect(combatOwner(pupil)?.actor).toMatchObject({ outfit: 3, kimonoOn: false });
+    await through(production, pupil, 'leftDoor', 'bedroom');
+    for (const room of ['hall', 'kitchen', 'corridor']) await through(production, pupil, 'door', room);
+    await approach(production, pupil, 'door');
+    const floor = state(pupil).profile.floor;
+    if (!state(pupil).place.lift?.doorsOpen || state(pupil).place.lift?.currentFloor !== floor) {
+      expect(await intent(pupil, { useTarget: { targetId: 'door' } }, 1)).toMatchObject({ status: 1 });
+      for (let elapsed = 0; elapsed < 6_000 && (!state(pupil).place.lift?.doorsOpen || state(pupil).place.lift?.currentFloor !== floor); elapsed += 250) {
+        await tick(production, [pupil], 250);
+      }
+    }
+    await through(production, pupil, 'door', 'lift');
+    await tick(production, [pupil], floor * 1_000 + 500);
+    await expect.poll(() => state(pupil).place.room, { timeout: 2_000, interval: 1 }).toBe('ground');
+    await through(production, pupil, 'leftDoor', 'street');
+    await walk(production, pupil, { x: state(fighter).actor.worldX, reach: 1 });
+    await reciprocal(fighter, pupil);
+    expect([combatOwner(fighter)?.actor?.kimonoOn, combatOwner(pupil)?.actor?.outfit]).toEqual([true, 3]);
+    return [fighter, pupil];
+  }
+
   it('keeps attack and defense choices independent and owner private', async () => {
     const [first, second] = await combatPair(production);
     const inventory = combatOwner(first)?.inventory;
@@ -2295,5 +2324,58 @@ describe('combat authority', () => {
     expect(state(peer).core.transition).toEqual(transition);
     await tick(production, [peer], 500);
     await expect.poll(() => state(peer).place.room, { timeout: 2_000, interval: 1 }).toBe('lift');
+  });
+
+  it('demonstrates in a real wardrobe kimono after it replaces the school uniform', async () => {
+    const peer = await publicOpen(production);
+    await through(production, peer, 'toiletDoor', 'toilet');
+    await useTarget(production, peer, 'wardrobe');
+    await useTarget(production, peer, 'schoolUniform');
+    expect(combatOwner(peer)?.actor).toMatchObject({ outfit: 3, kimonoOn: false });
+    await tick(production, [peer], 1_000);
+    await useTarget(production, peer, 'kimono');
+    expect(combatOwner(peer)?.actor?.kimonoOn).toBe(true);
+    expect(combatOwner(peer)?.actor?.outfit).toBeUndefined();
+    const inventory = combatOwner(peer)?.inventory;
+    expect(await combatSubmit(peer, { body: { case: 'combatUse', value: { slot: 1 } } })).toMatchObject({ status: 1 });
+    expect(combatOwner(peer)?.core?.combat?.active).toMatchObject({ role: 1, move: 1, phase: 1 });
+    expect(combatOwner(peer)?.inventory).toEqual(inventory);
+  });
+
+  it('refuses a real school uniform attacker without starting an exchange or changing either owner', async () => {
+    const [fighter, pupil] = await uniformStreetPair();
+    const before = [fighter, pupil].map((peer) => combatOwner(peer));
+    expect(await combatSubmit(pupil, { body: { case: 'combatUse', value: { slot: 1, targetId: BigInt(onlyPeer(pupil).id) } } })).toMatchObject({ status: 2, refusal: 8 });
+    expect(await combatSubmit(pupil, { body: { case: 'combatUse', value: { slot: 1 } } })).toMatchObject({ status: 2, refusal: 8 });
+    expect([fighter, pupil].map((peer) => combatOwner(peer)?.core?.combat?.active)).toEqual([undefined, undefined]);
+    expect([fighter, pupil].map((peer) => combatOwner(peer)?.actor)).toEqual(before.map((owner) => owner?.actor));
+    expect([fighter, pupil].map((peer) => combatOwner(peer)?.inventory)).toEqual(before.map((owner) => owner?.inventory));
+    expect(combatPlayers(fighter)?.players[0]?.character?.combat).toBeUndefined();
+  });
+
+  it('refuses a kimono attack on a real school uniform recipient without changing either owner', async () => {
+    const [fighter, pupil] = await uniformStreetPair();
+    const before = [fighter, pupil].map((peer) => combatOwner(peer));
+    expect(await combatSubmit(fighter, { body: { case: 'combatUse', value: { slot: 1, targetId: BigInt(onlyPeer(fighter).id) } } })).toMatchObject({ status: 2, refusal: 8 });
+    expect([fighter, pupil].map((peer) => combatOwner(peer)?.core?.combat?.active)).toEqual([undefined, undefined]);
+    expect([fighter, pupil].map((peer) => combatOwner(peer)?.actor)).toEqual(before.map((owner) => owner?.actor));
+    expect(combatPlayers(pupil)?.players[0]?.character?.combat).toBeUndefined();
+  });
+
+  it('refuses a wardrobe outfit change during a kimono windup and keeps the exchange', async () => {
+    const peer = await publicOpen(production);
+    await through(production, peer, 'toiletDoor', 'toilet');
+    await useTarget(production, peer, 'wardrobe');
+    await useTarget(production, peer, 'kimono');
+    await approach(production, peer, 'schoolUniform');
+    expect(await combatSubmit(peer, { body: { case: 'combatUse', value: { slot: 1 } } })).toMatchObject({ status: 1 });
+    const exchange = combatOwner(peer)?.core?.combat?.active;
+    expect(exchange).toMatchObject({ role: 1, phase: 1 });
+    expect(await intent(peer, { useTarget: { targetId: 'schoolUniform' } }, 1)).toMatchObject({ status: 2, refusal: 4 });
+    expect(combatOwner(peer)?.actor?.kimonoOn).toBe(true);
+    expect(combatOwner(peer)?.actor?.outfit).toBeUndefined();
+    expect(combatOwner(peer)?.core?.combat?.active?.id).toBe(exchange?.id);
+    await production.advance(900);
+    await expect.poll(() => combatOwner(peer)?.core?.combat?.active, { timeout: 2_000, interval: 1 }).toMatchObject({ id: exchange?.id, phase: 2, result: 7 });
   });
 });

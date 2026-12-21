@@ -8,9 +8,10 @@ import { AT_REST, moveOn, PERSON_FRAME, type PersonMotion, startJump } from '../
 import { pushUpDepth } from '../push-ups';
 import { BUTTON_RADIUS, type ButtonPlace, handRadius } from './button-place';
 import { pushUpButtonPlace } from './club';
+import { isTrain, metroLayout } from './metro-rooms';
 import { HAND_REACH, personBox, personMiddle, type StandingPerson, walkLimits, worldViewOf } from './person-place';
 import { pushUpPlace, pushUpPose } from './person-push-up';
-import { roomScale } from './room-geometry';
+import { ROOM_HEIGHT, ROOM_WIDTH, roomScale } from './room-geometry';
 import { combatActorPlace } from './combat-movement';
 import type { HandButton, PersonLook, RoomPerson } from './training';
 
@@ -153,7 +154,9 @@ function show({ player, person, heightShare, motion }: Other, view: StandingPers
   if (player.pose === 'sit' && anchor !== undefined && placeState !== undefined) {
     const left = world === undefined ? (width - placeState.width * scale) / 2 : -world.offset;
     place = { x: left + anchor.worldX * scale - box.width / 2,
-      y: height * placeState.floorY / 600 + (anchor.floorY - placeState.floorY) * scale - box.width * 262 / 400, angle: 0 };
+      y: (isTrain(placeState.room)
+        ? metroLayout(width, height).benches.y + (anchor.floorY - metroLayout(ROOM_WIDTH, ROOM_HEIGHT).benches.y) * scale
+        : height * placeState.floorY / ROOM_HEIGHT + (anchor.floorY - placeState.floorY) * scale) - box.width * 262 / 400, angle: 0 };
   }
   person.show(
     {

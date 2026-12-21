@@ -169,6 +169,28 @@ func travelToClubStreet(t *testing.T, rt *gameplay.Runtime, clock *testClock, co
 	}
 }
 
+func TestActorClothingFightingEligibility(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		actor    gameplay.ActorState
+		canFight bool
+	}{
+		{name: "home", actor: gameplay.ActorState{Outfit: gameplay.OutfitHome}},
+		{name: "kimono", actor: gameplay.ActorState{Outfit: gameplay.OutfitKimono, KimonoOn: true}, canFight: true},
+		{name: "school-uniform", actor: gameplay.ActorState{Outfit: gameplay.OutfitSchoolUniform}},
+		{name: "legacy-home"},
+		{name: "legacy-kimono", actor: gameplay.ActorState{KimonoOn: true}, canFight: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := tc.actor.EffectiveOutfit().CanFight(); got != tc.canFight {
+				t.Errorf("actor %+v: fighting allowed = %t, want %t", tc.actor, got, tc.canFight)
+			}
+		})
+	}
+}
+
 func TestRestaurantIntentLifecycleAndFullBagRefusal(t *testing.T) {
 	rt, clock, conn, owner := openCoreRuntime(t, 480_000, [4]*gameplay.InventoryEntry{
 		{Item: gameplay.ItemKindApple},

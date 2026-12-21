@@ -121,3 +121,43 @@ func TestWorldResolveAndTransitions(t *testing.T) {
 		t.Fatalf("technicalUniversity home leftDoor failed: %+v %v", tr, err)
 	}
 }
+
+// prevents seated train players from receiving walking-floor contacts instead of cushion contacts.
+func TestTrainSeatContactAnchors(t *testing.T) {
+	const cushionY = 400
+	const walkingFloorY = 580
+
+	for _, id := range []gameplay.PlaceID{"ft-480000", "ftb-485000", "st-480000", "stb-485000"} {
+		t.Run(id.String(), func(t *testing.T) {
+			t.Parallel()
+
+			place, err := world.New().Resolve(id)
+			if err != nil {
+				t.Fatalf("resolve %s: %v", id, err)
+			}
+			if place.FloorY != walkingFloorY {
+				t.Errorf("walking floor = %v, want %v", place.FloorY, walkingFloorY)
+			}
+			want := map[gameplay.TrainSeat]gameplay.Anchor{
+				gameplay.TrainSeatSeat1: {WorldX: 122.5, FloorY: cushionY},
+				gameplay.TrainSeatSeat2: {WorldX: 247.5, FloorY: cushionY},
+				gameplay.TrainSeatSeat3: {WorldX: 552.5, FloorY: cushionY},
+				gameplay.TrainSeatSeat4: {WorldX: 677.5, FloorY: cushionY},
+			}
+			if len(place.SeatAnchors) != len(want) {
+				t.Fatalf("seat count = %d, want %d", len(place.SeatAnchors), len(want))
+			}
+			for _, seat := range place.SeatAnchors {
+				anchor, ok := want[seat.Seat]
+				if !ok {
+					t.Errorf("unexpected or duplicate seat %s", seat.Seat)
+					continue
+				}
+				if seat.Anchor != anchor {
+					t.Errorf("seat %s contact = %+v, want %+v", seat.Seat, seat.Anchor, anchor)
+				}
+				delete(want, seat.Seat)
+			}
+		})
+	}
+}

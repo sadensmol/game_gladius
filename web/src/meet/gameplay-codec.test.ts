@@ -281,6 +281,90 @@ describe('combat binary state', () => {
       vi.unstubAllGlobals();
     }
   });
+describe('train seat contact bounds', () => {
+  function makeTrainPlace(firstAnchor = { worldX: 122.5, floorY: 400 }): wire.PlaceState {
+    return create(wire.PlaceStateSchema, {
+      room: 'firstTrain',
+      instance: 'ft-480000',
+      width: 800,
+      floorY: 580,
+      minX: 100,
+      maxX: 700,
+      seats: [
+        { seat: 1, anchor: firstAnchor },
+        { seat: 2, occupant: 2, npc: 1, anchor: { worldX: 247.5, floorY: 400 } },
+        { seat: 3, occupant: 2, npc: 2, anchor: { worldX: 552.5, floorY: 400 } },
+        { seat: 4, anchor: { worldX: 677.5, floorY: 400 } },
+      ],
+      npcs: [
+        { id: 1, picture: 'passenger-woman', worldX: 247.5, seat: 2 },
+        { id: 2, picture: 'passenger-man', worldX: 552.5, seat: 3 },
+      ],
+    });
+  }
+
+  // prevents valid train boarding snapshots from being discarded when cushions sit above the walking floor.
+  it('accepts production cushion contacts in owner snapshots without changing the walking floor', () => {
+    const owner = toAppOwner(create(wire.OwnerSnapshotSchema, {
+      ...makeOwnerSnapshot(0),
+      place: makeTrainPlace(),
+    }));
+
+    expect(owner).toMatchObject({
+      actor: { floorY: 580, pose: 'stand' },
+      place: {
+        floorY: 580,
+        seats: [
+          { seat: 'seat1', anchor: { worldX: 122.5, floorY: 400 } },
+          { seat: 'seat2', anchor: { worldX: 247.5, floorY: 400 } },
+          { seat: 'seat3', anchor: { worldX: 552.5, floorY: 400 } },
+          { seat: 'seat4', anchor: { worldX: 677.5, floorY: 400 } },
+        ],
+      },
+    });
+  });
+
+  // prevents valid shared train places from being discarded before peers can use their seat contacts.
+  it('accepts production cushion contacts in public snapshots without changing the walking floor', () => {
+    const players = toAppPlayers(create(wire.PlayersSchema, {
+      ...makePlayersSnapshot(0),
+      world: makeTrainPlace(),
+    }));
+
+    expect(players).toMatchObject({
+      world: {
+        floorY: 580,
+        seats: [
+          { seat: 'seat1', anchor: { worldX: 122.5, floorY: 400 } },
+          { seat: 'seat2', anchor: { worldX: 247.5, floorY: 400 } },
+          { seat: 'seat3', anchor: { worldX: 552.5, floorY: 400 } },
+          { seat: 'seat4', anchor: { worldX: 677.5, floorY: 400 } },
+        ],
+      },
+    });
+  });
+
+  it('rejects nonfinite and out-of-bounds seat contacts in owner and public snapshots', () => {
+    for (const anchor of [
+      { worldX: NaN, floorY: 400 },
+      { worldX: Infinity, floorY: 400 },
+      { worldX: 99, floorY: 400 },
+      { worldX: 701, floorY: 400 },
+      { worldX: 122.5, floorY: NaN },
+      { worldX: 122.5, floorY: Infinity },
+      { worldX: 122.5, floorY: -1 },
+      { worldX: 122.5, floorY: 601 },
+    ]) {
+      const place = makeTrainPlace(anchor);
+      expect(toAppOwner(create(wire.OwnerSnapshotSchema, {
+        ...makeOwnerSnapshot(0), place,
+      }))).toBeUndefined();
+      expect(toAppPlayers(create(wire.PlayersSchema, {
+        ...makePlayersSnapshot(0), world: place,
+      }))).toBeUndefined();
+    }
+  });
+});
 });
 
 describe('wire-guards', () => {

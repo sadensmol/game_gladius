@@ -190,7 +190,7 @@ function toAppPlace(value: wire.PlaceState | undefined): PlaceState | undefined 
     const seat = SEATS[state.seat - 1];
     if (seat === undefined || seats.some((current) => current.seat === seat) || state.occupant < 0 || state.occupant > 2 || (state.publicPlayerId !== undefined && !safe(state.publicPlayerId, true))) return undefined;
     const anchor = state.anchor;
-    if (anchor !== undefined && (![anchor.worldX, anchor.floorY].every(Number.isFinite) || anchor.worldX < value.minX || anchor.worldX > value.maxX || anchor.floorY !== value.floorY)) return undefined;
+    if (anchor !== undefined && (![anchor.worldX, anchor.floorY].every(Number.isFinite) || anchor.worldX < value.minX || anchor.worldX > value.maxX || anchor.floorY < 0 || anchor.floorY > 600)) return undefined;
     seats.push({ seat, occupant: state.occupant === 0 ? 'empty' : state.occupant === 1 ? 'player' : 'npc', ...(state.publicPlayerId === undefined ? {} : { publicPlayerId: Number(state.publicPlayerId) }), ...(state.npc === undefined ? {} : { npc: state.npc }), ...(anchor === undefined ? {} : { anchor: { worldX: anchor.worldX, floorY: anchor.floorY } }) });
   }
   const npcs: PlaceState['npcs'][number][] = [];
