@@ -7,6 +7,19 @@ import (
 	"time"
 )
 
+// combatReattackWindow gives the last target free ticks to move or act before the same attacker can engage it again.
+const combatReattackWindow = time.Second
+
+type combatRelease struct {
+	exchange uint64
+	target uint64
+	ended time.Time
+}
+
+func (c combatRelease) blocks(target uint64, now time.Time) bool {
+	return c.target == target && !c.ended.IsZero() && now.Sub(c.ended) < combatReattackWindow
+}
+
 func combatState(state *OwnerSnapshot) *CombatState {
 	if state.Core.Combat == nil {
 		state.Core.Combat = &CombatState{Attack: CombatMoveDoubleLeg, Defense: CombatMoveSprawl}
@@ -112,7 +125,7 @@ func (t *Transaction) combat(intent Intent) Decision {
 			for _, game := range t.runtime.games { if game.publicID == *value.TargetID { other = game; break } }
 			if other == nil || !t.combatPeer(other) { return Decision{Refusal: RefusalWrongPlace} }
 			if math.Abs(other.state.Actor.WorldX-t.state.Actor.WorldX) >= 75 { return Decision{Refusal: RefusalOutOfReach} }
-			if activeCombat(other.state) != nil { return Decision{Refusal: RefusalBusy} }
+			if activeCombat(other.state) != nil || t.game.lastAttack.blocks(other.publicID, t.runtime.last) { return Decision{Refusal: RefusalBusy} }
 			peerTx := &Transaction{runtime: t.runtime, game: other, state: t.combatOther(other), domain: DomainIDCore}
 			if refusal := peerTx.combatEligibility(); refusal != RefusalNone { return Decision{Refusal: refusal} }
 		}
@@ -174,7 +187,8 @@ func advanceCombat(state *OwnerSnapshot, delta uint32) {
 	if active.Result == CombatResultUnspecified && active.ElapsedMS >= 900 { active.Result = active.outcome() }
 }
 
-func (r *Runtime) advanceCombats(candidates map[OwnerID]OwnerSnapshot, delta uint32, exits map[uint64]uint32) {
+func (r *Runtime) advanceCombats(candidates map[OwnerID]OwnerSnapshot, delta uint32, exits map[uint64]uint32) []OwnerID {
+	ended := []OwnerID{}
 	groups := map[uint64][]OwnerID{}
 	ids := []uint64{}
 	for id, game := range r.games {
@@ -224,9 +238,11 @@ func (r *Runtime) advanceCombats(candidates map[OwnerID]OwnerSnapshot, delta uin
 				span -= min(span, cancelAt)
 			}
 			if r.games[id].connection != 0 && !candidate.Paused { advanceCombat(&candidate, span) }
+			if activeCombat(candidate) == nil && r.games[id].lastAttack.exchange == exchange { ended = append(ended, id) }
 			candidates[id] = candidate
 		}
 	}
+	return ended
 }
 
 func validateCombat(state *CombatState) error {

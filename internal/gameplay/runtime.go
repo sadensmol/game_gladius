@@ -38,6 +38,7 @@ type gameRecord struct {
 	preSeat float64
 	lastFive time.Time
 	lastFiveReceived time.Time
+	lastAttack combatRelease
 	fives []FiveEvent
 	transitionDuration uint32
 	liftJourney *liftJourney
@@ -460,7 +461,10 @@ func (r *Runtime) Submit(connection ConnectionID, envelope IntentEnvelope) (Comm
 	if tx.err != nil { return Commit{}, candidateFailure{cause: tx.err} }
 	if decision.Applied {
 		tx.commitCombatOthers()
-		if tx.combatID != 0 { r.nextCombatID = tx.combatID }
+		if tx.combatID != 0 {
+			r.nextCombatID = tx.combatID
+			if active := activeCombat(candidate); active != nil && active.OpponentID != nil { game.lastAttack = combatRelease{exchange: tx.combatID, target: *active.OpponentID} }
+		}
 		if tx.releaseSeat { r.releaseSeatLocked(game) }
 		game.state = candidate; game.lease = tx.lease
 		if tx.calendarJump != nil { r.calendar = *tx.calendarJump }
@@ -684,8 +688,9 @@ func (r *Runtime) advanceLocked(now time.Time, notify bool) error {
 		if uint64(candidate.Sequence) > MaxSafeCounter { game.fault = ErrInternal; continue }
 		candidates[id] = candidate
 	}
-	r.advanceCombats(candidates, uint32(min(wholeMS, int64(604800000))), combatExits)
+	ended := r.advanceCombats(candidates, uint32(min(wholeMS, int64(604800000))), combatExits)
 	for _, candidate := range candidates { if err := r.validateOwner(candidate); err != nil { return err } }
+	for _, id := range ended { r.games[id].lastAttack.ended = now }
 	for id, candidate := range candidates {
 		r.games[id].state = candidate
 		if candidate.Core.Transition == nil { r.games[id].destination = nil; r.games[id].transitionDuration = 0 }
