@@ -65,6 +65,7 @@ message Character {
   PublicMotion motion = 10;
   optional Outfit outfit = 11;
   PublicCombat combat = 12;
+  Facing facing = 13;
 }
 message OtherPlayer {
   uint64 id = 1;
@@ -318,6 +319,11 @@ enum Outfit {
   OUTFIT_KIMONO = 2;
   OUTFIT_SCHOOL_UNIFORM = 3;
 }
+enum Facing {
+  FACING_UNSPECIFIED = 0;
+  FACING_LEFT = 1;
+  FACING_RIGHT = 2;
+}
 message ActorState {
   double world_x = 1;
   double floor_y = 2;
@@ -329,6 +335,7 @@ message ActorState {
   bool kimono_on = 8;
   bool running = 9;
   optional Outfit outfit = 10;
+  Facing facing = 11;
 }
 message SourceState {
   string source_id = 1;

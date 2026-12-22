@@ -72,7 +72,8 @@ export function* combatButtonCandidates(
 
 // the first place of the pair that covers nothing reserved, jump or the action slot; none when no place is free
 export function combatButtonPlaces(
-  width: number, height: number, { jump, action, reserved }: Readonly<{ jump: ButtonPlace; action: ButtonPlace; reserved: readonly Box[] }>,
+  width: number, height: number,
+  { jump, action, reserved = [] }: Readonly<{ jump: ButtonPlace; action: ButtonPlace; inventory?: readonly Box[]; reserved?: readonly Box[] }>,
 ): CombatButtonPlaces | undefined {
   const radius = Math.max(SMALLEST_RADIUS, jump.radius);
   const taken = [...reserved, boxAround(jump), boxAround({ ...action, radius: Math.max(action.radius, radius) })];

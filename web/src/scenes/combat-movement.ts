@@ -2,7 +2,7 @@ import type * as Phaser from 'phaser';
 import type { CombatMove, CombatResult, CombatRole, PublicCombat } from '../meet/gameplay';
 import { PERSON_FRAME } from '../person-motion';
 import { type Angles, BJJ_FRAMES, type BjjActorPlace, type BjjPlacement, blendFrames, type Frame, STAND, toPose } from './bjj-movement';
-import { SOLE_Y, turnedExtent } from './person-limbs';
+import { type Point, SOLE_Y, turnedExtent } from './person-limbs';
 
 export type Facing = -1 | 1;
 
@@ -121,6 +121,27 @@ export function combatActorPlace(action: PublicCombat, { middleX, floorY, size }
     y: floorY - unit * bottom - unit * (PERSON_FRAME - SOLE_Y) * standing,
     size, angle: facing * frame.angle, pose,
   };
+}
+
+export type CombatFighter = Readonly<{ combat: PublicCombat; middleX: number; floorY: number; size: number; facing: Facing }>;
+export type CombatBody = Readonly<{
+  head: Point; chest: Point; hips: Point;
+  hands: readonly [Point, Point]; knees: readonly [Point, Point]; feet: readonly [Point, Point];
+}>;
+export type CombatFigure = BjjActorPlace & Readonly<{ body: CombatBody }>;
+
+export function combatTargetOnSide(_selfX: number, _facing: Facing, _peers: readonly Readonly<{ id: number; x: number }>[]): number | undefined {
+  return undefined;
+}
+
+export function combatFigures(fighters: readonly CombatFighter[]): readonly CombatFigure[] {
+  return fighters.map(({ middleX, floorY, size }) => {
+    const point = { x: middleX, y: floorY };
+    return {
+      x: middleX - size / 2, y: floorY - size, size, angle: 0, pose: toPose(STAND),
+      body: { head: point, chest: point, hips: point, hands: [point, point], knees: [point, point], feet: [point, point] },
+    };
+  });
 }
 
 // the one who does the move is black, the partner grey, as the black pictures of the other buttons
