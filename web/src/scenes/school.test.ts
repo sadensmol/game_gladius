@@ -14,6 +14,8 @@ import { GAME_CLOCK_KEY } from '../game-clock';
 import { advanceItemUse, startItemUse } from '../inventory';
 import { pushUpButtonPlace } from './club';
 import { schoolRoomBoxes } from './school-environment';
+import { roomScale } from './room-geometry';
+import { BJJ_COACH } from '../assets';
 import { openCombinedGame } from '../test-support/combined-game';
 
 const sceneRuntime = ({ scene: undefined as unknown, scenes: [] as object[] });
@@ -948,4 +950,78 @@ describe('ordinary school food action and reminder clearance (TECH-150 B4)', () 
     expect(game.checkpoint()).toEqual({ slots: [APPLE, null, null, null], selected: 0 });
   });
 });
+});
+
+describe('school teacher figure', () => {
+  const ADULT = { age: 45 } as const;
+  const PLAYER_BODY = /^room-(girl|boy)(-moving-(front|side))?$/;
+  const notices: Notice[] = [];
+  onNotice((notice) => { if (notice !== undefined) notices.push(notice); });
+
+  beforeEach(() => { englishDevice(); notices.length = 0; });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  function classroom(area: 'classroomA' | 'classroomB', size: { readonly width: number; readonly height: number }): SchoolGame {
+    const game = new SchoolGame({ room: 'school98', from: 'avlabariStreet', schoolArea: area, kimonoOn: true }, new ControlledClock(), ADULT);
+    game.resize(size);
+    game.run(100);
+    return game;
+  }
+
+  function figures(game: SchoolGame) {
+    const coach = game.shown().find(({ key }) => key === BJJ_COACH.key) ?? expect.fail('no teacher picture');
+    const player = game.shown().find(({ kind, key }) => kind === 'image' && PLAYER_BODY.test(key)) ?? expect.fail('no player picture');
+    return {
+      coach: { top: coach.y - coach.originY * coach.displayHeight, height: coach.displayHeight },
+      player: { top: player.y - player.originY * player.displayHeight, height: player.displayHeight },
+    };
+  }
+
+  function expectAdultTeacher(area: 'classroomA' | 'classroomB', size: { readonly width: number; readonly height: number }): void {
+    const { coach, player } = figures(classroom(area, size));
+    expect(coach.height / player.height, 'teacher height against the adult player').toBeCloseTo(1, 1);
+    expect(Math.abs(coach.height / player.height - 1), 'teacher height within 2 %').toBeLessThanOrEqual(0.02);
+    expect(Math.abs(coach.top + coach.height - (player.top + player.height)), 'teacher feet on the player floor line').toBeLessThanOrEqual(0.05 * player.height);
+  }
+
+  function expectLessonFromTeacherLegs(size: { readonly width: number; readonly height: number }): void {
+    const game = classroom('classroomA', size);
+    approachSchool(game, 'teacher');
+    const { player } = figures(game);
+    const scale = roomScale(size.width, size.height);
+    game.tapPoint({ x: (size.width - 800 * scale) / 2 + 580 * scale, y: player.top + 0.8 * player.height });
+    game.run(600);
+    expect(game.texts(), 'a tap on the drawn teacher opens its question').toContain(TEXTS.en.school.activities[0]?.question);
+  }
+
+  it('draws the classroom A teacher as tall as a 45-year-old player on the same floor line in a 1180 x 820 window', () => {
+    expectAdultTeacher('classroomA', { width: 1180, height: 820 });
+  });
+
+  it('draws the classroom B teacher as tall as a 45-year-old player on the same floor line in a 390 x 844 window', () => {
+    expectAdultTeacher('classroomB', { width: 390, height: 844 });
+  });
+
+  it('draws the classroom A teacher as tall as a 45-year-old player on the same floor line in a 820 x 1180 window', () => {
+    expectAdultTeacher('classroomA', { width: 820, height: 1180 });
+  });
+
+  it('opens the first lesson with a tap on the legs of the drawn teacher in a 1180 x 820 window', () => {
+    expectLessonFromTeacherLegs({ width: 1180, height: 820 });
+  });
+
+  it('opens the first lesson with a tap on the legs of the drawn teacher in a 820 x 1180 window', () => {
+    expectLessonFromTeacherLegs({ width: 820, height: 1180 });
+  });
+
+  it('asks the player to come closer after a tap on the legs of the drawn teacher from across the classroom', () => {
+    const { width, height } = { width: 1180, height: 820 };
+    const game = classroom('classroomA', { width, height });
+    const { player } = figures(game);
+    const scale = roomScale(width, height);
+    game.tapPoint({ x: (width - 800 * scale) / 2 + 580 * scale, y: player.top + 0.8 * player.height });
+    game.run(600);
+    expect(notices, 'a distant tap on the drawn teacher').toContain('comeCloser');
+    expect(game.texts(), 'no question opens from afar').not.toContain(TEXTS.en.school.activities[0]?.question);
+  });
 });

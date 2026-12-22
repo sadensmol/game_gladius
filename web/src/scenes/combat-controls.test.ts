@@ -156,10 +156,6 @@ function movementButtons({ width, height }: Size) {
   };
 }
 
-function boxAround({ x, y, radius }: ButtonPlace): Box {
-  return { x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius };
-}
-
 afterEach(() => vi.restoreAllMocks());
 
 describe('combat controls', () => {
@@ -246,66 +242,46 @@ describe('combat controls', () => {
     expect(view.controls.targets()).toEqual([]);
   });
 
-  it('puts attack right above jump and defense right above the action slot, in the movement button size', () => {
-    const jump = movementButtons(WIDE).jump;
-    const action = pushUpButtonPlace(WIDE.width, WIDE.height);
-    const places = combatButtonPlaces(WIDE.width, WIDE.height, { jump, action, reserved: [] });
-    expect(places, 'free places').toBeDefined();
-    const { attack, defense } = places ?? expect.unreachable('no places');
-    expect(attack.x).toBeCloseTo(jump.x, 0);
-    expect(attack.y).toBeLessThan(jump.y);
-    expect(Math.hypot(attack.x - jump.x, attack.y - jump.y) - attack.radius - jump.radius).toBeGreaterThanOrEqual(0);
-    expect(Math.hypot(attack.x - jump.x, attack.y - jump.y) - attack.radius - jump.radius).toBeLessThanOrEqual(40);
-    expect(defense.x).toBeCloseTo(action.x, 0);
-    expect(defense.y).toBeCloseTo(attack.y, 0);
-    expect(attack.radius).toBeCloseTo(jump.radius, 0);
-    expect(defense.radius).toBeCloseTo(jump.radius, 0);
-  });
-
-  it.each([
-    { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 820, height: 1180 },
-    { width: 1180, height: 820 }, { width: 1440, height: 900 },
-  ])('keeps the buttons clear of every other control in a $width x $height window', (size) => {
+  function expectRowBesideJump(size: Size): void {
     const { width, height } = size;
     const buttons = movementButtons(size);
     const action = pushUpButtonPlace(width, height);
     const inventory = inventoryLayout(width, height);
-    const places = combatButtonPlaces(width, height, {
-      jump: buttons.jump, action, reserved: [...inventory, boxAround(buttons.settings), boxAround(buttons.gameSettings)],
-    });
-    expect(places, 'free places').toBeDefined();
-    const { attack, defense } = places ?? expect.unreachable('no places');
+    const places = combatButtonPlaces(width, height, { jump: buttons.jump, action, inventory });
+    const where = `${width}x${height}`;
+    const { attack, defense } = places ?? expect.fail(`${where}: no places for the pair`);
+    expect(attack.y, `${where}: attack in the row of jump`).toBeCloseTo(buttons.jump.y, 0);
+    expect(defense.y, `${where}: defense in the row of jump`).toBeCloseTo(buttons.jump.y, 0);
+    expect(attack.x, `${where}: attack left of the action slot`).toBeLessThan(action.x);
+    expect(defense.x, `${where}: defense left of attack`).toBeLessThan(attack.x);
     for (const [name, place] of [['attack', attack], ['defense', defense]] as const) {
-      expect(2 * place.radius, `${name} touch size`).toBeGreaterThanOrEqual(44);
-      expect(place.y - place.radius, `${name} under the clock`).toBeGreaterThanOrEqual(clockStripHeight(width, height));
-      expect(place.x - place.radius, `${name} inside the window`).toBeGreaterThanOrEqual(0);
-      expect(place.x + place.radius, `${name} inside the window`).toBeLessThanOrEqual(width);
-      expect(place.y + place.radius, `${name} inside the window`).toBeLessThanOrEqual(height);
+      expect(2 * place.radius, `${where}: ${name} touch size`).toBeGreaterThanOrEqual(44);
+      expect(place.y - place.radius, `${where}: ${name} under the clock`).toBeGreaterThanOrEqual(clockStripHeight(width, height));
+      expect(place.x - place.radius, `${where}: ${name} inside the window`).toBeGreaterThanOrEqual(0);
+      expect(place.y + place.radius, `${where}: ${name} inside the window`).toBeLessThanOrEqual(height);
       for (const [other, disc] of [...Object.entries(buttons), ['action', action]] as const) {
-        expect(overlapsDisc(place, disc), `${name} over ${other}`).toBe(false);
+        expect(overlapsDisc(place, disc), `${where}: ${name} over ${other}`).toBe(false);
       }
-      expect(inventory.filter((box) => overlapsBox(place, box)), `${name} over inventory`).toEqual([]);
+      expect(inventory.filter((box) => overlapsBox(place, box)), `${where}: ${name} over inventory`).toEqual([]);
     }
-    expect(overlapsDisc(attack, defense), 'attack over defense').toBe(false);
+    expect(overlapsDisc(attack, defense), `${where}: attack over defense`).toBe(false);
+  }
+
+  it('puts attack and defense in the row of jump, left of the action slot, in a wide 1180 x 820 window', () => {
+    expectRowBesideJump({ width: 1180, height: 820 });
   });
 
-  it('moves the pair up the right edge when a visible hand lies under it', () => {
-    const jump = movementButtons(WIDE).jump;
-    const action = pushUpButtonPlace(WIDE.width, WIDE.height);
-    const hand: Box = { x: 900, y: 500, width: 70, height: 60 };
-    const free = combatButtonPlaces(WIDE.width, WIDE.height, { jump, action, reserved: [] });
-    const places = combatButtonPlaces(WIDE.width, WIDE.height, { jump, action, reserved: [hand] });
-    expect(free, 'free places').toBeDefined();
-    expect(places, 'places beside the hand').toBeDefined();
-    const before = free ?? expect.unreachable('no free places');
-    const { attack, defense } = places ?? expect.unreachable('no places');
-    expect(attack.x).toBeCloseTo(before.attack.x, 0);
-    expect(defense.x).toBeCloseTo(before.defense.x, 0);
-    expect(attack.y).toBeLessThan(before.attack.y);
-    expect(defense.y).toBeCloseTo(attack.y, 0);
-    expect(overlapsBox(attack, hand), 'attack over the hand').toBe(false);
-    expect(overlapsBox(defense, hand), 'defense over the hand').toBe(false);
-    expect(attack.y - attack.radius).toBeGreaterThanOrEqual(clockStripHeight(WIDE.width, WIDE.height));
+  it('keeps the row of the pair clear of every other control and at least 44 px wide in wide 844 x 390, 1440 x 900 and 3840 x 480 windows', () => {
+    for (const size of [{ width: 844, height: 390 }, { width: 1440, height: 900 }, { width: 3840, height: 480 }]) expectRowBesideJump(size);
+  });
+
+  it('shows no pair in a wide window where two 44 px buttons do not fit between the inventory and the action slot', () => {
+    const size = { width: 600, height: 560 };
+    const action = pushUpButtonPlace(size.width, size.height);
+    const places = combatButtonPlaces(size.width, size.height, {
+      jump: movementButtons(size).jump, action, inventory: inventoryLayout(size.width, size.height),
+    });
+    expect(places).toBeUndefined();
   });
 
   it.each([WIDE, SHORT, NARROW])('opens the attack choices right above the pair inside a $width x $height window', (size) => {

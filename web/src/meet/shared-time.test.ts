@@ -6,7 +6,7 @@ import { badOwnerBoolean, encode, SEED, frames as authorityFrames, intent, open,
 import { randomBytes } from 'node:crypto';
 import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf';
 import { type BootstrapSeed } from './gameplay';
-import { ClientFrameSchema, ProfileSchema, RosterRequestSchema, ServerFrameSchema } from './gen/gladius/meet/v2/meet_pb';
+import { ClientFrameSchema, Facing, ProfileSchema, RosterRequestSchema, ServerFrameSchema } from './gen/gladius/meet/v2/meet_pb';
 import { TRAIN_DOORS_OPEN } from '../assets';
 import { TEXTS } from '../texts';
 import { FakeGame, goThroughTrainDoors } from '../test-support/fake-game';
@@ -2422,5 +2422,26 @@ describe('combat authority', () => {
     await production.advance(200);
     expect(await intent(second, { move: { direction: 0 } }, 1)).toMatchObject({ status: 1 });
     expect(state(second).actor.worldX).toBeGreaterThan(x);
+  });
+
+  it('refuses an attack on a partner behind and accepts it after the attacker turns to it', async () => {
+    const [first, second] = await combatPair(production);
+    const target = BigInt(onlyPeer(first).id);
+    await walk(production, first, { x: state(second).actor.worldX + 40, reach: 5 });
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } }), 'an attack on the partner behind')
+      .toMatchObject({ status: 2, refusal: 3 });
+    expect([first, second].map((peer) => combatOwner(peer)?.core?.combat?.active), 'no exchange starts').toEqual([undefined, undefined]);
+    await walk(production, first, { x: state(first).actor.worldX - 5, reach: 2 });
+    expect(Math.abs(state(first).actor.worldX - state(second).actor.worldX), 'the partner is still within reach').toBeLessThan(75);
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } }), 'the attack after the turn')
+      .toMatchObject({ status: 1 });
+  });
+
+  it('shares the side a player last walked to with its partner', async () => {
+    const [first, second] = await combatPair(production);
+    await walk(production, first, { x: state(second).actor.worldX + 40, reach: 5 });
+    await expect.poll(() => combatPlayers(second)?.players[0]?.character?.facing, { timeout: 2_000, interval: 1 }).toBe(Facing.RIGHT);
+    await walk(production, first, { x: state(first).actor.worldX - 5, reach: 2 });
+    await expect.poll(() => combatPlayers(second)?.players[0]?.character?.facing, { timeout: 2_000, interval: 1 }).toBe(Facing.LEFT);
   });
 });

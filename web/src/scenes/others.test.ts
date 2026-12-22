@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi, assert, describe } from 'vitest';
-import { STAR, BOY_GI, PASSENGERS } from '../assets';
+import { STAR, BOY, BOY_GI, BOY_MOVING_SIDE, PASSENGERS } from '../assets';
 import { FakeGame, boxOf, TOLERANCE, clockAtMinute, goThrough, jump, LEG_MS, MINUTE_MS } from '../test-support/fake-game';
 import { BOY_PLAYER, FakeMeeting, live, meetIn, otherBody, otherHands, otherBodies } from '../test-support/meet-server';
 import { CHARACTER_REGISTRY_KEY } from '../character';
@@ -1954,5 +1954,45 @@ describe('peer combat facing', () => {
     const fighters = shows.map((shown) => shown.at(-1)).filter((place) => place !== undefined).sort((a, b) => a.x - b.x);
     expect(fighters, 'drawn fighters').toHaveLength(2);
     expect(fighters.map((place) => place.floorPose?.turn), 'facing of the left and the right fighter').toEqual([1, -1]);
+  });
+});
+
+describe('peer facing side', () => {
+  let meeting: FakeMeeting;
+  const ATTACK_ALONE = { id: 5, role: 'attacker', move: 'double-leg', phase: 'action', elapsedMs: 1100, durationMs: 1950 } as const;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    meeting = new FakeMeeting();
+    meetIn(meeting);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  function peerView(players: readonly OtherPlayer[]) {
+    const game = new FakeGame({ room: 'passage', from: 'stationSquare', kimonoOn: true }, { clock: clockAtMinute(9 * 60) });
+    meeting.players = players;
+    live(game, 500);
+    return {
+      front: game.pictures(BOY).filter(({ depth }) => depth === -1.5).length,
+      side: game.pictures(BOY_MOVING_SIDE).filter(({ depth }) => depth === -1.5).map(({ flipX }) => flipX === true ? 'left' : 'right'),
+    };
+  }
+
+  it('stands a kimono peer in side view toward the side it faces', () => {
+    expect(peerView([{ ...BOY_PLAYER, facing: 'left' }]), 'facing left').toEqual({ front: 0, side: ['left'] });
+    expect(peerView([{ ...BOY_PLAYER, facing: 'right' }]), 'facing right').toEqual({ front: 0, side: ['right'] });
+  });
+
+  it('stands a kimono peer without a facing side in side view facing right', () => {
+    expect(peerView([BOY_PLAYER])).toEqual({ front: 0, side: ['right'] });
+  });
+
+  it('turns the move of a lone peer to the side it faces', () => {
+    expect(peerView([{ ...BOY_PLAYER, facing: 'left', combat: ATTACK_ALONE }]), 'facing left').toEqual({ front: 0, side: ['left'] });
+    expect(peerView([{ ...BOY_PLAYER, facing: 'right', combat: ATTACK_ALONE }]), 'facing right').toEqual({ front: 0, side: ['right'] });
   });
 });
