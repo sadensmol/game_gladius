@@ -171,6 +171,7 @@ The normal sink hand still washes hands and never refills water automatically.
   The club requires kimono before entry, late penalties, warm-up or practice. Uniform never grants fighting eligibility.
   The existing school questions and educational solo movements remain available in uniform.
 - Uniform has no BJJ belt. Its jacket, trousers and sleeves follow the same body, movement, sitting and school poses as the actor.
+  Walking and running show the same navy jacket as standing: it fully covers the home T-shirt, in side and front view.
   The kimono retains its selected color and belt. Editing these selections does not replace the worn uniform.
 - The running game retains its outfit across rooms, both settings screens and server reconnect.
   Fresh games still start in home clothes; clothing adds no device-save record.

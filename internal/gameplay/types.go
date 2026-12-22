@@ -382,6 +382,7 @@ type ActorState struct {
 	KimonoOn bool
 	Running bool
 	Outfit Outfit
+	Facing Direction
 }
 type PublicMotion struct {
 	Kind MotionKind
@@ -511,6 +512,7 @@ type PublicPlayer struct {
 	Motion *PublicMotion
 	Combat *PublicCombat
 	Outfit Outfit
+	Facing Direction
 }
 type PublicSnapshot struct { Generation Generation; Sequence Sequence; Entry Entry; Players []PublicPlayer; World *PlaceState }
 type Decision struct { Applied bool; Refusal Refusal }

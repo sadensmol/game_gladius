@@ -5,6 +5,9 @@ import type { RosterPage } from './meeting';
 
 export type MeetingPose = 'stand' | 'jump' | 'pushUp' | 'sit';
 
+// the side a character turns to; absent means right
+export type Facing = 'left' | 'right';
+
 export type SharedCharacter = {
   readonly x: number;
   readonly pose: MeetingPose;
@@ -25,6 +28,7 @@ export type OtherPlayer = SharedAppearance & {
   readonly id: number;
   readonly busy?: boolean;
   readonly combat?: PublicCombat;
+  readonly facing?: Facing;
 };
 
 export type SessionState = {

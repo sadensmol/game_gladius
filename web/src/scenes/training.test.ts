@@ -1,6 +1,6 @@
 import { describe, expect, it, afterEach, assert, beforeEach, vi } from 'vitest';
 import { ROOM_WIDTH, roomScale, sideTiles, wallAndFloorTiles } from './room-geometry';
-import { BED_BLANKET, GIRL_GI, GIRL_SITTING, KIMONO, KITCHEN_BASE_CABINET_OPEN, KITCHEN_WALL_CABINET_OPEN, WARDROBE_OPEN, STAR, STREET_CORNER, STREET_DOG_BUKHANKA, SIGHTS, CLUB_DOOR, WORN_BELT_GREY_WHITE, WORN_BELT_WHITE, PLATE, BELT_GREY_WHITE, BELT_WHITE, COOKED_PASTA, FRIDGE_OPEN } from '../assets';
+import { BED_BLANKET, GIRL, GIRL_MOVING_SIDE, GIRL_GI, GIRL_SITTING, KIMONO, KITCHEN_BASE_CABINET_OPEN, KITCHEN_WALL_CABINET_OPEN, WARDROBE_OPEN, STAR, STREET_CORNER, STREET_DOG_BUKHANKA, SIGHTS, CLUB_DOOR, WORN_BELT_GREY_WHITE, WORN_BELT_WHITE, PLATE, BELT_GREY_WHITE, BELT_WHITE, COOKED_PASTA, FRIDGE_OPEN } from '../assets';
 import { GameClock, MINUTE_MS } from '../game-clock';
 import { PERSON_SIZE, personGait } from '../person-motion';
 import { PERSON_DRAWN_SHARE } from './person-place';
@@ -21,7 +21,7 @@ import { onNotice, type Notice } from '../notices';
 import { TEXTS } from '../texts';
 import { type Belt, type Character } from '../character';
 import { DOOR_TIME_MS, FakeGame, type Shown, type Box, boxOf, portalBox, use } from '../test-support/fake-game';
-import { combatButtons } from '../test-support/combat-buttons';
+import { combatButtons, isCombatButton } from '../test-support/combat-buttons';
 import { englishDevice, SchoolGame, approachSchool, startSchoolDrill, useSchool } from '../test-support/school-harness';
 import type * as Phaser from 'phaser';
 
@@ -697,7 +697,8 @@ describe('the space key', () => {
     const state = (): readonly boolean[] => {
       game.tapKey('Space');
       game.run(SHORT_MS);
-      return [game.isPictureShown(WARDROBE_OPEN), game.isPictureShown(KIMONO), game.isPictureShown(GIRL_GI)];
+      // a character in the kimono stands in side view; in home clothes it faces the player
+      return [game.isPictureShown(WARDROBE_OPEN), game.isPictureShown(KIMONO), game.isPictureShown(GIRL_MOVING_SIDE)];
     };
     game.walkTo('wardrobe');
 
@@ -1073,7 +1074,7 @@ describe('essential Space targets', () => {
     expect(wardrobe.isPictureShown(KIMONO), 'the required kimono is available').toBe(true);
     approachHand(wardrobe, 'kimono');
     wardrobe.tapKey('Space');
-    expect.soft(wardrobe.isPictureShown(GIRL_GI), 'the next Space puts on the required kimono').toBe(true);
+    expect.soft(wardrobe.isPictureShown(GIRL_MOVING_SIDE), 'the next Space puts on the required kimono, which stands in side view').toBe(true);
     expect.soft(wardrobe.isPictureShown(KIMONO), 'the worn kimono leaves the wardrobe').toBe(false);
 
     const kitchen = new FakeKeyboardGame({ room: 'kitchen', from: 'hall', kimonoOn: true }, age);
@@ -2105,7 +2106,7 @@ function project(body: Shown, ink: Box, flip: boolean): Box {
 
 describe('phone inventory clears the worn belt (TECH-155 B1)', () => {
   it.each([
-    { pose: 'front stop', leftMs: 500, rightMs: 0, x: 126.828, flip: false, side: false },
+    { pose: 'stop after a left walk', leftMs: 500, rightMs: 0, x: 126.828, flip: true, side: false },
     { pose: 'left walk', leftMs: 180, rightMs: 0, x: 169.884, flip: true, side: true },
     { pose: 'right reversal', leftMs: 500, rightMs: 180, x: 151.047, flip: false, side: true },
   ])('keeps visible slots and caption off the belt and hands at $pose without merging touch targets', (sample) => {
@@ -2133,7 +2134,8 @@ describe('phone inventory clears the worn belt (TECH-155 B1)', () => {
     expect(body.displayWidth).toBeCloseTo(224.25, 3);
     expect(body.displayHeight).toBeCloseTo(224.25, 3);
     expect(body.angle).toBe(0);
-    expect(body.key).toBe(sample.side ? 'room-girl-moving-side' : 'room-girl');
+    // the kimono stands in side view toward the last walk, as it walks
+    expect(body.key).toBe('room-girl-moving-side');
     expect(recording.flips.get(body.listeners)).toBe(sample.flip);
     const slots = recording.rectangles.filter(({ node, color, fillAlpha }) =>
       node.visible && node.alpha > 0 && node.interactive && color === 0xffffff && fillAlpha === 0.9);
@@ -2707,32 +2709,245 @@ describe('door bottom beside the combat buttons', () => {
   });
 });
 
-describe('combat buttons in home rooms', () => {
-  // fails when the attack and defense buttons hide in a home room because its tall doors leave no free step above jump (TECH-178 B3)
-  it('shows attack and defense clear of every door in the bedroom, hall and kitchen in landscape windows', () => {
+type PairPlace = Readonly<{ attack: Readonly<{ x: number; y: number; radius: number }>; defense: Readonly<{ x: number; y: number; radius: number }> }>;
+
+// the attack button is right of the defense button in both window shapes
+function combatPair(game: FakeGame): PairPlace {
+  const discs = game.shown().filter((shown) => shown.kind === 'circle' && isCombatButton(shown))
+    .map(({ x, y, displayWidth }) => ({ x, y, radius: displayWidth / 2 })).sort((a, b) => b.x - a.x);
+  expect(discs, `${game.room}: attack and defense shown`).toHaveLength(2);
+  const [attack, defense] = discs;
+  if (attack === undefined || defense === undefined) return expect.fail('no pair');
+  return { attack, defense };
+}
+
+function pairsWhileWalking(game: FakeGame): readonly PairPlace[] {
+  const pairs: PairPlace[] = [];
+  for (const direction of ['left', 'right', 'left'] as const) {
+    for (let step = 0; step < 120; step += 1) {
+      game.holdButton(direction, 50);
+      pairs.push(combatPair(game));
+    }
+  }
+  return pairs;
+}
+
+function discsApart(a: Readonly<{ x: number; y: number; radius: number }>, b: Readonly<{ x: number; y: number; radius: number }>): number {
+  return Math.hypot(a.x - b.x, a.y - b.y) - a.radius - b.radius;
+}
+
+describe('fixed combat buttons', () => {
+  function expectTallColumn(room: 'street' | 'toilet', width: number, height: number): void {
+    const game = new FakeGame({ room }, { size: { width, height } });
+    game.run(200);
+    const jump = buttonLayout(width, height).up;
+    const action = pushUpButtonPlace(width, height);
+    const pairs = pairsWhileWalking(game);
+    const [first] = pairs;
+    if (first === undefined) return expect.fail('no pair');
+    expect(pairs.filter((pair) => JSON.stringify(pair) !== JSON.stringify(first)), 'places other than the first one').toEqual([]);
+    expect(first.attack.x, 'attack over jump').toBeCloseTo(jump.x, 0);
+    expect(first.defense.x, 'defense over the action slot').toBeCloseTo(action.x, 0);
+    expect(first.defense.y, 'one row').toBeCloseTo(first.attack.y, 0);
+    expect(first.attack.y, 'above jump').toBeLessThan(jump.y);
+    expect(discsApart(first.attack, jump), 'right above jump').toBeGreaterThanOrEqual(0);
+    expect(discsApart(first.attack, jump), 'right above jump').toBeLessThanOrEqual(40);
+  }
+
+  function expectWideRow(room: 'bedroom' | 'kitchen' | 'street', width: number, height: number): void {
+    const game = new FakeGame({ room }, { size: { width, height } });
+    game.run(200);
+    const jump = buttonLayout(width, height).up;
+    const action = pushUpButtonPlace(width, height);
+    const pairs = pairsWhileWalking(game);
+    const [first] = pairs;
+    if (first === undefined) return expect.fail('no pair');
+    expect(pairs.filter((pair) => JSON.stringify(pair) !== JSON.stringify(first)), 'places other than the first one').toEqual([]);
+    expect(first.attack.y, 'attack in the row of jump').toBeCloseTo(jump.y, 0);
+    expect(first.defense.y, 'defense in the row of jump').toBeCloseTo(jump.y, 0);
+    expect(first.attack.x, 'attack left of the action slot').toBeLessThan(action.x);
+    expect(first.defense.x, 'defense left of attack').toBeLessThan(first.attack.x);
+  }
+
+  it('keeps attack right above jump and defense right above the action slot while walking through the street in a 390 x 844 window', () => {
+    expectTallColumn('street', 390, 844);
+  });
+
+  it('keeps attack right above jump and defense right above the action slot while walking through the toilet in a 820 x 1180 window', () => {
+    expectTallColumn('toilet', 820, 1180);
+  });
+
+  it('keeps attack and defense in the row of jump while walking through the bedroom in a 1180 x 820 window', () => {
+    expectWideRow('bedroom', 1180, 820);
+  });
+
+  it('keeps attack and defense in the row of jump while walking through the kitchen in a 1180 x 820 window', () => {
+    expectWideRow('kitchen', 1180, 820);
+  });
+
+  it('keeps attack and defense in the row of jump while walking through the street in a 844 x 390 window', () => {
+    expectWideRow('street', 844, 390);
+  });
+
+  it('shows attack and defense in the row of jump clear of every door and control in the bedroom, hall and kitchen in landscape windows', () => {
     const doors = { bedroom: ['door', 'toiletDoor'], hall: ['leftDoor', 'door'], kitchen: ['leftDoor', 'door'] } as const;
-    for (const size of [{ width: 844, height: 390 }, { width: 1024, height: 768 }, { width: 1180, height: 820 }, { width: 1440, height: 900 }]) {
+    for (const size of [{ width: 844, height: 390 }, { width: 1180, height: 820 }, { width: 1440, height: 900 }]) {
       const controls = [...Object.values(buttonLayout(size.width, size.height)), pushUpButtonPlace(size.width, size.height)];
-      const diameter = 2 * Math.max(22, buttonLayout(size.width, size.height).up.radius);
+      const jump = buttonLayout(size.width, size.height).up;
       for (const room of ['bedroom', 'hall', 'kitchen'] as const) {
         const game = new FakeGame({ room }, { size });
         game.run(200);
         const where = `${room} ${size.width}x${size.height}`;
-        // a disc at the size of jump that is no movement, settings or action button
-        const discs = game.shown().filter((shown) => shown.kind === 'circle' && shown.visible && shown.interactive
-          && Math.abs(shown.displayWidth - diameter) < 1 && controls.every((control) => Math.hypot(shown.x - control.x, shown.y - control.y) > 1));
-        expect(discs, `${where}: attack and defense shown`).toHaveLength(2);
-        for (const part of doors[room]) {
-          const door = portalBox(room, part, game.shown());
-          if (door === undefined) return expect.fail(`${where}: no ${part} picture`);
-          for (const disc of discs) {
+        const { attack, defense } = combatPair(game);
+        for (const [name, disc] of [['attack', attack], ['defense', defense]] as const) {
+          expect(disc.y, `${where}: ${name} in the row of jump`).toBeCloseTo(jump.y, 0);
+          expect(2 * disc.radius, `${where}: ${name} touch size`).toBeGreaterThanOrEqual(44);
+          for (const control of controls) expect(discsApart(disc, control), `${where}: ${name} off a control`).toBeGreaterThanOrEqual(0);
+          for (const part of doors[room]) {
+            const door = portalBox(room, part, game.shown());
+            if (door === undefined) return expect.fail(`${where}: no ${part} picture`);
             const nearestX = Math.max(door.left, Math.min(disc.x, door.left + door.width));
             const nearestY = Math.max(door.top, Math.min(disc.y, door.top + door.height));
-            expect(Math.hypot(disc.x - nearestX, disc.y - nearestY), `${where}: disc at (${Math.round(disc.x)}, ${Math.round(disc.y)}) off the ${part}`)
-              .toBeGreaterThanOrEqual(diameter / 2);
+            expect(Math.hypot(disc.x - nearestX, disc.y - nearestY), `${where}: ${name} off the ${part}`).toBeGreaterThanOrEqual(disc.radius);
+          }
+        }
+        expect(discsApart(attack, defense), `${where}: attack off defense`).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  // fails when a visible hand lies under the fixed attack or defense button (TECH-194 AC7: move the hand, not the pair)
+  it.each([
+    { room: 'street', width: 390, height: 844 },
+    { room: 'street', width: 1180, height: 820 },
+    { room: 'toilet', width: 820, height: 1180 },
+    { room: 'hall', width: 1440, height: 900 },
+  ] as const)('keeps every visible hand clear of attack and defense while walking through the $room in a $width x $height window', ({ room, width, height }) => {
+    const game = new FakeGame({ room }, { size: { width, height } });
+    game.run(200);
+    const controls = [...Object.values(buttonLayout(width, height)), pushUpButtonPlace(width, height)];
+    const covered = new Set<string>();
+    for (const direction of ['left', 'right', 'left'] as const) {
+      for (let step = 0; step < 120; step += 1) {
+        game.holdButton(direction, 50);
+        const shown = game.shown().filter(({ kind, visible }) => kind === 'circle' && visible);
+        const pair = shown.filter((circle) => isCombatButton(circle));
+        const hands = shown.filter((circle) => circle.interactive && !isCombatButton(circle) &&
+          controls.every((control) => Math.hypot(circle.x - control.x, circle.y - control.y) > 0.5));
+        for (const disc of pair) {
+          for (const hand of hands) {
+            if (Math.hypot(disc.x - hand.x, disc.y - hand.y) < (disc.displayWidth + hand.displayWidth) / 2) {
+              covered.add(`hand at (${Math.round(hand.x)}, ${Math.round(hand.y)}) under the button at (${Math.round(disc.x)}, ${Math.round(disc.y)})`);
+            }
           }
         }
       }
     }
+    expect([...covered], 'hands under the pair').toEqual([]);
+  });
+});
+
+type PointerHandler = (pointer: Readonly<{ id: number; x: number; y: number; wasCanceled: boolean }>) => void;
+
+// the fake screen has no input plugin: this one keeps the pointer listeners of the scene, so a tap on attack or defense ends
+function sceneInput(): { up: (x: number, y: number) => void } {
+  const listeners: Map<string, PointerHandler>[] = [];
+  const create = TrainingScene.prototype.create;
+  vi.spyOn(TrainingScene.prototype, 'create').mockImplementation(function (this: TrainingScene, ...args) {
+    const own = new Map<string, PointerHandler>();
+    listeners.push(own);
+    const input: object = new Proxy({}, {
+      get: (_target, key) => key === 'on' ? (event: string, handler: PointerHandler) => { own.set(event, handler); return input; } : () => input,
+    });
+    Object.assign(this, { input });
+    create.apply(this, args);
+  });
+  return { up: (x, y) => listeners.at(-1)?.get('pointerup')?.({ id: 1, x, y, wasCanceled: false }) };
+}
+
+function useCombatButton(game: FakeGame, input: ReturnType<typeof sceneInput>, slot: 'attack' | 'defense'): void {
+  const place = combatPair(game)[slot];
+  const disc = game.shown().find((shown) => isCombatButton(shown) && Math.hypot(shown.x - place.x, shown.y - place.y) < 0.5)
+    ?? expect.fail(`no ${slot} button`);
+  for (const { handler, context } of disc.listeners.filter(({ event }) => event === 'pointerdown')) {
+    handler.call(context, { id: 1, x: place.x, y: place.y }, 0, 0, { stopPropagation: () => undefined });
+  }
+  input.up(place.x, place.y);
+}
+
+function sideTurns(game: FakeGame, ms: number): readonly (boolean | undefined)[] {
+  const turns: (boolean | undefined)[] = [];
+  for (let passed = 0; passed < ms; passed += 100) {
+    game.run(100);
+    const side = game.pictures(GIRL_MOVING_SIDE);
+    expect(side, `${passed} ms: the moving body in side view`).toHaveLength(1);
+    turns.push(side[0]?.flipX);
+  }
+  return turns;
+}
+
+describe('kimono facing side', () => {
+  function standingView(game: FakeGame) {
+    return { front: game.pictures(GIRL).length, side: game.pictures(GIRL_MOVING_SIDE).map(({ flipX }) => flipX === true ? 'left' : 'right') };
+  }
+
+  it('stands in side view toward the side of the last walk in the kimono, left and then right', () => {
+    const game = new FakeGame({ room: 'hall', kimonoOn: true });
+    game.run(200);
+    game.holdButton('left', 300);
+    game.run(500);
+    expect(standingView(game), 'stopped after a walk to the left').toEqual({ front: 0, side: ['left'] });
+    game.holdButton('right', 300);
+    game.run(500);
+    expect(standingView(game), 'stopped after a walk to the right').toEqual({ front: 0, side: ['right'] });
+  });
+
+  it('stands a new kimono character in side view facing right', () => {
+    const game = new FakeGame({ room: 'hall', kimonoOn: true });
+    game.run(500);
+    expect(standingView(game)).toEqual({ front: 0, side: ['right'] });
+  });
+
+  it('turns only the kimono to its side: home clothes and the school uniform face the player after the same walk', () => {
+    for (const [outfit, data, expected] of [
+      ['kimono', { room: 'hall', kimonoOn: true }, { front: 0, side: ['left'] }],
+      ['home clothes', { room: 'hall' }, { front: 1, side: [] }],
+      ['school uniform', { room: 'hall', outfit: 'schoolUniform' }, { front: 1, side: [] }],
+    ] as const) {
+      const game = new FakeGame(data);
+      game.run(200);
+      game.holdButton('left', 300);
+      game.run(500);
+      expect(standingView(game), outfit).toEqual(expected);
+    }
+  });
+});
+
+describe('solo combat side', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('turns the solo attack to the side of the last walk, left and then right', () => {
+    const input = sceneInput();
+    const game = new FakeGame({ room: 'hall', kimonoOn: true });
+    game.run(200);
+    game.holdButton('left', 300);
+    game.run(500);
+    useCombatButton(game, input, 'attack');
+    expect(sideTurns(game, 1800), 'the attack after a walk to the left is mirrored to the left').toEqual(Array.from({ length: 18 }, () => true));
+    game.run(600);
+    game.holdButton('right', 300);
+    game.run(500);
+    useCombatButton(game, input, 'attack');
+    expect(sideTurns(game, 1800), 'the attack after a walk to the right is not mirrored').toEqual(Array.from({ length: 18 }, () => false));
+  });
+
+  it('turns the solo defense to the side of the last walk to the left', () => {
+    const input = sceneInput();
+    const game = new FakeGame({ room: 'hall', kimonoOn: true });
+    game.run(200);
+    game.holdButton('left', 300);
+    game.run(500);
+    useCombatButton(game, input, 'defense');
+    expect(sideTurns(game, 1800), 'the defense after a walk to the left is mirrored to the left').toEqual(Array.from({ length: 18 }, () => true));
   });
 });

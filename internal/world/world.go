@@ -256,7 +256,7 @@ func (w *World) Resolve(id gameplay.PlaceID) (gameplay.Place, error) {
 			MaxX:        publicMaxX,
 			Targets: []gameplay.TargetSpec{
 				{ID: "hall", Bounds: gameplay.Box{X: 10, Y: 90, Width: 150, Height: 330}, CenterX: 85, CenterY: 255, Reach: 75, ReachKind: gameplay.ReachKindCenter, Enabled: true},
-				{ID: "teacher", Bounds: gameplay.Box{X: 460, Y: 210, Width: 240, Height: 240}, CenterX: 580, CenterY: 330, Reach: 75, ReachKind: gameplay.ReachKindCenter, Enabled: true},
+				{ID: "teacher", Bounds: gameplay.Box{X: 442, Y: 120, Width: 276, Height: 460}, CenterX: 580, CenterY: 350, Reach: 75, ReachKind: gameplay.ReachKindCenter, Enabled: true},
 			},
 		}, nil
 	case school.PlaceClassroomB.String():
@@ -270,7 +270,7 @@ func (w *World) Resolve(id gameplay.PlaceID) (gameplay.Place, error) {
 			MaxX:        publicMaxX,
 			Targets: []gameplay.TargetSpec{
 				{ID: "hall", Bounds: gameplay.Box{X: 10, Y: 90, Width: 150, Height: 330}, CenterX: 85, CenterY: 255, Reach: 75, ReachKind: gameplay.ReachKindCenter, Enabled: true},
-				{ID: "teacher", Bounds: gameplay.Box{X: 460, Y: 210, Width: 240, Height: 240}, CenterX: 580, CenterY: 330, Reach: 75, ReachKind: gameplay.ReachKindCenter, Enabled: true},
+				{ID: "teacher", Bounds: gameplay.Box{X: 442, Y: 120, Width: 276, Height: 460}, CenterX: 580, CenterY: 350, Reach: 75, ReachKind: gameplay.ReachKindCenter, Enabled: true},
 			},
 		}, nil
 	case school.PlaceCafe.String():

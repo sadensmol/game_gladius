@@ -7,6 +7,8 @@ Values are home 1, kimono 2 and school uniform 3; zero means unspecified.
 Selected kimono color remains a separate profile appearance choice. Actual worn equipment determines clothing eligibility.
 Uniform peers have no belt and use uniform torso and limb drawings. Missing public outfit keeps the legacy kimono appearance.
 Owner uniform keeps kimono_on false; missing owner outfit derives home/kimono from that existing flag.
+Character tag 13 and ActorState tag 11 carry the side the character last walked to (`Facing`: unspecified 0, left 1, right 2).
+A standing kimono peer shows that side in side view; a missing side means right. Rules: [combat.md](combat.md).
 The following v1 belt handoff remains diagnostic history; [multiplayer-protocol.md](multiplayer-protocol.md) defines live authority.
 
 ## Ownership and current status

@@ -50,6 +50,7 @@ func ApplyCore(tx *Transaction, intent Intent) Decision {
 	case MoveIntent:
 		if tx.busy() || tx.state.Core.Rest.Kind != RestKindNone || tx.state.Actor.Seat != nil { return Decision{Refusal: RefusalBusy} }
 		tx.state.Actor.Direction = value.Direction
+		if value.Direction != DirectionStill { tx.state.Actor.Facing = value.Direction }
 		tx.state.Actor.Running = value.Running && value.Direction != DirectionStill
 		tx.lease = tx.runtime.last.Add(250 * time.Millisecond)
 		return Decision{Applied: true}

@@ -13,7 +13,7 @@ import { ClockScene } from '../scenes/clock';
 import { GameSettingsScene } from '../scenes/game-settings';
 import { inventoryLayout } from '../scenes/inventory-bar';
 import { CHARACTER_SETUP_SCENE_KEY } from '../scenes/scene-keys';
-import { type ButtonName, buttonLayout, handPlace, type RoomName, TrainingScene } from '../scenes/training';
+import { type ButtonName, buttonLayout, handButtonName, handPlace, type RoomName, TrainingScene } from '../scenes/training';
 import { TEXTS } from '../texts';
 import { startActualGame } from './combined-game';
 import { boxOf, expectPicture, FakeGame, type HandName, type Picture, type Point, type Shown, tapHand, TOLERANCE, use, type WindowSize } from './fake-game';
@@ -892,11 +892,15 @@ export function expectWashes(game: FakeGame, part: HandName): void {
   game.run(PHONE_FRAME_MS);
 }
 
+// where to tap the source: its hand, which moves off the attack and defense buttons, or else the source itself
 export function approachDrawnSource(game: FakeGame, source: Shown): Point {
   for (let step = 0; step < 100; step += 1) {
     const box = boxOf(source);
     const target = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-    if (Math.abs(game.bodyMiddle().x - target.x) <= 20) return target;
+    if (Math.abs(game.bodyMiddle().x - target.x) <= 20) {
+      const hand = game.shown().find(({ kind, interactive, name }) => kind === 'circle' && interactive && name === handButtonName('streetApple'));
+      return hand === undefined ? target : { x: hand.x, y: hand.y };
+    }
     game.holdButton(game.bodyMiddle().x < target.x ? 'right' : 'left', 60, 20);
   }
   return expect.fail(`${game.room}: the moving drawn source must become reachable`);

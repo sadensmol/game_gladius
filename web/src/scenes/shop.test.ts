@@ -94,7 +94,8 @@ function enter(inventory: Inventory = GAP, visitor = false): SchoolGame {
 function checkout(game: SchoolGame): void {
   const counter = shopLayout(game.scale.width, game.scale.height).shopCounter;
   walk(game, () => ({ x: counter.x + counter.width / 2, y: counter.y + counter.height / 2 }));
-  game.tapPoint({ x: counter.x + counter.width / 2, y: counter.y + counter.height / 2 });
+  // the hand of the counter, which moves off the attack and defense buttons where they cover the counter
+  game.tapPoint(game.handAt('shopCounter'));
 }
 
 describe('shop', () => {
@@ -192,8 +193,7 @@ describe('Varketili shop', () => {
     checkout(game);
     game.tap(/^Close$/);
     game.tap(new RegExp(`^${TEXTS.en.inventory.eat}$`));
-    const counter = shopLayout(800, 600).shopCounter;
-    game.tapPoint({ x: counter.x + counter.width / 2, y: counter.y + counter.height / 2 });
+    game.tapPoint(game.handAt('shopCounter'));
     if (game.canTap(/^Close$/)) {
       game.tap(/^Water$/);
       game.tap(/^Buy$/);
@@ -221,8 +221,7 @@ describe('Varketili shop', () => {
     checkout(game);
     game.tap(/^Close$/);
     game.tap(new RegExp(`^${TEXTS.en.inventory.eat}$`));
-    const counter = shopLayout(800, 600).shopCounter;
-    game.tapPoint({ x: counter.x + counter.width / 2, y: counter.y + counter.height / 2 });
+    game.tapPoint(game.handAt('shopCounter'));
     if (game.canTap(/^Close$/)) {
       game.tap(/^Soap$/);
       game.tap(/^Return$/);

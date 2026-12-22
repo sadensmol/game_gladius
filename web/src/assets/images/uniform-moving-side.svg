@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
-  <path d="M175 138Q200 129 228 139L235 265Q204 276 168 266L170 180Z" fill="#243b60" stroke="#14253e" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M212 134L228 141L225 209L215 205Z" fill="#fff" stroke="#c6d1de" stroke-width="3"/>
-  <path d="M219 139L207 163L224 187" fill="none" stroke="#89a1be" stroke-width="3"/>
-  <path d="M226 210V266" stroke="#89a1be" stroke-width="3"/>
+  <path d="M154 150Q161 132 182 129Q206 141 228 129Q247 133 253 157L256 196L254 271H148L150 196Z" fill="#243b60" stroke="#14253e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M214 137L233 139L234 209L222 205Z" fill="#fff" stroke="#c6d1de" stroke-width="3"/>
+  <path d="M222 138L208 164L229 189" fill="none" stroke="#89a1be" stroke-width="3"/>
+  <path d="M233 210V268" stroke="#89a1be" stroke-width="3"/>
 </svg>

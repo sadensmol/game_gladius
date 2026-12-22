@@ -161,10 +161,19 @@ func toWireProfile(value gameplay.GameplayProfile) *meetv2.GameplayProfile {
 	return result
 }
 
+// a character that never walked has no side; the browser shows it facing right
+func wireFacing(value gameplay.Direction) meetv2.Facing {
+	switch value {
+	case gameplay.DirectionLeft: return meetv2.Facing_FACING_LEFT
+	case gameplay.DirectionRight: return meetv2.Facing_FACING_RIGHT
+	default: return meetv2.Facing_FACING_UNSPECIFIED
+	}
+}
+
 func ToWireOwner(value gameplay.OwnerSnapshot, codecs []OwnerCodec) (*meetv2.OwnerSnapshot, error) {
 	result := &meetv2.OwnerSnapshot{Generation: uint64(value.Generation), Sequence: uint64(value.Sequence), AppliedRequest: uint64(value.AppliedRequest), Entry: uint64(value.Entry), GameTimeMs: value.GameTimeMS,
 		Profile: toWireProfile(value.Profile), Paused: value.Paused, Place: toWirePlace(value.Place), Core: toWireCore(value.Core),
-		Actor: &meetv2.ActorState{WorldX: value.Actor.WorldX, FloorY: value.Actor.FloorY, Pose: meetv2.Pose(value.Actor.Pose), Direction: int32(value.Actor.Direction), JumpMs: value.Actor.JumpMS, PushUpMs: value.Actor.PushUpMS, KimonoOn: value.Actor.KimonoOn, Running: value.Actor.Running}, Inventory: &meetv2.InventoryState{}}
+		Actor: &meetv2.ActorState{WorldX: value.Actor.WorldX, FloorY: value.Actor.FloorY, Pose: meetv2.Pose(value.Actor.Pose), Direction: int32(value.Actor.Direction), JumpMs: value.Actor.JumpMS, PushUpMs: value.Actor.PushUpMS, KimonoOn: value.Actor.KimonoOn, Running: value.Actor.Running, Facing: wireFacing(value.Actor.Facing)}, Inventory: &meetv2.InventoryState{}}
 	if value.Actor.EffectiveOutfit() == gameplay.OutfitSchoolUniform { outfit := meetv2.Outfit_OUTFIT_SCHOOL_UNIFORM; result.Actor.Outfit = &outfit }
 	if value.Actor.Seat != nil { seat := wireSeat(*value.Actor.Seat); result.Actor.Seat = &seat }
 	for index, entry := range value.Inventory.Slots {
@@ -283,7 +292,7 @@ func ToWirePublic(value gameplay.PublicSnapshot) (*meetv2.Players, error) {
 	if value.World != nil { result.World = toWirePlace(*value.World) }
 	for _, player := range value.Players {
 		profile := toWireProfile(gameplay.GameplayProfile{Gender: player.Gender, Age: player.Age, Kimono: player.Kimono, Belt: player.Belt})
-		character := &meetv2.Character{X: &player.X, Pose: meetv2.Pose(player.Pose), Gender: profile.Gender, Age: profile.Age, Kimono: profile.Kimono, Belt: profile.Belt, Busy: player.Busy, PushUpMs: player.PushUpMS}
+		character := &meetv2.Character{X: &player.X, Pose: meetv2.Pose(player.Pose), Gender: profile.Gender, Age: profile.Age, Kimono: profile.Kimono, Belt: profile.Belt, Busy: player.Busy, PushUpMs: player.PushUpMS, Facing: wireFacing(player.Facing)}
 		if player.Outfit == gameplay.OutfitSchoolUniform { outfit := meetv2.Outfit_OUTFIT_SCHOOL_UNIFORM; character.Outfit = &outfit; character.Belt = nil }
 		if player.Outfit == gameplay.OutfitHome { outfit := meetv2.Outfit_OUTFIT_HOME; character.Outfit = &outfit; character.Belt = nil }
 		if player.Seat != nil { seat := wireSeat(*player.Seat); character.Seat = &seat }

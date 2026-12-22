@@ -29,7 +29,8 @@ const SMALLEST_SIDE = 280;
 // half of the smallest touch target
 const SMALLEST_RADIUS = 22;
 const PAIR_GAP = 12;
-const PAIR_STEP = 12;
+// between the buttons of a row
+const ROW_GAP = 2;
 const CLOCK_GAP = 8;
 const EDGE = 8;
 const CHOICE_GAP = 6;
@@ -41,45 +42,34 @@ const OPEN_RIM = 0x287fb5;
 // the name of the attack and the defense button, so that a test tells them from a hand
 export const COMBAT_BUTTON_NAME = 'combatButton';
 
-function covers(box: Box, { x, y, radius }: ButtonPlace): boolean {
-  return Math.hypot(x - Math.max(box.x, Math.min(x, box.x + box.width)), y - Math.max(box.y, Math.min(y, box.y + box.height))) < radius;
+function overlapsRow(box: Box, y: number, radius: number): boolean {
+  return box.y < y + radius && box.y + box.height > y - radius;
 }
 
-function boxAround({ x, y, radius }: ButtonPlace): Box {
-  return { x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius };
-}
-
-// every place of the pair, in the order of choice: attack right above jump and defense right above the action slot,
-// moving up together past anything shown under them. When nothing above jump is free (a tall door), they sit side by side
-// in the lowest free row of the right side: from jump they move left past jump, the action slot and anything shown,
-// and then one row up at a time.
-export function* combatButtonCandidates(
-  width: number, height: number, { jump, action }: Readonly<{ jump: ButtonPlace; action: ButtonPlace }>,
-): Generator<CombatButtonPlaces> {
-  if (width < SMALLEST_SIDE || height < SMALLEST_SIDE) return;
+// one fixed place of the pair for each window: in a wide window both in the row of jump, left of the action slot,
+// smaller where the inventory leaves less room; in a tall window, or where that row has no room for the smallest pair,
+// attack right above jump and defense right above the action slot; none when even that does not fit
+export function combatButtonPlaces(
+  width: number, height: number,
+  { jump, action, inventory }: Readonly<{ jump: ButtonPlace; action: ButtonPlace; inventory: readonly Box[] }>,
+): CombatButtonPlaces | undefined {
+  if (width < SMALLEST_SIDE || height < SMALLEST_SIDE) return undefined;
   const radius = Math.max(SMALLEST_RADIUS, jump.radius);
-  const top = clockStripHeight(width, height) + CLOCK_GAP;
-  const pitch = Math.max(BUTTON_PITCH * roomScale(width, height), 2 * radius + PAIR_GAP);
-  for (let y = jump.y - pitch; y - radius >= top; y -= PAIR_STEP) {
-    yield { attack: { x: jump.x, y, radius }, defense: { x: action.x, y, radius } };
-  }
-  for (let y = action.y; y - radius >= top; y -= PAIR_STEP) {
-    for (let x = jump.x; x - pitch - radius >= EDGE; x -= PAIR_STEP) {
-      yield { attack: { x, y, radius }, defense: { x: x - pitch, y, radius } };
+  if (width >= height) {
+    const right = action.x - action.radius - ROW_GAP;
+    const left = Math.max(EDGE, ...inventory.filter((box) => box.x < right && overlapsRow(box, jump.y, radius)).map((box) => box.x + box.width + ROW_GAP));
+    const fitted = Math.min(radius, (right - left - ROW_GAP) / 4);
+    if (fitted >= SMALLEST_RADIUS) {
+      return {
+        attack: { x: right - fitted, y: jump.y, radius: fitted },
+        defense: { x: right - 3 * fitted - ROW_GAP, y: jump.y, radius: fitted },
+      };
     }
   }
-}
-
-// the first place of the pair that covers nothing reserved, jump or the action slot; none when no place is free
-export function combatButtonPlaces(
-  width: number, height: number, { jump, action, reserved }: Readonly<{ jump: ButtonPlace; action: ButtonPlace; reserved: readonly Box[] }>,
-): CombatButtonPlaces | undefined {
-  const radius = Math.max(SMALLEST_RADIUS, jump.radius);
-  const taken = [...reserved, boxAround(jump), boxAround({ ...action, radius: Math.max(action.radius, radius) })];
-  for (const places of combatButtonCandidates(width, height, { jump, action })) {
-    if (!taken.some((box) => covers(box, places.attack) || covers(box, places.defense))) return places;
-  }
-  return undefined;
+  const pitch = Math.max(BUTTON_PITCH * roomScale(width, height), 2 * radius + PAIR_GAP);
+  const y = jump.y - pitch;
+  if (y - radius < clockStripHeight(width, height) + CLOCK_GAP) return undefined;
+  return { attack: { x: jump.x, y, radius }, defense: { x: action.x, y, radius } };
 }
 
 export function addCombatControls(scene: Phaser.Scene, language: Language, callbacks: Callbacks): CombatControls {

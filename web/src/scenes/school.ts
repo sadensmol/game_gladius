@@ -11,7 +11,7 @@ import { arriveAtSchool, completeSchoolLesson, readSchoolTime, SCHOOL_OPEN_MS, s
 import { answerSchoolQuestion, continueSchoolLesson, schoolLessonAt, startSchoolLesson, type SchoolAnswerIndex, type SchoolLessonStage } from '../school-lesson';
 import { fitTextWidth, TEXTS } from '../texts';
 import { type BjjLesson, type BjjLessonParams, startBjjLesson } from './bjj-training';
-import { BUTTON_INSET, BUTTON_RADIUS } from './button-place';
+import { BUTTON_INSET, BUTTON_RADIUS, type ButtonPlace } from './button-place';
 import { clockPlace, clockStripHeight } from './clock-place';
 import { pushUpButtonPlace } from './club';
 import { bjjActorPlace, addBjjCoach } from './bjj-movement';
@@ -80,6 +80,8 @@ export type SchoolInteractionTarget = {
 export type SchoolVisitParams = Pick<BjjLessonParams, 'language' | 'player' | 'onStart'> & {
   readonly area?: SchoolArea;
   readonly near?: (box: Box) => boolean;
+  // moves a hand off the attack and defense buttons, clear of the other hands
+  readonly clearHand?: (place: ButtonPlace, others: readonly ButtonPlace[]) => ButtonPlace;
   readonly acquire?: (entry: InventoryEntry) => boolean;
   readonly itemBusy?: () => boolean;
   readonly onAreaChange?: (area: SchoolArea) => void;
@@ -103,7 +105,7 @@ export type SchoolVisit = BjjLesson & {
   readonly syncSchool?: (state: SchoolDomainState, extras: { readonly seated: boolean; readonly washMs?: number; readonly gameTimeMs: number }) => void;
 };
 
-export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStart, area = 'hall', near, acquire, itemBusy, onAreaChange, managed }: SchoolVisitParams): SchoolVisit {
+export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStart, area = 'hall', near, clearHand, acquire, itemBusy, onAreaChange, managed }: SchoolVisitParams): SchoolVisit {
   const texts = TEXTS[language].school;
   const clock: SchoolClock | undefined = scene.registry.get(GAME_CLOCK_KEY);
   let time = clock === undefined ? MORNING : readSchoolTime(clock);
@@ -339,10 +341,16 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
       hit.setPosition(box.x + box.width / 2, box.y + box.height / 2).setSize(Math.max(44, box.width), Math.max(44, box.height)).setDisplaySize(Math.max(44, box.width), Math.max(44, box.height)).setVisible(normal && !overlay);
       if (normal && !overlay && ready()) hit.setInteractive(); else hit.disableInteractive();
     }
+    // the hand square fits in the disc
+    const handHome = (id: SchoolObject): ButtonPlace => ({
+      x: boxes[id].x + boxes[id].width / 2,
+      y: boxes[id].y + boxes[id].height * (height < 420 && id === 'seat' ? 0.15 : height < 420 && area === 'hall' ? 0.8 : 0.65),
+      radius: HAND_TARGET_SIZE / Math.SQRT2,
+    });
     for (const { id, button, handHit } of worldHits) {
       const box = boxes[id];
-      const x = box.x + box.width / 2;
-      const y = box.y + box.height * (height < 420 && id === 'seat' ? 0.15 : height < 420 && area === 'hall' ? 0.8 : 0.65);
+      const home = handHome(id);
+      const { x, y } = clearHand?.(home, worldHits.filter((other) => other.id !== id).map((other) => handHome(other.id))) ?? home;
       if (id === 'seat') button.label.setText(seated ? texts.getUp : texts.sit);
       const labelHeight = compact ? 44 : 52;
       const labelWidth = area === 'hall'

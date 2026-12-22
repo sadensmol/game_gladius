@@ -105,7 +105,8 @@ func (t *Transaction) combat(intent Intent) Decision {
 			for _, other := range t.runtime.games {
 				if other.publicID != *value.TargetID { continue }
 				if !t.combatPeer(other) { return Decision{Refusal: RefusalWrongPlace} }
-				if math.Abs(other.state.Actor.WorldX-t.state.Actor.WorldX) >= 75 { return Decision{Refusal: RefusalOutOfReach} }
+				if math.Abs(other.state.Actor.WorldX-t.state.Actor.WorldX) >= 75 ||
+					(value.Slot == CombatSlotAttack && !t.state.Actor.faces(other.state.Actor.WorldX)) { return Decision{Refusal: RefusalOutOfReach} }
 				otherTx := &Transaction{runtime: t.runtime, game: other, state: t.combatOther(other), domain: DomainIDCore}
 				if refusal := otherTx.combatEligibility(); refusal != RefusalNone { return Decision{Refusal: refusal} }
 				move := combatState(t.state).Defense
@@ -123,7 +124,7 @@ func (t *Transaction) combat(intent Intent) Decision {
 			if value.Slot != CombatSlotAttack { return Decision{Refusal: RefusalBlocked} }
 			for _, game := range t.runtime.games { if game.publicID == *value.TargetID { other = game; break } }
 			if other == nil || !t.combatPeer(other) { return Decision{Refusal: RefusalWrongPlace} }
-			if math.Abs(other.state.Actor.WorldX-t.state.Actor.WorldX) >= 75 { return Decision{Refusal: RefusalOutOfReach} }
+			if math.Abs(other.state.Actor.WorldX-t.state.Actor.WorldX) >= 75 || !t.state.Actor.faces(other.state.Actor.WorldX) { return Decision{Refusal: RefusalOutOfReach} }
 			if activeCombat(other.state) != nil || other.lastCombatReceived.blocks(t.runtime.last) { return Decision{Refusal: RefusalBusy} }
 			peerTx := &Transaction{runtime: t.runtime, game: other, state: t.combatOther(other), domain: DomainIDCore}
 			if refusal := peerTx.combatEligibility(); refusal != RefusalNone { return Decision{Refusal: refusal} }
@@ -147,6 +148,12 @@ func (t *Transaction) combat(intent Intent) Decision {
 		return Decision{Applied: true}
 	}
 	return Decision{Refusal: RefusalBlocked}
+}
+
+// a partner at the same place is on both sides; one that never walked faces right
+func (a ActorState) faces(x float64) bool {
+	if a.Facing == DirectionLeft { return x <= a.WorldX }
+	return x >= a.WorldX
 }
 
 func (t *Transaction) combatPeer(other *gameRecord) bool {

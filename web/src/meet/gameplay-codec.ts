@@ -10,7 +10,7 @@ import type { Inventory, InventoryEntry, InventorySlot } from '../inventory';
 import { matchesItemSource } from '../item-sources';
 import { DISHES } from '../mcdonalds-order';
 import { BJJ_CHOICES, type BjjPractice } from '../bjj-training';
-import type { OtherPlayer } from './wire';
+import type { Facing, OtherPlayer } from './wire';
 import type { ActorState, Anchor, BootstrapSeed, CoreItem, CoreState, DomainState, GameplayIntent, GameplayProfile, HolderID, IntentHeader, IntentResult, OpenResult, OwnerEntry, OwnerInventory, OwnerSnapshot, PlaceState, PublicMotion, PublicSnapshot, RestKind, TrainSeat } from './gameplay';
 
 const SEATS = ['seat1', 'seat2', 'seat3', 'seat4'] as const;
@@ -439,7 +439,7 @@ export function toAppOwner(value: wire.OwnerSnapshot): OwnerSnapshot | undefined
   return freeze({ generation: Number(value.generation), sequence: Number(value.sequence), appliedRequest: Number(value.appliedRequest), entry: Number(value.entry), gameTimeMs: value.gameTimeMs,
     profile, place, core, paused: value.paused, domains, sources: value.sources.map((source) => ({ sourceId: source.sourceId, owned: source.owned, open: source.open, ...(source.readyAtGameMs === undefined ? {} : { readyAtGameMs: source.readyAtGameMs }) })),
     activities: value.activities.map((activity) => ({ id: activity.id, elapsedMs: activity.elapsedMs, phase: activity.phase, progress: activity.progress })),
-    actor: { worldX: actor.worldX, floorY: actor.floorY, pose: actor.pose === 1 ? 'stand' : actor.pose === 2 ? 'jump' : actor.pose === 3 ? 'pushUp' : 'sit', direction: actor.direction === -1 ? -1 : actor.direction === 1 ? 1 : 0, jumpMs: actor.jumpMs, pushUpMs: actor.pushUpMs, kimonoOn: actor.kimonoOn, ...(outfit === undefined ? {} : { outfit }), ...(actor.running ? { running: true } : {}), ...(seat === undefined ? {} : { seat }) },
+    actor: { worldX: actor.worldX, floorY: actor.floorY, pose: actor.pose === 1 ? 'stand' : actor.pose === 2 ? 'jump' : actor.pose === 3 ? 'pushUp' : 'sit', direction: actor.direction === -1 ? -1 : actor.direction === 1 ? 1 : 0, jumpMs: actor.jumpMs, pushUpMs: actor.pushUpMs, kimonoOn: actor.kimonoOn, ...(outfit === undefined ? {} : { outfit }), ...(actor.running ? { running: true } : {}), ...(seat === undefined ? {} : { seat }), ...toAppFacing(actor.facing) },
     inventory: { slots, ...(selected === undefined ? {} : { selected }), ...(using === undefined ? {} : { using }) } });
 }
 
@@ -453,6 +453,11 @@ export function toAppOpen(value: wire.OpenResult): OpenResult | undefined {
   const status = (['created', 'resumed', 'expired', 'full', 'invalidSeed', 'notReady'] as const)[value.status - 1];
   if (status === undefined || !safe(value.generation) || !safe(value.ownerSequence) || ((status === 'created' || status === 'resumed') ? value.generation === 0n || value.ownerSequence === 0n : value.generation !== 0n || value.ownerSequence !== 0n)) return undefined;
   return freeze({ status, generation: Number(value.generation), ownerSequence: Number(value.ownerSequence) });
+}
+
+// an unspecified side stays absent: absent means right
+function toAppFacing(facing: wire.Facing): { facing?: Facing } {
+  return facing === wire.Facing.LEFT ? { facing: 'left' } : facing === wire.Facing.RIGHT ? { facing: 'right' } : {};
 }
 
 export function toAppPlayers(value: wire.Players): PublicSnapshot | undefined {
@@ -473,7 +478,7 @@ export function toAppPlayers(value: wire.Players): PublicSnapshot | undefined {
     if (character.combat !== undefined && (combat === undefined || !character.busy)) return undefined;
     if (profile === undefined || (character.pose === 4 && seat === undefined && value.world?.room !== 'club' && value.world?.room !== 'school98Cafe') || (character.seat !== undefined && seat === undefined) || (character.motion !== undefined && motion === undefined)) return undefined;
     if (seat !== undefined && !world?.seats.some((current) => current.seat === seat && current.occupant === 'player' && current.publicPlayerId === Number(peer.id) && current.anchor !== undefined)) return undefined;
-    players.push({ id: Number(peer.id), x: character.x, pose: character.pose === 1 ? 'stand' : character.pose === 2 ? 'jump' : character.pose === 3 ? 'pushUp' : 'sit', gender: profile.gender, age: profile.age, kimono: profile.kimono, ...(outfit === undefined ? {} : { outfit }), ...(profile.belt === undefined ? {} : { belt: profile.belt }), ...(character.pushUpMs === 0 ? {} : { pushUpMs: character.pushUpMs }), ...(character.busy ? { busy: true } : {}), ...(seat === undefined ? {} : { seat }), ...(motion === undefined ? {} : { motion }), ...(combat === undefined ? {} : { combat }) });
+    players.push({ id: Number(peer.id), x: character.x, pose: character.pose === 1 ? 'stand' : character.pose === 2 ? 'jump' : character.pose === 3 ? 'pushUp' : 'sit', gender: profile.gender, age: profile.age, kimono: profile.kimono, ...(outfit === undefined ? {} : { outfit }), ...(profile.belt === undefined ? {} : { belt: profile.belt }), ...(character.pushUpMs === 0 ? {} : { pushUpMs: character.pushUpMs }), ...(character.busy ? { busy: true } : {}), ...(seat === undefined ? {} : { seat }), ...(motion === undefined ? {} : { motion }), ...(combat === undefined ? {} : { combat }), ...toAppFacing(character.facing) });
   }
   return freeze({ generation: Number(value.generation), sequence: Number(value.sequence), entry: Number(value.entry), players, ...(world === undefined ? {} : { world }) });
 }

@@ -157,6 +157,30 @@ export function turnedOutline({ arms, legs }: PersonPose): readonly RoundPoint[]
   ];
 }
 
+export type TurnedBody = Readonly<{
+  head: Point; chest: Point; hips: Point;
+  hands: readonly [Point, Point]; knees: readonly [Point, Point]; feet: readonly [Point, Point];
+}>;
+
+// of a person turned to the right, in its frame, near limbs first: the right arm and leg are near
+export function turnedBody({ arms, legs }: Pick<PersonPose, 'arms' | 'legs'>): TurnedBody {
+  const [head] = TURNED_BODY;
+  const leg = (limb: LimbPose): readonly [Point, Point] => {
+    const [, knee, ankle] = joints({ x: MIDDLE_X, y: HIP_Y }, limb, 1, [THIGH, SHIN]);
+    return [knee, { x: ankle.x + TOES, y: ankle.y + SOLE_UNDER_ANKLE - FOOT_HEIGHT / 2 }];
+  };
+  const [nearKnee, nearFoot] = leg(legs.right);
+  const [farKnee, farFoot] = leg(legs.left);
+  return {
+    head: { x: head?.x ?? MIDDLE_X, y: head?.y ?? 0 },
+    chest: { x: MIDDLE_X, y: SHOULDER_Y },
+    hips: { x: MIDDLE_X, y: HIP_Y },
+    hands: [armJoints(MIDDLE_X, arms.right, 1)[2], armJoints(MIDDLE_X, arms.left, 1)[2]],
+    knees: [nearKnee, farKnee],
+    feet: [nearFoot, farFoot],
+  };
+}
+
 // of a person turned to the right and turned by the angle around the top left corner of its frame
 export function turnedExtent(pose: PersonPose, angle: number): { readonly middle: number; readonly bottom: number } {
   const turn = radians(angle);

@@ -11,7 +11,7 @@ import type { SchoolTime } from '../school-day';
 import { TRAINING_SCENE_KEY } from '../scenes/scene-keys';
 import { type SchoolVisitParams, startSchoolVisit } from '../scenes/school';
 import { type SchoolObject, schoolRoomBoxes } from '../scenes/school-environment';
-import { buttonLayout, handPlace, TrainingScene } from '../scenes/training';
+import { buttonLayout, handButtonName, handPlace, TrainingScene } from '../scenes/training';
 import { TEXTS } from '../texts';
 import { openCombinedGame } from './combined-game';
 import { boxOf, portalBox, portalCenter, portalHand, type Shown } from './fake-game';
@@ -101,7 +101,7 @@ export class SchoolGame {
       setScale: (x: number, y = x) => set({ displayWidth: width * x, displayHeight: height * y }),
       setAngle: (angle: number) => set({ angle }), setRotation: (radians: number) => set({ angle: radians * 180 / Math.PI }),
       setVisible: (visible: boolean) => set({ visible }), setAlpha: (alpha: number) => set({ alpha }),
-      setDepth: (depth: number) => set({ depth }),
+      setDepth: (depth: number) => set({ depth }), setName: (name: string) => set({ name }),
       setInteractive: (area?: object, hit?: (area: object, x: number, y: number) => boolean) => set({ interactive: true,
         ...(area !== undefined && hit !== undefined ? { hitTest: (point: { x: number; y: number }) => {
           const box = boxOf(shown);
@@ -357,7 +357,10 @@ export class SchoolGame {
     const portals = this.data.room === 'school98' && part === 'leftDoor'
       ? shown.filter(object => object.kind !== 'image' || object.interactive) : shown;
     const box = portalBox(this.data.room, part, portals, player.homeStop ?? 'varketili');
-    return box === undefined ? handPlace(part, this.scale.width, this.scale.height) : portalHand(box, this.shown()) ?? portalCenter(box);
+    if (box !== undefined) return portalHand(box, this.shown()) ?? portalCenter(box);
+    // a shown hand can have moved off the attack and defense buttons
+    const hand = shown.find(({ kind, interactive, name }) => kind === 'circle' && interactive && name === handButtonName(part));
+    return hand === undefined ? handPlace(part, this.scale.width, this.scale.height) : { x: hand.x, y: hand.y };
   }
 
   walkTo(part: Parameters<typeof handPlace>[0]): void {

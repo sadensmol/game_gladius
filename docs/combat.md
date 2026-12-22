@@ -17,18 +17,33 @@ Existing movement keys and inventory digits keep their meanings.
 
 Attack and defense are two round buttons in the bottom-right control area, in the design of the movement buttons:
 a half-transparent white disc with a black rim, the black picture of the selected move and no text.
-Attack sits right above jump, defense right above the food or push-up slot, at the size of jump and at least 44 pixels wide.
-They never cover another button, an inventory slot, a school target, a visible hand or a door picture, whatever the door hand shows (a tap anywhere on a door reaches the door, also to show its notice): the pair moves up the right edge
-in small steps instead. When a tall door leaves no free step above jump, the pair sits side by side in the lowest free row
-of the right side, as far right as it can, left of jump and the food or push-up slot. It hides only when no free place is left below the clock.
+The pair has one fixed place for each window size, chosen only by the window shape (`combatButtonPlaces`). It never moves during play,
+for hands, doors, food or school targets.
+A hand that the pair would cover moves instead: straight up or down to the nearest place clear of the pair, the controls and the
+other hands, or else to the nearest such place around it. The same rule moves room hands, school hands and a peer's hand.
+In a tall window (height above width) attack sits right above jump and defense right above the food or push-up slot, at the size of jump.
+In a wide window both sit in the row of jump: attack left of the food or push-up slot, defense left of attack.
+There they shrink, down to 44 pixels wide, to stay clear of the inventory bar. Where two 44-pixel buttons do not fit in that row,
+for example in a 600 × 560, 667 × 375 or 800 × 600 window, the pair takes the tall-window place above jump and the action slot.
+The pair hides only when that place too lies under the clock strip or the window is smaller than 280 pixels on a side.
+Both places lie low in the window, below the line where the doors end.
 The selector opens right above the pair, right-aligned: a column in a tall window, a row in a short one.
 Its choices keep picture and name, in the same white-and-black style.
 The hint, the incoming-attack line and the result sit right above the pair, or above the open selector.
 Selection shows only confirmed owner choices online.
-The closest current on-screen peer within 75 world units receives a gold floor marker.
+The closest current on-screen peer within 75 world units on the side the character faces receives a gold floor marker.
+A peer at the same place counts on both sides; a peer behind is never a target until the character turns to it.
 An attack checks that target again on release. A stale target refuses instead of selecting another player.
 A defense during an incoming exchange addresses only that exchange's opponent.
-Without a target, either slot demonstrates its move alone, with no victory or fabricated opponent.
+Without a target, either slot demonstrates its move alone toward the side the character faces, with no victory or fabricated opponent.
+
+## Facing
+
+Every character keeps the side it last walked to; a new one faces right. A turn against a wall counts.
+Standing in a kimono, a character shows this side in side view with its arms down, ready to fight.
+Home clothes and the school uniform still face the player when they stand.
+The server keeps the side per player (`ActorState.Facing`) from its move intents and shares it with peers,
+so every screen turns the same side. A missing side means right.
 
 ## Animation
 
@@ -48,13 +63,27 @@ A defender without a response waits in a guarded stance.
 Recovery shows the outcome: a winner follows to a top kneel, a taken-down player falls to the back with guard frames
 and stands up technically, a sprawled double-leg shooter is flattened, a draw is a collar-tie clinch, and other
 results return to stance. Every exchange ends standing, at the height of the ordinary standing picture.
-Each screen turns a fighter toward the nearest other fighter within 75 world units, from positions it already draws;
-with none, the fighter faces right. A figure turned left is the mirror picture of the same place turned right.
-Drawing shifts never change world positions.
+
+The two fighters of one exchange, matched by the shared exchange number, are posed together (`combatFigures`).
+They turn to each other. The attacker closes the gap and its hands land on the partner's grip points:
+
+| Attack | Grip |
+|---|---|
+| Double-leg | One hand on each thigh |
+| Single-leg | Both hands on one shin; when the attack wins, the partner's leg goes up |
+| Body-lock | Both hands at the waist |
+
+The partner answers in the same time line: an unanswered or beaten partner falls to its back and the winner kneels over it;
+a sprawl lies over the flattened shooter; a hip escape frees the held leg; a frame pushes both hands against the attacker's chest;
+a frame against another attack breaks the grip; two equal attacks end in a collar-tie clinch with a hand on each neck.
+A lone fighter, also a practice move, faces its own side. A figure turned left is the mirror picture of the same place turned right.
+Drawing shifts never change world positions, and both fighters end standing at their own places.
 
 ## Eligibility
 
 Both participants must actually wear a kimono and stand free of other activities.
+An attack needs its target within 75 world units on the side the attacker faces; the server refuses a target behind as out of reach.
+A defense answers the incoming exchange whatever side the defender faces.
 Choosing a kimono color in character settings does not mean wearing it.
 Rest, jumping, push-ups, washing, unfinished item use, menus, lessons, warm-up, hydration recovery and door transitions block combat.
 Phone and household viewers also block the local combat controls.
@@ -118,6 +147,8 @@ Managed recovery never falls back to local combat.
 
 The additive v2 intents are CombatSelect44 and CombatUse45.
 CoreState combat uses tag 9; Character public combat uses tag 12, after the released Outfit at tag 11.
+The facing side is the enum `Facing` (unspecified, left, right): `Character.facing` uses tag 13 and `ActorState.facing` tag 11.
+Unspecified means right.
 Selection accepts only a move from its slot. Explicit invalid targets refuse rather than becoming practice.
 Absent combat means default idle state. Malformed present combat cannot replace accepted state.
 The existing frame limits, binary validation, request replay and recipient-entry checks remain in force.

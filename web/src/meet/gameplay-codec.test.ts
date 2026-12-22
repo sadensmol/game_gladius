@@ -220,6 +220,28 @@ describe('combat binary state', () => {
   });
 });
 
+describe('facing binary state', () => {
+  function peer(id: bigint, facing: wire.Facing): wire.OtherPlayer {
+    return create(wire.OtherPlayerSchema, { id, character: { x: 0.5, pose: 1, gender: 1, age: 20, kimono: 'black', facing } });
+  }
+
+  it('decodes the facing side of a peer and of the owner', () => {
+    const players = makePlayersSnapshot(2);
+    players.players = [peer(7n, wire.Facing.LEFT)];
+    expect(toAppPlayers(players)?.players[0]?.facing, 'peer').toBe('left');
+    const owner = makeOwnerSnapshot(2);
+    if (owner.actor === undefined) return expect.fail('no owner actor');
+    owner.actor.facing = wire.Facing.LEFT;
+    expect(toAppOwner(owner)?.actor.facing, 'owner').toBe('left');
+  });
+
+  it('keeps the own facing side of each peer in one frame and reads a missing side as right', () => {
+    const players = makePlayersSnapshot(2);
+    players.players = [peer(7n, wire.Facing.RIGHT), peer(8n, wire.Facing.LEFT), peer(9n, wire.Facing.UNSPECIFIED)];
+    expect(toAppPlayers(players)?.players.map(({ id, facing }) => [id, facing ?? 'right'])).toEqual([[7, 'right'], [8, 'left'], [9, 'right']]);
+  });
+});
+
   it('confirmed clothing boundary > decodes uniform owner and peer clothing without repurposing kimono color', () => {
     const owner = makeOwnerSnapshot(2);
     expect(owner.actor).toBeDefined();

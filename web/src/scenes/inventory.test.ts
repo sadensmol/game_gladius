@@ -348,7 +348,8 @@ describe('contextual inventory pointer targets', () => {
       if (Math.abs(middle - source.x) <= 20) break;
       game.holdKey(middle < source.x ? 'ArrowRight' : 'ArrowLeft', 40);
     }
-    const hand = game.shown().find((node) => node.kind === 'circle' && node.interactive && node.x === source.x && node.y === source.y);
+    // the hand of the source, over it or moved straight up or down off the attack and defense buttons
+    const hand = game.shown().find((node) => node.kind === 'circle' && node.interactive && node.x === source.x);
     const label = game.shown().find((node) => node.kind === 'text' && node.text === 'Eat');
     assert(hand !== undefined && label !== undefined);
     const action = game.shown().find((node) => node.kind === 'rectangle' && node.interactive && node.x === label.x && node.y === label.y);
@@ -361,7 +362,7 @@ describe('contextual inventory pointer targets', () => {
     const slot = inventoryLayout(game.window.width, game.window.height)[1];
     assert(slot !== undefined);
     game.tap({ x: slot.x + slot.width / 2, y: slot.y + slot.height / 2 });
-    game.tap({ x: source.x, y: source.y });
+    game.tap({ x: hand.x, y: hand.y });
     expect(game.checkpoint()).toEqual({
       slots: [{ item: 'apple', sourceId: 'street.apple' }, PLATE, null, null], selected: 0,
     });
