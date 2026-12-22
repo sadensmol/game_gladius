@@ -20,6 +20,8 @@ export type OthersStage = {
   readonly loadPerson: (look: PersonLook) => boolean;
   readonly addPerson: (look: PersonLook) => RoomPerson;
   readonly addHand: () => HandButton;
+  // moves a hand off the attack and defense buttons
+  readonly clearHand?: (place: ButtonPlace) => ButtonPlace;
   readonly addStar: () => Phaser.GameObjects.Image;
   // of this player's character
   readonly jump: () => boolean;
@@ -315,7 +317,8 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
       hand.drawing.setVisible(false);
       return;
     }
-    const freest = places.reduce((best, place) => (clearance(best, buttons) < Math.min(clearance(place, buttons), 0) ? place : best));
+    const chosen = places.reduce((best, place) => (clearance(best, buttons) < Math.min(clearance(place, buttons), 0) ? place : best));
+    const freest = stage.clearHand?.(chosen) ?? chosen;
     hand.circle.setPosition(freest.x, freest.y).setDisplaySize(2 * radius, 2 * radius);
     hand.drawing.setPosition(freest.x, freest.y).setScale(radius / BUTTON_RADIUS);
   };

@@ -1712,16 +1712,19 @@ export class TrainingScene extends Phaser.Scene {
       viewOffset = motion.offset * roomScale(this.scale.width, this.scale.height) - this.scale.width / 2;
     }
     // a hand that the fixed attack and defense buttons would cover moves to the nearest free place
-    const shownHandPlace = (part: HandName, width: number, height: number): ButtonPlace => {
-      const home = homeHandPlace(part, width, height);
+    const clearOfCombat = (home: ButtonPlace, others: readonly ButtonPlace[], width: number, height: number): ButtonPlace => {
       const pair = combatPlaces(width, height);
       if (pair === undefined) return home;
       const covers = [pair.attack, pair.defense];
       if (!covers.some((cover) => discsOverlap(home, cover, HAND_GAP))) return home;
-      const controls = [...Object.values(buttonLayout(width, height)), pushUpButtonPlace(width, height)];
-      const others = allHands().filter((hand) => hand.part !== part).map((hand) => homeHandPlace(hand.part, width, height));
+      const controls = [...BUTTON_NAMES.map((name) => shownButtonPlace(name, width, height)), pushUpButtonPlace(width, height)];
       return freeHandPlace(home, covers, [...controls, ...others], width, height);
     };
+    const shownHandPlace = (part: HandName, width: number, height: number): ButtonPlace => clearOfCombat(
+      homeHandPlace(part, width, height),
+      allHands().filter((hand) => hand.part !== part).map((hand) => homeHandPlace(hand.part, width, height)),
+      width, height,
+    );
     const homeHandPlace = (part: HandName, width: number, height: number): ButtonPlace => {
       if (part === 'pet' && room === 'hall') {
         const { box, walking, stride } = hallPetPose(width, height, petElapsedMs);
@@ -1774,6 +1777,7 @@ export class TrainingScene extends Phaser.Scene {
             loadPerson: this.otherPersonLoader(),
             addPerson: (look) => this.addPerson(look),
             addHand: () => this.addHandButton(),
+            clearHand: (place) => clearOfCombat(place, allHands().filter(({ part }) => isHandShown(part)).map(({ part }) => shownHandPlace(part, this.scale.width, this.scale.height)), this.scale.width, this.scale.height),
             addStar: () => this.add.image(0, 0, STAR.key).setDepth(WASH_DEPTH),
             jump: managed === undefined ? jump : () => true,
             ...(managed === undefined ? {} : { requestFive: (id: number) => managed.giveFive(id) }),
@@ -3161,13 +3165,23 @@ export class TrainingScene extends Phaser.Scene {
     // how far the school lifts the inventory bar in a narrow window
     const inventoryRaise = (width: number, height: number): number => room === 'school98' && width < 600
       ? (inventoryLayout(width, height)[0]?.y ?? 0) - (height < 420 ? height - 64 : clockStripHeight(width, height) + 76) : 0;
-    const combatPlaces = (width: number, height: number): CombatButtonPlaces | undefined => {
-      const jumpCircle = buttons.find(({ name }) => name === 'up')?.circle;
-      return jumpCircle === undefined ? undefined : combatButtonPlaces(width, height, {
-        jump: { x: jumpCircle.x, y: jumpCircle.y, radius: jumpCircle.displayWidth / 2 },
+    const combatPlaces = (width: number, height: number): CombatButtonPlaces | undefined =>
+      !buttons.some(({ name }) => name === 'up') ? undefined : combatButtonPlaces(width, height, {
+        jump: shownButtonPlace('up', width, height),
         action: pushUpButtonPlace(width, height),
         inventory: inventoryLayout(width, height).map((box) => ({ ...box, y: box.y - inventoryRaise(width, height) })),
       });
+    // the club and the school keep the buttons big and inside the window
+    const shownButtonPlace = (name: RoomButtonName, width: number, height: number): ButtonPlace => {
+      const places = buttonLayout(width, height);
+      let { x, y, radius } = places[name];
+      if (room === 'club' || room === 'school98') {
+        radius = Math.max(22, radius);
+        x = name === 'up' || name === 'gameSettings' ? Math.min(x, width - radius - 8) : Math.max(x, radius + 8);
+        if (name === 'right') x = Math.max(x, Math.max(22, places.left.radius) * 2 + 38);
+        y = name === 'settings' || name === 'gameSettings' ? Math.max(y, radius + 8) : Math.min(y, height - radius - 8);
+      }
+      return { x, y, radius };
     };
     const placeCombat = (width: number, height: number): void => {
       const combatTarget = nearestCombatTarget();
@@ -3303,15 +3317,8 @@ export class TrainingScene extends Phaser.Scene {
       lesson?.layOut();
       placeItemCues(width, height);
       placePerson(width, height);
-      const places = buttonLayout(width, height);
       for (const { name, circle, icon } of buttons) {
-        let { x, y, radius } = places[name];
-        if (room === 'club' || room === 'school98') {
-          radius = Math.max(22, radius);
-          x = name === 'up' || name === 'gameSettings' ? Math.min(x, width - radius - 8) : Math.max(x, radius + 8);
-          if (name === 'right') x = Math.max(x, Math.max(22, places.left.radius) * 2 + 38);
-          y = name === 'settings' || name === 'gameSettings' ? Math.max(y, radius + 8) : Math.min(y, height - radius - 8);
-        }
+        const { x, y, radius } = shownButtonPlace(name, width, height);
         circle.setPosition(x, y).setDisplaySize(2 * radius, 2 * radius);
         icon.setPosition(x, y).setScale(radius / BUTTON_RADIUS);
         circle.setVisible(name === 'settings' || name === 'gameSettings' || (!lesson?.active && !school?.shown));
@@ -3367,6 +3374,7 @@ export class TrainingScene extends Phaser.Scene {
         language,
         player: () => character ?? player,
         area: schoolArea,
+        clearHand: (place, others) => clearOfCombat(place, others, this.scale.width, this.scale.height),
         near: (box) => {
           if (combatActive() || combatControls?.opened() || inSettings || meetingSuspended || opened !== undefined || schoolTransition !== undefined) return false;
           const scale = roomScale(this.scale.width, this.scale.height);
