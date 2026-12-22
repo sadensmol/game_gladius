@@ -97,7 +97,7 @@ import { DEFAULT_COMBAT, advancePractice, practiceCombat } from '../combat';
 import { COMBAT_TEXTS } from '../combat-texts';
 import type { CombatSlot, CombatState } from '../meet/gameplay';
 import { addCombatControls, combatButtonPlaces } from './combat-controls';
-import { combatActorPlace, combatFacing } from './combat-movement';
+import { type CombatFighter, combatFigures, combatTargetOnSide, type Facing } from './combat-movement';
 import { SCENE_GAMEPLAY_KEY, type GameplayIntent, type OwnerSnapshot, type SceneGameplay, type ShopSource } from '../meet/gameplay';
 import { toInventoryView } from '../meet/gameplay-codec';
 import type { MeetingPose, SharedAppearance } from '../meet/wire';
@@ -121,6 +121,7 @@ import {
   personPose,
   radians,
   runningGait,
+  sideStanding,
   startJump,
   stepLift,
 } from '../person-motion';
@@ -718,6 +719,8 @@ type PersonPlace = RestPlace & {
   readonly kimonoOn: boolean;
   readonly running?: boolean;
   readonly outfit?: Outfit;
+  // the side a person in a kimono turns to when it stands; absent is right
+  readonly facing?: Facing;
 };
 
 // what the pictures of a person need to know
@@ -1071,6 +1074,7 @@ export function handPlace(part: HandName, width: number, height: number, room?: 
   const share = isStored(part) ? STORED[part].place : HAND_SHARES[part];
   return { x: box.x + (part === 'kimono' ? HAND_SHARES.wardrobe.x : share.x) * box.width, y: box.y + share.y * box.height, radius: handRadius(width, height) };
 }
+
 
 function drawHand(drawing: Phaser.GameObjects.Graphics, isCrossedOut: boolean): void {
   // the palm, the fingers and the thumb lie side by side: where two of them overlap, the hand would be darker
@@ -1466,6 +1470,10 @@ export class TrainingScene extends Phaser.Scene {
       this.clearHeldKeys();
     };
     const exterior = streetContext(room, homeStop) !== undefined;
+    // the side of the last walk
+    let facing: Facing = 1;
+    // this player's character while it is in a BJJ exchange, in window pixels
+    let fighter: CombatFighter | undefined;
     let motion: PersonMotion = { ...AT_REST, offset: room === 'club'
       ? CLUB_TRAINING_X + DOOR_BOX.x - BESIDE_DOOR_GAP - PERSON_SIZE * heightShare * PERSON_DRAWN_SHARE / 2
       : startOffset(this.scale.width, this.scale.height, { heightShare, room, from, homeStop, schoolFrom, shopFrom }) };
@@ -2732,6 +2740,11 @@ export class TrainingScene extends Phaser.Scene {
         return;
       }
       const scale = roomScale(width, height);
+      if (motion.direction !== 0) {
+        facing = motion.direction;
+      } else if (managedOwner?.actor.facing !== undefined) {
+        facing = managedOwner.actor.facing === 'left' ? -1 : 1;
+      }
       // a window with no size has no limits: they would be NaN, and the character would never come back
       if (scale > 0 && managed === undefined) {
         const halfWidth = PERSON_SIZE * heightShare * PERSON_DRAWN_SHARE / 2;
@@ -2757,11 +2770,13 @@ export class TrainingScene extends Phaser.Scene {
       const place = resting === undefined ? (lying ?? standing) : { ...resting, x: Math.min(resting.x, maxX) };
       const pose = depth === undefined ? undefined : pushUpPose(depth);
       const mouth = {
-        x: place.x + box.width * (0.5 + (FACE_SHIFT * motion.direction) / PERSON_FRAME),
+        x: place.x + box.width * (0.5 + (FACE_SHIFT * (motion.direction !== 0 ? motion.direction : kimonoOn && rest === undefined ? facing : 0)) / PERSON_FRAME),
         y: place.y + box.height * MOUTH_SHARE - scale * heightAboveFloor(motion, person.gait),
       };
       const eating = eatenMs === undefined ? undefined : { leftShare: leftShare(eatenMs), mouth };
       const practicePlace = lesson?.playerPlace();
+      const active = currentCombat().active;
+      fighter = active === undefined ? undefined : { combat: active, middleX: standing.x + box.width / 2, floorY: box.y + box.height, size: box.width, facing };
       if (room === 'club' && hydration.phase === 'recovering') {
         if (lesson?.active) {
           const stage = bjjStage(width, height, lesson.state.phase === 'choosing' || lesson.state.phase === 'moving');
@@ -2771,18 +2786,14 @@ export class TrainingScene extends Phaser.Scene {
         } else {
           person.show({ ...standing, size: box.width, rest: 'chair1', floorPose: undefined, carried: undefined, kimonoOn, outfit }, AT_REST, scale);
         }
-      } else if (currentCombat().active !== undefined) {
-        const active = currentCombat().active;
-        if (active !== undefined) {
-          const fighterXs = managedOwner === undefined ? [] : (managed?.others() ?? []).filter(({ combat }) => combat !== undefined)
-            .map(({ x }) => x * (managedOwner?.place.width ?? 0));
-          const facing = managedOwner === undefined ? 1 : combatFacing(managedOwner.actor.worldX, fighterXs);
-          const shown = combatActorPlace(active, { middleX: standing.x + box.width / 2, floorY: box.y + box.height, size: box.width }, facing);
+      } else if (fighter !== undefined) {
+        const [shown] = combatFigures([fighter, ...(others?.fighters() ?? [])]);
+        if (shown !== undefined) {
           person.show({ ...shown, rest: undefined, floorPose: shown.pose, carried: undefined, kimonoOn }, AT_REST, scale);
         }
       } else if (!isWarmingUp()) {
         person.show(practicePlace === undefined
-          ? { ...place, size: box.width, rest: playerRest, floorPose: pose, carried, eating, kimonoOn, outfit, running: isRunning,
+          ? { ...place, size: box.width, rest: playerRest, floorPose: pose, carried, eating, kimonoOn, outfit, running: isRunning, facing,
             household: managed !== undefined
               ? (managedHousehold === undefined ? undefined : { kind: managedHousehold.kind, elapsedMs: managedHousehold.elapsedMs })
               : (canUseHousehold() && inventory.using?.kind !== undefined ? { kind: inventory.using.kind, elapsedMs: inventory.using.elapsedMs } : undefined) }
@@ -2823,7 +2834,7 @@ export class TrainingScene extends Phaser.Scene {
       others?.move(deltaMs, {
         me,
         ...(managedOwner === undefined ? {} : { world: managedOwner.place }),
-        ...(managedOwner === undefined || currentCombat().active === undefined ? {} : { fighterX: managedOwner.actor.worldX }),
+        ...(fighter === undefined ? {} : { fighter }),
         isBusy: rest !== undefined || isBusy(),
         buttons: [
           ...buttons.filter(({ circle }) => circle.visible).map(({ circle }) => ({ x: circle.x, y: circle.y, radius: circle.displayWidth / 2 })),
@@ -2838,15 +2849,16 @@ export class TrainingScene extends Phaser.Scene {
       const owner = managed?.owner();
       if (owner === undefined || !managedReady() || combatActive() || !clothingEligibility(outfitOf(owner.actor)).fighting) return undefined;
       const scale = roomScale(this.scale.width, this.scale.height);
-      return managed?.others().map((peer) => ({ peer, x: peer.x * owner.place.width }))
+      const candidates = (managed?.others() ?? []).map((peer) => ({ peer, x: peer.x * owner.place.width }))
         .filter(({ peer, x }) => !peer.busy && peer.pose === 'stand' && clothingEligibility(peer.outfit ?? 'kimono').fighting &&
-          Math.abs(x - owner.actor.worldX) < 75 &&
           Math.abs(x - (ownerMotion?.motion.offset ?? owner.actor.worldX)) < 75)
         .filter(({ x }) => {
           const projected = exterior || room === 'club' ? x * scale - viewOffset : roomLeft(this.scale.width, this.scale.height) + x * scale;
           return projected >= 22 && projected <= this.scale.width - 22;
         })
-        .sort((a, b) => Math.abs(a.x - owner.actor.worldX) - Math.abs(b.x - owner.actor.worldX) || a.peer.id - b.peer.id)[0];
+        .sort((a, b) => a.peer.id - b.peer.id);
+      const id = combatTargetOnSide(owner.actor.worldX, facing, candidates.map(({ peer, x }) => ({ id: peer.id, x })));
+      return candidates.find(({ peer }) => peer.id === id);
     };
     const placeFoodButton = (width: number, height: number): void => {
       const food = foodToEat();
@@ -2957,7 +2969,7 @@ export class TrainingScene extends Phaser.Scene {
       if (combatActive() || combatControls?.opened()) action = undefined;
       bar?.show(inventory, {
         slotsVisible: slotsVisible(),
-        ...(room === 'school98' && width < 600 ? { raiseBy: (inventoryLayout(width, height)[0]?.y ?? 0) - (height < 420 ? height - 64 : clockStripHeight(width, height) + 76) } : {}),
+        ...(inventoryRaise(width, height) === 0 ? {} : { raiseBy: inventoryRaise(width, height) }),
         ...(room === 'school98' && schoolArea === 'cafe' && height < 420
           ? { captionX: width / 2 - 2 * (inventoryLayout(width, height)[0]?.width ?? 0) } : {}),
         actionX, actionY, actionWidth, action,
@@ -3100,6 +3112,9 @@ export class TrainingScene extends Phaser.Scene {
         sign.show(words, width, height);
       }
     };
+    // how far the school lifts the inventory bar in a narrow window
+    const inventoryRaise = (width: number, height: number): number => room === 'school98' && width < 600
+      ? (inventoryLayout(width, height)[0]?.y ?? 0) - (height < 420 ? height - 64 : clockStripHeight(width, height) + 76) : 0;
     const placeCombat = (width: number, height: number): void => {
       const combatTarget = nearestCombatTarget();
       combatTargetMark?.clear();
@@ -3112,26 +3127,17 @@ export class TrainingScene extends Phaser.Scene {
       const combat = currentCombat();
       const active = combat.active;
       const jumpCircle = buttons.find(({ name }) => name === 'up')?.circle;
-      const boxOf = ({ x, y, displayWidth, displayHeight }: Phaser.GameObjects.Arc): Box =>
-        ({ x: x - displayWidth / 2, y: y - displayHeight / 2, width: displayWidth, height: displayHeight });
       const places = jumpCircle === undefined ? undefined : combatButtonPlaces(width, height, {
         jump: { x: jumpCircle.x, y: jumpCircle.y, radius: jumpCircle.displayWidth / 2 },
         action: pushUpButtonPlace(width, height),
-        reserved: [
-          ...buttons.filter(({ name, circle }) => circle.visible && name !== 'up').map(({ circle }) => boxOf(circle)),
-          ...(bar?.targets() ?? []).map(({ x, y, radius }) => ({ x: x - radius, y: y - radius - 40, width: radius * 2, height: radius * 2 + 80 })),
-          ...(school?.targets() ?? []).map(({ box }) => box),
-          ...(visit?.targets() ?? []),
-          ...allHands().filter(({ circle }) => circle.visible).map(({ circle }) => boxOf(circle)),
-          // a tap anywhere on a door picture must reach the door, whatever its hand shows
-          ...(hasHands ? doors : []).map(({ part }) => shownDoorBox(part, width, height)),
-        ],
+        inventory: inventoryLayout(width, height).map((box) => ({ ...box, y: box.y - inventoryRaise(width, height) })),
       });
+      const visible = managedReady() && !inSettings && !meetingSuspended && !lesson?.active && !school?.shown &&
+        pushUps === undefined && !isWarmingUp() && greetingMs === undefined &&
+        phoneMove === undefined && !visit?.isMenuOpen() && !shopCatalogue?.isOpen() && !shop?.isOpen() &&
+        !(room === 'club' && hydration.phase === 'recovering');
       combatControls?.show(combat, {
-        visible: managedReady() && !inSettings && !meetingSuspended && !lesson?.active && !school?.shown &&
-          pushUps === undefined && !isWarmingUp() && greetingMs === undefined &&
-          phoneMove === undefined && !visit?.isMenuOpen() && !shopCatalogue?.isOpen() && !shop?.isOpen() &&
-          !(room === 'club' && hydration.phase === 'recovering'),
+        visible,
         message: active?.result !== undefined ? COMBAT_TEXTS[language].results[active.result]
           : active?.role === 'defender' ? COMBAT_TEXTS[language].incoming : '',
         ...(places === undefined ? {} : { places }),
@@ -4188,10 +4194,11 @@ export class TrainingScene extends Phaser.Scene {
     let personDepth = 0;
 
     const show = (personPlace: PersonPlace, motion: PersonMotion, scale: number): void => {
-      const { x: frameX, y: floorY, angle, size, rest, floorPose, carried, eating, household, kimonoOn, running } = personPlace;
+      const { x: frameX, y: floorY, angle, size, rest, floorPose, carried, eating, household, kimonoOn, running, facing: standingSide = 1 } = personPlace;
       const activeGait = running ? runningGait(gait) : gait;
       const frameScale = size / PERSON_FRAME;
-      let pose = floorPose ?? personPose(motion, activeGait);
+      const walkingPose = floorPose ?? personPose(motion, activeGait);
+      let pose = kimonoOn && floorPose === undefined && rest === undefined && !walkingPose.moving ? sideStanding(standingSide) : walkingPose;
       let householdPoint: Point | undefined;
       if (household !== undefined && frameScale > 0) {
         const phase = household.elapsedMs * Math.PI / (household.kind === 'dry' ? 350 : 120);

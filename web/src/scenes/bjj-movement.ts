@@ -95,7 +95,7 @@ export function addBjjCoach(scene: Phaser.Scene, depth: number): {
   const inFront = scene.add.graphics().setDepth(depth);
   return {
     show: ({ x, y, size, angle, pose }, visible) => {
-      body.setPosition(x, y).setDisplaySize(size, size).setAngle(angle).setVisible(visible);
+      body.setPosition(x, y).setDisplaySize(size, size).setAngle(angle).setFlipX(pose.turn < 0).setVisible(visible);
       for (const drawing of [behind, inFront]) {
         drawing.setPosition(x, y).setAngle(angle).setScale(size / PERSON_FRAME).setVisible(visible);
       }

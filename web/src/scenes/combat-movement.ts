@@ -1,8 +1,8 @@
 import type * as Phaser from 'phaser';
 import type { CombatMove, CombatResult, CombatRole, PublicCombat } from '../meet/gameplay';
-import { PERSON_FRAME } from '../person-motion';
+import { PERSON_FRAME, radians } from '../person-motion';
 import { type Angles, BJJ_FRAMES, type BjjActorPlace, type BjjPlacement, blendFrames, type Frame, STAND, toPose } from './bjj-movement';
-import { type Point, SOLE_Y, turnedExtent } from './person-limbs';
+import { FOREARM, MIDDLE_X, type Point, SHOULDER_Y, SOLE_Y, type TurnedBody, turnedBody, turnedExtent, UPPER_ARM } from './person-limbs';
 
 export type Facing = -1 | 1;
 
@@ -46,6 +46,8 @@ const FLATTENED = lean(82, 25, [85, 95, 80, 90], [-88, -88, -86, -86]);
 const TIPPING = lean(-35, -15, [60, 130, 50, 140], [40, 20, 30, 10]);
 const ON_THE_BACK = lean(-80, -30, [150, 175, 140, 170], [130, 170, 120, 175]);
 const COLLAR_TIE = lean(5, 15, [80, 125, 60, 95], [18, -5, -18, -8]);
+// the leg that the winner of a single-leg holds, against the body
+const HELD_LEG = [65, 10] as const;
 const STAND_UP = BJJ_FRAMES['technical-stand-up'].slice(1);
 
 function windupFrames(move: CombatMove | undefined): readonly Frame[] {
@@ -88,7 +90,7 @@ function actionFrames(move: CombatMove | undefined, result: CombatResult | undef
 
 function recoveryFrames(role: CombatRole, move: CombatMove | undefined, result: CombatResult | undefined, start: Frame): readonly Frame[] {
   if (result === 'won') return [start, TOP_KNEEL, TOP_KNEEL, STAND];
-  if (result === 'lost') return [start, ON_THE_BACK, ...STAND_UP];
+  if (result === 'lost') return [start, ON_THE_BACK, ON_THE_BACK, ...STAND_UP];
   if (result === 'draw') return [start, COLLAR_TIE, COLLAR_TIE, STAND];
   if (role === 'attacker' && result === 'defended' && move === 'double-leg') return [start, FLATTENED, FLATTENED, STAND];
   if (move === 'hip-escape') return [start, ...STAND_UP];
@@ -104,44 +106,219 @@ function combatFrame({ role, move, result, elapsedMs }: PublicCombat): Frame {
   return blendFrames(recoveryFrames(role, move, result, action.at(-1) ?? windupEnd), (elapsedMs - ACTION_MS) / (END_MS - ACTION_MS));
 }
 
-export function combatFacing(selfX: number, fighterXs: readonly number[]): Facing {
-  const nearest = fighterXs.filter((x) => x !== selfX && Math.abs(x - selfX) <= REACH)
-    .sort((a, b) => Math.abs(a - selfX) - Math.abs(b - selfX))[0];
-  return nearest !== undefined && nearest < selfX ? -1 : 1;
-}
-
-export function combatActorPlace(action: PublicCombat, { middleX, floorY, size }: BjjPlacement, facing: Facing): BjjActorPlace {
-  const frame = combatFrame(action);
-  const pose = { ...toPose(frame), turn: facing };
-  const unit = size / PERSON_FRAME;
-  const { middle, bottom } = turnedExtent(pose, frame.angle);
-  const standing = 1 - Math.min(1, Math.max(0, Math.min(action.elapsedMs, END_MS - action.elapsedMs) / STANDING_LIFT_MS));
-  return {
-    x: middleX - unit * middle + facing * unit * frame.shift,
-    y: floorY - unit * bottom - unit * (PERSON_FRAME - SOLE_Y) * standing,
-    size, angle: facing * frame.angle, pose,
-  };
+// a partner at the same place counts on both sides
+export function combatTargetOnSide(selfX: number, facing: Facing, peers: readonly Readonly<{ id: number; x: number }>[]): number | undefined {
+  return peers.filter(({ x }) => facing * (x - selfX) >= 0 && Math.abs(x - selfX) < REACH)
+    .sort((a, b) => Math.abs(a.x - selfX) - Math.abs(b.x - selfX))[0]?.id;
 }
 
 export type CombatFighter = Readonly<{ combat: PublicCombat; middleX: number; floorY: number; size: number; facing: Facing }>;
-export type CombatBody = Readonly<{
-  head: Point; chest: Point; hips: Point;
-  hands: readonly [Point, Point]; knees: readonly [Point, Point]; feet: readonly [Point, Point];
-}>;
+export type CombatBody = TurnedBody;
 export type CombatFigure = BjjActorPlace & Readonly<{ body: CombatBody }>;
 
-export function combatTargetOnSide(_selfX: number, _facing: Facing, _peers: readonly Readonly<{ id: number; x: number }>[]): number | undefined {
-  return undefined;
+// the moments of a pair, in ms of the exchange: the hold grows between the first two and fades between the last two
+type Hold = readonly [number, number, number, number];
+
+const GRIP_WON: Hold = [950, 1100, 1450, 1650];
+const GRIP_STOPPED: Hold = [950, 1080, 1150, 1300];
+const FRAMING: Hold = [950, 1100, 1400, 1600];
+const CLINCH: Hold = [1050, 1300, 1750, 1900];
+const SPRAWL_ON_TOP: Hold = [1000, 1250, 1600, 1850];
+const WINNER_ON_TOP: Hold = [1250, 1500, 1650, 1850];
+// of the length of a person, how far from the partner's grip point the attacker's shoulder stays while it holds
+const GRIP_DISTANCE = 0.2;
+// of the length of a person, how high above the shooter's back the chest of the sprawl rests
+const SPRAWL_HEIGHT = 0.08;
+
+// the frame and the place of one fighter, all in the frame of a fighter who faces right
+type Posed = Readonly<{
+  fighter: CombatFighter; facing: Facing; frame: Frame;
+  // in window pixels, toward the partner and up
+  shift: number; lift: number;
+}>;
+
+function smooth(value: number, from: number, to: number): number {
+  const share = Math.min(1, Math.max(0, (value - from) / (to - from)));
+  return (1 - Math.cos(Math.PI * share)) / 2;
 }
 
-export function combatFigures(fighters: readonly CombatFighter[]): readonly CombatFigure[] {
-  return fighters.map(({ middleX, floorY, size }) => {
-    const point = { x: middleX, y: floorY };
-    return {
-      x: middleX - size / 2, y: floorY - size, size, angle: 0, pose: toPose(STAND),
-      body: { head: point, chest: point, hips: point, hands: [point, point], knees: [point, point], feet: [point, point] },
-    };
+function holdAt(ms: number, [inFrom, inTo, outFrom, outTo]: Hold): number {
+  return smooth(ms, inFrom, inTo) * (1 - smooth(ms, outFrom, outTo));
+}
+
+// the place of a fighter comes from its own frame; the arms that reach the partner do not move it
+function figureOf({ fighter: { combat, middleX, floorY, size }, facing, frame, shift, lift }: Posed, arms: Angles = frame.arms): CombatFigure {
+  const unit = size / PERSON_FRAME;
+  const { middle, bottom } = turnedExtent(toPose(frame), frame.angle);
+  const standing = 1 - Math.min(1, Math.max(0, Math.min(combat.elapsedMs, END_MS - combat.elapsedMs) / STANDING_LIFT_MS));
+  const left = middleX - unit * middle + unit * frame.shift + shift;
+  const top = floorY - unit * bottom - unit * (PERSON_FRAME - SOLE_Y) * standing - lift;
+  const turn = radians(frame.angle);
+  // the one who faces left is the mirror picture around its own middle
+  const toWindow = ({ x, y }: Point): Point => {
+    const rightX = left + unit * (x * Math.cos(turn) - y * Math.sin(turn));
+    return { x: facing === 1 ? rightX : 2 * middleX - rightX, y: top + unit * (x * Math.sin(turn) + y * Math.cos(turn)) };
+  };
+  const pose = { ...toPose({ ...frame, arms }), turn: facing };
+  const body = turnedBody(pose);
+  return {
+    x: facing === 1 ? left : 2 * middleX - left - 2 * unit * middle, y: top,
+    size, angle: facing * frame.angle, pose,
+    body: {
+      head: toWindow(body.head), chest: toWindow(body.chest), hips: toWindow(body.hips),
+      hands: [toWindow(body.hands[0]), toWindow(body.hands[1])],
+      knees: [toWindow(body.knees[0]), toWindow(body.knees[1])],
+      feet: [toWindow(body.feet[0]), toWindow(body.feet[1])],
+    },
+  };
+}
+
+// a window point in the frame of the posed fighter
+function toFrame({ fighter: { middleX, size }, facing, frame, shift }: Posed, figure: CombatFigure, { x, y }: Point): Point {
+  const unit = size / PERSON_FRAME;
+  const { middle } = turnedExtent(toPose(frame), frame.angle);
+  const left = middleX - unit * middle + unit * frame.shift + shift;
+  const dx = ((facing === 1 ? x : 2 * middleX - x) - left) / unit;
+  const dy = (y - figure.y) / unit;
+  const turn = radians(frame.angle);
+  return { x: dx * Math.cos(turn) + dy * Math.sin(turn), y: -dx * Math.sin(turn) + dy * Math.cos(turn) };
+}
+
+// the angles of an arm of the frame whose hand reaches the point, or comes as near as it can
+function armTo(target: Point): readonly [number, number] {
+  const dx = target.x - MIDDLE_X;
+  const dy = target.y - SHOULDER_Y;
+  const reach = Math.max(UPPER_ARM - FOREARM + 0.001, Math.min(UPPER_ARM + FOREARM - 0.001, Math.hypot(dx, dy)));
+  const upper = Math.atan2(dx, dy) - Math.acos((UPPER_ARM ** 2 + reach ** 2 - FOREARM ** 2) / (2 * UPPER_ARM * reach));
+  const elbow = { x: UPPER_ARM * Math.sin(upper), y: UPPER_ARM * Math.cos(upper) };
+  return [degrees(upper), degrees(Math.atan2(dx - elbow.x, dy - elbow.y))];
+}
+
+function degrees(angle: number): number {
+  return (angle * 180) / Math.PI;
+}
+
+function mix(from: number, to: number, share: number): number {
+  return from + share * (to - from);
+}
+
+type Grip = Readonly<{ hold: number; points: (partner: CombatBody) => readonly [Point, Point] }>;
+
+function along(from: Point, to: Point, share: number): Point {
+  return { x: mix(from.x, to.x, share), y: mix(from.y, to.y, share) };
+}
+
+// where the hands of a fighter go on its partner, and how firmly at this moment
+function gripOf(own: PublicCombat): Grip | undefined {
+  const ms = own.elapsedMs;
+  if (own.result === 'draw') {
+    return { hold: holdAt(ms, CLINCH), points: ({ head, chest }) => [along(head, chest, 0.6), along(head, chest, 0.9)] };
+  }
+  if (own.move === 'frame' && (own.result === 'defended' || own.result === 'escaped')) {
+    return { hold: holdAt(ms, FRAMING), points: ({ head, chest, hips }) => [along(head, chest, 0.85), along(chest, hips, 0.25)] };
+  }
+  if (own.role !== 'attacker' || own.result === undefined || own.result === 'lost' || own.result === 'cancelled' || own.result === 'practice') return undefined;
+  const hold = holdAt(ms, own.result === 'won' ? GRIP_WON : GRIP_STOPPED);
+  switch (own.move) {
+    case 'double-leg':
+      return { hold, points: ({ hips, knees }) => [along(hips, knees[0], 0.6), along(hips, knees[1], 0.6)] };
+    case 'single-leg':
+      return { hold, points: ({ knees, feet }) => [along(knees[0], feet[0], 0.15), along(knees[0], feet[0], 0.45)] };
+    case 'body-lock':
+      return { hold, points: ({ hips, chest }) => [along(hips, chest, 0.2), along(hips, chest, 0.3)] };
+    case 'sprawl':
+    case 'frame':
+    case 'hip-escape':
+    case undefined:
+      return undefined;
+  }
+}
+function alone(fighter: CombatFighter): CombatFigure {
+  return figureOf({ fighter, facing: fighter.facing, frame: combatFrame(fighter.combat), shift: 0, lift: 0 });
+}
+
+// the held leg of the loser of a single-leg goes up into the hands of the winner
+function withHeldLeg(frame: Frame, own: PublicCombat, partner: PublicCombat): Frame {
+  if (own.result !== 'lost' || partner.move !== 'single-leg' || partner.result !== 'won') return frame;
+  const lifted = holdAt(own.elapsedMs, GRIP_WON);
+  const [upper, lower, farUpper, farLower] = frame.legs;
+  return { ...frame, legs: [mix(upper, HELD_LEG[0], lifted), mix(lower, HELD_LEG[1], lifted), farUpper, farLower] };
+}
+
+function middleOf(a: Point, b: Point): Point {
+  return along(a, b, 0.5);
+}
+
+// toward the partner, in window pixels, as far as the fighter moves to hold it
+function closing(posed: Posed, grip: Grip | undefined, partner: CombatBody): number {
+  if (grip === undefined || grip.hold === 0) return 0;
+  const [first, second] = grip.points(partner);
+  const target = middleOf(first, second);
+  const { chest } = figureOf(posed).body;
+  return grip.hold * (posed.facing * (target.x - chest.x) - GRIP_DISTANCE * posed.fighter.size);
+}
+
+// the winner over the loser on its back, and the sprawl over the shooter
+function onTopOf(posed: Posed, partner: CombatBody): Posed {
+  const { combat, size } = posed.fighter;
+  const own = figureOf(posed).body;
+  const middle = middleOf(partner.head, partner.hips);
+  if (combat.move === 'sprawl' && combat.result === 'defended') {
+    const hold = holdAt(combat.elapsedMs, SPRAWL_ON_TOP);
+    const top = Math.min(partner.chest.y, partner.hips.y) - SPRAWL_HEIGHT * size;
+    return { ...posed, shift: posed.shift + hold * posed.facing * (middle.x - own.chest.x), lift: posed.lift + hold * Math.max(0, own.chest.y - top) };
+  }
+  if (combat.result === 'won') {
+    return { ...posed, shift: posed.shift + holdAt(combat.elapsedMs, WINNER_ON_TOP) * posed.facing * (middle.x - own.hips.x) };
+  }
+  return posed;
+}
+
+function reaching(posed: Posed, grip: Grip | undefined, partner: CombatBody): CombatFigure {
+  const figure = figureOf(posed);
+  if (grip === undefined || grip.hold === 0) return figure;
+  const [first, second] = grip.points(partner).map((point) => armTo(toFrame(posed, figure, point)));
+  const [upper, lower, farUpper, farLower] = posed.frame.arms;
+  return figureOf(posed, [
+    mix(upper, first?.[0] ?? upper, grip.hold), mix(lower, first?.[1] ?? lower, grip.hold),
+    mix(farUpper, second?.[0] ?? farUpper, grip.hold), mix(farLower, second?.[1] ?? farLower, grip.hold),
+  ]);
+}
+
+// both fighters of one exchange turn to each other and act on each other
+function pairFigures(one: CombatFighter, two: CombatFighter): readonly [CombatFigure, CombatFigure] {
+  const facing: Facing = two.middleX > one.middleX ? 1 : two.middleX < one.middleX ? -1 : one.facing;
+  const base = (fighter: CombatFighter, side: Facing, partner: CombatFighter): Posed => ({
+    fighter, facing: side, frame: withHeldLeg(combatFrame(fighter.combat), fighter.combat, partner.combat), shift: 0, lift: 0,
   });
+  const firstBase = base(one, facing, two);
+  const secondBase = base(two, facing === 1 ? -1 : 1, one);
+  const firstGrip = gripOf(one.combat);
+  const secondGrip = gripOf(two.combat);
+  // when both close the gap, each goes half the way
+  const share = (firstGrip?.hold ?? 0) > 0 && (secondGrip?.hold ?? 0) > 0 ? 0.5 : 1;
+  const firstClosed = { ...firstBase, shift: share * closing(firstBase, firstGrip, figureOf(secondBase).body) };
+  const secondClosed = { ...secondBase, shift: share * closing(secondBase, secondGrip, figureOf(firstBase).body) };
+  const secondPosed = onTopOf(secondClosed, figureOf(firstClosed).body);
+  const firstPosed = onTopOf(firstClosed, figureOf(secondPosed).body);
+  return [
+    reaching(firstPosed, firstGrip, figureOf(secondPosed).body),
+    reaching(secondPosed, secondGrip, figureOf(firstPosed).body),
+  ];
+}
+
+// fighters that share an exchange are a pair; the figures come in the order of the fighters
+export function combatFigures(fighters: readonly CombatFighter[]): readonly CombatFigure[] {
+  const paired = new Map<number, CombatFigure>();
+  fighters.forEach((fighter, index) => {
+    if (paired.has(index)) return;
+    const partnerIndex = fighters.findIndex((other, at) => at > index && !paired.has(at) && other.combat.id === fighter.combat.id);
+    const partner = fighters[partnerIndex];
+    if (partner === undefined) return;
+    const [own, other] = pairFigures(fighter, partner);
+    paired.set(index, own).set(partnerIndex, other);
+  });
+  return fighters.map((fighter, index) => paired.get(index) ?? alone(fighter));
 }
 
 // the one who does the move is black, the partner grey, as the black pictures of the other buttons

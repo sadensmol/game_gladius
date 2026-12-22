@@ -64,7 +64,9 @@ chosen. A selected gender, floor or pet shows as the framed picture of its row.
 - Grey hair: the hair keeps its own color up to age 40, turns grey step by step after it, and is
   fully grey at 50. The beard keeps its own color up to 45 and is half grey at 50.
 - Height: a 3-year-old is 60 % of the full height. The person grows evenly to the full
-  height at 18 and stays at it. The feet stay on the same line.
+  height at 18 and stays at it. The feet stay on the same line. The rule holds wherever a character with an age
+  is drawn: the setup screen, rooms, streets, lifts, trains, the club, school and peers. The school teacher is an
+  adult and has the full height.
 
 ## Room
 
@@ -93,7 +95,8 @@ The room of the training screen follows the gender and the age.
   The separate gear in the top-right opens game settings: [settings.md](settings.md).
   This also retains the demonstration, answers and unfinished movements of [BJJ practice](bjj-training.md).
 - Left and right: the character walks while the button is held and stays within the room's walls. It turns
-  to the side it walks to, and its arms and legs swing. When it stops, it faces the player.
+  to the side it walks to, and its arms and legs swing. When it stops, it faces the player; in a kimono it
+  keeps the side it last walked to, in side view with its arms down (a new character faces right). Rules: [combat.md](combat.md).
   Most rooms fit the window. In the wider gym, the view follows the character without moving the buttons:
   [bjj-training.md](bjj-training.md), *Larger gym*.
 - Up: one press is one jump, also during a walk. The arms go up and the legs bend.

@@ -357,8 +357,9 @@ describe('another player in the same place', () => {
       otherBody(game);
       live(game, LONG_MS);
       const body = otherBody(game);
+      // a standing kimono peer turns to its side, here right
       expect(
-        game.pictures(BOY_GI).filter(({ x, y, depth }) => depth === body.depth && Math.hypot(x - body.x, y - body.y) <= TOLERANCE),
+        game.shown().filter(({ kind, key, x, y, depth }) => kind === 'image' && key === 'room-boy-gi-moving-side' && depth === body.depth && Math.hypot(x - body.x, y - body.y) <= TOLERANCE),
         `${room}: the remote character's kimono`,
       ).toHaveLength(1);
 
@@ -806,7 +807,7 @@ describe('managed-mode TrainingScene integration', () => {
     });
     game.run(40);
     expect(session.others()).toMatchObject([{ id: 9, gender: 'boy', kimono: 'red' }]);
-    expect(game.pictures('room-boy-gi')).toHaveLength(1);
+    expect(game.pictures('room-boy-gi-moving-side')).toHaveLength(1);
 
     game.key('Space');
     expect(game.words()).toContain(TEXTS.en.shop.buy);

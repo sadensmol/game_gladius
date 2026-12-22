@@ -277,7 +277,7 @@ func (r *Runtime) publicLocked(game *gameRecord) PublicSnapshot {
 		if other.state.Actor.Seat != nil { x = other.preSeat }
 		x /= other.state.Place.Width
 		snapshot.Players = append(snapshot.Players, PublicPlayer{ID: other.publicID, X: math.Max(0, math.Min(1, x)), Pose: other.state.Actor.Pose, PushUpMS: other.state.Actor.PushUpMS,
-			Gender: other.state.Profile.Gender, Age: other.state.Profile.Age, Kimono: other.state.Profile.Kimono, Belt: copyValue(other.state.Profile.Belt), Seat: copyValue(other.state.Actor.Seat), Busy: r.playerBusyLocked(other), Outfit: other.state.Actor.EffectiveOutfit()})
+			Gender: other.state.Profile.Gender, Age: other.state.Profile.Age, Kimono: other.state.Profile.Kimono, Belt: copyValue(other.state.Profile.Belt), Seat: copyValue(other.state.Actor.Seat), Busy: r.playerBusyLocked(other), Outfit: other.state.Actor.EffectiveOutfit(), Facing: other.state.Actor.Facing})
 		if !other.state.Actor.EffectiveOutfit().CanTrain() { snapshot.Players[len(snapshot.Players)-1].Belt = nil }
 		if e := activeCombat(other.state); e != nil {
 			snapshot.Players[len(snapshot.Players)-1].Combat = &PublicCombat{ID: e.ID, Move: copyValue(e.Move), Phase: e.Phase,

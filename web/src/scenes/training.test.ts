@@ -697,7 +697,8 @@ describe('the space key', () => {
     const state = (): readonly boolean[] => {
       game.tapKey('Space');
       game.run(SHORT_MS);
-      return [game.isPictureShown(WARDROBE_OPEN), game.isPictureShown(KIMONO), game.isPictureShown(GIRL_GI)];
+      // a character in the kimono stands in side view; in home clothes it faces the player
+      return [game.isPictureShown(WARDROBE_OPEN), game.isPictureShown(KIMONO), game.isPictureShown(GIRL_MOVING_SIDE)];
     };
     game.walkTo('wardrobe');
 
@@ -1073,7 +1074,7 @@ describe('essential Space targets', () => {
     expect(wardrobe.isPictureShown(KIMONO), 'the required kimono is available').toBe(true);
     approachHand(wardrobe, 'kimono');
     wardrobe.tapKey('Space');
-    expect.soft(wardrobe.isPictureShown(GIRL_GI), 'the next Space puts on the required kimono').toBe(true);
+    expect.soft(wardrobe.isPictureShown(GIRL_MOVING_SIDE), 'the next Space puts on the required kimono, which stands in side view').toBe(true);
     expect.soft(wardrobe.isPictureShown(KIMONO), 'the worn kimono leaves the wardrobe').toBe(false);
 
     const kitchen = new FakeKeyboardGame({ room: 'kitchen', from: 'hall', kimonoOn: true }, age);
@@ -2105,7 +2106,7 @@ function project(body: Shown, ink: Box, flip: boolean): Box {
 
 describe('phone inventory clears the worn belt (TECH-155 B1)', () => {
   it.each([
-    { pose: 'front stop', leftMs: 500, rightMs: 0, x: 126.828, flip: false, side: false },
+    { pose: 'stop after a left walk', leftMs: 500, rightMs: 0, x: 126.828, flip: true, side: false },
     { pose: 'left walk', leftMs: 180, rightMs: 0, x: 169.884, flip: true, side: true },
     { pose: 'right reversal', leftMs: 500, rightMs: 180, x: 151.047, flip: false, side: true },
   ])('keeps visible slots and caption off the belt and hands at $pose without merging touch targets', (sample) => {
@@ -2133,7 +2134,8 @@ describe('phone inventory clears the worn belt (TECH-155 B1)', () => {
     expect(body.displayWidth).toBeCloseTo(224.25, 3);
     expect(body.displayHeight).toBeCloseTo(224.25, 3);
     expect(body.angle).toBe(0);
-    expect(body.key).toBe(sample.side ? 'room-girl-moving-side' : 'room-girl');
+    // the kimono stands in side view toward the last walk, as it walks
+    expect(body.key).toBe('room-girl-moving-side');
     expect(recording.flips.get(body.listeners)).toBe(sample.flip);
     const slots = recording.rectangles.filter(({ node, color, fillAlpha }) =>
       node.visible && node.alpha > 0 && node.interactive && color === 0xffffff && fillAlpha === 0.9);

@@ -78,6 +78,11 @@ const STANDING: PersonPose = {
 
 export type PersonLimbs = Pick<PersonPose, 'arms' | 'legs'>;
 
+// a person in a kimono stands turned to a side, ready to fight
+export function sideStanding(turn: -1 | 1): PersonPose {
+  return { ...STANDING, turn, moving: true };
+}
+
 // the top of a jump. the forearms go up in front of the chest, so the hands stay in the window at its edge
 const FRONT_JUMP: PersonLimbs = {
   arms: { left: { upper: 130, lower: -188 }, right: { upper: 130, lower: -188 } },

@@ -1,22 +1,40 @@
 import type * as Phaser from 'phaser';
-import { BJJ_COACH, DOOR } from '../assets';
+import { DOOR } from '../assets';
+import { PERSON_FLOOR_LINE, PERSON_SIZE } from '../person-motion';
+import { addBjjCoach, STAND, toPose } from './bjj-movement';
+import { PERSON_DRAWN_SHARE } from './person-place';
 import type { SchoolArea } from '../school-day';
-import { type Box, leftDoorBox, roomScale } from './room-geometry';
+import { type Box, leftDoorBox, ROOM_HEIGHT, ROOM_WIDTH, roomScale } from './room-geometry';
 import { drawFoodIcon } from './food-icons';
 import { drawWash } from './washing';
 
 export type SchoolObject = 'classroomA' | 'classroomB' | 'cafe' | 'hall' | 'teacher' | 'counter' | 'seat' | 'sink';
+
+// the middle of the teacher, in room units
+const TEACHER_X = 580;
+
+// the square picture of the grown-up teacher, standing on the floor line of the player
+function teacherFrame(width: number, height: number): Box {
+  const scale = roomScale(width, height);
+  const size = PERSON_SIZE * scale;
+  return { x: (width - ROOM_WIDTH * scale) / 2 + TEACHER_X * scale - size / 2, y: (height * PERSON_FLOOR_LINE) / ROOM_HEIGHT - size, width: size, height: size };
+}
 
 export function schoolRoomBoxes(width: number, height: number): Readonly<Record<SchoolObject, Box>> {
   const scale = roomScale(width, height);
   const left = (width - 800 * scale) / 2;
   const floor = height * 0.7;
   const at = (x: number, up: number, w: number, h: number): Box => ({ x: left + x * scale, y: floor - up * scale, width: w * scale, height: h * scale });
+  const teacher = teacherFrame(width, height);
   return {
     hall: { ...leftDoorBox(width, height), x: left + 10 * scale }, classroomA: at(245, 220, 110, 220), classroomB: at(445, 220, 110, 220), cafe: at(645, 220, 110, 220),
-    teacher: at(460, 210, 240, 240), counter: at(250, 100, 190, 140), seat: at(510, 15, 90, 150), sink: at(670, 100, 100, 140),
+    teacher: { ...teacher, x: teacher.x + ((1 - PERSON_DRAWN_SHARE) / 2) * teacher.width, width: PERSON_DRAWN_SHARE * teacher.width },
+    counter: at(250, 100, 190, 140), seat: at(510, 15, 90, 150), sink: at(670, 100, 100, 140),
   };
 }
+
+// the teacher stands turned to the class, which comes in from the left
+const TEACHER_POSE = { ...toPose(STAND), turn: -1 } as const;
 
 export function addSchoolEnvironment(scene: Phaser.Scene, area: SchoolArea): {
   readonly show: (visible: boolean, washMs: number | undefined) => void;
@@ -25,7 +43,7 @@ export function addSchoolEnvironment(scene: Phaser.Scene, area: SchoolArea): {
   const drawing = scene.add.graphics().setDepth(-1.8);
   const water = scene.add.graphics().setDepth(0.5);
   const doors = area === 'hall' ? ['classroomA', 'classroomB', 'cafe'].map((id) => ({ id: id as SchoolObject, image: scene.add.image(0, 0, DOOR.key).setOrigin(0).setDepth(-2) })) : [];
-  const coach = area === 'classroomA' || area === 'classroomB' ? scene.add.image(0, 0, BJJ_COACH.key).setOrigin(0).setDepth(-1) : undefined;
+  const coach = area === 'classroomA' || area === 'classroomB' ? addBjjCoach(scene, -1) : undefined;
   const foods = area === 'cafe' ? [scene.add.graphics().setDepth(-1), scene.add.graphics().setDepth(-1)] : [];
   foods.forEach((food, index) => drawFoodIcon(food, index === 0 ? 'apple' : 'milk'));
   return {
@@ -39,8 +57,8 @@ export function addSchoolEnvironment(scene: Phaser.Scene, area: SchoolArea): {
         const box = boxes[id];
         image.setVisible(visible && scale > 0).setPosition(box.x, box.y).setDisplaySize(box.width, box.height);
       }
-      const teacher = boxes.teacher;
-      coach?.setVisible(visible && scale > 0).setPosition(teacher.x, teacher.y).setDisplaySize(teacher.width, teacher.height);
+      const teacher = teacherFrame(width, height);
+      coach?.show({ x: teacher.x, y: teacher.y, size: teacher.width, angle: 0, pose: TEACHER_POSE }, visible && scale > 0);
       foods.forEach((food, index) => food.setVisible(visible && scale > 0).setPosition(boxes.counter.x + (55 + 80 * index) * scale, boxes.counter.y - 18 * scale).setScale(0.65 * scale));
       if (!visible || scale <= 0) return;
       if (area === 'classroomA' || area === 'classroomB') {

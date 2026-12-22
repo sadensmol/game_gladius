@@ -1,4 +1,4 @@
-import { CLUB_DOOR, CLUB_DOOR_OPEN, BOY, BOY_MOVING_FRONT, BOY_MOVING_SIDE, BOY_SITTING, GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE, GIRL_SITTING, PASSENGERS, TRAIN_DOORS_OPEN, MUG, SIGHTS, CITY_SCENERY_BACKDROP, CITY_WALLPAPER, METRO_FLOOR, METRO_WALLPAPER, STREET_FLOOR, TRAIN_FLOOR, TRAIN_WALLPAPER, GIRL_GI, STAR, APPLE, HOUSE_DOOR, PET_DOG_SITTING } from '../assets';
+import { CLUB_DOOR, CLUB_DOOR_OPEN, BOY, BOY_MOVING_FRONT, BOY_MOVING_SIDE, BOY_SITTING, GIRL, GIRL_MOVING_FRONT, GIRL_MOVING_SIDE, GIRL_SITTING, PASSENGERS, TRAIN_DOORS_OPEN, MUG, SIGHTS, CITY_SCENERY_BACKDROP, CITY_WALLPAPER, METRO_FLOOR, METRO_WALLPAPER, STREET_FLOOR, TRAIN_FLOOR, TRAIN_WALLPAPER, GIRL_GI_MOVING_SIDE, STAR, APPLE, HOUSE_DOOR, PET_DOG_SITTING } from '../assets';
 import { FakeRunGame, stubEnglishStorage } from '../test-support/run-game';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Character } from '../character';
@@ -868,7 +868,8 @@ describe('the doors of a train', () => {
 
         expect(game.room, `${ride.train}: behind the doors`).toBe(station);
         expectPicture(game, MUG);
-        expectPicture(game, GIRL_GI);
+        // the kimono stands in side view
+        expectPicture(game, GIRL_GI_MOVING_SIDE);
         const { width, height } = IPAD_LANDSCAPE;
         const away = Math.abs(game.bodyMiddle().x - handPlace('trainDoor', width, height).x) / (height / ROOM_HEIGHT);
         expect(away, `${station}: out of reach of the train doors`).toBeGreaterThan(HAND_REACH);

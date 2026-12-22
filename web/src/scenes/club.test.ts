@@ -1174,7 +1174,8 @@ describe('the emblem outside the club', () => {
       const shown = game.shown();
       const orderOf = (picture: typeof door): number => shown.findIndex((other) => game.pictures(picture).includes(other));
       expect(orderOf(EMBLEM), `${label}: in front of the door`).toBeGreaterThan(orderOf(door));
-      expect(orderOf(EMBLEM), `${label}: behind the character`).toBeLessThan(orderOf(GIRL));
+      // the character stands in its kimono, in side view
+      expect(orderOf(EMBLEM), `${label}: behind the character`).toBeLessThan(orderOf(GIRL_MOVING_SIDE));
     }
   });
 
@@ -2239,7 +2240,7 @@ describe('existing character-settings return', () => {
     tap(game, 'Close');
     game.run(20);
     expect(game.room, 'closing practice stays in the club').toBe('club');
-    expect(game.pictures(BOY_GI).length, 'the changed character still wears the kimono').toBeGreaterThan(0);
+    expect(game.pictures(BOY_GI_MOVING_SIDE).length, 'the changed character still wears the kimono').toBeGreaterThan(0);
     expect(game.pictures(WORN_BELT_GREY_WHITE), 'the refreshed belt stays on after practice closes').toHaveLength(1);
     expect(game.pictures(WORN_BELT_WHITE)).toEqual([]);
   });
@@ -2292,7 +2293,7 @@ describe('existing character-settings return', () => {
     until(game, () => game.texts().some((words) => words.includes('Well done! All three moves are correct!')) && control(game, 'Practice') !== undefined);
     expect(game.texts().some((words) => words.includes('3 / 3'))).toBe(true);
     expect(game.room).toBe('club');
-    expect(game.pictures(BOY_GI).length, 'success preserves the changed kimono').toBeGreaterThan(0);
+    expect(game.pictures(BOY_GI_MOVING_SIDE).length, 'success preserves the changed kimono').toBeGreaterThan(0);
     expect(game.pictures(WORN_BELT_GREY_WHITE), 'success must not hide the selected belt').toHaveLength(1);
     expect(game.pictures(WORN_BELT_WHITE), 'success must not revive a stale belt').toEqual([]);
 
@@ -2305,7 +2306,7 @@ describe('existing character-settings return', () => {
     expect(game.pictures(WORN_BELT_WHITE)).toEqual([]);
     tap(game, 'Close');
     game.run(20);
-    expect(game.pictures(BOY_GI).length, 'no-belt still wears the kimono after Close').toBeGreaterThan(0);
+    expect(game.pictures(BOY_GI_MOVING_SIDE).length, 'no-belt still wears the kimono after Close').toBeGreaterThan(0);
     expect(game.pictures(WORN_BELT_GREY_WHITE)).toEqual([]);
     expect(game.pictures(WORN_BELT_WHITE)).toEqual([]);
     expect(replace).not.toHaveBeenCalled();
@@ -2489,7 +2490,7 @@ describe('existing character-settings return', () => {
     for (const part of ['fridge', 'pasta', 'stove'] as const) { game.useHand(part); reference.useHand(part); }
     game.run(1_000); reference.run(1_000);
     expect(game.pictures(FRIDGE_OPEN)).toHaveLength(1);
-    expect(game.pictures(GIRL_GI)).toHaveLength(1);
+    expect(game.pictures(GIRL_GI_MOVING_SIDE)).toHaveLength(1);
     expect(game.pictures(COOKED_PASTA)).toHaveLength(0);
     for (const entry of ['gameSettings', 'settings'] as const) {
       const time = game.clock.totalMs();
@@ -2502,7 +2503,7 @@ describe('existing character-settings return', () => {
       game.words(entry === 'settings' ? 'Done' : 'Back');
       expect(game.room()).toBe('kitchen');
       expect(game.pictures(FRIDGE_OPEN)).toHaveLength(1);
-      expect(game.pictures(GIRL_GI)).toHaveLength(1);
+      expect(game.pictures(GIRL_GI_MOVING_SIDE)).toHaveLength(1);
       game.run(200); reference.run(200);
       expect(game.texts()).toEqual(reference.texts());
     }

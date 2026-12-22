@@ -12,7 +12,7 @@ import { isTrain, metroLayout } from './metro-rooms';
 import { HAND_REACH, personBox, personMiddle, type StandingPerson, walkLimits, worldViewOf } from './person-place';
 import { pushUpPlace, pushUpPose } from './person-push-up';
 import { ROOM_HEIGHT, ROOM_WIDTH, roomScale } from './room-geometry';
-import { combatActorPlace, combatFacing } from './combat-movement';
+import { type CombatFigure, type CombatFighter, combatFigures, type Facing } from './combat-movement';
 import type { HandButton, PersonLook, RoomPerson } from './training';
 
 export type OthersStage = {
@@ -33,14 +33,16 @@ export type OthersMoment = {
   // the other buttons of the screen
   readonly buttons: readonly ButtonPlace[];
   readonly world?: PlaceState;
-  // in world units, while this player's character is in a BJJ exchange
-  readonly fighterX?: number;
+  // in window pixels, while this player's character is in a BJJ exchange
+  readonly fighter?: CombatFighter;
 };
 
 export type Others = {
   // moves all the others and shows them; no time puts each one at its place at once
   readonly move: (deltaMs: number, moment: OthersMoment) => void;
   readonly hand: () => (ButtonPlace & { readonly use: () => void }) | undefined;
+  // in window pixels, the others in a BJJ exchange at the last move
+  readonly fighters: () => readonly CombatFighter[];
 };
 
 type Other = {
@@ -136,7 +138,17 @@ function moved(other: Other, deltaMs: number, size: StandingPerson, placeState?:
   };
 }
 
-function show({ player, person, heightShare, motion }: Other, view: StandingPerson, placeState: PlaceState | undefined, fighterXs: readonly number[]): void {
+function sideOf({ facing }: OtherPlayer): Facing {
+  return facing === 'left' ? -1 : 1;
+}
+
+function fighterOf({ player, heightShare, motion }: Other, view: StandingPerson): CombatFighter | undefined {
+  if (player.combat === undefined) return undefined;
+  const box = personBox(view.width, view.height, heightShare);
+  return { combat: player.combat, middleX: personMiddle({ ...view, heightShare, offset: motion.offset }), floorY: box.y + box.height, size: box.width, facing: sideOf(player) };
+}
+
+function show({ player, person, heightShare, motion }: Other, view: StandingPerson, placeState: PlaceState | undefined, figure: CombatFigure | undefined): void {
   const { width, height } = view;
   const world = worldViewOf(view);
   const box = personBox(width, height, heightShare);
@@ -170,14 +182,13 @@ function show({ player, person, heightShare, motion }: Other, view: StandingPers
       eating: undefined,
       kimonoOn: player.outfit === undefined || player.outfit === 'kimono',
       outfit: player.outfit,
+      facing: sideOf(player),
     },
     motion,
     scale,
   );
-  if (player.combat !== undefined) {
-    const facing = placeState === undefined ? 1 : combatFacing(player.x * placeState.width, fighterXs);
-    const shown = combatActorPlace(player.combat, { middleX: standing.x + box.width / 2, floorY: box.y + box.height, size: box.width }, facing);
-    person.show({ ...shown, rest: undefined, floorPose: shown.pose, carried: undefined, kimonoOn: true }, AT_REST, scale);
+  if (figure !== undefined) {
+    person.show({ ...figure, rest: undefined, floorPose: figure.pose, carried: undefined, kimonoOn: true }, AT_REST, scale);
   }
 }
 
@@ -188,6 +199,7 @@ function clearance(place: ButtonPlace, buttons: readonly ButtonPlace[]): number 
 
 export function addOthers(meeting: Meeting, stage: OthersStage): Others {
   let others: ReadonlyMap<string, Other> = new Map();
+  let fighters: readonly CombatFighter[] = [];
   // the one with the hand
   let near: OtherPlayer | undefined;
   let highFive: HighFive | undefined;
@@ -321,6 +333,7 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
     hand: () => near === undefined || lastMoment === undefined || lastMoment.isBusy || !hand.circle.visible
       ? undefined
       : { x: hand.circle.x, y: hand.circle.y, radius: handRadius(lastMoment.me.width, lastMoment.me.height), use: giveFive },
+    fighters: () => fighters,
     move: (deltaMs, moment) => {
       const { me, world } = moment;
       lastMoment = moment;
@@ -329,12 +342,16 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
       for (const id of meeting.takeFives()) {
         celebrate(id, me);
       }
-      const fighterXs = moment.world === undefined ? [] : [
-        ...[...others.values()].filter(({ player }) => player.combat !== undefined).map(({ player }) => player.x * (moment.world?.width ?? 0)),
-        ...(moment.fighterX === undefined ? [] : [moment.fighterX]),
-      ];
+      const fighting = [...others.values()].flatMap((other) => {
+        const fighter = fighterOf(other, me);
+        return fighter === undefined ? [] : [{ other, fighter }];
+      });
+      fighters = fighting.map(({ fighter }) => fighter);
+      const own = moment.fighter === undefined ? [] : [moment.fighter];
+      const figures = combatFigures([...own, ...fighters]);
+      const shown = new Map(fighting.map(({ other }, index) => [other, figures[own.length + index]]));
       for (const other of others.values()) {
-        show(other, me, moment.world, fighterXs);
+        show(other, me, moment.world, shown.get(other));
       }
       placeHand(moment);
       placeStars(deltaMs, me);
