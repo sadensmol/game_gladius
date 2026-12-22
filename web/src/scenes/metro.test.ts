@@ -207,7 +207,7 @@ function untilSeated(game: FakeGame, count: number): void {
 }
 
 function tapSeat(game: FakeGame, seat: TrainSeat): void {
-  game.tap(handPlace(seat, game.window.width, game.window.height));
+  game.tap(game.handAt(seat));
   game.run(FRAME_MS);
 }
 
@@ -221,7 +221,8 @@ function walkToSeat(game: FakeGame, seat: TrainSeat): number {
   for (; ms < 6_000 && Math.abs(playerMiddle(game) - goal) > 50; ms += 50) {
     game.holdButton(goal < playerMiddle(game) ? 'left' : 'right', 50, 10);
   }
-  const hand = handPlace(seat, game.window.width, game.window.height);
+  // the hand of the seat, also where it moved off the attack and defense buttons
+  const hand = game.handAt(seat);
   expect(game.shown().some((shown) => shown.kind === 'circle' && shown.interactive && Math.hypot(shown.x - hand.x, shown.y - hand.y) < 1), 'the free seat is still usable').toBe(true);
   return ms;
 }
@@ -497,7 +498,7 @@ it('rechecks two approaching passengers when the player wins one candidate seat'
   clock.run(9_000);
   game.run(20);
   game.holdButton('right', 500);
-  game.tap(handPlace('seat3', 800, 600));
+  game.tap(game.handAt('seat3'));
   game.run(20);
   expect(game.pictures(GIRL_SITTING)).toHaveLength(1);
 
@@ -510,7 +511,7 @@ it('rechecks two approaching passengers when the player wins one candidate seat'
   expect([...seats(game)].sort()).toEqual(['seat1', 'seat2', 'seat4']);
   expect(game.pictures(GIRL_SITTING)).toHaveLength(1);
 
-  game.tap(handPlace('seat3', 800, 600));
+  game.tap(game.handAt('seat3'));
   game.run(20);
   for (let ms = 0; ms < 12_000 && seats(game).length !== 4; ms += 20) game.run(20);
   expect([...seats(game)].sort(), 'the waiting passenger can use the released seat').toEqual([...TRAIN_SEATS]);

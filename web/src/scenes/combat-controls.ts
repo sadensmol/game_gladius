@@ -46,29 +46,30 @@ function overlapsRow(box: Box, y: number, radius: number): boolean {
   return box.y < y + radius && box.y + box.height > y - radius;
 }
 
-// one fixed place of the pair for each window: in a tall window attack right above jump and defense right above
-// the action slot; in a wide window both in the row of jump, left of the action slot, smaller where the inventory
-// leaves less room; none when even the smallest pair does not fit
+// one fixed place of the pair for each window: in a wide window both in the row of jump, left of the action slot,
+// smaller where the inventory leaves less room; in a tall window, or where that row has no room for the smallest pair,
+// attack right above jump and defense right above the action slot; none when even that does not fit
 export function combatButtonPlaces(
   width: number, height: number,
   { jump, action, inventory }: Readonly<{ jump: ButtonPlace; action: ButtonPlace; inventory: readonly Box[] }>,
 ): CombatButtonPlaces | undefined {
   if (width < SMALLEST_SIDE || height < SMALLEST_SIDE) return undefined;
   const radius = Math.max(SMALLEST_RADIUS, jump.radius);
-  if (height > width) {
-    const pitch = Math.max(BUTTON_PITCH * roomScale(width, height), 2 * radius + PAIR_GAP);
-    const y = jump.y - pitch;
-    if (y - radius < clockStripHeight(width, height) + CLOCK_GAP) return undefined;
-    return { attack: { x: jump.x, y, radius }, defense: { x: action.x, y, radius } };
+  if (width >= height) {
+    const right = action.x - action.radius - ROW_GAP;
+    const left = Math.max(EDGE, ...inventory.filter((box) => box.x < right && overlapsRow(box, jump.y, radius)).map((box) => box.x + box.width + ROW_GAP));
+    const fitted = Math.min(radius, (right - left - ROW_GAP) / 4);
+    if (fitted >= SMALLEST_RADIUS) {
+      return {
+        attack: { x: right - fitted, y: jump.y, radius: fitted },
+        defense: { x: right - 3 * fitted - ROW_GAP, y: jump.y, radius: fitted },
+      };
+    }
   }
-  const right = action.x - action.radius - ROW_GAP;
-  const left = Math.max(EDGE, ...inventory.filter((box) => box.x < right && overlapsRow(box, jump.y, radius)).map((box) => box.x + box.width + ROW_GAP));
-  const fitted = Math.min(radius, (right - left - ROW_GAP) / 4);
-  if (fitted < SMALLEST_RADIUS) return undefined;
-  return {
-    attack: { x: right - fitted, y: jump.y, radius: fitted },
-    defense: { x: right - 3 * fitted - ROW_GAP, y: jump.y, radius: fitted },
-  };
+  const pitch = Math.max(BUTTON_PITCH * roomScale(width, height), 2 * radius + PAIR_GAP);
+  const y = jump.y - pitch;
+  if (y - radius < clockStripHeight(width, height) + CLOCK_GAP) return undefined;
+  return { attack: { x: jump.x, y, radius }, defense: { x: action.x, y, radius } };
 }
 
 export function addCombatControls(scene: Phaser.Scene, language: Language, callbacks: Callbacks): CombatControls {
