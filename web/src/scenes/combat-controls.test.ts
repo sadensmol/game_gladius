@@ -275,13 +275,32 @@ describe('combat controls', () => {
     for (const size of [{ width: 844, height: 390 }, { width: 1440, height: 900 }, { width: 3840, height: 480 }]) expectRowBesideJump(size);
   });
 
+  // no pair in jump's row where two 44 px buttons do not fit there: the pair rises above jump and the action slot
+  // instead and never disappears; 568 x 320 still has room, so its pair stays in the row
   it('shows no pair in a wide window where two 44 px buttons do not fit between the inventory and the action slot', () => {
-    const size = { width: 600, height: 560 };
-    const action = pushUpButtonPlace(size.width, size.height);
-    const places = combatButtonPlaces(size.width, size.height, {
-      jump: movementButtons(size).jump, action, inventory: inventoryLayout(size.width, size.height),
-    });
-    expect(places).toBeUndefined();
+    expectRowBesideJump({ width: 568, height: 320 });
+    for (const size of [{ width: 600, height: 560 }, { width: 667, height: 375 }, { width: 800, height: 600 }]) {
+      const { width, height } = size;
+      const buttons = movementButtons(size);
+      const action = pushUpButtonPlace(width, height);
+      const inventory = inventoryLayout(width, height);
+      const where = `${width}x${height}`;
+      const places = combatButtonPlaces(width, height, { jump: buttons.jump, action, inventory });
+      const { attack, defense } = places ?? expect.fail(`${where}: the pair disappeared`);
+      for (const [name, place] of [['attack', attack], ['defense', defense]] as const) {
+        expect(place.y + place.radius, `${where}: ${name} not in the row of jump`).toBeLessThanOrEqual(buttons.jump.y - buttons.jump.radius);
+        expect(2 * place.radius, `${where}: ${name} touch size`).toBeGreaterThanOrEqual(44);
+        expect(place.y - place.radius, `${where}: ${name} under the clock`).toBeGreaterThanOrEqual(clockStripHeight(width, height));
+        for (const [other, disc] of [...Object.entries(buttons), ['action', action]] as const) {
+          expect(overlapsDisc(place, disc), `${where}: ${name} over ${other}`).toBe(false);
+        }
+        expect(inventory.filter((box) => overlapsBox(place, box)), `${where}: ${name} over inventory`).toEqual([]);
+      }
+      expect(attack.x, `${where}: attack right above jump`).toBeCloseTo(buttons.jump.x, 0);
+      expect(defense.x, `${where}: defense right above the action slot`).toBeCloseTo(action.x, 0);
+      expect(defense.y, `${where}: defense beside attack`).toBeCloseTo(attack.y, 0);
+      expect(overlapsDisc(attack, defense), `${where}: attack over defense`).toBe(false);
+    }
   });
 
   it.each([WIDE, SHORT, NARROW])('opens the attack choices right above the pair inside a $width x $height window', (size) => {
