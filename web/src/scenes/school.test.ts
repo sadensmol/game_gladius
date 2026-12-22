@@ -17,6 +17,7 @@ import { schoolRoomBoxes } from './school-environment';
 import { roomScale } from './room-geometry';
 import { BJJ_COACH } from '../assets';
 import { openCombinedGame } from '../test-support/combined-game';
+import { combatButtons } from '../test-support/combat-buttons';
 
 const sceneRuntime = ({ scene: undefined as unknown, scenes: [] as object[] });
 vi.mock('phaser', () => ({
@@ -1023,5 +1024,39 @@ describe('school teacher figure', () => {
     game.run(600);
     expect(notices, 'a distant tap on the drawn teacher').toContain('comeCloser');
     expect(game.texts(), 'no question opens from afar').not.toContain(TEXTS.en.school.activities[0]?.question);
+  });
+});
+
+describe('school hands beside the fight buttons', () => {
+  const HAND_SIDE = 44;
+
+  beforeEach(() => { englishDevice(); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  // fails when the hand of a school target lies under the fixed attack or defense button (TECH-194 AC7)
+  it.each([
+    { area: 'classroomA', object: 'teacher', width: 390, height: 844 },
+    { area: 'classroomB', object: 'teacher', width: 820, height: 1180 },
+    { area: 'cafe', object: 'seat', width: 1180, height: 820 },
+    { area: 'cafe', object: 'seat', width: 1024, height: 768 },
+  ] as const)('keeps the $object hand in $area clear of attack and defense in a $width x $height window', ({ area, object, width, height }) => {
+    const game = new SchoolGame({ room: 'school98', from: 'avlabariStreet', schoolArea: area, outfit: 'schoolUniform', kimonoOn: false }, new ControlledClock());
+    game.resize({ width, height });
+    game.run(100);
+    approachSchool(game, object);
+    game.run(100);
+    const pair = combatButtons(width, height);
+    expect(pair, 'attack and defense have a place').toHaveLength(2);
+    expect(pair.filter((disc) => !game.shown().some(({ kind, visible, interactive, x, y }) =>
+      kind === 'circle' && visible && interactive && Math.hypot(x - disc.x, y - disc.y) < 0.5)), 'attack and defense show').toEqual([]);
+    const hands = game.shown().filter(({ kind, visible, interactive, depth, displayWidth, displayHeight }) =>
+      kind === 'rectangle' && visible && interactive && depth === 2 && displayWidth === HAND_SIDE && displayHeight === HAND_SIDE);
+    expect(hands.length, `the ${object} hand shows`).toBeGreaterThan(0);
+    const covered = hands.flatMap((hand) => pair.filter((disc) => {
+      const nearestX = Math.max(hand.x - HAND_SIDE / 2, Math.min(disc.x, hand.x + HAND_SIDE / 2));
+      const nearestY = Math.max(hand.y - HAND_SIDE / 2, Math.min(disc.y, hand.y + HAND_SIDE / 2));
+      return Math.hypot(disc.x - nearestX, disc.y - nearestY) < disc.radius;
+    }).map((disc) => `hand at (${Math.round(hand.x)}, ${Math.round(hand.y)}) under the button at (${Math.round(disc.x)}, ${Math.round(disc.y)})`));
+    expect(covered, 'school hands under the pair').toEqual([]);
   });
 });
