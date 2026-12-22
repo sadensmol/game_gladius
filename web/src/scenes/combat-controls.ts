@@ -39,9 +39,6 @@ const HOLD_MS = 400;
 const SLIDE = 8;
 const DIMMED = 0.65;
 const OPEN_RIM = 0x287fb5;
-// under the hands (depth 1): a hand over a thing that the fixed pair covers still takes its tap
-const SLOT_DEPTH = 0.9;
-const SLOT_ICON_DEPTH = 0.95;
 // the name of the attack and the defense button, so that a test tells them from a hand
 export const COMBAT_BUTTON_NAME = 'combatButton';
 
@@ -78,9 +75,9 @@ export function addCombatControls(scene: Phaser.Scene, language: Language, callb
   const texts = COMBAT_TEXTS[language];
   const slots = (['attack', 'defense'] as const).map((slot) => ({
     slot,
-    hit: scene.add.circle(0, 0, BUTTON_RADIUS, 0xffffff, BUTTON_ALPHA).setStrokeStyle(BUTTON_BORDER_WIDTH, 0x000000).setDepth(SLOT_DEPTH).setVisible(false)
+    hit: scene.add.circle(0, 0, BUTTON_RADIUS, 0xffffff, BUTTON_ALPHA).setStrokeStyle(BUTTON_BORDER_WIDTH, 0x000000).setDepth(1).setVisible(false)
       .setName(COMBAT_BUTTON_NAME),
-    icon: scene.add.graphics().setDepth(SLOT_ICON_DEPTH).setVisible(false),
+    icon: scene.add.graphics().setDepth(2).setVisible(false),
     drawn: undefined as CombatMove | undefined,
   }));
   const choices = [0, 1, 2].map(() => ({
@@ -188,10 +185,10 @@ export function addCombatControls(scene: Phaser.Scene, language: Language, callb
         const { x, y, radius } = places[card.slot];
         const move = state[card.slot];
         const isOpen = open === card.slot;
-        card.hit.setVisible(true).setPosition(x, y).setDisplaySize(2 * radius, 2 * radius).setDepth(open === undefined ? SLOT_DEPTH : 7)
+        card.hit.setVisible(true).setPosition(x, y).setDisplaySize(2 * radius, 2 * radius).setDepth(open === undefined ? 1 : 7)
           .setStrokeStyle(isOpen ? BUTTON_BORDER_WIDTH + 2 : BUTTON_BORDER_WIDTH, isOpen ? OPEN_RIM : 0x000000).setAlpha(alpha).setInteractive();
         if (card.drawn !== move) { drawCombatIcon(card.icon, move); card.drawn = move; }
-        card.icon.setVisible(true).setPosition(x, y).setScale(radius / BUTTON_RADIUS).setDepth(open === undefined ? SLOT_ICON_DEPTH : 8).setAlpha(alpha);
+        card.icon.setVisible(true).setPosition(x, y).setScale(radius / BUTTON_RADIUS).setDepth(open === undefined ? 2 : 8).setAlpha(alpha);
       }
       const pairTop = Math.min(places.attack.y - places.attack.radius, places.defense.y - places.defense.radius);
       const clockBottom = clockStripHeight(width, height);

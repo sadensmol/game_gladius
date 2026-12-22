@@ -96,7 +96,7 @@ import { type Meeting, type GameSession, MEETING_KEY } from '../meet/meeting';
 import { DEFAULT_COMBAT, advancePractice, practiceCombat } from '../combat';
 import { COMBAT_TEXTS } from '../combat-texts';
 import type { CombatSlot, CombatState } from '../meet/gameplay';
-import { addCombatControls, combatButtonPlaces } from './combat-controls';
+import { addCombatControls, type CombatButtonPlaces, combatButtonPlaces } from './combat-controls';
 import { type CombatFighter, combatFigures, combatTargetOnSide, type Facing } from './combat-movement';
 import { SCENE_GAMEPLAY_KEY, type GameplayIntent, type OwnerSnapshot, type SceneGameplay, type ShopSource } from '../meet/gameplay';
 import { toInventoryView } from '../meet/gameplay-codec';
@@ -532,6 +532,11 @@ const EMBLEM_MAX_WIDTH_SHARE = 0.5;
 const EMBLEM_DOOR_GAP = 10;
 // between a door and the person that came through it
 const BESIDE_DOOR_GAP = 10;
+// between a moved hand and the attack or defense button it left
+const HAND_GAP = 4;
+// how far a moved hand looks for a free place, in steps of this many pixels
+const HAND_MOVE_STEP = 2;
+const HAND_MOVE_ANGLES = 24;
 
 const HAND_ALPHA = 0.5;
 const TOUCH_TAP_MAX_MS = 300;
@@ -1069,6 +1074,36 @@ function handPartBox(part: HandName, width: number, height: number, room?: RoomN
   }
 }
 
+function discsOverlap(one: ButtonPlace, two: ButtonPlace, gap = 0): boolean {
+  return Math.hypot(one.x - two.x, one.y - two.y) < one.radius + two.radius + gap;
+}
+
+// straight up or down first, so that the hand stays over its thing; else the nearest free place around it
+function freeHandPlace(home: ButtonPlace, covers: readonly ButtonPlace[], others: readonly ButtonPlace[], width: number, height: number): ButtonPlace {
+  const isFree = (place: ButtonPlace): boolean => place.x >= place.radius && place.x <= width - place.radius &&
+    place.y >= place.radius && place.y <= height - place.radius &&
+    covers.every((cover) => !discsOverlap(place, cover, HAND_GAP)) && others.every((other) => !discsOverlap(place, other));
+  const reach = Math.max(width, height);
+  for (let distance = HAND_MOVE_STEP; distance <= reach; distance += HAND_MOVE_STEP) {
+    for (const dy of [-distance, distance]) {
+      if (isFree({ ...home, y: home.y + dy })) return { ...home, y: home.y + dy };
+    }
+  }
+  for (let distance = HAND_MOVE_STEP; distance <= reach; distance += HAND_MOVE_STEP) {
+    for (let step = 0; step < HAND_MOVE_ANGLES; step += 1) {
+      const angle = (2 * Math.PI * step) / HAND_MOVE_ANGLES;
+      const place = { ...home, x: home.x + distance * Math.sin(angle), y: home.y - distance * Math.cos(angle) };
+      if (isFree(place)) return place;
+    }
+  }
+  return home;
+}
+
+// the name of the hand of a thing, so that a test finds a hand that moved off the attack and defense buttons
+export function handButtonName(part: HandName): string {
+  return `hand ${part}`;
+}
+
 export function handPlace(part: HandName, width: number, height: number, room?: RoomName): ButtonPlace {
   const box = handPartBox(part, width, height, room);
   const share = isStored(part) ? STORED[part].place : HAND_SHARES[part];
@@ -1442,7 +1477,7 @@ export class TrainingScene extends Phaser.Scene {
     };
     const isPartBarred = (part: HandName): boolean => doors.some((door) => door.part === part && barredBy(door) !== undefined);
     const crossedParts = new Set(handParts.filter(isPartBarred));
-    const hands: Hand[] = handParts.map((part) => ({ part, ...this.addHandButton(crossedParts.has(part)) }));
+    const hands: Hand[] = handParts.map((part) => ({ part, ...this.addHandButton(part, crossedParts.has(part)) }));
     const language = loadLanguage();
     const authorityNotice = managed === undefined ? undefined : this.add.text(0, 0, AUTHORITY_UNAVAILABLE[language], { fontFamily: 'sans-serif', fontSize: '16px', color: '#000000', backgroundColor: '#ffffff' }).setOrigin(0.5, 0).setDepth(10).setVisible(false);
     let authorityNoticeMs = 0;
@@ -1618,7 +1653,7 @@ export class TrainingScene extends Phaser.Scene {
     const outdoor = room === 'street' && character !== undefined ? {
       item: 'apple' as const,
       image: this.add.image(0, 0, roomKey(STORED.apple.picture)).setDepth(DEPTHS.furniture),
-      hand: { part: 'streetApple' as const, ...this.addHandButton() },
+      hand: { part: 'streetApple' as const, ...this.addHandButton('streetApple') },
     } : undefined;
     const tunnel = isTrain(room) ? this.addTunnel() : undefined;
     let sharedTrain = enteredTrain !== undefined && (enteredTrain.rebaseMs ?? 0) === (gameClock()?.rebaseMs() ?? 0) ? enteredTrain : undefined;
@@ -1676,7 +1711,18 @@ export class TrainingScene extends Phaser.Scene {
       motion = { ...AT_REST, offset: box.x + viewOffset + box.width / 2 + (part === 'door' || part === 'restaurant' || part === 'shopping' ? -1 : 1) * (box.width / 2 + BESIDE_DOOR_GAP + PERSON_SIZE * heightShare * PERSON_DRAWN_SHARE / 2) };
       viewOffset = motion.offset * roomScale(this.scale.width, this.scale.height) - this.scale.width / 2;
     }
+    // a hand that the fixed attack and defense buttons would cover moves to the nearest free place
     const shownHandPlace = (part: HandName, width: number, height: number): ButtonPlace => {
+      const home = homeHandPlace(part, width, height);
+      const pair = combatPlaces(width, height);
+      if (pair === undefined) return home;
+      const covers = [pair.attack, pair.defense];
+      if (!covers.some((cover) => discsOverlap(home, cover, HAND_GAP))) return home;
+      const controls = [...Object.values(buttonLayout(width, height)), pushUpButtonPlace(width, height)];
+      const others = allHands().filter((hand) => hand.part !== part).map((hand) => homeHandPlace(hand.part, width, height));
+      return freeHandPlace(home, covers, [...controls, ...others], width, height);
+    };
+    const homeHandPlace = (part: HandName, width: number, height: number): ButtonPlace => {
       if (part === 'pet' && room === 'hall') {
         const { box, walking, stride } = hallPetPose(width, height, petElapsedMs);
         return { x: box.x + box.width / 2,
@@ -3115,6 +3161,14 @@ export class TrainingScene extends Phaser.Scene {
     // how far the school lifts the inventory bar in a narrow window
     const inventoryRaise = (width: number, height: number): number => room === 'school98' && width < 600
       ? (inventoryLayout(width, height)[0]?.y ?? 0) - (height < 420 ? height - 64 : clockStripHeight(width, height) + 76) : 0;
+    const combatPlaces = (width: number, height: number): CombatButtonPlaces | undefined => {
+      const jumpCircle = buttons.find(({ name }) => name === 'up')?.circle;
+      return jumpCircle === undefined ? undefined : combatButtonPlaces(width, height, {
+        jump: { x: jumpCircle.x, y: jumpCircle.y, radius: jumpCircle.displayWidth / 2 },
+        action: pushUpButtonPlace(width, height),
+        inventory: inventoryLayout(width, height).map((box) => ({ ...box, y: box.y - inventoryRaise(width, height) })),
+      });
+    };
     const placeCombat = (width: number, height: number): void => {
       const combatTarget = nearestCombatTarget();
       combatTargetMark?.clear();
@@ -3126,12 +3180,7 @@ export class TrainingScene extends Phaser.Scene {
       }
       const combat = currentCombat();
       const active = combat.active;
-      const jumpCircle = buttons.find(({ name }) => name === 'up')?.circle;
-      const places = jumpCircle === undefined ? undefined : combatButtonPlaces(width, height, {
-        jump: { x: jumpCircle.x, y: jumpCircle.y, radius: jumpCircle.displayWidth / 2 },
-        action: pushUpButtonPlace(width, height),
-        inventory: inventoryLayout(width, height).map((box) => ({ ...box, y: box.y - inventoryRaise(width, height) })),
-      });
+      const places = combatPlaces(width, height);
       const visible = managedReady() && !inSettings && !meetingSuspended && !lesson?.active && !school?.shown &&
         pushUps === undefined && !isWarmingUp() && greetingMs === undefined &&
         phoneMove === undefined && !visit?.isMenuOpen() && !shopCatalogue?.isOpen() && !shop?.isOpen() &&
@@ -3954,7 +4003,7 @@ export class TrainingScene extends Phaser.Scene {
         }
         for (const part of wantedHands) {
           if (!hands.some((hand) => hand.part === part)) {
-            const hand = { part, ...this.addHandButton(isPartBarred(part)) };
+            const hand = { part, ...this.addHandButton(part, isPartBarred(part)) };
             hand.circle.on('pointerdown', () => activate(part));
             hands.push(hand);
           }
@@ -4324,7 +4373,7 @@ export class TrainingScene extends Phaser.Scene {
     return {
       item,
       image: this.add.image(0, 0, roomKey(STORED[item].picture)).setDepth(DEPTHS.furniture).setTint(itemTint(item, character?.kimono ?? 'none')),
-      hand: { part: handPart, ...this.addHandButton() },
+      hand: { part: handPart, ...this.addHandButton(handPart) },
     };
   }
 
@@ -4381,8 +4430,9 @@ export class TrainingScene extends Phaser.Scene {
     return { circle, icon, counter };
   }
 
-  private addHandButton(isCrossedOut = false): HandButton {
+  private addHandButton(part?: HandName, isCrossedOut = false): HandButton {
     const circle = this.addRoundButton(1).setAlpha(HAND_ALPHA);
+    if (part !== undefined) circle.setName(handButtonName(part));
     const drawing = this.add.graphics().setDepth(BUTTON_DEPTH).setAlpha(HAND_ALPHA);
     drawHand(drawing, isCrossedOut);
     return { circle, drawing };

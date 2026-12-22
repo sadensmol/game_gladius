@@ -10,7 +10,7 @@ import { pushUpButtonPlace } from '../scenes/club';
 import * as art from '../assets';
 import { type Station } from '../metro';
 import { isMetroRoom, metroPictures } from '../scenes/metro-rooms';
-import { type ButtonName, buttonLayout, CROSSED_HAND_COLOR, handPlace, type RoomName, TrainingScene } from '../scenes/training';
+import { type ButtonName, buttonLayout, CROSSED_HAND_COLOR, handButtonName, handPlace, type RoomName, TrainingScene } from '../scenes/training';
 
 export const ROOM_WIDTH = 800;
 export const ROOM_HEIGHT = 600;
@@ -546,7 +546,10 @@ export class FakeGame {
   handAt(part: HandName): Point {
     if (part === 'trainDoor') return handPlace(part, this.scale.width, this.scale.height);
     const box = portalBox(this.room, part, this.shown(), this.opening.player?.homeStop ?? 'varketili');
-    return box === undefined ? handPlace(part, this.scale.width, this.scale.height) : portalHand(box, this.shown()) ?? portalCenter(box);
+    if (box !== undefined) return portalHand(box, this.shown()) ?? portalCenter(box);
+    // a shown hand can have moved off the attack and defense buttons
+    const shown = this.shown().find(({ kind, interactive, name }) => kind === 'circle' && interactive && name === handButtonName(part));
+    return shown === undefined ? handPlace(part, this.scale.width, this.scale.height) : { x: shown.x, y: shown.y };
   }
 
   private hand(end: End): Point {

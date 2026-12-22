@@ -19,6 +19,8 @@ Attack and defense are two round buttons in the bottom-right control area, in th
 a half-transparent white disc with a black rim, the black picture of the selected move and no text.
 The pair has one fixed place for each window size, chosen only by the window shape (`combatButtonPlaces`). It never moves during play,
 for hands, doors, food or school targets.
+A hand that the pair would cover moves instead: straight up or down to the nearest place clear of the pair, the controls and the
+other hands, or else to the nearest such place around it.
 In a tall window (height above width) attack sits right above jump and defense right above the food or push-up slot, at the size of jump.
 In a wide window both sit in the row of jump: attack left of the food or push-up slot, defense left of attack.
 There they shrink, down to 44 pixels wide, to stay clear of the inventory bar. The pair hides only when two 44-pixel buttons do not fit,
