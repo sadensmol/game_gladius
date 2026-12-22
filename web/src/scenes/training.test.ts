@@ -2815,6 +2815,36 @@ describe('fixed combat buttons', () => {
       }
     }
   });
+
+  // fails when a visible hand lies under the fixed attack or defense button (TECH-194 AC7: move the hand, not the pair)
+  it.each([
+    { room: 'street', width: 390, height: 844 },
+    { room: 'street', width: 1180, height: 820 },
+    { room: 'toilet', width: 820, height: 1180 },
+    { room: 'hall', width: 1440, height: 900 },
+  ] as const)('keeps every visible hand clear of attack and defense while walking through the $room in a $width x $height window', ({ room, width, height }) => {
+    const game = new FakeGame({ room }, { size: { width, height } });
+    game.run(200);
+    const controls = [...Object.values(buttonLayout(width, height)), pushUpButtonPlace(width, height)];
+    const covered = new Set<string>();
+    for (const direction of ['left', 'right', 'left'] as const) {
+      for (let step = 0; step < 120; step += 1) {
+        game.holdButton(direction, 50);
+        const shown = game.shown().filter(({ kind, visible }) => kind === 'circle' && visible);
+        const pair = shown.filter((circle) => isCombatButton(circle));
+        const hands = shown.filter((circle) => circle.interactive && !isCombatButton(circle) &&
+          controls.every((control) => Math.hypot(circle.x - control.x, circle.y - control.y) > 0.5));
+        for (const disc of pair) {
+          for (const hand of hands) {
+            if (Math.hypot(disc.x - hand.x, disc.y - hand.y) < (disc.displayWidth + hand.displayWidth) / 2) {
+              covered.add(`hand at (${Math.round(hand.x)}, ${Math.round(hand.y)}) under the button at (${Math.round(disc.x)}, ${Math.round(disc.y)})`);
+            }
+          }
+        }
+      }
+    }
+    expect([...covered], 'hands under the pair').toEqual([]);
+  });
 });
 
 type PointerHandler = (pointer: Readonly<{ id: number; x: number; y: number; wasCanceled: boolean }>) => void;
