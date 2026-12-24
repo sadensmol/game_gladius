@@ -18,7 +18,7 @@ import (
 const shutdownTimeout = 10 * time.Second
 
 // Handler serves the game files, the connections of the players, the version and the health endpoints. The deploy check reads /version.
-func Handler(version string, static fs.FS) http.Handler {
+func Handler(version string, static fs.FS, rooms config.Rooms) http.Handler {
 	mux := http.NewServeMux()
 	handler := &handler{mux: mux, now: time.Now}
 	mux.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
@@ -38,7 +38,7 @@ func Serve(ctx context.Context, cfg config.Serve, version string, static fs.FS) 
 	if err != nil {
 		return fmt.Errorf("cannot listen on %s: %w", cfg.HTTPAddr, err)
 	}
-  handler := Handler(version, static)
+  handler := Handler(version, static, cfg.Rooms)
   defer func() {
     if closer, ok := handler.(io.Closer); ok {
       if err := closer.Close(); err != nil { log.Ctx(ctx).Error().Msg("cannot close game handler") }

@@ -42,6 +42,9 @@ type HandlerOptions struct {
 	Gameplay *gameplay.Runtime
 	OwnerCodecs []OwnerCodec
 	IntentCodecs []IntentCodec
+	NewRoom func() (*gameplay.Runtime, error)
+	RoomSize int
+	Rooms int
 }
 type gameplayHandler struct {
 	options HandlerOptions
@@ -69,6 +72,11 @@ func unavailableHandler(err error, runtime *gameplay.Runtime) *gameplayHandler {
 }
 
 func HandlerWithOptions(options HandlerOptions) http.Handler {
+	if options.Gameplay == nil && options.NewRoom != nil {
+		room, err := options.NewRoom()
+		if err != nil { return unavailableHandler(fmt.Errorf("cannot build a room: %w", err), nil) }
+		options.Gameplay = room
+	}
 	if options.Gameplay == nil || options.Now != nil { return unavailableHandler(gameplay.ErrPolicy, options.Gameplay) }
 	options.IntentCodecs = slices.Clone(options.IntentCodecs)
 	options.OwnerCodecs = slices.Clone(options.OwnerCodecs)

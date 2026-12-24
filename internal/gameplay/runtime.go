@@ -233,6 +233,14 @@ func (r *Runtime) ReserveConnection() (ConnectionID, error) {
 	r.connections[r.nextConnection] = &attachment{}
 	return r.nextConnection, nil
 }
+func (r *Runtime) Knows(request OpenRequest) bool {
+	return false
+}
+
+func (r *Runtime) Seats(hold time.Duration) int {
+	return 0
+}
+
 func (r *Runtime) Disconnect(connection ConnectionID) {
 	r.mu.Lock(); defer r.mu.Unlock()
 	attached := r.connections[connection]

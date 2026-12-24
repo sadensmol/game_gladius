@@ -252,6 +252,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       missingPet: 'აირჩიე ცხოველი ან Ø.',
       missingPetName: 'დაწერე შენი ცხოველის სახელი.',
       noKimono: 'კიმონო არჩეული არ არის. კარადაში თეთრი იქნება.',
+      gameFull: '',
     },
   },
   ru: {
@@ -355,6 +356,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       missingPet: 'Выбери животное или Ø.',
       missingPetName: 'Напиши, как зовут питомца.',
       noKimono: 'Кимоно не выбрано. В шкафу будет белое.',
+      gameFull: '',
     },
   },
   uk: {
@@ -458,6 +460,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       missingPet: 'Вибери тварину або Ø.',
       missingPetName: 'Напиши, як звати улюбленця.',
       noKimono: 'Кімоно не вибрано. У шафі буде біле.',
+      gameFull: '',
     },
   },
   en: {
@@ -561,6 +564,7 @@ export const TEXTS: Readonly<Record<Language, Texts>> = {
       missingPet: 'Choose a pet or Ø.',
       missingPetName: "Type your pet's name.",
       noKimono: 'No kimono is chosen. A white one will be in the wardrobe.',
+      gameFull: '',
     },
   },
 };

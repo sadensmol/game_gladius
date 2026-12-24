@@ -23,7 +23,7 @@ const indexHTML = "<html>game</html>"
 
 func TestHandler(t *testing.T) {
 	static := fstest.MapFS{"index.html": {Data: []byte(indexHTML)}}
-	server := httptest.NewServer(app.Handler("sha-abc1234", static))
+	server := httptest.NewServer(app.Handler("sha-abc1234", static, config.Rooms{Size: 8, Count: 12}))
 	defer server.Close()
 
 	cases := map[string]struct {

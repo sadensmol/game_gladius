@@ -17,6 +17,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/sadensmol/game_gladius/internal/app"
+	"github.com/sadensmol/game_gladius/internal/config"
 	"github.com/sadensmol/game_gladius/internal/meet"
 )
 
@@ -58,7 +59,7 @@ func newHandler(dialAddr func() string) (http.Handler, func()) {
 		clockBound, configErr := true, false
 		if r.URL.Query().Get("mode") == "app" {
 			clockBound = false
-			next = app.Handler("authority-qa", fstest.MapFS{})
+			next = app.Handler("authority-qa", fstest.MapFS{}, config.Rooms{Size: 100, Count: 1})
 			if configurable, ok := next.(interface {
 				WithClock(func() time.Time) (http.Handler, error)
 			}); ok {
