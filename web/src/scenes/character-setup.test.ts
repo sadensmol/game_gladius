@@ -174,6 +174,10 @@ function openSetup(opts: {
       image: (x: number, y: number, key: string) => makeNode({ kind: 'image', x, y, key }),
       text: (x: number, y: number, text: string) => makeNode({ kind: 'text', x, y, text }),
       dom: (x: number, y: number, field: FakeField) => makeNode({ kind: 'dom', x, y, field }),
+      graphics: () => {
+        const drawing: object = new Proxy({}, { get: () => () => drawing });
+        return drawing;
+      },
     },
     tweens: {
       killTweensOf: () => { killedTweens += 1; },

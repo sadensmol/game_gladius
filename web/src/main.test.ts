@@ -542,6 +542,7 @@ function playScreen(scene: PlayableScene, fields: readonly TextField[], order: P
       image: (_x: number, _y: number, key: string) => gameObject(0, key),
       text: () => gameObject(0),
       dom: () => gameObject(0),
+      graphics: () => gameObject(0),
     },
     load: { image: () => undefined, svg: () => undefined, audio: () => undefined },
     scale: { width: WINDOW_WIDTH, height: WINDOW_HEIGHT, ...evented },

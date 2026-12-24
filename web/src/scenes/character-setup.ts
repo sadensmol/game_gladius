@@ -58,6 +58,7 @@ import { hideNotice, type Notice, showNotice } from '../notices';
 import { fitTextWidth, type Texts, TEXTS } from '../texts';
 import { clockStripHeight } from './clock-place';
 import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
+import { addSettingsBackdrop, cardAround } from './settings-backdrop';
 
 // a portrait column laid out like the owner's drawing; it scales as a whole to fit the window
 const COLUMN_WIDTH = 720;
@@ -217,6 +218,7 @@ export class CharacterSetupScene extends Phaser.Scene {
     }
     let draft: CharacterDraft = withDefaultAnswers(loadCharacterDraft());
     const texts = TEXTS[loadLanguage()];
+    const backdrop = addSettingsBackdrop(this);
     const column = this.add.container(0, 0);
     const label = (x: number, y: number, text: string, maxWidth: number): Phaser.GameObjects.Text => {
       const shown = this.add.text(x, y, text, { fontFamily: 'sans-serif', fontSize: `${LABEL_FONT_SIZE}px`, color: BLACK });
@@ -407,6 +409,7 @@ export class CharacterSetupScene extends Phaser.Scene {
       const left = (width - COLUMN_WIDTH * scale) / 2;
       const top = clockStrip + (usableHeight - COLUMN_HEIGHT * scale) / 2;
       column.setPosition(left, top).setScale(scale);
+      backdrop.layOut(width, height, cardAround({ x: left, y: top, width: COLUMN_WIDTH * scale, height: COLUMN_HEIGHT * scale }, width, height));
       for (const input of inputs) {
         input.element.setPosition(left + scale * input.x, top + scale * input.y).setScale(scale);
       }
