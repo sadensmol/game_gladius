@@ -25,7 +25,7 @@ export type OwnerMotion = {
 
 type DisplayPoint = Readonly<{ atMs: number; x: number }>;
 
-// the display of the last second on its own clock, shifted by every correction, to compare confirmations one round trip late
+// the recent display on its own clock, shifted by every correction, to compare confirmations one round trip late
 type OwnerPrediction = Readonly<{
   clockMs: number;
   history: readonly DisplayPoint[];
@@ -63,7 +63,7 @@ function isAnchored({ actor, core }: OwnerSnapshot): boolean {
     || core.transition !== undefined || core.club.phase === 'warmup' || core.club.phase === 'gathering' || core.club.phase === 'practice';
 }
 
-// the server's own refusal of a move (internal/gameplay/transaction.go busy)
+// the refusals of a move (internal/gameplay/transaction.go busy) that the browser can see; the unconfirmed timeout covers the rest
 function holdsStill({ inventory, core, place }: OwnerSnapshot): boolean {
   return inventory.using !== undefined || core.combat?.active !== undefined || core.restaurant.step === 'choosing'
     || (place.room === 'club' && core.club.phase !== 'idle' && core.club.phase !== 'ready');

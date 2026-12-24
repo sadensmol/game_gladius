@@ -53,5 +53,5 @@ export function peerPlace({ samples }: PeerTrack, nowMs: number): PeerPlace {
   if (before === undefined) return { x: newest.x, direction: 0 };
   const speed = (newest.x - before.x) / (newest.atMs - before.atMs);
   const ahead = at - newest.atMs;
-  return { x: newest.x + speed * Math.min(ahead, PEER_EXTRAPOLATION_MS), direction: ahead < PEER_EXTRAPOLATION_MS ? directionOf(speed) : 0 };
+  return { x: Math.min(1, Math.max(0, newest.x + speed * Math.min(ahead, PEER_EXTRAPOLATION_MS))), direction: ahead < PEER_EXTRAPOLATION_MS ? directionOf(speed) : 0 };
 }

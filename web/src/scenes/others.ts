@@ -123,14 +123,11 @@ function moved(other: Other, deltaMs: number, nowMs: number, size: StandingPerso
   if (player.pose === 'pushUp') {
     return { ...other, motion: { ...AT_REST, offset: offsetOf(player, heightShare, size, placeState) } };
   }
-  if (deltaMs === 0) {
-    return { ...other, motion: { ...motion, offset: offsetOf(player, heightShare, size, placeState) }, track: addPeerSample(undefined, { x: player.x, atMs: nowMs }) };
-  }
   const place = peerPlace(track, nowMs);
-  return {
-    ...other,
-    motion: { ...moveOn(motion, { direction: place.direction, deltaMs, gait: person.gait }), offset: offsetOf({ ...player, x: place.x }, heightShare, size, placeState) },
-  };
+  const offset = offsetOf({ ...player, x: place.x }, heightShare, size, placeState);
+  // a layout without time passing keeps the walk and its track; it only fits the place to the new size
+  if (deltaMs === 0) return { ...other, motion: { ...motion, offset } };
+  return { ...other, motion: { ...moveOn(motion, { direction: place.direction, deltaMs, gait: person.gait }), offset } };
 }
 
 function sideOf({ facing }: OtherPlayer): Facing {

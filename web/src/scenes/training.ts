@@ -3632,7 +3632,7 @@ export class TrainingScene extends Phaser.Scene {
         };
         const predictedInput = heldInput();
         ownerMotion = advanceOwnerMotion(ownerMotion, { snapshot: owner, deltaMs, enabled: !inSettings && !meetingSuspended,
-          input: { direction: inSettings ? 0 : predictedInput.direction, running: predictedInput.running }, roundTripMs: managed.roundTripMs?.() });
+          input: { direction: predictedInput.direction, running: predictedInput.running }, roundTripMs: managed.roundTripMs?.() });
         motion = { ...ownerMotion.motion, offset: exterior || room === 'club' ? ownerMotion.motion.offset
           : (roomLeft(this.scale.width, this.scale.height) + ownerMotion.motion.offset * scale - base) / scale };
         const nextRest: RestPart | undefined = owner.actor.seat ?? (owner.core.rest.kind === 'none' ? undefined : owner.core.rest.kind);
