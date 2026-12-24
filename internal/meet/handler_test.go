@@ -1337,9 +1337,13 @@ func TestDroppedGamesAloneNeverFillARoom(t *testing.T) {
 	require.NoError(t, first.conn.CloseNow())
 	require.NoError(t, second.conn.CloseNow())
 
-	assert.Eventually(t, func() bool {
-		return startGame(t, url).openStatus() == meetv2.OpenStatus_OPEN_STATUS_CREATED
-	}, SOON, 50*time.Millisecond, "a newcomer gets a place that only dropped games hold")
+	deadline := time.Now().Add(SOON)
+	status := startGame(t, url).openStatus()
+	for status != meetv2.OpenStatus_OPEN_STATUS_CREATED && time.Now().Before(deadline) {
+		time.Sleep(50 * time.Millisecond)
+		status = startGame(t, url).openStatus()
+	}
+	assert.Equal(t, meetv2.OpenStatus_OPEN_STATUS_CREATED, status, "a newcomer gets a place that only dropped games hold")
 }
 
 // regression: a connection whose game moved to another connection opened a second game past the room size.
