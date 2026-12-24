@@ -2,6 +2,25 @@
 
 Two or more people who play at the same time, each on an own device, see each other's characters.
 
+## Game rooms
+
+- The server splits the players into game rooms. A game room is a whole game world of its own: its players, places, lifts, trains,
+  game clock and list of online players. Players of different rooms never see each other.
+- A room holds at most `GLADIUS_ROOM_SIZE` games (8 by default, 1–100). The server keeps at most `GLADIUS_ROOMS` rooms (12 by default, 1–100)
+  and at most 100 connections in all, also before a game opens.
+- A new game joins the fullest room that still has a free place; of two equal rooms, the older one. When no room has a place,
+  the server opens a new room, up to its limit. Beyond it the server answers "full".
+- A player whose connection drops keeps the place for 2 minutes: newcomers do not get it. At most half of a room's
+  places are held this way, so games that open and drop can never keep a room full without live players.
+  A room that holds 16 dropped games takes no new game until a hold ends; a held game is never removed for a new one.
+- One check admits every game that is not live: a returning game or a repeated start goes back into its room only while
+  the room has fewer live games than its size, else it is refused as full and keeps its game. A game live on another
+  connection, as after a reload, moves to the new connection, because its place moves with it. The returning game and a repeated
+  start always go back into the room that holds them. A returning game finds its room full only when the 2 minutes passed
+  and other players took the places; it is then refused as full.
+- A game refused as full shows a notification in the chosen language and asks again every 30 seconds, until a place is free.
+  Rooms stay until the server stops; a restart ends every room.
+
 ## Where players meet
 
 - Players meet in the metro, shared train runs, public streets, house common areas, McDonald's, the Varketili shop, the club and School No. 98.
@@ -9,7 +28,7 @@ Two or more people who play at the same time, each on an own device, see each ot
   Each station has one public lift cabin identity; the server retains occupied travel and captured endpoints per rider.
 - A resident's home street and a visitor's first city street share a place. Technical University's home exit remains separate
   from its street toward the club. Second streets and the two Station Square platforms remain distinct.
-- Two or more joined games use one server calendar. New online boardings identify a train by line, direction and absolute run origin.
+- Two or more joined games of one room use the room's server calendar. New online boardings identify a train by line, direction and absolute run origin.
   Solo and retained journeys preserve their progress; an unscheduled retained carriage cannot claim a scheduled public train.
 - Bedroom, toilet, hall and kitchen stay private even when station and floor match. Unsupported/private place identities show no peers.
 - A place shows at most 7 other characters.
@@ -93,7 +112,7 @@ Players can be children, and anybody can send a message to the server.
   Both sides accept booleans only. The browser and server check both participants, including when a queued event reaches delivery.
   No warm-up stage, lesson answer, activity name, or private character field travels. Presence batching and connection limits stay unchanged.
   A high five waits behind any pending presence update, so the server sees restored eligibility before the action.
-- The server passes a message only to players in the same place. It takes 100 players, 20 messages a second from each
+- The server passes a message only to players in the same place. It takes 100 players in its rooms, 20 messages a second from each
   one on average with a 100-message/five-second burst limit, and only pages of the game. It keeps only in-memory session state, and its log only counts players.
 
 ## Dependent handoffs
@@ -105,7 +124,7 @@ Players can be children, and anybody can send a message to the server.
 ## Online players
 
 Game settings offers Online players. Close returns to the two audio switches; Back resumes the retained room.
-The list includes its reader and every joined game, even at home or in settings. An incomplete handshake never appears.
+The list includes its reader and every joined game of its room, even at home or in settings. An incomplete handshake never appears.
 It shows names only, not rooms, home stations, floors, pet names or lesson data. Duplicate names remain separate connections.
 Older members without a published name use the local translated Player label and their connection ID.
 

@@ -34,6 +34,9 @@ Lasting rules of the owner. Every change follows them. A change that breaks one 
 
 Autopilot may push this project and open pull requests on GitHub without another approval; follow .autopilot/config.json for automatic merge and tests.
 
+- Every main build deploys automatically, and the game is public at https://gladius.sadensmol.com through Cloudflare. Rules: [docs/deploy.md](docs/deploy.md).
+- Players share the game in rooms of at most 8–10 players, each room its own game world; more players open another room, up to the server limit, so the server does not overload. Rules: [docs/together.md](docs/together.md).
+- A paid service is only proposed, with what it is, where to set it up and its price; the owner buys and sets it up.
 - Opening a menu or either settings screen keeps an already public character visible at its confirmed world position; settings still pause its actions, and private rooms and belongings stay private. Rules: [docs/together.md](docs/together.md) and [docs/settings.md](docs/settings.md).
 - Run needed browser checks headlessly in the remote run environment; never use a host session for browser testing.
 - Use existing GitHub permissions and credentials. Never request broader scopes, refresh authorization, switch accounts or create SSH keys for delivery.

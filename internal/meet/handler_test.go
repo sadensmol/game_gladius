@@ -112,6 +112,58 @@ func newPublicServer(t *testing.T) (*testClock, string) {
 	return clk, server.URL
 }
 
+type advancer interface{ Advance(d time.Duration) }
+
+type roomClocks struct {
+	mu    sync.Mutex
+	now   time.Time
+	rooms []*testClock
+}
+
+func (r *roomClocks) newRoom() (*gameplay.Runtime, error) {
+	r.mu.Lock()
+	clk := &testClock{now: r.now, ticks: make(chan time.Time, 64)}
+	r.rooms = append(r.rooms, clk)
+	r.mu.Unlock()
+	rt := gameplay.NewWithClock(clk)
+	if err := meet.RegisterCore(rt); err != nil {
+		return nil, fmt.Errorf("cannot register core: %w", err)
+	}
+	if err := rt.SetWorld(world.New()); err != nil {
+		return nil, fmt.Errorf("cannot set world: %w", err)
+	}
+	return rt, nil
+}
+
+func (r *roomClocks) Advance(d time.Duration) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.now = r.now.Add(d)
+	for _, clk := range r.rooms {
+		clk.Advance(d)
+	}
+}
+
+func newRoomServer(t *testing.T, size, rooms int) (*roomClocks, string) {
+	t.Helper()
+	clocks := &roomClocks{now: time.Unix(1_800_000_000, 0)}
+	h := meet.HandlerWithOptions(meet.HandlerOptions{NewRoom: clocks.newRoom, RoomSize: size, Rooms: rooms, IntentCodecs: meet.CoreIntentCodecs()})
+	server := httptest.NewServer(h)
+	t.Cleanup(func() {
+		server.Close()
+		if closer, ok := h.(io.Closer); ok {
+			_ = closer.Close()
+		}
+	})
+	return clocks, server.URL
+}
+
+func passTheHold(clocks *roomClocks) {
+	for range 5 {
+		clocks.Advance(30 * time.Second)
+	}
+}
+
 type client struct {
 	t       *testing.T
 	conn    *websocket.Conn
@@ -194,6 +246,17 @@ func dialRaw(t *testing.T, url string) *client {
 
 func connect(t *testing.T, url string, opts ...openOptions) *client {
 	t.Helper()
+	c := startGame(t, url, opts...)
+	require.Eventually(t, func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.owner != nil
+	}, SOON, 5*time.Millisecond, "v2 OpenGame must yield an OwnerSnapshot")
+	return c
+}
+
+func startGame(t *testing.T, url string, opts ...openOptions) *client {
+	t.Helper()
 	opt := openOptions{homeStop: "varketili", age: 8, soloTimeMs: 480000}
 	if len(opts) > 0 {
 		if opts[0].homeStop != "" {
@@ -234,12 +297,86 @@ func connect(t *testing.T, url string, opts ...openOptions) *client {
 		},
 	}
 	c.writeFrame(openFrame)
-	require.Eventually(t, func() bool {
+	return c
+}
+
+func resumeGame(t *testing.T, url string, credential []byte) *client {
+	t.Helper()
+	c := dialRaw(t, url)
+	c.writeFrame(&meetv2.ClientFrame{Version: 2, Payload: &meetv2.ClientFrame_OpenGame{OpenGame: &meetv2.OpenGame{
+		Request: &meetv2.OpenGame_Resume{Resume: &meetv2.ResumeGame{Credential: credential}},
+	}}})
+	return c
+}
+
+func (c *client) openStatus() meetv2.OpenStatus {
+	c.t.Helper()
+	var status meetv2.OpenStatus
+	require.Eventually(c.t, func() bool {
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		return c.owner != nil
-	}, SOON, 5*time.Millisecond, "v2 OpenGame must yield an OwnerSnapshot")
-	return c
+		for _, f := range c.seen {
+			if result := f.GetOpenResult(); result != nil {
+				status = result.Status
+				return true
+			}
+		}
+		return false
+	}, SOON, 5*time.Millisecond, "OpenGame must yield an OpenResult")
+	return status
+}
+
+func (c *client) credential() []byte {
+	c.t.Helper()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, f := range c.seen {
+		if snap := f.GetOwnerSnapshot(); snap != nil && len(snap.ResumeCredential) > 0 {
+			return snap.ResumeCredential
+		}
+	}
+	require.Fail(c.t, "the game has no resume credential")
+	return nil
+}
+
+func (c *client) epoch() string {
+	c.t.Helper()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	epoch := ""
+	for _, f := range c.seen {
+		if session := f.GetSession(); session != nil {
+			epoch = session.Epoch
+		}
+	}
+	require.NotEmpty(c.t, epoch, "the game has no session")
+	return epoch
+}
+
+func (c *client) roster(requestID uint64) []string {
+	c.t.Helper()
+	c.writeFrame(&meetv2.ClientFrame{Version: 2, Payload: &meetv2.ClientFrame_RosterRequest{RosterRequest: &meetv2.RosterRequest{RequestId: requestID, Generation: c.currentOwner().Generation}}})
+	var names []string
+	require.Eventually(c.t, func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		for _, f := range c.seen {
+			if roster := f.GetRoster(); roster != nil && roster.RequestId == requestID {
+				names = nil
+				for _, player := range roster.Players {
+					names = append(names, player.Name)
+				}
+				return true
+			}
+		}
+		return false
+	}, SOON, 5*time.Millisecond, "the roster request must be answered")
+	return names
+}
+
+func (c *client) name(name string) {
+	c.t.Helper()
+	c.writeFrame(&meetv2.ClientFrame{Version: 2, Payload: &meetv2.ClientFrame_Profile{Profile: &meetv2.Profile{Name: name, Generation: c.currentOwner().Generation}}})
 }
 
 func (c *client) writeFrame(frame *meetv2.ClientFrame) {
@@ -283,7 +420,7 @@ func (c *client) intent(body func(*meetv2.GameplayIntent)) *meetv2.IntentResult 
 	return result
 }
 
-func (c *client) walk(clk *testClock, targetX, reach float64) {
+func (c *client) walk(clk advancer, targetX, reach float64) {
 	c.t.Helper()
 	for range 400 {
 		cur := c.currentOwner()
@@ -313,7 +450,7 @@ func (c *client) walk(clk *testClock, targetX, reach float64) {
 	require.Fail(c.t, "walk exceeded step budget")
 }
 
-func (c *client) useTarget(clk *testClock, id string) {
+func (c *client) useTarget(clk advancer, id string) {
 	c.t.Helper()
 	cur := c.currentOwner()
 	var target *meetv2.TargetSpec
@@ -331,7 +468,7 @@ func (c *client) useTarget(clk *testClock, id string) {
 	require.Equal(c.t, meetv2.IntentStatus_INTENT_STATUS_APPLIED, res.Status)
 }
 
-func (c *client) through(clk *testClock, id, room string, duration time.Duration) {
+func (c *client) through(clk advancer, id, room string, duration time.Duration) {
 	c.t.Helper()
 	c.useTarget(clk, id)
 	clk.Advance(duration)
@@ -340,7 +477,7 @@ func (c *client) through(clk *testClock, id, room string, duration time.Duration
 	}, SOON, 2*time.Millisecond, "transition to %s must complete", room)
 }
 
-func (c *client) enterCorridor(clk *testClock) {
+func (c *client) enterCorridor(clk advancer) {
 	c.t.Helper()
 	c.through(clk, "toiletDoor", "toilet", 500*time.Millisecond)
 	c.useTarget(clk, "wardrobe")
@@ -351,7 +488,7 @@ func (c *client) enterCorridor(clk *testClock) {
 	c.through(clk, "door", "corridor", 500*time.Millisecond)
 }
 
-func (c *client) enterClub(clk *testClock, late bool) {
+func (c *client) enterClub(clk advancer, late bool) {
 	c.t.Helper()
 	c.enterCorridor(clk)
 	c.useTarget(clk, "door")
@@ -394,6 +531,26 @@ func (c *client) seesPlayers(count int) []*meetv2.OtherPlayer {
 		return false
 	}, SOON, 5*time.Millisecond, "expected %d players", count)
 	return result
+}
+
+func (c *client) seesHere(count int) []*meetv2.OtherPlayer {
+	c.t.Helper()
+	here := func() *meetv2.Players {
+		p := c.currentPlayers()
+		if p == nil || p.Entry != c.currentOwner().Entry {
+			return nil
+		}
+		return p
+	}
+	require.Eventually(c.t, func() bool {
+		p := here()
+		return p != nil && len(p.Players) == count
+	}, SOON, 5*time.Millisecond, "expected %d players in the current place", count)
+	time.Sleep(QUIET)
+	p := here()
+	require.NotNil(c.t, p, "the players of the current place")
+	require.Len(c.t, p.Players, count, "the players of the current place, a moment later")
+	return p.Players
 }
 
 func (c *client) isCutOff() {
@@ -997,4 +1154,226 @@ func TestTheLogHoldsNoMessage(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	assert.NotContains(t, written.String(), secretWords)
+}
+
+func TestAFullRoomSendsTheNextGameToAnotherRoom(t *testing.T) {
+	t.Parallel()
+	clocks, url := newRoomServer(t, 2, 2)
+	first := connect(t, url, openOptions{homeStop: "samgori", age: 8})
+	second := connect(t, url, openOptions{homeStop: "samgori", age: 9})
+	third := connect(t, url, openOptions{homeStop: "samgori", age: 10})
+
+	first.enterCorridor(clocks)
+	first.seesHere(0)
+	second.enterCorridor(clocks)
+	third.enterCorridor(clocks)
+
+	assert.Equal(t, uint32(9), first.seesHere(1)[0].Character.Age)
+	assert.Equal(t, uint32(8), second.seesHere(1)[0].Character.Age)
+	third.seesHere(0)
+}
+
+func TestAnotherRoomHasItsOwnGameClock(t *testing.T) {
+	t.Parallel()
+	const firstSoloTimeMs, secondSoloTimeMs = 480_000, 900_000
+	_, url := newRoomServer(t, 1, 2)
+	first := connect(t, url, openOptions{soloTimeMs: firstSoloTimeMs})
+	second := connect(t, url, openOptions{soloTimeMs: secondSoloTimeMs})
+
+	assert.NotEqual(t, first.epoch(), second.epoch())
+	assert.InDelta(t, float64(secondSoloTimeMs), second.currentOwner().GameTimeMs, 1)
+	assert.InDelta(t, float64(firstSoloTimeMs), first.currentOwner().GameTimeMs, 1)
+}
+
+func TestANewGameJoinsTheFullestRoomWithAFreePlace(t *testing.T) {
+	t.Parallel()
+	clocks, url := newRoomServer(t, 3, 2)
+	leaves := connect(t, url, openOptions{homeStop: "samgori", age: 8})
+	second := connect(t, url, openOptions{homeStop: "samgori", age: 9})
+	third := connect(t, url, openOptions{homeStop: "samgori", age: 10})
+	alone := connect(t, url, openOptions{homeStop: "samgori", age: 11})
+	leaves.enterCorridor(clocks)
+	second.enterCorridor(clocks)
+	third.enterCorridor(clocks)
+	alone.enterCorridor(clocks)
+	second.seesHere(2)
+	alone.seesHere(0)
+
+	require.NoError(t, leaves.conn.CloseNow())
+	second.seesHere(1)
+	passTheHold(clocks)
+	newcomer := connect(t, url, openOptions{homeStop: "samgori", age: 12})
+	newcomer.enterCorridor(clocks)
+
+	ages := []uint32{}
+	for _, peer := range newcomer.seesHere(2) {
+		ages = append(ages, peer.Character.Age)
+	}
+	assert.ElementsMatch(t, []uint32{9, 10}, ages)
+	alone.seesHere(0)
+}
+
+func TestADroppedPlayerComesBackIntoTheOwnRoom(t *testing.T) {
+	t.Parallel()
+	clocks, url := newRoomServer(t, 2, 2)
+	drops := connect(t, url, openOptions{homeStop: "samgori", age: 8})
+	stays := connect(t, url, openOptions{homeStop: "samgori", age: 9})
+	drops.enterCorridor(clocks)
+	stays.enterCorridor(clocks)
+	stays.seesHere(1)
+	credential := drops.credential()
+	before := drops.currentOwner()
+
+	require.NoError(t, drops.conn.CloseNow())
+	stays.seesHere(0)
+	newcomer := connect(t, url, openOptions{homeStop: "samgori", age: 10})
+	newcomer.enterCorridor(clocks)
+	newcomer.seesHere(0)
+
+	back := resumeGame(t, url, credential)
+	require.Equal(t, meetv2.OpenStatus_OPEN_STATUS_RESUMED, back.openStatus())
+	assert.Equal(t, before.Place.Room, back.currentOwner().Place.Room)
+	assert.Equal(t, uint32(9), back.seesHere(1)[0].Character.Age)
+	assert.Equal(t, uint32(8), stays.seesHere(1)[0].Character.Age)
+}
+
+func TestAHeldPlaceIsRefusedToNewcomersUntilTheHoldEnds(t *testing.T) {
+	t.Parallel()
+	clocks, url := newRoomServer(t, 2, 1)
+	drops := connect(t, url, openOptions{homeStop: "samgori"})
+	stays := connect(t, url, openOptions{homeStop: "samgori"})
+	drops.enterCorridor(clocks)
+	stays.enterCorridor(clocks)
+	stays.seesHere(1)
+	credential := drops.credential()
+
+	require.NoError(t, drops.conn.CloseNow())
+	stays.seesHere(0)
+	assert.Equal(t, meetv2.OpenStatus_OPEN_STATUS_FULL, startGame(t, url).openStatus(), "a newcomer during the hold")
+
+	passTheHold(clocks)
+	assert.Equal(t, meetv2.OpenStatus_OPEN_STATUS_CREATED, startGame(t, url).openStatus(), "a newcomer after the hold")
+	assert.Equal(t, meetv2.OpenStatus_OPEN_STATUS_FULL, resumeGame(t, url, credential).openStatus(), "the dropped player after its place was taken")
+}
+
+func TestAFullServerRefusesANewGameAndKeepsThePlayersIn(t *testing.T) {
+	t.Parallel()
+	clocks, url := newRoomServer(t, 2, 2)
+	first := connect(t, url, openOptions{homeStop: "samgori", age: 8})
+	second := connect(t, url, openOptions{homeStop: "samgori", age: 9})
+	connect(t, url, openOptions{homeStop: "isani"})
+	connect(t, url, openOptions{homeStop: "isani"})
+	first.enterCorridor(clocks)
+	second.enterCorridor(clocks)
+	first.seesHere(1)
+
+	refused := startGame(t, url, openOptions{homeStop: "samgori"})
+	assert.Equal(t, meetv2.OpenStatus_OPEN_STATUS_FULL, refused.openStatus())
+	assert.Nil(t, refused.currentOwner())
+
+	res := first.intent(func(i *meetv2.GameplayIntent) { i.Body = &meetv2.GameplayIntent_Move{Move: &meetv2.Move{Direction: 0}} })
+	assert.Equal(t, meetv2.IntentStatus_INTENT_STATUS_APPLIED, res.Status)
+	assert.Equal(t, uint32(8), second.seesHere(1)[0].Character.Age)
+	assert.Equal(t, uint32(9), first.seesHere(1)[0].Character.Age)
+	assert.NoError(t, first.closeErr())
+	assert.NoError(t, second.closeErr())
+}
+
+func TestTheOnlineListShowsOnlyTheOwnRoom(t *testing.T) {
+	t.Parallel()
+	_, url := newRoomServer(t, 1, 2)
+	mine := connect(t, url)
+	other := connect(t, url)
+	other.name("Dato")
+	other.roster(1)
+
+	mine.name("Nika")
+	assert.Equal(t, []string{"Nika"}, mine.roster(2))
+	assert.Equal(t, []string{"Dato"}, other.roster(3))
+}
+
+func TestAReloadInAFullRoomKeepsTheGame(t *testing.T) {
+	t.Parallel()
+	_, url := newRoomServer(t, 1, 1)
+	first := connect(t, url, openOptions{age: 8})
+
+	reloaded := resumeGame(t, url, first.credential())
+
+	require.Equal(t, meetv2.OpenStatus_OPEN_STATUS_RESUMED, reloaded.openStatus())
+	assert.Equal(t, uint32(8), reloaded.currentOwner().Profile.Age)
+	assert.Equal(t, meetv2.OpenStatus_OPEN_STATUS_FULL, startGame(t, url).openStatus(), "a newcomer while the reloaded game holds the room")
+}
+
+func TestRoomsTakeOneHundredConnections(t *testing.T) {
+	t.Parallel()
+	_, url := newRoomServer(t, 8, 12)
+	clients := make([]*client, 100)
+	for i := range clients {
+		clients[i] = dialRaw(t, url)
+	}
+
+	_, response, err := websocket.Dial(t.Context(), url, nil)
+	require.Error(t, err)
+	assert.Equal(t, http.StatusServiceUnavailable, response.StatusCode)
+
+	require.NoError(t, clients[0].conn.Close(websocket.StatusNormalClosure, ""))
+	assert.Eventually(t, func() bool {
+		conn, _, err := websocket.Dial(t.Context(), url, nil)
+		if err != nil {
+			return false
+		}
+		conn.CloseNow()
+		return true
+	}, SOON, 50*time.Millisecond)
+}
+
+// regression: dropped games alone kept every room full, so newcomers were refused with no live player.
+func TestDroppedGamesAloneNeverFillARoom(t *testing.T) {
+	t.Parallel()
+	_, url := newRoomServer(t, 2, 1)
+	first := connect(t, url)
+	second := connect(t, url)
+
+	require.NoError(t, first.conn.CloseNow())
+	require.NoError(t, second.conn.CloseNow())
+
+	deadline := time.Now().Add(SOON)
+	status := startGame(t, url).openStatus()
+	for status != meetv2.OpenStatus_OPEN_STATUS_CREATED && time.Now().Before(deadline) {
+		time.Sleep(50 * time.Millisecond)
+		status = startGame(t, url).openStatus()
+	}
+	assert.Equal(t, meetv2.OpenStatus_OPEN_STATUS_CREATED, status, "a newcomer gets a place that only dropped games hold")
+}
+
+// regression: a connection whose game moved to another connection opened a second game past the room size.
+func TestAConnectionOpensNoSecondGame(t *testing.T) {
+	t.Parallel()
+	_, url := newRoomServer(t, 1, 1)
+	first := connect(t, url, openOptions{age: 8})
+	require.Equal(t, meetv2.OpenStatus_OPEN_STATUS_RESUMED, resumeGame(t, url, first.credential()).openStatus())
+
+	nonce := make([]byte, 32)
+	_, err := rand.Read(nonce)
+	require.NoError(t, err)
+	belt := meetv2.Belt_BELT_WHITE
+	first.writeFrame(&meetv2.ClientFrame{Version: 2, Payload: &meetv2.ClientFrame_OpenGame{OpenGame: &meetv2.OpenGame{
+		Request: &meetv2.OpenGame_Create{Create: &meetv2.CreateGame{
+			SoloTimeMs: 480000,
+			Profile:    &meetv2.GameplayProfile{Gender: meetv2.Gender_GENDER_GIRL, Age: 9, Kimono: "black", Belt: &belt, HomeStop: "varketili", Floor: 1},
+			Inventory:  &meetv2.InventorySeed{},
+			StartNonce: nonce,
+		}},
+	}}})
+
+	first.isCutOff()
+	first.mu.Lock()
+	defer first.mu.Unlock()
+	created := 0
+	for _, f := range first.seen {
+		if result := f.GetOpenResult(); result != nil && result.Status == meetv2.OpenStatus_OPEN_STATUS_CREATED {
+			created++
+		}
+	}
+	assert.Equal(t, 1, created)
 }

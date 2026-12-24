@@ -331,6 +331,7 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmp
     missingPet: 'აირჩიე ცხოველი ან Ø.',
     missingPetName: 'დაწერე შენი ცხოველის სახელი.',
     noKimono: 'კიმონო არჩეული არ არის. კარადაში თეთრი იქნება.',
+    gameFull: 'ყველა სათამაშო ოთახი დაკავებულია. თამაში მალე ისევ სცდის.',
   },
   ru: {
     combatBusy: 'Сначала закончи текущее действие.',
@@ -361,6 +362,7 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmp
     missingPet: 'Выбери животное или Ø.',
     missingPetName: 'Напиши, как зовут питомца.',
     noKimono: 'Кимоно не выбрано. В шкафу будет белое.',
+    gameFull: 'Все игровые комнаты заняты. Игра скоро попробует снова.',
   },
   uk: {
     combatBusy: 'Спочатку заверши поточну дію.',
@@ -391,6 +393,7 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmp
     missingPet: 'Вибери тварину або Ø.',
     missingPetName: 'Напиши, як звати улюбленця.',
     noKimono: 'Кімоно не вибрано. У шафі буде біле.',
+    gameFull: 'Усі ігрові кімнати зайняті. Гра скоро спробує знову.',
   },
   en: {
     combatBusy: 'Finish the current activity first.',
@@ -421,6 +424,7 @@ const WORDS: Readonly<Record<Language, Readonly<Record<Exclude<Notice, 'waterEmp
     missingPet: 'Choose a pet or Ø.',
     missingPetName: "Type your pet's name.",
     noKimono: 'No kimono is chosen. A white one will be in the wardrobe.',
+    gameFull: 'All game rooms are full. The game tries again soon.',
   },
 };
 

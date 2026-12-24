@@ -42,6 +42,9 @@ type HandlerOptions struct {
 	Gameplay *gameplay.Runtime
 	OwnerCodecs []OwnerCodec
 	IntentCodecs []IntentCodec
+	NewRoom func() (*gameplay.Runtime, error)
+	RoomSize int
+	Rooms int
 }
 type gameplayHandler struct {
 	options HandlerOptions
@@ -54,8 +57,22 @@ type gameplayHandler struct {
 	cancel context.CancelFunc
 	wg sync.WaitGroup
 	mu sync.Mutex
-	signals map[gameplay.ConnectionID]chan struct{}
+	signals map[roomConnection]chan struct{}
+	rooms []*gameplay.Runtime
+	connections int
+	lobby sync.Mutex
 }
+
+type roomConnection struct { room *gameplay.Runtime; id gameplay.ConnectionID }
+
+const (
+	maxConnections = 100
+	// a dropped player's browser tries again after 1, 2, 4, 8, 16 and 30 seconds, about 61 seconds in all;
+	// at most half of a room is held, so games that open and drop can never keep a room full without live players
+	seatHold = 2 * time.Minute
+	// a room that holds this many dropped games takes no new game until holds end, so held games are never evicted
+	maxHeld = 16
+)
 
 func coreHandler(now func() time.Time) http.Handler {
 	runtime := gameplay.New(now)
@@ -65,10 +82,19 @@ func coreHandler(now func() time.Time) http.Handler {
 
 func unavailableHandler(err error, runtime *gameplay.Runtime) *gameplayHandler {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &gameplayHandler{err: err, options: HandlerOptions{Gameplay: runtime}, ctx: ctx, cancel: cancel}
+	handler := &gameplayHandler{err: err, options: HandlerOptions{Gameplay: runtime}, ctx: ctx, cancel: cancel}
+	if runtime != nil { handler.rooms = []*gameplay.Runtime{runtime} }
+	return handler
 }
 
 func HandlerWithOptions(options HandlerOptions) http.Handler {
+	if options.NewRoom != nil {
+		if options.Gameplay != nil || options.RoomSize < 1 || options.Rooms < 1 { return unavailableHandler(gameplay.ErrPolicy, options.Gameplay) }
+		room, err := options.NewRoom()
+		if err != nil { return unavailableHandler(fmt.Errorf("cannot build a room: %w", err), room) }
+		if err := room.HoldDetached(seatHold); err != nil { return unavailableHandler(fmt.Errorf("cannot hold dropped games: %w", err), room) }
+		options.Gameplay = room
+	}
 	if options.Gameplay == nil || options.Now != nil { return unavailableHandler(gameplay.ErrPolicy, options.Gameplay) }
 	options.IntentCodecs = slices.Clone(options.IntentCodecs)
 	options.OwnerCodecs = slices.Clone(options.OwnerCodecs)
@@ -99,7 +125,7 @@ func HandlerWithOptions(options HandlerOptions) http.Handler {
 	for _, reg := range regs { if (reg.Domain == gameplay.DomainIDSchool || reg.Domain == gameplay.DomainIDHydration) && !ownerDomains[reg.Domain] { return unavailableHandler(gameplay.ErrPolicy, options.Gameplay) } }
 	if err := options.Gameplay.Seal(); err != nil { return unavailableHandler(err, options.Gameplay) }
 	ctx, cancel := context.WithCancel(context.Background())
-	return &gameplayHandler{options: options, regs: regs, ctx: ctx, cancel: cancel, signals: map[gameplay.ConnectionID]chan struct{}{}}
+	return &gameplayHandler{options: options, regs: regs, ctx: ctx, cancel: cancel, signals: map[roomConnection]chan struct{}{}, rooms: []*gameplay.Runtime{options.Gameplay}}
 }
 
 func (h *gameplayHandler) start() bool {
@@ -108,10 +134,15 @@ func (h *gameplayHandler) start() bool {
 	if h.closed || h.failed || h.ctx.Err() != nil { return false }
 	if h.started { return true }
 	h.started = true
+	for _, room := range h.rooms { h.runLocked(room) }
+	return true
+}
+
+func (h *gameplayHandler) runLocked(room *gameplay.Runtime) {
 	h.wg.Add(2)
 	go func() {
 		defer h.wg.Done()
-		if err := h.options.Gameplay.Run(h.ctx); err != nil {
+		if err := room.Run(h.ctx); err != nil {
 			log.Error().Msg("gameplay clock stopped after an internal error")
 			h.mu.Lock(); h.failed = true; h.mu.Unlock()
 			h.cancel()
@@ -122,36 +153,149 @@ func (h *gameplayHandler) start() bool {
 		for {
 			select {
 			case <-h.ctx.Done(): return
-			case id, ok := <-h.options.Gameplay.Changes():
+			case id, ok := <-room.Changes():
 				if !ok { return }
 				h.mu.Lock()
-				if signal := h.signals[id]; signal != nil { select { case signal <- struct{}{}: default: } }
+				if signal := h.signals[roomConnection{room: room, id: id}]; signal != nil { select { case signal <- struct{}{}: default: } }
 				h.mu.Unlock()
 			}
 		}
 	}()
-	return true
 }
 
 func (h *gameplayHandler) Close() error {
 	h.mu.Lock()
 	h.closed = true
 	h.cancel()
+	rooms := slices.Clone(h.rooms)
 	h.mu.Unlock()
-	if h.options.Gameplay != nil {
-		if err := h.options.Gameplay.Close(); err != nil { return fmt.Errorf("cannot close gameplay: %w", err) }
+	for _, room := range rooms {
+		if err := room.Close(); err != nil { return fmt.Errorf("cannot close gameplay: %w", err) }
 	}
 	h.wg.Wait()
 	return nil
+}
+
+func (h *gameplayHandler) admit() bool {
+	h.mu.Lock(); defer h.mu.Unlock()
+	if h.connections >= maxConnections { return false }
+	h.connections++
+	return true
+}
+
+func (h *gameplayHandler) leave() {
+	h.mu.Lock(); defer h.mu.Unlock()
+	h.connections--
+}
+
+func (h *gameplayHandler) listen(room *gameplay.Runtime, id gameplay.ConnectionID, signal chan struct{}) {
+	h.mu.Lock(); defer h.mu.Unlock()
+	h.signals[roomConnection{room: room, id: id}] = signal
+}
+
+func (h *gameplayHandler) release(room *gameplay.Runtime, id gameplay.ConnectionID) {
+	h.mu.Lock()
+	delete(h.signals, roomConnection{room: room, id: id})
+	h.mu.Unlock()
+	room.Disconnect(id)
+}
+
+// open binds a new connection to the room of its game: the room that knows a returning game, else the fullest room with a free place, else a new room.
+// A nil room comes with the refusal to send.
+func (h *gameplayHandler) open(request gameplay.OpenRequest, signal chan struct{}) (*gameplay.Runtime, gameplay.ConnectionID, gameplay.OpenReply, error) {
+	h.lobby.Lock(); defer h.lobby.Unlock()
+	refuse := func(status gameplay.OpenStatus) (*gameplay.Runtime, gameplay.ConnectionID, gameplay.OpenReply, error) {
+		return nil, 0, gameplay.OpenReply{Result: gameplay.OpenResult{Status: status}}, nil
+	}
+	room, status, err := h.chooseRoom(request)
+	if err != nil { return nil, 0, gameplay.OpenReply{}, err }
+	if room == nil { return refuse(status) }
+	id, err := room.ReserveConnection()
+	if err != nil { return refuse(gameplay.OpenStatusFull) }
+	h.listen(room, id, signal)
+	reply, err := room.Open(id, request)
+	if err != nil {
+		h.release(room, id)
+		return nil, 0, gameplay.OpenReply{}, err
+	}
+	if reply.Result.Status != gameplay.OpenStatusCreated && reply.Result.Status != gameplay.OpenStatusResumed {
+		h.release(room, id)
+		return nil, 0, reply, nil
+	}
+	return room, id, reply, nil
+}
+
+func (h *gameplayHandler) chooseRoom(request gameplay.OpenRequest) (*gameplay.Runtime, gameplay.OpenStatus, error) {
+	h.mu.Lock(); rooms := slices.Clone(h.rooms); h.mu.Unlock()
+	for _, room := range rooms {
+		if !room.Knows(request) { continue }
+		if connected, _ := room.Seats(0); !room.Attached(request) && connected >= h.options.RoomSize { return nil, gameplay.OpenStatusFull, nil }
+		return room, 0, nil
+	}
+	if _, resume := request.(gameplay.ResumeRequest); resume { return nil, gameplay.OpenStatusExpired, nil }
+	var fullest *gameplay.Runtime
+	most := -1
+	for _, room := range rooms {
+		connected, held := room.Seats(seatHold)
+		if held >= maxHeld { continue }
+		if seats := connected + min(held, h.options.RoomSize/2); seats < h.options.RoomSize && seats > most { fullest, most = room, seats }
+	}
+	if fullest != nil { return fullest, 0, nil }
+	if len(rooms) >= h.options.Rooms { return nil, gameplay.OpenStatusFull, nil }
+	room, err := h.addRoom()
+	if err != nil { return nil, 0, err }
+	return room, 0, nil
+}
+
+func (h *gameplayHandler) addRoom() (*gameplay.Runtime, error) {
+	room, err := h.options.NewRoom()
+	if err != nil {
+		if room != nil { if closeErr := room.Close(); closeErr != nil { log.Error().Msg("cannot close a room that failed to build") } }
+		return nil, fmt.Errorf("cannot build a room: %w", err)
+	}
+	regs := room.Registrations()
+	same := len(regs) == len(h.regs)
+	for index := range regs { if same && (regs[index].Kind != h.regs[index].Kind || regs[index].Domain != h.regs[index].Domain) { same = false } }
+	if !same {
+		if err := room.Close(); err != nil { return nil, fmt.Errorf("cannot close a room with other registrations: %w", err) }
+		return nil, fmt.Errorf("cannot add a room with other registrations: %w", gameplay.ErrInternal)
+	}
+	if err := room.HoldDetached(seatHold); err != nil {
+		if closeErr := room.Close(); closeErr != nil { log.Error().Msg("cannot close a room that cannot hold dropped games") }
+		return nil, fmt.Errorf("cannot hold dropped games: %w", err)
+	}
+	if err := room.Seal(); err != nil {
+		if closeErr := room.Close(); closeErr != nil { log.Error().Msg("cannot close a room that failed to seal") }
+		return nil, fmt.Errorf("cannot seal a room: %w", err)
+	}
+	h.mu.Lock(); defer h.mu.Unlock()
+	if h.closed || h.failed {
+		if err := room.Close(); err != nil { return nil, fmt.Errorf("cannot close a room of a closed game: %w", err) }
+		return nil, fmt.Errorf("cannot add a room to a closed game: %w", gameplay.ErrNotReady)
+	}
+	h.rooms = append(h.rooms, room)
+	h.runLocked(room)
+	return room, nil
 }
 
 type incomingFrame struct { kind websocket.MessageType; bytes []byte; err error }
 
 func (h *gameplayHandler) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 	if h.err != nil || !h.start() { http.Error(w, "gameplay unavailable", http.StatusServiceUnavailable); return }
-	id, err := h.options.Gameplay.ReserveConnection()
-	if err != nil { http.Error(w, "game capacity reached", http.StatusServiceUnavailable); return }
-	defer h.options.Gameplay.Disconnect(id)
+	var room *gameplay.Runtime
+	var id gameplay.ConnectionID
+	if h.options.NewRoom == nil {
+		reserved, err := h.options.Gameplay.ReserveConnection()
+		if err != nil { http.Error(w, "game capacity reached", http.StatusServiceUnavailable); return }
+		room, id = h.options.Gameplay, reserved
+	} else {
+		if !h.admit() { http.Error(w, "game capacity reached", http.StatusServiceUnavailable); return }
+		defer h.leave()
+	}
+	defer func() { if room != nil { h.release(room, id) } }()
+	current := func() *gameplay.Runtime { if room != nil { return room }; return h.options.Gameplay }
+	// a connection bound to a room repeats only its admitted open; another one would skip the room admission
+	var boundOpen *meetv2.OpenGame
 	conn, err := websocket.Accept(w, request, nil)
 	if err != nil { return }
 	defer conn.CloseNow()
@@ -161,8 +305,7 @@ func (h *gameplayHandler) ServeHTTP(w http.ResponseWriter, request *http.Request
 	stop := context.AfterFunc(request.Context(), cancel)
 	defer stop()
 	signal := make(chan struct{}, 1)
-	h.mu.Lock(); h.signals[id] = signal; h.mu.Unlock()
-	defer func() { h.mu.Lock(); delete(h.signals, id); h.mu.Unlock() }()
+	if room != nil { h.listen(room, id, signal) }
 	input := make(chan incomingFrame, 1)
 	go func() {
 		for {
@@ -182,7 +325,7 @@ func (h *gameplayHandler) ServeHTTP(w http.ResponseWriter, request *http.Request
 	window := time.Time{}
 	count := 0
 	messageTimes := []time.Time{}
-	openingStarted := h.options.Gameplay.Now()
+	openingStarted := current().Now()
 	write := func(message proto.Message) error {
 		bytes, err := proto.Marshal(message)
 		if err != nil { return fmt.Errorf("cannot encode gameplay frame: %w", err) }
@@ -223,7 +366,7 @@ func (h *gameplayHandler) ServeHTTP(w http.ResponseWriter, request *http.Request
 			if failed { if err := conn.Close(websocket.StatusInternalError, "gameplay stopped"); err != nil { log.Ctx(ctx).Debug().Msg("gameplay close acknowledgement unavailable") } }
 			return
 		case <-publication.C:
-			if !opened && h.options.Gameplay.Now().Sub(openingStarted) >= 10*time.Second { fail(gameplay.ErrPolicy); return }
+			if !opened && current().Now().Sub(openingStarted) >= 10*time.Second { fail(gameplay.ErrPolicy); return }
 			if pendingPublic != nil && pendingPublic.Sequence > publicSequence {
 				message, err := ToWirePublic(*pendingPublic)
 				if err != nil { fail(err); return }
@@ -239,7 +382,7 @@ func (h *gameplayHandler) ServeHTTP(w http.ResponseWriter, request *http.Request
 			pendingFives = waiting
 		case <-signal:
 			if !opened { continue }
-			delivery, err := h.options.Gameplay.Delivery(id)
+			delivery, err := room.Delivery(id)
 			if err != nil { fail(err); return }
 			if delivery.Session != nil && delivery.Session.Sequence > sessionSequence { if err := writeSession(*delivery.Session); err != nil { return } }
 			if delivery.Owner != nil && delivery.Owner.Sequence > ownerSequence { if err := writeOwner(*delivery.Owner, nil); err != nil { fail(err); return } }
@@ -253,7 +396,7 @@ func (h *gameplayHandler) ServeHTTP(w http.ResponseWriter, request *http.Request
 			if input.kind != websocket.MessageBinary || len(input.bytes) > 512 { fail(gameplay.ErrPolicy); return }
 			frame := &meetv2.ClientFrame{}
 			if !strictGameplayWire(input.bytes, frame.ProtoReflect().Descriptor(), 0) || proto.Unmarshal(input.bytes, frame) != nil || frame.Version != 2 { fail(gameplay.ErrPolicy); return }
-			now := h.options.Gameplay.Now()
+			now := current().Now()
 			if window.IsZero() || now.Sub(window) >= time.Second { window, count = now, 0 }
 			count++
 			messageTimes = slices.DeleteFunc(messageTimes, func(at time.Time) bool { return now.Sub(at) >= 5*time.Second })
@@ -280,8 +423,19 @@ func (h *gameplayHandler) ServeHTTP(w http.ResponseWriter, request *http.Request
 					request := gameplay.ResumeRequest{ConfirmedSequence: gameplay.Sequence(body.Resume.ConfirmedSequence)}; copy(request.Credential[:], body.Resume.Credential); open = request
 				default: fail(gameplay.ErrPolicy); return
 				}
-				reply, err := h.options.Gameplay.Open(id, open)
-				if err != nil { fail(err); return }
+				var reply gameplay.OpenReply
+				if room == nil {
+					bound, boundID, roomReply, err := h.open(open, signal)
+					if err != nil { fail(err); return }
+					room, id, reply = bound, boundID, roomReply
+					if room != nil { boundOpen = value.OpenGame }
+				} else if h.options.NewRoom != nil && (!proto.Equal(boundOpen, value.OpenGame) || !room.Owns(id)) {
+					fail(gameplay.ErrPolicy); return
+				} else {
+					roomReply, err := room.Open(id, open)
+					if err != nil { fail(err); return }
+					reply = roomReply
+				}
 				if reply.Session != nil { if err := writeSession(*reply.Session); err != nil { return } }
 				if reply.Owner != nil { if err := writeOwner(*reply.Owner, reply.Credential); err != nil { fail(err); return }; opened = true }
 				if err := write(&meetv2.ServerFrame{Version: 2, Payload: &meetv2.ServerFrame_OpenResult{OpenResult: &meetv2.OpenResult{Status: meetv2.OpenStatus(reply.Result.Status), Generation: uint64(reply.Result.Generation), OwnerSequence: uint64(reply.Result.OwnerSequence)}}}); err != nil { return }
@@ -294,21 +448,22 @@ func (h *gameplayHandler) ServeHTTP(w http.ResponseWriter, request *http.Request
 					bytes, marshalErr := proto.Marshal(value.Intent.ProtoReflect().Get(field).Message().Interface()); if marshalErr != nil { fail(gameplay.ErrInternal); return }
 					envelope = gameplay.IntentEnvelope{Generation: gameplay.Generation(value.Intent.Generation), Request: gameplay.Request(value.Intent.Request), Entry: gameplay.Entry(value.Intent.Entry), Body: unavailableIntent{kind: gameplay.IntentKind(field.Number()), Fingerprint: sha256.Sum256(bytes)}}
 				} else if err != nil { fail(err); return }
-				commit, err := h.options.Gameplay.Submit(id, envelope)
+				commit, err := room.Submit(id, envelope)
 				if err != nil { fail(err); return }
 				if err := writeOwner(commit.Owner, nil); err != nil { fail(err); return }
 				result, err := ToWireResult(commit.Result); if err != nil { fail(err); return }
 				if err := write(&meetv2.ServerFrame{Version: 2, Payload: &meetv2.ServerFrame_IntentResult{IntentResult: result}}); err != nil { return }
 			case *meetv2.ClientFrame_OwnerAck:
-				if err := h.options.Gameplay.Ack(id, gameplay.Generation(value.OwnerAck.Generation), gameplay.Sequence(value.OwnerAck.Sequence)); err != nil { fail(err); return }
+				if room == nil { fail(gameplay.ErrPolicy); return }
+				if err := room.Ack(id, gameplay.Generation(value.OwnerAck.Generation), gameplay.Sequence(value.OwnerAck.Sequence)); err != nil { fail(err); return }
 			case *meetv2.ClientFrame_Profile:
 				if !opened || value.Profile == nil { fail(gameplay.ErrPolicy); return }
 				name, nameErr := parseRosterName(value.Profile.Name)
 				if nameErr != nil { fail(nameErr); return }
-				if err := h.options.Gameplay.SetRosterName(id, gameplay.Generation(value.Profile.Generation), name); err != nil { fail(err); return }
+				if err := room.SetRosterName(id, gameplay.Generation(value.Profile.Generation), name); err != nil { fail(err); return }
 			case *meetv2.ClientFrame_RosterRequest:
 				if !opened || value.RosterRequest == nil { fail(gameplay.ErrPolicy); return }
-				page, pageErr := h.options.Gameplay.RosterPage(id, gameplay.Generation(value.RosterRequest.Generation), value.RosterRequest.RequestId, value.RosterRequest.AfterId)
+				page, pageErr := room.RosterPage(id, gameplay.Generation(value.RosterRequest.Generation), value.RosterRequest.RequestId, value.RosterRequest.AfterId)
 				if pageErr != nil { fail(pageErr); return }
 				roster := &meetv2.Roster{RequestId: page.RequestID, Generation: uint64(page.Generation), Players: make([]*meetv2.RosterPlayer, 0, len(page.Players))}
 				for _, member := range page.Players {

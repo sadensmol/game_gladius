@@ -28,7 +28,8 @@ export type Notice =
   | 'missingName'
   | 'missingPet'
   | 'missingPetName'
-  | 'noKimono';
+  | 'noKimono'
+  | 'gameFull';
 
 // of real time
 export const NOTICE_MS: number = 5_000;

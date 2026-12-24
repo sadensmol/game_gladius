@@ -21,9 +21,11 @@ import (
 
 const indexHTML = "<html>game</html>"
 
+var rooms = config.Rooms{Size: 8, Count: 12}
+
 func TestHandler(t *testing.T) {
 	static := fstest.MapFS{"index.html": {Data: []byte(indexHTML)}}
-	server := httptest.NewServer(app.Handler("sha-abc1234", static))
+	server := httptest.NewServer(app.Handler("sha-abc1234", static, rooms))
 	defer server.Close()
 
 	cases := map[string]struct {
@@ -56,7 +58,7 @@ func TestServeStopsWhenTheContextEnds(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- app.Serve(ctx, config.Serve{HTTPAddr: "127.0.0.1:0"}, "dev", fstest.MapFS{})
+		done <- app.Serve(ctx, config.Serve{HTTPAddr: "127.0.0.1:0", Rooms: rooms}, "dev", fstest.MapFS{})
 	}()
 	cancel()
 
@@ -77,7 +79,7 @@ func TestServeEndsTheConnectionsOfThePlayers(t *testing.T) {
 	require.NoError(t, free.Close())
 	done := make(chan error, 1)
 	go func() {
-		done <- app.Serve(ctx, config.Serve{HTTPAddr: addr}, "dev", fstest.MapFS{})
+		done <- app.Serve(ctx, config.Serve{HTTPAddr: addr, Rooms: rooms}, "dev", fstest.MapFS{})
 	}()
 	var player *websocket.Conn
 	require.Eventually(t, func() bool {
@@ -105,7 +107,7 @@ func TestServeFailsOnABusyAddress(t *testing.T) {
 	busy := httptest.NewServer(http.NotFoundHandler())
 	defer busy.Close()
 
-	err := app.Serve(context.Background(), config.Serve{HTTPAddr: busy.Listener.Addr().String()}, "dev", fstest.MapFS{})
+	err := app.Serve(context.Background(), config.Serve{HTTPAddr: busy.Listener.Addr().String(), Rooms: rooms}, "dev", fstest.MapFS{})
 
 	assert.ErrorContains(t, err, "cannot listen on")
 }

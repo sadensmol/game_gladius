@@ -46,6 +46,8 @@ Settings come from the environment:
 | Key | Default | Meaning |
 |---|---|---|
 | `GLADIUS_HTTP_ADDR` | `:8080` | Address of the game, version and health endpoints |
+| `GLADIUS_ROOM_SIZE` | `8` | Games in one game room, 1–100: [docs/together.md](docs/together.md), *Game rooms* |
+| `GLADIUS_ROOMS` | `12` | Game rooms in one server, 1–100 |
 
 ## Deploy
 
@@ -59,6 +61,8 @@ Settings come from the environment:
    be logged in to `ghcr.io` with a token that has `read:packages`.
 4. The board publishes the game on port `18120`. A merge is live when
    `curl http://<board>:18120/version` prints `game_gladius sha-<short sha>`.
+5. A Cloudflare Tunnel publishes the board's game at https://gladius.sadensmol.com once the owner put its token on
+   the board. Setup, check and paid options: [docs/deploy.md](docs/deploy.md).
 
 ## Secrets
 
@@ -68,6 +72,7 @@ Default rules and the full-history scan stay active.
 Secrets never go into git. They stay on the board only:
 
 - `~/game_gladius/.env` (mode 600), read by compose. See `deploy/.env.example` for the keys.
+- `~/game_gladius/tunnel.env` (mode 600), read only by the `tunnel` service. See `deploy/tunnel.env.example`.
 - `~/game_gladius/secrets/` (mode 700, files mode 600), mounted read-only at `/secrets`.
 
 Check key names only, never values: `cut -d= -f1 ~/game_gladius/.env`.
