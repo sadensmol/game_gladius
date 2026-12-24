@@ -343,3 +343,28 @@ func TestAnEdgeClientInAHiddenTabStaysConnected(t *testing.T) {
 
 	assert.False(t, closed, "a player that acknowledges once a minute keeps its connection")
 }
+
+// regression: Read chose at random between a queued frame and the closed connection, so an ended connection still gave the game input.
+func TestAnEndedEdgeConnectionTakesNoMoreInput(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		end  func(*edge.Conn)
+	}{
+		{name: "closed by the game", end: func(c *edge.Conn) { _ = c.Close(websocket.StatusNormalClosure, "") }},
+		{name: "dropped by the runtime", end: func(c *edge.Conn) { c.Drop() }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			for range 50 {
+				conn := edge.NewConn(func([]byte) error { return nil }, func(websocket.StatusCode, string) {})
+				tc.end(conn)
+				conn.Deliver(true, []byte{1})
+
+				_, _, err := conn.Read(context.Background())
+
+				require.Error(t, err, "a frame after the end of the connection")
+			}
+		})
+	}
+}

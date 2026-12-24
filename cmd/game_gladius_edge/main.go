@@ -95,10 +95,11 @@ func (b *bridge) add(conn *edge.Conn, release func()) int {
 	return b.next
 }
 
+// find gives the connection that still takes frames; an ended one gets none.
 func (b *bridge) find(id int) *edge.Conn {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if l := b.links[id]; l != nil { return l.conn }
+	if l := b.links[id]; l != nil && !l.served && !l.dropped { return l.conn }
 	return nil
 }
 

@@ -48,10 +48,21 @@ func NewConn(send func(data []byte) error, closeConn func(code websocket.StatusC
 	return &Conn{send: send, closeConn: closeConn, inbound: make(chan frame, queueSize), gone: make(chan struct{}), limit: defaultReadLimit}
 }
 
-// Deliver hands one frame from the player to the game. It never blocks the edge runtime.
+// Deliver hands one frame from the player to the game. It never blocks the edge runtime, and an ended connection
+// takes no more frames.
 func (c *Conn) Deliver(binary bool, data []byte) {
+	c.mu.Lock()
+	ended := c.closed || c.dropped
+	limit := c.limit
+	c.mu.Unlock()
+	if ended {
+		return
+	}
+	if int64(len(data)) > limit {
+		// Read refuses this frame anyway, so the queue keeps only the bytes that show it is too big.
+		data = append([]byte(nil), data[:limit+1]...)
+	}
 	select {
-	case <-c.gone:
 	case c.inbound <- frame{binary: binary, data: data}:
 	default:
 		c.end(websocket.StatusPolicyViolation, "too many frames")
@@ -75,7 +86,11 @@ func (c *Conn) Read(ctx context.Context) (websocket.MessageType, []byte, error) 
 	case received := <-c.inbound:
 		c.mu.Lock()
 		limit := c.limit
+		ended := c.closed || c.dropped
 		c.mu.Unlock()
+		if ended {
+			return 0, nil, errClosed
+		}
 		if int64(len(received.data)) > limit {
 			c.end(websocket.StatusMessageTooBig, fmt.Sprintf("read limited at %d bytes", limit))
 			return 0, nil, errTooBig

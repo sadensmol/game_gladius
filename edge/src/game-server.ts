@@ -27,15 +27,18 @@ function startGame(): GameBridge {
 const backlog = new Backlog();
 
 export class GameServer extends DurableObject<Env> {
-  override async fetch(_request: Request): Promise<Response> {
-    if (backlog.full()) return new Response('game capacity reached\n', { status: 503 });
+  override async fetch(request: Request): Promise<Response> {
+    const address = request.headers.get('CF-Connecting-IP') ?? '';
+    if (!backlog.admits(address)) return new Response('game capacity reached\n', { status: 503 });
     const game = startGame();
     const [client, server] = Object.values(new WebSocketPair());
+    backlog.track(server, address);
     const id = game.connect(
       (data) => {
         try {
           server.send(data);
           if (!backlog.tooSlow(server)) return true;
+          backlog.closing(server);
           server.close(1008, 'client too slow');
           return false;
         } catch {
@@ -44,6 +47,7 @@ export class GameServer extends DurableObject<Env> {
       },
       (code, reason) => {
         try {
+          backlog.closing(server);
           server.close(code, reason);
           return true;
         } catch {
@@ -51,10 +55,12 @@ export class GameServer extends DurableObject<Env> {
         }
       },
     );
-    if (id === 0) return new Response('game capacity reached\n', { status: 503 });
+    if (id === 0) {
+      backlog.forget(server);
+      return new Response('game capacity reached\n', { status: 503 });
+    }
     server.accept();
     server.binaryType = 'arraybuffer';
-    backlog.track(server);
     server.addEventListener('message', (event) => {
       if (typeof event.data === 'string') game.frame(id, new TextEncoder().encode(event.data), false);
       else game.frame(id, new Uint8Array(event.data), true);
