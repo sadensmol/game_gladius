@@ -15,7 +15,11 @@ board or the home internet is down.
   the version `sha-<short sha>`. A new version restarts the game server and ends every room, like a board restart.
 - If the Go game server stops, for example after a panic, the Durable Object resets and the next game connection
   starts a fresh game server, as the board's container restarts. Every room of the stopped server ends.
-- Only `main` deploys to https://gladius.sadensmol.com. A pull request gets a preview: see below.
+- Only `main` deploys, and only to https://gladius.sadensmol.com. A pull request deploys nothing to Cloudflare: no
+  preview Worker and no test URL. A change is tested on https://gladius.sadensmol.com after its merge.
+- Pull requests deployed a preview Worker `gladius-preview` until TECH-200. After the deploy, the `edge` job deletes that
+  Worker with its Durable Object; the first `main` build after TECH-200 removes it, and later builds log that it is
+  already gone. Any other error of that step fails the job after the public deploy.
 
 ## Plan and price
 
@@ -39,20 +43,6 @@ messages count as one request (Cloudflare Workers limits and Durable Objects pri
 5. Re-run the latest CI run of `main`. Its `edge` job deploys the Worker and takes `gladius.sadensmol.com`.
 
 Until steps 2–3 are done, the `edge` job ends green with a notice that names the missing secrets.
-
-## Pull request preview
-
-A pull request from a branch of this repository deploys a preview, so the owner can play the change before the merge:
-
-- The CI job `preview` runs after the tests. It builds the edge and runs `wrangler deploy --env preview`, which
-  deploys the separate Worker `gladius-preview` (`env.preview` in `edge/wrangler.jsonc`) to its `workers.dev` address
-  only. It never takes the route `gladius.sadensmol.com`; only the `edge` job of `main` deploys there.
-- The job log and the run summary print the preview address as `Preview URL: https://gladius-preview.<account
-  subdomain>.workers.dev`. `/version` there prints `game_gladius sha-<short sha>` of the pull request's last commit.
-- Every pull request deploys to the same preview Worker, so the last deployed pull request is the one shown. The
-  preview has its own Durable Object and its own game rooms, apart from the public game.
-- The Cloudflare secrets reach only the secret check and the deploy step. A pull request from a fork gets no preview.
-  Without the secrets the job ends green with a notice, as the `edge` job does.
 
 ## Check
 
