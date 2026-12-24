@@ -368,3 +368,83 @@ func TestAnEndedEdgeConnectionTakesNoMoreInput(t *testing.T) {
 		})
 	}
 }
+
+// regression: a client that sends frames faster than the game reads them must be cut off, never block the edge runtime or grow its memory.
+func TestAnEdgeClientThatFloodsFramesIsCutOff(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	var codes []websocket.StatusCode
+	conn := edge.NewConn(func([]byte) error { return nil }, func(code websocket.StatusCode, _ string) {
+		mu.Lock()
+		defer mu.Unlock()
+		codes = append(codes, code)
+	})
+	delivered := make(chan struct{})
+
+	go func() {
+		defer close(delivered)
+		for range 200 {
+			conn.Deliver(true, []byte{1})
+		}
+	}()
+
+	select {
+	case <-delivered:
+	case <-time.After(SOON):
+		t.Fatal("the edge runtime waits on a connection that the game does not read")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	assert.Equal(t, []websocket.StatusCode{websocket.StatusPolicyViolation}, codes, "a flooding client is closed once, as a policy violation")
+}
+
+// regression: output to a player that the edge cannot reach must fail, so the game ends the connection and sends nothing more.
+func TestAnEdgeConnectionSendsNoOutputItCannotDeliver(t *testing.T) {
+	t.Parallel()
+	errGone := io.ErrClosedPipe
+	for _, tc := range []struct {
+		name string
+		gone bool
+		ctx  func() context.Context
+		kind websocket.MessageType
+		end  func(*edge.Conn)
+	}{
+		{name: "a text frame", kind: websocket.MessageText},
+		{name: "a canceled write", kind: websocket.MessageBinary, ctx: func() context.Context {
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			return ctx
+		}},
+		{name: "closed by the game", kind: websocket.MessageBinary, end: func(c *edge.Conn) { _ = c.Close(websocket.StatusNormalClosure, "") }},
+		{name: "dropped by the runtime", kind: websocket.MessageBinary, end: func(c *edge.Conn) { c.Drop() }},
+		{name: "the socket is gone", kind: websocket.MessageBinary, gone: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			sent := 0
+			conn := edge.NewConn(func([]byte) error {
+				sent++
+				if tc.gone {
+					return errGone
+				}
+				return nil
+			}, func(websocket.StatusCode, string) {})
+			if tc.end != nil {
+				tc.end(conn)
+			}
+			ctx := context.Background()
+			if tc.ctx != nil {
+				ctx = tc.ctx()
+			}
+
+			err := conn.Write(ctx, tc.kind, []byte{1})
+
+			require.Error(t, err, "output that the edge cannot deliver")
+			if tc.gone {
+				assert.ErrorIs(t, err, errGone, "the game learns that the socket is gone")
+				return
+			}
+			assert.Zero(t, sent, "nothing goes to the socket")
+		})
+	}
+}
