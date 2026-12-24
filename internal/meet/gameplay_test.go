@@ -343,7 +343,8 @@ func TestMoreThanEightHighFivesInOneTickDoNotDisconnect(t *testing.T) {
 	if err := rt.Seal(); err != nil {
 		t.Fatalf("seal: %v", err)
 	}
-	h := meet.HandlerWithOptions(meet.HandlerOptions{Gameplay: rt, IntentCodecs: meet.CoreIntentCodecs()})
+	publication := &manualTicks{}
+	h := meet.HandlerWithOptions(meet.HandlerOptions{Gameplay: rt, IntentCodecs: meet.CoreIntentCodecs(), PublicationTicks: publication.ticks})
 	server := httptest.NewServer(h)
 	t.Cleanup(func() {
 		server.Close()
@@ -369,13 +370,14 @@ func TestMoreThanEightHighFivesInOneTickDoNotDisconnect(t *testing.T) {
 		if takesID != 0 {
 			break
 		}
+		publication.tick(t)
 		time.Sleep(10 * time.Millisecond)
 	}
 	if takesID == 0 {
 		t.Fatalf("gives did not see takes in corridor")
 	}
 
-	// synchronize right after takes's 100ms publication tick emits a priming high five
+	// a priming high five, published by a tick, so the burst below starts with no five pending
 	if res := gives.sendIntent(func(intent *meetv2.GameplayIntent) {
 		intent.Body = &meetv2.GameplayIntent_GiveFive{GiveFive: &meetv2.GiveFive{To: takesID}}
 	}); res.Status != meetv2.IntentStatus_INTENT_STATUS_APPLIED {
@@ -393,25 +395,43 @@ func TestMoreThanEightHighFivesInOneTickDoNotDisconnect(t *testing.T) {
 		if gotPrime {
 			break
 		}
+		publication.tick(t)
 		select {
 		case <-takes.notify:
+		case <-time.After(10 * time.Millisecond):
 		case <-primeDeadline.C:
 			t.Fatalf("timed out waiting for priming five")
 		}
 	}
 	clk.Advance(1500 * time.Millisecond)
 
+	// all 12 fives land between two publication ticks: after each one, takes has its owner snapshot, so its connection
+	// has taken the five from the runtime before the next one
 	for i := range 12 {
+		takes.mu.Lock()
+		before := takes.owner.GetSequence()
+		takes.mu.Unlock()
 		res := gives.sendIntent(func(intent *meetv2.GameplayIntent) {
 			intent.Body = &meetv2.GameplayIntent_GiveFive{GiveFive: &meetv2.GiveFive{To: takesID}}
 		})
 		if res.Status != meetv2.IntentStatus_INTENT_STATUS_APPLIED {
 			t.Fatalf("give five %d refused: %+v", i+1, res)
 		}
+		takes.waitOwnerAfter(before)
 		clk.Advance(1500 * time.Millisecond)
 	}
 
-	time.Sleep(200 * time.Millisecond)
+	publication.tick(t)
+	fivesDeadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(fivesDeadline) {
+		takes.mu.Lock()
+		done := takes.closed || len(takes.fives) >= 8
+		takes.mu.Unlock()
+		if done {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	takes.mu.Lock()
 	closed := takes.closed
 	fiveCount := len(takes.fives)
@@ -429,4 +449,49 @@ func TestMoreThanEightHighFivesInOneTickDoNotDisconnect(t *testing.T) {
 	if res.Status != meetv2.IntentStatus_INTENT_STATUS_APPLIED {
 		t.Fatalf("expected takes connection healthy after burst, got %+v", res)
 	}
+}
+
+// manualTicks gives every connection a publication tick channel that the test drives by hand.
+type manualTicks struct {
+	mu       sync.Mutex
+	channels []chan time.Time
+}
+
+func (m *manualTicks) ticks() (<-chan time.Time, func()) {
+	ticks := make(chan time.Time)
+	m.mu.Lock()
+	m.channels = append(m.channels, ticks)
+	m.mu.Unlock()
+	return ticks, func() {}
+}
+
+// tick hands one publication tick to every connection.
+func (m *manualTicks) tick(t *testing.T) {
+	t.Helper()
+	m.mu.Lock()
+	channels := append([]chan time.Time(nil), m.channels...)
+	m.mu.Unlock()
+	for _, ticks := range channels {
+		select {
+		case ticks <- time.Now():
+		case <-time.After(3 * time.Second):
+			t.Fatalf("a connection took no publication tick")
+		}
+	}
+}
+
+// waitOwnerAfter waits until the client has an owner snapshot newer than sequence.
+func (c *gpClient) waitOwnerAfter(sequence uint64) {
+	c.t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		c.mu.Lock()
+		newer := c.owner.GetSequence() > sequence
+		c.mu.Unlock()
+		if newer {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	c.t.Fatalf("no owner snapshot after sequence %d", sequence)
 }

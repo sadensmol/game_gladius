@@ -45,6 +45,8 @@ type HandlerOptions struct {
 	NewRoom func() (*gameplay.Runtime, error)
 	RoomSize int
 	Rooms int
+	// PublicationTicks gives one connection its publication ticks and their stop; nil ticks every 100 ms.
+	PublicationTicks func() (<-chan time.Time, func())
 }
 type gameplayHandler struct {
 	options HandlerOptions
@@ -351,8 +353,8 @@ func (h *gameplayHandler) serve(parent context.Context, conn IFrameConn, room *g
 	var publicSequence gameplay.Sequence
 	var pendingPublic *gameplay.PublicSnapshot
 	pendingFives := []gameplay.FiveEvent{}
-	publication := time.NewTicker(100 * time.Millisecond)
-	defer publication.Stop()
+	publication, stopPublication := h.publicationTicks()
+	defer stopPublication()
 	opened := false
 	window := time.Time{}
 	count := 0
@@ -397,7 +399,7 @@ func (h *gameplayHandler) serve(parent context.Context, conn IFrameConn, room *g
 			h.mu.Lock(); failed := h.failed; h.mu.Unlock()
 			if failed { if err := conn.Close(websocket.StatusInternalError, "gameplay stopped"); err != nil { log.Ctx(ctx).Debug().Msg("gameplay close acknowledgement unavailable") } }
 			return
-		case <-publication.C:
+		case <-publication:
 			if !opened && current().Now().Sub(openingStarted) >= 10*time.Second { fail(gameplay.ErrPolicy); return }
 			if pendingPublic != nil && pendingPublic.Sequence > publicSequence {
 				message, err := ToWirePublic(*pendingPublic)
@@ -538,4 +540,12 @@ func CoreIntentCodecs() []IntentCodec {
 	fields := (&meetv2.GameplayIntent{}).ProtoReflect().Descriptor().Fields()
 	for _, limit := range limits { result = append(result, IntentCodec{Domain: gameplay.DomainIDCore, Kind: limit.kind, Descriptor: fields.ByNumber(protoreflect.FieldNumber(limit.kind)).Message(), MaxPayloadBytes: limit.size}) }
 	return result
+}
+
+func (h *gameplayHandler) publicationTicks() (<-chan time.Time, func()) {
+	if h.options.PublicationTicks != nil {
+		return h.options.PublicationTicks()
+	}
+	ticker := time.NewTicker(100 * time.Millisecond)
+	return ticker.C, ticker.Stop
 }
