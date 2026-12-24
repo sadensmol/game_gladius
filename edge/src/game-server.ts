@@ -1,10 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import gameModule from '../build/game.wasm';
 import '../build/wasm_exec.js';
+import { Backlog } from './backlog';
 import type { Env } from './routes';
-
-// A client that does not read leaves output queued in the runtime; past this backlog the connection ends.
-const MAX_BACKLOG_BYTES = 1024 * 1024;
 
 interface GameBridge {
   connect(send: (data: Uint8Array) => boolean, close: (code: number, reason: string) => boolean): number;
@@ -26,15 +24,18 @@ function startGame(): GameBridge {
   return globalThis.gladius;
 }
 
+const backlog = new Backlog();
+
 export class GameServer extends DurableObject<Env> {
   override async fetch(_request: Request): Promise<Response> {
+    if (backlog.full()) return new Response('game capacity reached\n', { status: 503 });
     const game = startGame();
     const [client, server] = Object.values(new WebSocketPair());
     const id = game.connect(
       (data) => {
         try {
           server.send(data);
-          if (server.bufferedAmount <= MAX_BACKLOG_BYTES) return true;
+          if (!backlog.tooSlow(server)) return true;
           server.close(1008, 'client too slow');
           return false;
         } catch {
@@ -53,12 +54,17 @@ export class GameServer extends DurableObject<Env> {
     if (id === 0) return new Response('game capacity reached\n', { status: 503 });
     server.accept();
     server.binaryType = 'arraybuffer';
+    backlog.track(server);
     server.addEventListener('message', (event) => {
       if (typeof event.data === 'string') game.frame(id, new TextEncoder().encode(event.data), false);
       else game.frame(id, new Uint8Array(event.data), true);
     });
-    server.addEventListener('close', () => game.drop(id));
-    server.addEventListener('error', () => game.drop(id));
+    const gone = (): void => {
+      backlog.forget(server);
+      game.drop(id);
+    };
+    server.addEventListener('close', gone);
+    server.addEventListener('error', gone);
     return new Response(null, { status: 101, webSocket: client });
   }
 }

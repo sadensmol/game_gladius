@@ -11,6 +11,7 @@ import (
 	"os"
 	"sync"
 	"syscall/js"
+	"time"
 
 	"github.com/coder/websocket"
 	"github.com/rs/zerolog"
@@ -23,18 +24,29 @@ import (
 // a frame over this size is cut here, so a huge frame costs no memory; the connection still refuses it as too big
 const maxFrameCopy = 32 * 1024
 
+// a closed connection keeps its admission until its socket reports the close, so a socket that still holds queued
+// output never frees a place for a new one; a client that never answers the close frees it after this time
+const closeGrace = 10 * time.Second
+
 var errSocketGone = errors.New("the edge socket is gone")
+
+type link struct {
+	conn    *edge.Conn
+	release func()
+	served  bool
+	dropped bool
+}
 
 type bridge struct {
 	mu    sync.Mutex
-	conns map[int]*edge.Conn
+	links map[int]*link
 	next  int
 }
 
 func main() {
 	ctx := zerolog.New(os.Stderr).With().Timestamp().Logger().WithContext(context.Background())
 	game := app.Game(config.Rooms{Size: 8, Count: 12})
-	b := &bridge{conns: map[int]*edge.Conn{}}
+	b := &bridge{links: map[int]*link{}}
 	exports := js.Global().Get("Object").New()
 	exports.Set("connect", js.FuncOf(func(_ js.Value, args []js.Value) any {
 		if len(args) != 2 { return 0 }
@@ -47,11 +59,10 @@ func main() {
 			if !send.Invoke(bytes).Truthy() { return errSocketGone }
 			return nil
 		}, func(code websocket.StatusCode, reason string) { closeSocket.Invoke(int(code), reason) })
-		id := b.add(conn)
+		id := b.add(conn, release)
 		go func() {
-			defer release()
-			defer b.remove(id)
 			game.ServeConn(ctx, conn)
+			b.served(id)
 		}()
 		return id
 	}))
@@ -69,29 +80,55 @@ func main() {
 	}))
 	exports.Set("drop", js.FuncOf(func(_ js.Value, args []js.Value) any {
 		if len(args) != 1 { return nil }
-		if conn := b.find(args[0].Int()); conn != nil { conn.Drop() }
+		b.drop(args[0].Int())
 		return nil
 	}))
 	js.Global().Set("gladius", exports)
 	select {}
 }
 
-func (b *bridge) add(conn *edge.Conn) int {
+func (b *bridge) add(conn *edge.Conn, release func()) int {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.next++
-	b.conns[b.next] = conn
+	b.links[b.next] = &link{conn: conn, release: release}
 	return b.next
-}
-
-func (b *bridge) remove(id int) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	delete(b.conns, id)
 }
 
 func (b *bridge) find(id int) *edge.Conn {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.conns[id]
+	if l := b.links[id]; l != nil { return l.conn }
+	return nil
+}
+
+// served frees the admission once the socket is gone too, or after closeGrace.
+func (b *bridge) served(id int) {
+	b.mu.Lock()
+	l := b.links[id]
+	if l != nil { l.served = true }
+	dropped := l != nil && l.dropped
+	b.mu.Unlock()
+	if dropped { b.forget(id); return }
+	time.AfterFunc(closeGrace, func() { b.forget(id) })
+}
+
+// drop ends the connection of a closed socket and frees its admission once the game has let it go.
+func (b *bridge) drop(id int) {
+	b.mu.Lock()
+	l := b.links[id]
+	if l != nil { l.dropped = true }
+	served := l != nil && l.served
+	b.mu.Unlock()
+	if l == nil { return }
+	l.conn.Drop()
+	if served { b.forget(id) }
+}
+
+func (b *bridge) forget(id int) {
+	b.mu.Lock()
+	l := b.links[id]
+	delete(b.links, id)
+	b.mu.Unlock()
+	if l != nil { l.release() }
 }
