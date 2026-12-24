@@ -15,21 +15,6 @@ services:
     logging:
       driver: json-file
       options: {max-size: "10m", max-file: "3"}
-  # Publishes the game at its public address through a Cloudflare Tunnel (docs/deploy.md).
-  # Starts only with the public profile, which deploy-ci.sh uses when tunnel.env holds a token.
-  tunnel:
-    image: cloudflare/cloudflared:2026.12.0
-    container_name: game_gladius-tunnel
-    profiles: [public]
-    restart: unless-stopped
-    command: ["tunnel", "--no-autoupdate", "run"]
-    # TUNNEL_TOKEN, mode 600 on the board only; the game container never reads it.
-    env_file: [tunnel.env]
-    depends_on: [game_gladius]
-    mem_limit: 64m
-    logging:
-      driver: json-file
-      options: {max-size: "1m", max-file: "2"}
   updater:
     image: docker:28-cli
     container_name: game_gladius-updater

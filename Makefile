@@ -53,7 +53,7 @@ web-test: web-deps
 build: web
 	go build -ldflags "-X main.version=$(TAG)" -o bin/game_gladius ./cmd/game_gladius
 
-test: web-test
+test: web-test edge-test
 	go test ./... -race -count=1
 
 lint:
@@ -85,8 +85,8 @@ edge-build: web
 edge-dev: edge-build
 	cd edge && WRANGLER_SEND_METRICS=false npx wrangler dev --ip 127.0.0.1 --port 8787
 
-edge-test: edge-build
-	cd edge && WRANGLER_SEND_METRICS=false npm test
+edge-test:
+	cd edge && npm ci && npm run typecheck && npm test
 
 deploy-ci:
 	deploy/deploy-ci.sh

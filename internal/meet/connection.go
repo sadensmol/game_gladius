@@ -21,9 +21,3 @@ type IConnServer interface {
 	Admit() (release func(), ok bool)
 	ServeConn(ctx context.Context, conn IFrameConn)
 }
-
-func (h *gameplayHandler) Admit() (func(), bool) {
-	return func() {}, false
-}
-
-func (h *gameplayHandler) ServeConn(ctx context.Context, conn IFrameConn) {}

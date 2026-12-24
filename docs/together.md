@@ -19,7 +19,8 @@ Two or more people who play at the same time, each on an own device, see each ot
   start always go back into the room that holds them. A returning game finds its room full only when the 2 minutes passed
   and other players took the places; it is then refused as full.
 - A game refused as full shows a notification in the chosen language and asks again every 30 seconds, until a place is free.
-  Rooms stay until the server stops; a restart ends every room.
+  Rooms stay until the server stops; a restart ends every room. On the Cloudflare edge every deploy of a new version restarts
+  the game server, so it ends every room too ([deploy.md](deploy.md)).
 
 ## Where players meet
 

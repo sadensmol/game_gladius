@@ -292,17 +292,49 @@ func (h *gameplayHandler) ServeHTTP(w http.ResponseWriter, request *http.Request
 		if !h.admit() { http.Error(w, "game capacity reached", http.StatusServiceUnavailable); return }
 		defer h.leave()
 	}
+	conn, err := websocket.Accept(w, request, nil)
+	if err != nil {
+		if room != nil { h.release(room, id) }
+		return
+	}
+	h.serve(request.Context(), conn, room, id)
+}
+
+// Admit takes one of the server's connections for a transport outside HTTP; the board admits in ServeHTTP.
+func (h *gameplayHandler) Admit() (func(), bool) {
+	if h.err != nil || !h.start() { return func() {}, false }
+	if h.options.NewRoom == nil { return func() {}, true }
+	if !h.admit() { return func() {}, false }
+	var once sync.Once
+	return func() { once.Do(h.leave) }, true
+}
+
+// ServeConn runs one admitted connection of a transport outside HTTP until it ends.
+func (h *gameplayHandler) ServeConn(ctx context.Context, conn IFrameConn) {
+	var room *gameplay.Runtime
+	var id gameplay.ConnectionID
+	if h.options.NewRoom == nil {
+		reserved, err := h.options.Gameplay.ReserveConnection()
+		if err != nil {
+			if closeErr := conn.Close(websocket.StatusTryAgainLater, "game capacity reached"); closeErr != nil { log.Ctx(ctx).Debug().Msg("gameplay close acknowledgement unavailable") }
+			return
+		}
+		room, id = h.options.Gameplay, reserved
+	}
+	h.serve(ctx, conn, room, id)
+}
+
+// serve runs the frames of one connection; a room and id come reserved only without rooms.
+func (h *gameplayHandler) serve(parent context.Context, conn IFrameConn, room *gameplay.Runtime, id gameplay.ConnectionID) {
 	defer func() { if room != nil { h.release(room, id) } }()
 	current := func() *gameplay.Runtime { if room != nil { return room }; return h.options.Gameplay }
 	// a connection bound to a room repeats only its admitted open; another one would skip the room admission
 	var boundOpen *meetv2.OpenGame
-	conn, err := websocket.Accept(w, request, nil)
-	if err != nil { return }
 	defer conn.CloseNow()
 	conn.SetReadLimit(512)
 	ctx, cancel := context.WithCancel(h.ctx)
 	defer cancel()
-	stop := context.AfterFunc(request.Context(), cancel)
+	stop := context.AfterFunc(parent, cancel)
 	defer stop()
 	signal := make(chan struct{}, 1)
 	if room != nil { h.listen(room, id, signal) }

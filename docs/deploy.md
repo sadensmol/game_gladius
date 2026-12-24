@@ -1,38 +1,50 @@
 # Deploy
 
-Every build of `main` goes live by itself. CI builds the image `ghcr.io/sadensmol/game_gladius:latest`. The updater on
-the board pulls it within 5 minutes and restarts the game. A Cloudflare Tunnel publishes the board's game at
-**https://gladius.sadensmol.com**. The tunnel connects out from the board to Cloudflare, so no port opens at home, and
-it passes the game's WebSocket `/meet`. The tunnel keeps running when the updater replaces the game container.
+The public game runs on the Cloudflare edge. No tunnel and no home board serve it, so it keeps working while the
+board or the home internet is down.
+
+- A Cloudflare Worker (`edge/`) answers **https://gladius.sadensmol.com**. It serves the built game (`web/dist`) from
+  Cloudflare's asset store, answers `/version` and `/healthz`, and passes each game connection `/meet` to one
+  Durable Object.
+- The Durable Object `GameServer` runs the same Go game server as the board, compiled to WebAssembly
+  (`cmd/game_gladius_edge`). It holds every game room in memory, with the room rules of [together.md](together.md).
+  It starts with the first game connection, because Workers allow no timers and no random values while a script loads.
+- The Worker refuses a game connection from a page of another site (HTTP 403) and a plain request (HTTP 426), like the
+  board server. A full game answers HTTP 503.
+- Every build of `main` deploys the edge by itself: the CI job `edge` runs `make edge-build` and `wrangler deploy` with
+  the version `sha-<short sha>`. A new version restarts the game server and ends every room, like a board restart.
+
+## Plan and price
+
+The edge runs on **Workers Paid**, $5 a month, which the owner buys. The Go game server needs it: its start takes about
+230 ms, while Workers Free allows 10 ms of CPU for each event and Paid 30 s. Paid includes 1 million Durable Object
+requests and 400,000 GB-s a month, then $0.15 a million requests and $12.50 a million GB-s; 20 incoming WebSocket
+messages count as one request (Cloudflare Workers limits and Durable Objects pricing pages, 2026-12-24).
 
 ## One-time owner setup
 
-The Cloudflare account that holds `sadensmol.com` does this once. Nothing of it costs money.
+1. In the Cloudflare dashboard of the account that holds `sadensmol.com`: make sure **Workers Paid** is active.
+2. My Profile → API Tokens → Create Token → template **Edit Cloudflare Workers**. Limit it to this account and to the
+   zone `sadensmol.com`. Copy the token once; never paste it into a chat, an issue or git.
+3. In GitHub, repository `sadensmol/game_gladius` → Settings → Secrets and variables → Actions: add
+   `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID` (the account id from the dashboard overview).
+4. Networking → Tunnels → the tunnel `game_gladius`: delete its public hostname `gladius.sadensmol.com`, then the
+   tunnel. Cloudflare refuses the Worker's domain while that record exists. On the board, delete
+   `~/game_gladius/tunnel.env`.
+5. Re-run the latest CI run of `main`. Its `edge` job deploys the Worker and takes `gladius.sadensmol.com`.
 
-1. In the Cloudflare dashboard: Networking → Tunnels → **Create a tunnel** → Cloudflared → name `game_gladius`.
-2. From the install command that the dashboard shows, copy only the token: the value after `--token`.
-3. On the board write it into `~/game_gladius/tunnel.env` as `TUNNEL_TOKEN=<token>`, with mode 600
-   (example: `deploy/tunnel.env.example`). Never paste the token into a chat, an issue or git.
-4. In the tunnel: Routes → Add route → **Published application**: subdomain `gladius`, domain `sadensmol.com`,
-   service `http://game_gladius:8080`.
-5. Run `make deploy-ci` once. It starts the `tunnel` service only when `tunnel.env` holds a token. Without one,
-   it says so, and the game stays on the board port 18120 only.
+Until steps 2–3 are done, the `edge` job ends green with a notice that names the missing secrets.
 
 ## Check
 
 - `curl -fsS https://gladius.sadensmol.com/version` prints `game_gladius sha-<short sha>` of the last `main` build.
-- `docker ps --filter name=game_gladius-tunnel` on the board shows the tunnel running.
-- `docker logs --tail 50 game_gladius-tunnel` shows its connections to Cloudflare. It never prints the token.
+- `curl -fsS https://gladius.sadensmol.com/healthz` prints `ok`.
+- Stop the board game (`cd ~/game_gladius && docker compose stop game_gladius`) and play on two devices: they meet.
+- Locally: `make edge-dev` starts the Worker on http://127.0.0.1:8787 in Cloudflare's local runtime, with no login.
+  `/version` prints `game_gladius dev`.
 
-## Stop the public address
+## The board
 
-- On the board: `cd ~/game_gladius && docker compose --profile public stop tunnel`. The board port 18120 keeps working.
-- To end it for good, delete the tunnel in the dashboard and empty `tunnel.env`.
-
-## Paid options
-
-None is needed today. If the board or the home internet must stop being the single server, Cloudflare Containers
-can run the game image instead. That needs the Workers Paid plan ($5 a month) plus usage: about $7 a month in total
-for a 256 MiB "lite" instance that always runs, about $12–14 for a 1 GiB "basic" one, and less when it sleeps
-(Cloudflare price list, 2026-12-24). It also needs an amd64 image, a Worker that sends each game room to one
-container, and a Cloudflare API token as a GitHub secret. The owner buys the plan; a new issue builds the rest.
+The board keeps a private copy of the game on port 18120 for local checks; nothing public depends on it. CI builds
+the image `ghcr.io/sadensmol/game_gladius:latest`, and the updater on the board pulls it within 5 minutes.
+`make deploy-ci` removes the old tunnel container of earlier deploys.
