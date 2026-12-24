@@ -1291,3 +1291,38 @@ func TestTheOnlineListShowsOnlyTheOwnRoom(t *testing.T) {
 	assert.Equal(t, []string{"Nika"}, mine.roster(2))
 	assert.Equal(t, []string{"Dato"}, other.roster(3))
 }
+
+func TestAReloadInAFullRoomKeepsTheGame(t *testing.T) {
+	t.Parallel()
+	_, url := newRoomServer(t, 1, 1)
+	first := connect(t, url, openOptions{age: 8})
+
+	reloaded := resumeGame(t, url, first.credential())
+
+	require.Equal(t, meetv2.OpenStatus_OPEN_STATUS_RESUMED, reloaded.openStatus())
+	assert.Equal(t, uint32(8), reloaded.currentOwner().Profile.Age)
+	assert.Equal(t, meetv2.OpenStatus_OPEN_STATUS_FULL, startGame(t, url).openStatus(), "a newcomer while the reloaded game holds the room")
+}
+
+func TestRoomsTakeOneHundredConnections(t *testing.T) {
+	t.Parallel()
+	_, url := newRoomServer(t, 8, 12)
+	clients := make([]*client, 100)
+	for i := range clients {
+		clients[i] = dialRaw(t, url)
+	}
+
+	_, response, err := websocket.Dial(t.Context(), url, nil)
+	require.Error(t, err)
+	assert.Equal(t, http.StatusServiceUnavailable, response.StatusCode)
+
+	require.NoError(t, clients[0].conn.Close(websocket.StatusNormalClosure, ""))
+	assert.Eventually(t, func() bool {
+		conn, _, err := websocket.Dial(t.Context(), url, nil)
+		if err != nil {
+			return false
+		}
+		conn.CloseNow()
+		return true
+	}, SOON, 50*time.Millisecond)
+}
