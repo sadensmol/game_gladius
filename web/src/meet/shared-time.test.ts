@@ -2444,4 +2444,106 @@ describe('combat authority', () => {
     await walk(production, first, { x: state(first).actor.worldX - 5, reach: 2 });
     await expect.poll(() => combatPlayers(second)?.players[0]?.character?.facing, { timeout: 2_000, interval: 1 }).toBe(Facing.LEFT);
   });
+
+  async function facingPairApart(distance: number): Promise<readonly [Peer, Peer]> {
+    const [first, second] = await combatPair(production);
+    const partnerX = state(second).actor.worldX;
+    await walk(production, first, { x: partnerX + distance + 60, reach: 1 });
+    await walk(production, first, { x: partnerX + distance, reach: 1 });
+    return [first, second];
+  }
+
+  it('accepts an attack on a facing partner chest to chest and resolves one exchange for both', async () => {
+    const [first, second] = await facingPairApart(120);
+    const positions = [first, second].map((peer) => state(peer).actor.worldX);
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: BigInt(onlyPeer(first).id) } } }), 'the attack chest to chest')
+      .toMatchObject({ status: 1 });
+    const id = combatOwner(first)?.core?.combat?.active?.id;
+    await expect.poll(() => combatOwner(second)?.core?.combat?.active, { timeout: 2_000, interval: 1 })
+      .toMatchObject({ id, role: 2, opponentId: BigInt(onlyPeer(second).id) });
+    await production.advance(1350);
+    await expect.poll(() => [first, second].map((peer) => combatOwner(peer)?.core?.combat?.active?.result), { timeout: 2_000, interval: 1 }).toEqual([1, 2]);
+    expect([first, second].map((peer) => state(peer).actor.worldX), 'both stay at their places').toEqual(positions);
+  });
+
+  it('refuses a facing partner just beyond reach without touching it and accepts it one step nearer', async () => {
+    const [first, second] = await facingPairApart(152);
+    const target = BigInt(onlyPeer(first).id);
+    const partner = combatOwner(second)?.actor;
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } }), 'the attack just beyond reach')
+      .toMatchObject({ status: 2, refusal: 3 });
+    expect([first, second].map((peer) => combatOwner(peer)?.core?.combat?.active), 'no exchange starts').toEqual([undefined, undefined]);
+    expect(combatOwner(second)?.actor, 'the partner stays untouched').toEqual(partner);
+    await walk(production, first, { x: state(second).actor.worldX + 147, reach: 1 });
+    expect(Math.abs(state(first).actor.worldX - state(second).actor.worldX), 'one step nearer').toBeLessThan(150);
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } }), 'the attack one step nearer')
+      .toMatchObject({ status: 1 });
+  });
+
+  it('refuses a partner chest to chest behind and accepts it after the attacker turns to it', async () => {
+    const [first, second] = await combatPair(production);
+    const target = BigInt(onlyPeer(first).id);
+    await walk(production, first, { x: state(second).actor.worldX + 120, reach: 1 });
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } }), 'the attack on the partner behind')
+      .toMatchObject({ status: 2, refusal: 3 });
+    expect([first, second].map((peer) => combatOwner(peer)?.core?.combat?.active), 'no exchange starts').toEqual([undefined, undefined]);
+    await walk(production, first, { x: state(first).actor.worldX - 5, reach: 1 });
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } }), 'the attack after the turn')
+      .toMatchObject({ status: 1 });
+  });
+
+  async function unansweredTakedown(move: number, distance: number): Promise<void> {
+    const [first, second] = await facingPairApart(distance);
+    expect(await combatSubmit(first, { body: { case: 'combatSelect', value: { slot: 1, move } } })).toMatchObject({ status: 1 });
+    const positions = [first, second].map((peer) => state(peer).actor.worldX);
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: BigInt(onlyPeer(first).id) } } }), 'the attack')
+      .toMatchObject({ status: 1 });
+    await production.advance(1350);
+    await expect.poll(() => [first, second].map((peer) => combatOwner(peer)?.core?.combat?.active?.result), { timeout: 2_000, interval: 1 }).toEqual([1, 2]);
+    await expect.poll(() => combatPlayers(second)?.players[0]?.character?.combat, { timeout: 2_000, interval: 1 }).toMatchObject({ move, result: 1 });
+    await production.advance(600);
+    await expect.poll(() => [first, second].map((peer) => combatOwner(peer)?.core?.combat?.active), { timeout: 2_000, interval: 1 }).toEqual([undefined, undefined]);
+    expect([first, second].map((peer) => state(peer).actor.worldX), 'both stand at their own places').toEqual(positions);
+  }
+
+  it('an unanswered single-leg from chest to chest puts the partner down and both keep their places', async () => {
+    await unansweredTakedown(2, 120);
+  });
+
+  it('an unanswered single-leg from one short step puts the partner down and both keep their places', async () => {
+    await unansweredTakedown(2, 147);
+  });
+
+  it('an unanswered double-leg from chest to chest puts the partner down and both keep their places', async () => {
+    await unansweredTakedown(1, 120);
+  });
+
+  it('an unanswered body-lock from one short step puts the partner down and both keep their places', async () => {
+    await unansweredTakedown(3, 147);
+  });
+
+  async function answeredAttack(params: { attack: number; defense: number; distance: number }): Promise<void> {
+    const [first, second] = await facingPairApart(params.distance);
+    expect(await combatSubmit(first, { body: { case: 'combatSelect', value: { slot: 1, move: params.attack } } })).toMatchObject({ status: 1 });
+    expect(await combatSubmit(second, { body: { case: 'combatSelect', value: { slot: 2, move: params.defense } } })).toMatchObject({ status: 1 });
+    expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: BigInt(onlyPeer(first).id) } } }), 'the attack')
+      .toMatchObject({ status: 1 });
+    await production.advance(400);
+    expect(await combatSubmit(second, { body: { case: 'combatUse', value: { slot: 2, targetId: BigInt(onlyPeer(second).id) } } }), 'the defense')
+      .toMatchObject({ status: 1 });
+    await production.advance(500);
+    await expect.poll(() => [first, second].map((peer) => combatOwner(peer)?.core?.combat?.active?.result), { timeout: 2_000, interval: 1 }).toEqual([3, 3]);
+  }
+
+  it('a sprawl answers a double-leg from chest to chest', async () => {
+    await answeredAttack({ attack: 1, defense: 4, distance: 120 });
+  });
+
+  it('a hip escape answers a single-leg from chest to chest', async () => {
+    await answeredAttack({ attack: 2, defense: 6, distance: 120 });
+  });
+
+  it('a frame answers a body-lock from one short step', async () => {
+    await answeredAttack({ attack: 3, defense: 5, distance: 147 });
+  });
 });

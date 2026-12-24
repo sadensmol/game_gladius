@@ -11,7 +11,7 @@ import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/p
 import { GAME_CLOCK_KEY, type GameClock } from '../game-clock';
 import { SCENE_GAMEPLAY_KEY, type SceneGameplay, type PlaceState, type TrainSeat } from '../meet/gameplay';
 import { HydrationStateSchema, WholeBottleSchema } from '../meet/gen/gladius/meet/v2/hydration_pb';
-import { ClientFrameSchema, ServerFrameSchema, type OwnerSnapshotSchema } from '../meet/gen/gladius/meet/v2/meet_pb';
+import { ClientFrameSchema, Facing, ServerFrameSchema, type OwnerSnapshotSchema } from '../meet/gen/gladius/meet/v2/meet_pb';
 import { SchoolStateSchema } from '../meet/gen/gladius/meet/v2/school_pb';
 import { showNotice } from '../notices';
 import { runningGait } from '../person-motion';
@@ -26,6 +26,8 @@ import { toWireIntent } from '../meet/gameplay-codec';
 import { addOthers, type OthersStage } from './others';
 import { personBox, type StandingPerson } from './person-place';
 import { client, ready } from '../test-support/authority-harness';
+import { combatButtonPlaces } from './combat-controls';
+import { pushUpButtonPlace } from './club';
 
 const sceneRuntime = vi.hoisted(() => ({
   scene: undefined as unknown,
@@ -593,9 +595,11 @@ function startManaged(data: Parameters<typeof openCombinedGame>[0]) {
 
   const sessions = new Map<GameClock, GameSession>();
   let keyboard: { emit: (event: string, payload: unknown) => void } | undefined;
+  let pointer: { emit: (event: string, payload: unknown) => void } | undefined;
   const createScene = TrainingScene.prototype.create;
   vi.spyOn(TrainingScene.prototype, 'create').mockImplementation(function (this: TrainingScene, ...args) {
     keyboard = this.input.keyboard as unknown as { emit: (event: string, payload: unknown) => void };
+    pointer = this.input as unknown as { emit: (event: string, payload: unknown) => void };
     const clock: GameClock = this.registry.get(GAME_CLOCK_KEY);
     let session = sessions.get(clock);
     if (session === undefined) {
@@ -630,7 +634,11 @@ function startManaged(data: Parameters<typeof openCombinedGame>[0]) {
       preventDefault: () => undefined,
     });
   };
-  return { game, socket, session, rawKey };
+  const release = (place: { x: number; y: number }): void => {
+    assert(pointer !== undefined);
+    pointer.emit('pointerup', { id: 1, x: place.x, y: place.y, wasCanceled: false });
+  };
+  return { game, socket, session, rawKey, release };
 }
 
 beforeEach(() => {
@@ -1719,6 +1727,61 @@ describe('managed-mode TrainingScene integration', () => {
       a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     expect(overlaps(reviewHit, resumedHall)).toBe(false);
     expect(overlaps(reviewHit, resumedTeacher)).toBe(false);
+  });
+});
+describe('combat target on the game screen', () => {
+  const STREET = { room: 'samgoriStreet', instance: 'samgori-street', width: 3200, floorY: 580, minX: 100, maxX: 3100, targets: [], seats: [], npcs: [] };
+  const OWNER_X = 600;
+  const PEER = 9n;
+
+  function placePeer(socket: ManagedSocket, x: number, sequence: bigint): void {
+    socket.receive({ case: 'players', value: { generation: 1n, sequence, entry: 0n,
+      players: [{ id: PEER, character: { x: x / STREET.width, pose: 1, gender: 2, age: 30, kimono: 'red', belt: 2 } }] } });
+  }
+
+  function streetWithPeer(peerX: number, facing: Facing) {
+    const started = startManaged({ room: 'samgoriStreet', from: 'samgori', kimonoOn: true });
+    attach(started.socket, ownerInit({ sequence: 1n, place: STREET, actor: { worldX: OWNER_X, floorY: 580, pose: 1, direction: 0, kimonoOn: true, facing } }));
+    started.game.run(40);
+    placePeer(started.socket, peerX, 1n);
+    started.game.run(40);
+    return started;
+  }
+
+  function attackTarget({ game, socket, release }: ReturnType<typeof streetWithPeer>): bigint | undefined {
+    const { width, height } = game.window;
+    const places = combatButtonPlaces(width, height, { jump: buttonLayout(width, height).up, action: pushUpButtonPlace(width, height), inventory: inventoryLayout(width, height) });
+    assert(places !== undefined, 'the attack button has a place');
+    const before = socket.intents().length;
+    game.tap(places.attack);
+    release(places.attack);
+    game.run(40);
+    const sent = socket.intents();
+    expect(sent.length, 'one tap on attack sends one intent').toBe(before + 1);
+    const body = sent.at(-1)?.body;
+    assert(body?.case === 'combatUse', 'the attack sends a combat use');
+    return body.value.targetId;
+  }
+
+  it('sends a kimono peer standing chest to chest on the right as the attack target', () => {
+    expect(attackTarget(streetWithPeer(OWNER_X + 120, Facing.RIGHT)), 'the attack target').toBe(PEER);
+  });
+
+  it('sends a kimono peer standing chest to chest on the left as the attack target', () => {
+    expect(attackTarget(streetWithPeer(OWNER_X - 120, Facing.LEFT)), 'the attack target').toBe(PEER);
+  });
+
+  it('attacks alone when the peer stands past reach and takes it one short step nearer', () => {
+    const started = streetWithPeer(OWNER_X + 152, Facing.RIGHT);
+    expect(attackTarget(started), 'the target of an attack on a peer past reach').toBeUndefined();
+    const request = started.socket.intents().at(-1)?.request;
+    assert(request !== undefined);
+    started.socket.receive({ case: 'ownerSnapshot', value: ownerInit({ sequence: 2n, appliedRequest: request, place: STREET,
+      actor: { worldX: OWNER_X, floorY: 580, pose: 1, direction: 0, kimonoOn: true, facing: Facing.RIGHT } }) });
+    started.socket.receive({ case: 'intentResult', value: { generation: 1n, request, status: 1, ownerSequence: 2n } });
+    placePeer(started.socket, OWNER_X + 148, 2n);
+    started.game.run(40);
+    expect(attackTarget(started), 'the target of an attack on a peer one short step ahead').toBe(PEER);
   });
 });
 });
