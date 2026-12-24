@@ -7,6 +7,9 @@ secrets*
 .scratch/
 bin/
 web/node_modules/
+edge/node_modules/
+edge/build/
+edge/.wrangler/
 web/dist/*
 !web/dist/.gitkeep
 .test.pid

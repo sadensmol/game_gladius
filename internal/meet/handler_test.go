@@ -1377,3 +1377,45 @@ func TestAConnectionOpensNoSecondGame(t *testing.T) {
 	}
 	assert.Equal(t, 1, created)
 }
+
+func newConnServer(t *testing.T, size, rooms int) (*roomClocks, string) {
+	t.Helper()
+	clocks := &roomClocks{now: time.Unix(1_800_000_000, 0)}
+	h := meet.HandlerWithOptions(meet.HandlerOptions{NewRoom: clocks.newRoom, RoomSize: size, Rooms: rooms, IntentCodecs: meet.CoreIntentCodecs()})
+	game, ok := h.(meet.IConnServer)
+	require.True(t, ok, "the gameplay handler serves connections of another transport")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		release, admitted := game.Admit()
+		if !admitted {
+			http.Error(w, "game capacity reached", http.StatusServiceUnavailable)
+			return
+		}
+		defer release()
+		conn, err := websocket.Accept(w, request, nil)
+		if err != nil {
+			return
+		}
+		defer conn.CloseNow()
+		game.ServeConn(request.Context(), conn)
+	}))
+	t.Cleanup(func() {
+		server.Close()
+		if closer, ok := h.(io.Closer); ok {
+			_ = closer.Close()
+		}
+	})
+	return clocks, server.URL
+}
+
+func TestPlayersOfTheConnectionLoopInTheSamePlaceSeeEachOther(t *testing.T) {
+	t.Parallel()
+	clocks, url := newConnServer(t, 8, 12)
+	first := connect(t, url, openOptions{homeStop: "samgori", age: 8})
+	second := connect(t, url, openOptions{homeStop: "samgori", age: 9})
+
+	first.enterCorridor(clocks)
+	second.enterCorridor(clocks)
+
+	assert.Equal(t, uint32(8), second.seesPlayers(1)[0].Character.Age)
+	assert.Equal(t, uint32(9), first.seesPlayers(1)[0].Character.Age)
+}

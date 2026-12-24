@@ -16,11 +16,13 @@ jobs:
         with:
           node-version: 26
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: |
+            web/package-lock.json
+            edge/package-lock.json
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
-      - run: make web
+      # make test builds the web game, the WebAssembly game server and the edge, and runs the edge locally
       - run: make test
       - run: go vet ./...
 
@@ -32,6 +34,108 @@ jobs:
           fetch-depth: 0
       - name: gitleaks over the full history
         run: docker run --rm -v "$PWD":/repo ghcr.io/gitleaks/gitleaks:v8.30.1 git -v /repo
+
+  # Deploys the game to the Cloudflare edge (docs/deploy.md). Without the owner's secrets it only says what is missing.
+  edge:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, secret-scan]
+    runs-on: ubuntu-24.04
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      # the secrets reach only this check and the deploy step, never the build and its package install scripts
+      - name: Cloudflare secrets
+        id: secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Edge deploy skipped::Add the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (docs/deploy.md, One-time owner setup), then re-run this workflow."
+          fi
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            edge/package-lock.json
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - if: steps.secrets.outputs.ready == 'true'
+        run: make edge-build
+      - if: steps.secrets.outputs.ready == 'true'
+        name: Deploy to the edge
+        working-directory: edge
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --env="" --var "GLADIUS_VERSION:sha-${GITHUB_SHA::7}"
+
+  # Deploys a pull request of this repository to its own preview Worker gladius-preview on workers.dev, never to
+  # gladius.sadensmol.com (docs/deploy.md). A pull request from a fork gets no preview and no secrets.
+  preview:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: [test, secret-scan]
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: edge-preview
+      cancel-in-progress: false
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      # the secrets reach only this check and the deploy step, never the build and its package install scripts
+      - name: Cloudflare secrets
+        id: secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Edge preview skipped::Add the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (docs/deploy.md, One-time owner setup), then re-run this workflow."
+          fi
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            edge/package-lock.json
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - if: steps.secrets.outputs.ready == 'true'
+        run: make edge-build
+      - if: steps.secrets.outputs.ready == 'true'
+        name: Deploy the preview
+        working-directory: edge
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -o pipefail
+          npx wrangler deploy --env preview --var "GLADIUS_VERSION:sha-${HEAD_SHA::7}" | tee "$RUNNER_TEMP/preview.log"
+          url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/preview.log" | head -n 1)
+          if [ -z "$url" ]; then
+            echo "::error title=Edge preview::the deploy output names no workers.dev URL"
+            exit 1
+          fi
+          echo "Preview URL: $url"
+          echo "Preview URL: $url" >> "$GITHUB_STEP_SUMMARY"
 
   image:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

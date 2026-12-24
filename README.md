@@ -9,6 +9,8 @@ a single page with sprites, text, sound and music.
   code, so a lost connection never leaves a later screen without its pictures.
 - `cmd/`, `internal/`: a Go server. It serves the built game and answers `/version`
   and `/healthz`. The game files are embedded in the binary.
+- `edge/`: the public game on the Cloudflare edge. A Worker serves the built game and passes `/meet` to a Durable
+  Object that runs the same Go game server as WebAssembly (`cmd/game_gladius_edge`): [docs/deploy.md](docs/deploy.md).
 - `/meet` on the same port is a WebSocket. It runs the server-authoritative multiplayer gameplay runtime and connects players in shared places:
   [docs/together.md](docs/together.md). The server stores nothing persistently. A proxy in front of the
   server must pass WebSockets and keep the `Host`; without `/meet`, connected gameplay pauses writes and retries instead of falling back to client-owned state.
@@ -40,6 +42,9 @@ Needs Go and Node.js.
   `make test-stop` stops it. The autopilot **Test** button runs them and opens the game
   through a cloudflared tunnel.
 - `make build` builds `bin/game_gladius`. `make image` builds the `linux/arm64` image.
+- `make edge-build` builds the game, the WebAssembly game server and the edge Worker's packages. `make edge-dev` then
+  runs the edge in Cloudflare's local runtime on http://127.0.0.1:8787, with no login. `make edge-test` checks and tests
+  the Worker; `make test` runs it too.
 
 Settings come from the environment:
 
@@ -51,28 +56,27 @@ Settings come from the environment:
 
 ## Deploy
 
-1. CI (`.github/workflows/ci.yml`) tests every push. On `main` it builds the image
-   `ghcr.io/sadensmol/game_gladius:latest` and `:sha-<short sha>`.
-2. The board runs `deploy/compose.yaml` from `~/game_gladius`. Its `updater` container
-   pulls `:latest` every 5 minutes and restarts `game_gladius` when the image changes.
-   Write a tag into `~/game_gladius/image.tag` to pin the board to it.
+1. CI (`.github/workflows/ci.yml`) tests every push. On `main` its `edge` job deploys the game to the Cloudflare edge,
+   public at https://gladius.sadensmol.com, with no tunnel and no board. A merge is live when
+   `curl https://gladius.sadensmol.com/version` prints `game_gladius sha-<short sha>`. Owner setup, plan and check:
+   [docs/deploy.md](docs/deploy.md).
+2. CI also builds the image `ghcr.io/sadensmol/game_gladius:latest` and `:sha-<short sha>` for the board's private copy.
+   The board runs `deploy/compose.yaml` from `~/game_gladius`. Its `updater` container pulls `:latest` every 5 minutes
+   and restarts `game_gladius` when the image changes. Write a tag into `~/game_gladius/image.tag` to pin the board to it.
 3. `make deploy-ci` copies the deploy files to the board and starts the stack. It reads
    the board as `<user>@<host>` from `~/.config/game_gladius/board-host`. The board must
    be logged in to `ghcr.io` with a token that has `read:packages`.
-4. The board publishes the game on port `18120`. A merge is live when
-   `curl http://<board>:18120/version` prints `game_gladius sha-<short sha>`.
-5. A Cloudflare Tunnel publishes the board's game at https://gladius.sadensmol.com once the owner put its token on
-   the board. Setup, check and paid options: [docs/deploy.md](docs/deploy.md).
+4. The board publishes its copy on port `18120`: `curl http://<board>:18120/version` prints `game_gladius sha-<short sha>`.
 
 ## Secrets
 
 The scanner excludes one confirmed historical SVG texture-key fingerprint through `.gitleaksignore`.
 Default rules and the full-history scan stay active.
 
-Secrets never go into git. They stay on the board only:
+Secrets never go into git. The edge deploy reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from the GitHub
+repository secrets ([docs/deploy.md](docs/deploy.md)). The board's secrets stay on the board only:
 
 - `~/game_gladius/.env` (mode 600), read by compose. See `deploy/.env.example` for the keys.
-- `~/game_gladius/tunnel.env` (mode 600), read only by the `tunnel` service. See `deploy/tunnel.env.example`.
 - `~/game_gladius/secrets/` (mode 700, files mode 600), mounted read-only at `/secrets`.
 
 Check key names only, never values: `cut -d= -f1 ~/game_gladius/.env`.
