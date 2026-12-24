@@ -20,10 +20,16 @@ const queueSize = 64
 // defaultReadLimit is the default of coder/websocket, so both transports refuse the same frames before SetReadLimit.
 const defaultReadLimit = 32768
 
+// The edge runtime never blocks a send, so a client that stops reading would make output pile up in memory.
+// A browser acknowledges its state about once a second while an idle game sends about 12 KB a second, so 512 KiB
+// without any frame from the client means it is gone; 100 connections stay far below the 128 MB of the runtime.
+const maxUnanswered = 512 * 1024
+
 var (
 	errClosed    = errors.New("edge connection closed")
 	errTooBig    = errors.New("edge frame over the read limit")
 	errNotBinary = errors.New("edge connection sends binary frames only")
+	errTooSlow   = errors.New("edge client answers no frames")
 )
 
 type frame struct {
@@ -40,6 +46,7 @@ type Conn struct {
 	goneOnce  sync.Once
 	mu        sync.Mutex
 	limit     int64
+	unanswered int
 	closed    bool
 	dropped   bool
 }
@@ -50,6 +57,9 @@ func NewConn(send func(data []byte) error, closeConn func(code websocket.StatusC
 
 // Deliver hands one frame from the player to the game. It never blocks the edge runtime.
 func (c *Conn) Deliver(binary bool, data []byte) {
+	c.mu.Lock()
+	c.unanswered = 0
+	c.mu.Unlock()
 	select {
 	case <-c.gone:
 	case c.inbound <- frame{binary: binary, data: data}:
@@ -96,9 +106,17 @@ func (c *Conn) Write(ctx context.Context, kind websocket.MessageType, data []byt
 	}
 	c.mu.Lock()
 	ended := c.closed || c.dropped
+	tooSlow := c.unanswered+len(data) > maxUnanswered
+	if !ended && !tooSlow {
+		c.unanswered += len(data)
+	}
 	c.mu.Unlock()
 	if ended {
 		return errClosed
+	}
+	if tooSlow {
+		c.end(websocket.StatusPolicyViolation, "client too slow")
+		return errTooSlow
 	}
 	if err := c.send(data); err != nil {
 		return fmt.Errorf("cannot send an edge frame: %w", err)

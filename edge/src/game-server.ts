@@ -3,6 +3,9 @@ import gameModule from '../build/game.wasm';
 import '../build/wasm_exec.js';
 import type { Env } from './routes';
 
+// A client that does not read leaves output queued in the runtime; past this backlog the connection ends.
+const MAX_BACKLOG_BYTES = 1024 * 1024;
+
 interface GameBridge {
   connect(send: (data: Uint8Array) => boolean, close: (code: number, reason: string) => boolean): number;
   frame(id: number, data: Uint8Array, binary: boolean): void;
@@ -31,7 +34,9 @@ export class GameServer extends DurableObject<Env> {
       (data) => {
         try {
           server.send(data);
-          return true;
+          if (server.bufferedAmount <= MAX_BACKLOG_BYTES) return true;
+          server.close(1008, 'client too slow');
+          return false;
         } catch {
           return false;
         }

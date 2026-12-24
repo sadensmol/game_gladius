@@ -324,3 +324,26 @@ func TestAnEdgeFrameOverFiveHundredTwelveBytesIsRefused(t *testing.T) {
 	assert.Equal(t, websocket.StatusMessageTooBig, p.closeCode())
 	assert.True(t, p.ended(), "a refused edge connection ends")
 }
+
+func TestAnEdgeClientThatAnswersNothingIsCutOff(t *testing.T) {
+	t.Parallel()
+	var code websocket.StatusCode
+	conn := edge.NewConn(func([]byte) error { return nil }, func(c websocket.StatusCode, _ string) { code = c })
+	frame := make([]byte, 4096)
+	answered := false
+	written := 0
+	for written < 4*1024*1024 {
+		if err := conn.Write(context.Background(), websocket.MessageBinary, frame); err != nil {
+			break
+		}
+		written += len(frame)
+		if !answered && written >= 256*1024 {
+			conn.Deliver(true, []byte{0})
+			answered = true
+		}
+	}
+
+	assert.Equal(t, websocket.StatusPolicyViolation, code)
+	assert.Greater(t, written, 512*1024, "an answer from the client renews its output budget")
+	assert.Less(t, written, 4*1024*1024, "output to a silent client is bounded")
+}
