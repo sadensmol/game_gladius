@@ -85,8 +85,9 @@ edge-build: web
 edge-dev: edge-build
 	cd edge && WRANGLER_SEND_METRICS=false npx wrangler dev --ip 127.0.0.1 --port 8787
 
-edge-test:
-	cd edge && npm ci && npm run typecheck && npm test
+# edge-test also runs the built edge in Cloudflare's local runtime (edge/src/worker.test.ts), so it builds it first.
+edge-test: edge-build
+	cd edge && npm run typecheck && npm test
 
 deploy-ci:
 	deploy/deploy-ci.sh

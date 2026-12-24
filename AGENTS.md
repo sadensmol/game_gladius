@@ -36,6 +36,7 @@ Autopilot may push this project and open pull requests on GitHub without another
 
 - Every main build deploys automatically to the Cloudflare edge: a Worker serves the game at https://gladius.sadensmol.com and a Durable Object runs the online game. No tunnel and no home board serve the public game, so it works while the board is down. Rules: [docs/deploy.md](docs/deploy.md).
 - The edge and the board run the same Go game server; a gameplay change is made once, in Go.
+- Every pull request from this repository deploys a preview of the edge game to the Worker gladius-preview on workers.dev and prints its address in the CI log; only main deploys to https://gladius.sadensmol.com. Rules: [docs/deploy.md](docs/deploy.md).
 - The Cloudflare account runs on Workers Paid ($5 a month), bought by the owner, for the edge game server. Rules: [docs/deploy.md](docs/deploy.md).
 - Players share the game in rooms of at most 8–10 players, each room its own game world; more players open another room, up to the server limit, so the server does not overload. Rules: [docs/together.md](docs/together.md).
 - A paid service is only proposed, with what it is, where to set it up and its price; the owner buys and sets it up.
