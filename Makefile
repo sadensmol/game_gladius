@@ -9,7 +9,7 @@ export GLADIUS_BOARD_HOST
 TEST_ADDR ?= 127.0.0.1:8120
 TEST_PID := .test.pid
 
-.PHONY: web-deps web web-test build test lint image run-local run-web test-start test-stop deploy-ci secret-scan proto proto-lint proto-check acceptance
+.PHONY: web-deps web web-test build test lint image run-local run-web test-start test-stop deploy-ci secret-scan proto proto-lint proto-check acceptance edge-build edge-dev edge-test
 
 proto_base_default := $(if $(filter undefined,$(origin PROTO_BASE)),yes,no)
 PROTO_BASE ?= origin/main
@@ -74,6 +74,19 @@ test-start: build
 
 test-stop:
 	if [ -f $(TEST_PID) ]; then kill -TERM $$(cat $(TEST_PID)) 2>/dev/null; rm -f $(TEST_PID); fi
+
+# The edge Worker (edge/) runs the Go game server as WebAssembly in a Durable Object: docs/deploy.md.
+edge-build: web
+	mkdir -p edge/build
+	GOOS=js GOARCH=wasm go build -trimpath -ldflags "-s -w" -o edge/build/game.wasm ./cmd/game_gladius_edge
+	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" edge/build/wasm_exec.js
+	cd edge && npm ci
+
+edge-dev: edge-build
+	cd edge && WRANGLER_SEND_METRICS=false npx wrangler dev --ip 127.0.0.1 --port 8787
+
+edge-test: edge-build
+	cd edge && WRANGLER_SEND_METRICS=false npm test
 
 deploy-ci:
 	deploy/deploy-ci.sh

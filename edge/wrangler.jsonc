@@ -1,0 +1,11 @@
+{
+  "name": "game-gladius",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "../web/dist", "binding": "ASSETS" },
+  "durable_objects": { "bindings": [{ "name": "GAME", "class_name": "GameServer" }] },
+  "exports": { "GameServer": { "type": "durable-object", "storage": "sqlite" } },
+  "routes": [{ "pattern": "gladius.sadensmol.com", "custom_domain": true }],
+  "vars": { "GLADIUS_VERSION": "dev" },
+  "send_metrics": false
+}
