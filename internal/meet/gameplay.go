@@ -67,7 +67,8 @@ type roomConnection struct { room *gameplay.Runtime; id gameplay.ConnectionID }
 
 const (
 	maxConnections = 100
-	// a dropped player's browser tries again after 1, 2, 4, 8, 16 and 30 seconds, about 61 seconds in all
+	// a dropped player's browser tries again after 1, 2, 4, 8, 16 and 30 seconds, about 61 seconds in all;
+	// at most half of a room is held, so games that open and drop can never keep a room full without live players
 	seatHold = 2 * time.Minute
 )
 
@@ -226,14 +227,15 @@ func (h *gameplayHandler) chooseRoom(request gameplay.OpenRequest) (*gameplay.Ru
 	_, resume := request.(gameplay.ResumeRequest)
 	for _, room := range rooms {
 		if !room.Knows(request) { continue }
-		if resume && !room.Attached(request) && room.Seats(0) >= h.options.RoomSize { return nil, gameplay.OpenStatusFull, nil }
+		if connected, _ := room.Seats(0); resume && !room.Attached(request) && connected >= h.options.RoomSize { return nil, gameplay.OpenStatusFull, nil }
 		return room, 0, nil
 	}
 	if resume { return nil, gameplay.OpenStatusExpired, nil }
 	var fullest *gameplay.Runtime
 	most := -1
 	for _, room := range rooms {
-		if seats := room.Seats(seatHold); seats < h.options.RoomSize && seats > most { fullest, most = room, seats }
+		connected, held := room.Seats(seatHold)
+		if seats := connected + min(held, h.options.RoomSize/2); seats < h.options.RoomSize && seats > most { fullest, most = room, seats }
 	}
 	if fullest != nil { return fullest, 0, nil }
 	if len(rooms) >= h.options.Rooms { return nil, gameplay.OpenStatusFull, nil }
@@ -285,6 +287,8 @@ func (h *gameplayHandler) ServeHTTP(w http.ResponseWriter, request *http.Request
 	}
 	defer func() { if room != nil { h.release(room, id) } }()
 	current := func() *gameplay.Runtime { if room != nil { return room }; return h.options.Gameplay }
+	// a connection bound to a room repeats only its admitted open; another one would skip the room admission
+	var boundOpen *meetv2.OpenGame
 	conn, err := websocket.Accept(w, request, nil)
 	if err != nil { return }
 	defer conn.CloseNow()
@@ -417,6 +421,9 @@ func (h *gameplayHandler) ServeHTTP(w http.ResponseWriter, request *http.Request
 					bound, boundID, roomReply, err := h.open(open, signal)
 					if err != nil { fail(err); return }
 					room, id, reply = bound, boundID, roomReply
+					if room != nil { boundOpen = value.OpenGame }
+				} else if h.options.NewRoom != nil && !proto.Equal(boundOpen, value.OpenGame) {
+					fail(gameplay.ErrPolicy); return
 				} else {
 					roomReply, err := room.Open(id, open)
 					if err != nil { fail(err); return }

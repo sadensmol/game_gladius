@@ -10,7 +10,8 @@ Two or more people who play at the same time, each on an own device, see each ot
   and at most 100 connections in all, also before a game opens.
 - A new game joins the fullest room that still has a free place; of two equal rooms, the older one. When no room has a place,
   the server opens a new room, up to its limit. Beyond it the server answers "full".
-- A player whose connection drops keeps the place for 2 minutes: newcomers do not get it. The returning game and a repeated
+- A player whose connection drops keeps the place for 2 minutes: newcomers do not get it. At most half of a room's
+  places are held this way, so games that open and drop can never keep a room full without live players. The returning game and a repeated
   start always go back into the room that holds them. A returning game finds its room full only when the 2 minutes passed
   and other players took the places; it is then refused as full.
 - A game refused as full shows a notification in the chosen language and asks again every 30 seconds, until a place is free.

@@ -1326,3 +1326,50 @@ func TestRoomsTakeOneHundredConnections(t *testing.T) {
 		return true
 	}, SOON, 50*time.Millisecond)
 }
+
+// regression: dropped games alone kept every room full, so newcomers were refused with no live player.
+func TestDroppedGamesAloneNeverFillARoom(t *testing.T) {
+	t.Parallel()
+	_, url := newRoomServer(t, 2, 1)
+	first := connect(t, url)
+	second := connect(t, url)
+
+	require.NoError(t, first.conn.CloseNow())
+	require.NoError(t, second.conn.CloseNow())
+
+	assert.Eventually(t, func() bool {
+		return startGame(t, url).openStatus() == meetv2.OpenStatus_OPEN_STATUS_CREATED
+	}, SOON, 50*time.Millisecond, "a newcomer gets a place that only dropped games hold")
+}
+
+// regression: a connection whose game moved to another connection opened a second game past the room size.
+func TestAConnectionOpensNoSecondGame(t *testing.T) {
+	t.Parallel()
+	_, url := newRoomServer(t, 1, 1)
+	first := connect(t, url, openOptions{age: 8})
+	require.Equal(t, meetv2.OpenStatus_OPEN_STATUS_RESUMED, resumeGame(t, url, first.credential()).openStatus())
+
+	nonce := make([]byte, 32)
+	_, err := rand.Read(nonce)
+	require.NoError(t, err)
+	belt := meetv2.Belt_BELT_WHITE
+	first.writeFrame(&meetv2.ClientFrame{Version: 2, Payload: &meetv2.ClientFrame_OpenGame{OpenGame: &meetv2.OpenGame{
+		Request: &meetv2.OpenGame_Create{Create: &meetv2.CreateGame{
+			SoloTimeMs: 480000,
+			Profile:    &meetv2.GameplayProfile{Gender: meetv2.Gender_GENDER_GIRL, Age: 9, Kimono: "black", Belt: &belt, HomeStop: "varketili", Floor: 1},
+			Inventory:  &meetv2.InventorySeed{},
+			StartNonce: nonce,
+		}},
+	}}})
+
+	first.isCutOff()
+	first.mu.Lock()
+	defer first.mu.Unlock()
+	created := 0
+	for _, f := range first.seen {
+		if result := f.GetOpenResult(); result != nil && result.Status == meetv2.OpenStatus_OPEN_STATUS_CREATED {
+			created++
+		}
+	}
+	assert.Equal(t, 1, created)
+}

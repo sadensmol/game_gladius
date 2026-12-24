@@ -71,6 +71,7 @@ Private rooms, settings and room restarts keep membership. `stop()` or socket cl
 Game teardown uses that disposal path; settings keep the binary session reconnectable and do not call `away()`.
 Physical connection capacity stays 100 per server, including incomplete handshakes; only validated joined games count toward shared mode.
 The server binds a connection to a room at its first OpenGame. A refusal there sends only OpenResult (full or expired) and keeps the socket open for another OpenGame.
+Once bound, a connection may only repeat its admitted OpenGame; any other OpenGame receives policy close 1008.
 
 Zero-to-one membership accepts the first solo calendar and creates a 32-lowercase-hex epoch.
 One-to-two promotes the incumbent's latest acknowledged solo calendar. A newcomer cannot replace it.

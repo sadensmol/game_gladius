@@ -258,15 +258,14 @@ func (r *Runtime) knownLocked(request OpenRequest) *gameRecord {
 	return nil
 }
 
-// Seats counts the connected games and the games detached less than hold ago.
-func (r *Runtime) Seats(hold time.Duration) int {
+// Seats counts the connected games, and apart from them the games detached less than hold ago.
+func (r *Runtime) Seats(hold time.Duration) (connected int, held int) {
 	r.mu.Lock(); defer r.mu.Unlock()
 	now := r.clock.Now()
-	seats := 0
 	for _, game := range r.games {
-		if game.connection != 0 || (!game.detached.IsZero() && now.Sub(game.detached) < hold) { seats++ }
+		if game.connection != 0 { connected++ } else if !game.detached.IsZero() && now.Sub(game.detached) < hold { held++ }
 	}
-	return seats
+	return connected, held
 }
 
 func (r *Runtime) Disconnect(connection ConnectionID) {
