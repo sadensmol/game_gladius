@@ -20,7 +20,7 @@ const shutdownTimeout = 10 * time.Second
 // Handler serves the game files, the connections of the players, the version and the health endpoints. The deploy check reads /version.
 func Handler(version string, static fs.FS, rooms config.Rooms) http.Handler {
 	mux := http.NewServeMux()
-	handler := &handler{mux: mux, now: time.Now}
+	handler := &handler{mux: mux, now: time.Now, rooms: rooms}
 	mux.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprintf(w, "game_gladius %s\n", version)
 	})

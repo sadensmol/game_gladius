@@ -62,14 +62,15 @@ Multiplayer gameplay decisions, including private inventory actions, belong to t
 A client's final state or its private recipient does not establish authority.
 Connected Varketili shop entry, checkout, purchases (`ShopBuy` 50) and returns (`ShopReturn` 51) execute through the server-authoritative `internal/shop`, `internal/hydration` and `internal/world` bindings and confirm via owner-private snapshots: [shop.md](shop.md).
 
-One game-wide GameSession and GameClock live in the existing registry.
+Each room has one GameSession and GameClock in its own runtime; the rules below hold per room: [together.md](together.md), *Game rooms*.
 `start()` joins at the first valid Training entry, including a private bedroom. It is idempotent.
 The first binary message is OpenGame (create with the game's bootstrap seed and solo calendar, or resume with its transport credential). It must arrive within ten seconds of upgrade.
 `away()` clears scene visibility, peers and high fives, but never leaves clock membership.
 Private rooms, settings and room restarts keep membership. `stop()` or socket closure ends it.
 `destroy()` permanently retires the game-owned transport, cancels batching/retry/clock timers and detaches socket callbacks.
 Game teardown uses that disposal path; settings keep the binary session reconnectable and do not call `away()`.
-Physical connection capacity stays 100, including incomplete handshakes; only validated joined games count toward shared mode.
+Physical connection capacity stays 100 per server, including incomplete handshakes; only validated joined games count toward shared mode.
+The server binds a connection to a room at its first OpenGame. A refusal there sends only OpenResult (full or expired) and keeps the socket open for another OpenGame.
 
 Zero-to-one membership accepts the first solo calendar and creates a 32-lowercase-hex epoch.
 One-to-two promotes the incumbent's latest acknowledged solo calendar. A newcomer cannot replace it.

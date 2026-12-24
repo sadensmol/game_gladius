@@ -86,6 +86,8 @@ function clearRecovery(): void {
   catch { console.warn('cannot clear game recovery'); }
 }
 
+const FULL_RETRY_MS = 30_000;
+
 export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
   let managed = false;
   let seed: BootstrapSeed | undefined;
@@ -105,6 +107,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
   let requestId = 0;
   let rosterTimeout: ReturnType<typeof setTimeout> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let fullTimer: ReturnType<typeof setTimeout> | undefined;
   let silence: ReturnType<typeof setTimeout> | undefined;
   let resend: ReturnType<typeof setTimeout> | undefined;
   let ack: ReturnType<typeof setTimeout> | undefined;
@@ -232,6 +235,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
           state = { kind: 'refused', status: value.status };
           queue = []; current = undefined; peers = []; fives = [];
           clearTimeout(silence); clearTimeout(resend);
+          if (value.status === 'full') { clearTimeout(fullTimer); fullTimer = setTimeout(retryFull, FULL_RETRY_MS); }
           return;
         }
         opened = value;
@@ -304,6 +308,14 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
       retryMs = Math.min(30000, retryMs * 2);
     }
   };
+  const retryFull = (): void => {
+    fullTimer = undefined;
+    if (!running || destroyed || state.kind !== 'refused' || state.status !== 'full') return;
+    state = { kind: 'recovering' };
+    disconnect();
+    clearTimeout(retryTimer); retryTimer = undefined;
+    connect();
+  };
   const connect = (): void => {
     if (!running || !managed || destroyed || socket !== undefined || state.kind === 'refused' || typeof location === 'undefined' || typeof WebSocket === 'undefined') return;
     let openedSocket: WebSocket;
@@ -367,9 +379,14 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
       }
       connect();
     },
-    start: () => { if (!destroyed) { running = true; connect(); } },
-    stop: () => { running = false; clearTimeout(retryTimer); retryTimer = undefined; disconnect(); },
-    destroy: () => { destroyed = true; running = false; clearTimeout(retryTimer); retryTimer = undefined; disconnect(); },
+    start: () => {
+      if (destroyed) return;
+      running = true;
+      if (state.kind === 'refused' && state.status === 'full') state = { kind: 'recovering' };
+      connect();
+    },
+    stop: () => { running = false; clearTimeout(retryTimer); retryTimer = undefined; clearTimeout(fullTimer); fullTimer = undefined; disconnect(); },
+    destroy: () => { destroyed = true; running = false; clearTimeout(retryTimer); retryTimer = undefined; clearTimeout(fullTimer); fullTimer = undefined; disconnect(); },
     session: () => session === undefined ? undefined : { epoch: session.epoch, sequence: session.sequence, mode: session.mode, gameTimeMs: session.gameTimeMs },
     setName: (value) => {
       if (destroyed) return;

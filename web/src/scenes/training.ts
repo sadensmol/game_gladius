@@ -3529,9 +3529,11 @@ export class TrainingScene extends Phaser.Scene {
         }
         const authority = managed.authority();
         const owner = managed.owner();
-        if (lastAuthority !== authority.kind) {
-          if (authority.kind !== 'ready') showAuthorityUnavailable();
-          lastAuthority = authority.kind;
+        const authorityState = authority.kind === 'refused' ? `refused-${authority.status}` : authority.kind;
+        if (lastAuthority !== authorityState) {
+          if (authorityState === 'refused-full') showNotice('gameFull');
+          else if (authority.kind !== 'ready' && lastAuthority !== 'refused-full') showAuthorityUnavailable();
+          lastAuthority = authorityState;
         }
         if (owner === undefined || authority.kind !== 'ready' || owner.generation !== authority.generation) { ownerMotion = undefined; layOut(this.scale.width, this.scale.height); return; }
         if (managedOwner?.generation !== owner.generation || managedOwner.entry !== owner.entry) {

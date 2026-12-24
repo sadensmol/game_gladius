@@ -108,6 +108,7 @@ The game speaks Georgian, Russian, Ukrainian or English.
 | Notification: missing pet | აირჩიე ცხოველი ან Ø. | Выбери животное или Ø. | Вибери тварину або Ø. | Choose a pet or Ø. |
 | Notification: missing name of the pet | დაწერე შენი ცხოველის სახელი. | Напиши, как зовут питомца. | Напиши, як звати улюбленця. | Type your pet's name. |
 | Notification: no kimono | კიმონო არჩეული არ არის. კარადაში თეთრი იქნება. | Кимоно не выбрано. В шкафу будет белое. | Кімоно не вибрано. У шафі буде біле. | No kimono is chosen. A white one will be in the wardrobe. |
+| Notification: all game rooms are full | ყველა სათამაშო ოთახი დაკავებულია. თამაში მალე ისევ სცდის. | Все игровые комнаты заняты. Игра скоро попробует снова. | Усі ігрові кімнати зайняті. Гра скоро спробує знову. | All game rooms are full. The game tries again soon. |
 
 ## Online player list texts
 

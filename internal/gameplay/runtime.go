@@ -233,12 +233,40 @@ func (r *Runtime) ReserveConnection() (ConnectionID, error) {
 	r.connections[r.nextConnection] = &attachment{}
 	return r.nextConnection, nil
 }
+// Knows reports whether a game of this runtime answers the request: the game of a resume credential, or of a repeated start.
 func (r *Runtime) Knows(request OpenRequest) bool {
-	return false
+	r.mu.Lock(); defer r.mu.Unlock()
+	return r.knownLocked(request) != nil
 }
 
+// Attached reports whether the game that answers the request has a live connection now.
+func (r *Runtime) Attached(request OpenRequest) bool {
+	r.mu.Lock(); defer r.mu.Unlock()
+	game := r.knownLocked(request)
+	return game != nil && game.connection != 0
+}
+
+func (r *Runtime) knownLocked(request OpenRequest) *gameRecord {
+	switch value := request.(type) {
+	case CreateRequest:
+		nonce := sha256.Sum256(value.StartNonce[:])
+		for _, game := range r.games { if game.nonce == nonce { return game } }
+	case ResumeRequest:
+		credential := sha256.Sum256(value.Credential[:])
+		for _, game := range r.games { if game.credential == credential { return game } }
+	}
+	return nil
+}
+
+// Seats counts the connected games and the games detached less than hold ago.
 func (r *Runtime) Seats(hold time.Duration) int {
-	return 0
+	r.mu.Lock(); defer r.mu.Unlock()
+	now := r.clock.Now()
+	seats := 0
+	for _, game := range r.games {
+		if game.connection != 0 || (!game.detached.IsZero() && now.Sub(game.detached) < hold) { seats++ }
+	}
+	return seats
 }
 
 func (r *Runtime) Disconnect(connection ConnectionID) {
