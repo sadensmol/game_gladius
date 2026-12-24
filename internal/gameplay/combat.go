@@ -10,6 +10,9 @@ import (
 // combatReattackWindow gives a released target free ticks to move or act before any attacker can engage it again.
 const combatReattackWindow = time.Second
 
+// combatReach is in world units between the middles of two bodies: two adults chest to chest are about 120 apart.
+const combatReach = 150
+
 type combatRelease struct {
 	exchange uint64
 	ended time.Time
@@ -105,7 +108,7 @@ func (t *Transaction) combat(intent Intent) Decision {
 			for _, other := range t.runtime.games {
 				if other.publicID != *value.TargetID { continue }
 				if !t.combatPeer(other) { return Decision{Refusal: RefusalWrongPlace} }
-				if math.Abs(other.state.Actor.WorldX-t.state.Actor.WorldX) >= 75 ||
+				if math.Abs(other.state.Actor.WorldX-t.state.Actor.WorldX) >= combatReach ||
 					(value.Slot == CombatSlotAttack && !t.state.Actor.faces(other.state.Actor.WorldX)) { return Decision{Refusal: RefusalOutOfReach} }
 				otherTx := &Transaction{runtime: t.runtime, game: other, state: t.combatOther(other), domain: DomainIDCore}
 				if refusal := otherTx.combatEligibility(); refusal != RefusalNone { return Decision{Refusal: refusal} }
@@ -124,7 +127,7 @@ func (t *Transaction) combat(intent Intent) Decision {
 			if value.Slot != CombatSlotAttack { return Decision{Refusal: RefusalBlocked} }
 			for _, game := range t.runtime.games { if game.publicID == *value.TargetID { other = game; break } }
 			if other == nil || !t.combatPeer(other) { return Decision{Refusal: RefusalWrongPlace} }
-			if math.Abs(other.state.Actor.WorldX-t.state.Actor.WorldX) >= 75 || !t.state.Actor.faces(other.state.Actor.WorldX) { return Decision{Refusal: RefusalOutOfReach} }
+			if math.Abs(other.state.Actor.WorldX-t.state.Actor.WorldX) >= combatReach || !t.state.Actor.faces(other.state.Actor.WorldX) { return Decision{Refusal: RefusalOutOfReach} }
 			if activeCombat(other.state) != nil || other.lastCombatReceived.blocks(t.runtime.last) { return Decision{Refusal: RefusalBusy} }
 			peerTx := &Transaction{runtime: t.runtime, game: other, state: t.combatOther(other), domain: DomainIDCore}
 			if refusal := peerTx.combatEligibility(); refusal != RefusalNone { return Decision{Refusal: refusal} }

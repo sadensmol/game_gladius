@@ -2900,8 +2900,7 @@ export class TrainingScene extends Phaser.Scene {
       if (owner === undefined || !managedReady() || combatActive() || !clothingEligibility(outfitOf(owner.actor)).fighting) return undefined;
       const scale = roomScale(this.scale.width, this.scale.height);
       const candidates = (managed?.others() ?? []).map((peer) => ({ peer, x: peer.x * owner.place.width }))
-        .filter(({ peer, x }) => !peer.busy && peer.pose === 'stand' && clothingEligibility(peer.outfit ?? 'kimono').fighting &&
-          Math.abs(x - (ownerMotion?.motion.offset ?? owner.actor.worldX)) < 75)
+        .filter(({ peer }) => !peer.busy && peer.pose === 'stand' && clothingEligibility(peer.outfit ?? 'kimono').fighting)
         .filter(({ x }) => {
           const projected = exterior || room === 'club' ? x * scale - viewOffset : roomLeft(this.scale.width, this.scale.height) + x * scale;
           return projected >= 22 && projected <= this.scale.width - 22;
