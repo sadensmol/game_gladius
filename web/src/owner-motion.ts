@@ -1,5 +1,12 @@
-import type { OwnerSnapshot } from './meet/gameplay';
+import type { Direction, OwnerSnapshot } from './meet/gameplay';
 import type { PersonMotion } from './person-motion';
+
+export const OWNER_ROUND_TRIP_MS = 100;
+export const OWNER_CORRECTION_MS = 300;
+export const OWNER_SNAP_UNITS = 400;
+export const OWNER_UNCONFIRMED_MS = 100;
+
+export type OwnerInput = Readonly<{ direction: Direction; running: boolean }>;
 
 export type OwnerMotion = {
   readonly generation: number;
@@ -19,6 +26,8 @@ export type OwnerMotionParams = {
   readonly snapshot: OwnerSnapshot;
   readonly deltaMs: number;
   readonly enabled: boolean;
+  readonly input?: OwnerInput;
+  readonly roundTripMs?: number;
 };
 
 export function advanceOwnerMotion(previous: OwnerMotion | undefined, { snapshot, deltaMs, enabled }: OwnerMotionParams): OwnerMotion {

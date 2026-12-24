@@ -16,6 +16,8 @@ export type Meeting = {
   readonly away: () => void;
   readonly giveFive: (to: number) => void;
   readonly takeFives: () => readonly number[];
+  // on the performance.now() clock, when the positions of others() were true
+  readonly othersSampledMs?: () => number | undefined;
 };
 export type MeetingTransport = Meeting & { readonly destroy: () => void };
 
@@ -39,6 +41,7 @@ export type GameSession = MeetingTransport & {
   readonly requestRoster: (afterId?: number) => void;
   readonly roster: () => RosterPage | undefined;
   readonly rosterCursor: () => number | undefined;
+  readonly roundTripMs?: () => number | undefined;
 };
 
 export function canHighFive({ pose, busy }: Pick<OtherPlayer, 'pose' | 'busy'>): boolean {
@@ -414,5 +417,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
     away: () => { suppressed = true; peers = []; fives = []; },
     giveFive: (to) => { if (peers.some((peer) => peer.id === to && canHighFive(peer))) sendIntent({ kind: 'five', to }); },
     takeFives: () => { const taken = fives; fives = []; return taken; },
+    othersSampledMs: () => undefined,
+    roundTripMs: () => undefined,
   };
 }

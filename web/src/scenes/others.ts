@@ -37,6 +37,8 @@ export type OthersMoment = {
   readonly world?: PlaceState;
   // in window pixels, while this player's character is in a BJJ exchange
   readonly fighter?: CombatFighter;
+  // the frame time on the performance.now() clock
+  readonly nowMs?: number;
 };
 
 export type Others = {
