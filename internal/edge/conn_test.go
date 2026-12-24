@@ -347,3 +347,22 @@ func TestAnEdgeClientThatAnswersNothingIsCutOff(t *testing.T) {
 	assert.Greater(t, written, 512*1024, "an answer from the client renews its output budget")
 	assert.Less(t, written, 4*1024*1024, "output to a silent client is bounded")
 }
+
+// regression: a hidden Safari tab acknowledges only when its throttled timer fires, about once a minute, and the edge cut it off while the board keeps it.
+func TestAnEdgeClientInAHiddenTabStaysConnected(t *testing.T) {
+	t.Parallel()
+	const crowdedOutputPerSecond = 12300
+	const hiddenAckEvery = 60
+	closed := false
+	conn := edge.NewConn(func([]byte) error { return nil }, func(websocket.StatusCode, string) { closed = true })
+	frame := make([]byte, 500)
+
+	for range 3 {
+		for written := 0; written < crowdedOutputPerSecond*hiddenAckEvery; written += len(frame) {
+			require.NoError(t, conn.Write(context.Background(), websocket.MessageBinary, frame), "output to a player that still acknowledges")
+		}
+		conn.Deliver(true, []byte{0})
+	}
+
+	assert.False(t, closed, "a player that acknowledges once a minute keeps its connection")
+}
