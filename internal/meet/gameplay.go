@@ -70,6 +70,8 @@ const (
 	// a dropped player's browser tries again after 1, 2, 4, 8, 16 and 30 seconds, about 61 seconds in all;
 	// at most half of a room is held, so games that open and drop can never keep a room full without live players
 	seatHold = 2 * time.Minute
+	// a room that holds this many dropped games takes no new game until holds end, so held games are never evicted
+	maxHeld = 16
 )
 
 func coreHandler(now func() time.Time) http.Handler {
@@ -90,6 +92,7 @@ func HandlerWithOptions(options HandlerOptions) http.Handler {
 		if options.Gameplay != nil || options.RoomSize < 1 || options.Rooms < 1 { return unavailableHandler(gameplay.ErrPolicy, options.Gameplay) }
 		room, err := options.NewRoom()
 		if err != nil { return unavailableHandler(fmt.Errorf("cannot build a room: %w", err), room) }
+		if err := room.HoldDetached(seatHold); err != nil { return unavailableHandler(fmt.Errorf("cannot hold dropped games: %w", err), room) }
 		options.Gameplay = room
 	}
 	if options.Gameplay == nil || options.Now != nil { return unavailableHandler(gameplay.ErrPolicy, options.Gameplay) }
@@ -224,17 +227,17 @@ func (h *gameplayHandler) open(request gameplay.OpenRequest, signal chan struct{
 
 func (h *gameplayHandler) chooseRoom(request gameplay.OpenRequest) (*gameplay.Runtime, gameplay.OpenStatus, error) {
 	h.mu.Lock(); rooms := slices.Clone(h.rooms); h.mu.Unlock()
-	_, resume := request.(gameplay.ResumeRequest)
 	for _, room := range rooms {
 		if !room.Knows(request) { continue }
-		if connected, _ := room.Seats(0); resume && !room.Attached(request) && connected >= h.options.RoomSize { return nil, gameplay.OpenStatusFull, nil }
+		if connected, _ := room.Seats(0); !room.Attached(request) && connected >= h.options.RoomSize { return nil, gameplay.OpenStatusFull, nil }
 		return room, 0, nil
 	}
-	if resume { return nil, gameplay.OpenStatusExpired, nil }
+	if _, resume := request.(gameplay.ResumeRequest); resume { return nil, gameplay.OpenStatusExpired, nil }
 	var fullest *gameplay.Runtime
 	most := -1
 	for _, room := range rooms {
 		connected, held := room.Seats(seatHold)
+		if held >= maxHeld { continue }
 		if seats := connected + min(held, h.options.RoomSize/2); seats < h.options.RoomSize && seats > most { fullest, most = room, seats }
 	}
 	if fullest != nil { return fullest, 0, nil }
@@ -256,6 +259,10 @@ func (h *gameplayHandler) addRoom() (*gameplay.Runtime, error) {
 	if !same {
 		if err := room.Close(); err != nil { return nil, fmt.Errorf("cannot close a room with other registrations: %w", err) }
 		return nil, fmt.Errorf("cannot add a room with other registrations: %w", gameplay.ErrInternal)
+	}
+	if err := room.HoldDetached(seatHold); err != nil {
+		if closeErr := room.Close(); closeErr != nil { log.Error().Msg("cannot close a room that cannot hold dropped games") }
+		return nil, fmt.Errorf("cannot hold dropped games: %w", err)
 	}
 	if err := room.Seal(); err != nil {
 		if closeErr := room.Close(); closeErr != nil { log.Error().Msg("cannot close a room that failed to seal") }
@@ -422,7 +429,7 @@ func (h *gameplayHandler) ServeHTTP(w http.ResponseWriter, request *http.Request
 					if err != nil { fail(err); return }
 					room, id, reply = bound, boundID, roomReply
 					if room != nil { boundOpen = value.OpenGame }
-				} else if h.options.NewRoom != nil && !proto.Equal(boundOpen, value.OpenGame) {
+				} else if h.options.NewRoom != nil && (!proto.Equal(boundOpen, value.OpenGame) || !room.Owns(id)) {
 					fail(gameplay.ErrPolicy); return
 				} else {
 					roomReply, err := room.Open(id, open)

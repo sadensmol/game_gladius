@@ -77,6 +77,7 @@ type Runtime struct {
 	nextPublicID uint64
 	nextCombatID uint64
 	initErr error
+	hold time.Duration
 }
 
 type targetKey struct { room RoomID; id TargetID }
@@ -149,6 +150,13 @@ func (r *Runtime) SetWorld(world IWorld) error {
 	r.mu.Lock(); defer r.mu.Unlock()
 	if r.sealed || r.world != nil || world == nil { return ErrPolicy }
 	r.world = world
+	return nil
+}
+// HoldDetached keeps a game detached less than hold ago from eviction by a new game.
+func (r *Runtime) HoldDetached(hold time.Duration) error {
+	r.mu.Lock(); defer r.mu.Unlock()
+	if r.sealed || hold < 0 { return ErrPolicy }
+	r.hold = hold
 	return nil
 }
 func (r *Runtime) Require(req Requirements) error {
@@ -244,6 +252,13 @@ func (r *Runtime) Attached(request OpenRequest) bool {
 	r.mu.Lock(); defer r.mu.Unlock()
 	game := r.knownLocked(request)
 	return game != nil && game.connection != 0
+}
+
+// Owns reports whether the connection still holds the game it opened.
+func (r *Runtime) Owns(connection ConnectionID) bool {
+	r.mu.Lock(); defer r.mu.Unlock()
+	attached := r.connections[connection]
+	return attached != nil && attached.game != nil && attached.game.connection == connection
 }
 
 func (r *Runtime) knownLocked(request OpenRequest) *gameRecord {
@@ -355,7 +370,7 @@ func (r *Runtime) Open(connection ConnectionID, request OpenRequest) (OpenReply,
 				var oldestID OwnerID
 				var oldestTime time.Time
 				for id, known := range r.games {
-					if known.connection != 0 { continue }
+					if known.connection != 0 || r.last.Sub(known.detached) < r.hold { continue }
 					if oldestID == "" || known.detached.Before(oldestTime) {
 						oldestID = id
 						oldestTime = known.detached
