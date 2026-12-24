@@ -1783,6 +1783,38 @@ describe('combat target on the game screen', () => {
     started.game.run(40);
     expect(attackTarget(started), 'the target of an attack on a peer one short step ahead').toBe(PEER);
   });
+
+  it('sends an attack in a position to the hold partner and refuses an empty list or a defense with no incoming attack with a notice', () => {
+    for (const { top, hold, slot, sent, notice } of [
+      { top: true, hold: { attack: 9 }, slot: 'attack', sent: PEER, notice: undefined },
+      { top: false, hold: { defense: 6 }, slot: 'attack', sent: undefined, notice: 'combatNoAttack' },
+      { top: false, hold: { defense: 6 }, slot: 'defense', sent: undefined, notice: 'combatWaitAttack' },
+    ] as const) {
+      vi.mocked(showNotice).mockClear();
+      const started = startManaged({ room: 'samgoriStreet', from: 'samgori', kimonoOn: true });
+      attach(started.socket, ownerInit({ sequence: 1n, place: STREET, actor: { worldX: OWNER_X, floorY: 580, pose: 1, direction: 0, kimonoOn: true, facing: Facing.RIGHT },
+        core: { ...BASE_CORE, combat: { attack: 1, defense: 4, hold: { id: 41n, partnerId: PEER, position: 1, top, ...hold } } } }));
+      started.game.run(40);
+      placePeer(started.socket, OWNER_X + 152, 1n);
+      started.game.run(40);
+      const { width, height } = started.game.window;
+      const places = combatButtonPlaces(width, height, { jump: buttonLayout(width, height).up, action: pushUpButtonPlace(width, height), inventory: inventoryLayout(width, height) });
+      assert(places !== undefined, 'the combat buttons have a place');
+      const before = started.socket.intents().length;
+      started.game.tap(places[slot]);
+      started.release(places[slot]);
+      started.game.run(40);
+      const intents = started.socket.intents().slice(before);
+      const where = `${top ? 'top' : 'bottom'} ${slot} in opponent down`;
+      if (sent === undefined) {
+        expect(intents, `${where}: nothing is sent`).toEqual([]);
+        expect(showNotice, `${where}: the notice`).toHaveBeenCalledWith(notice);
+      } else {
+        const body = intents.at(-1)?.body;
+        expect(body?.case === 'combatUse' ? body.value.targetId : undefined, `${where}: the target`).toBe(sent);
+      }
+    }
+  });
 });
 });
 
@@ -2018,6 +2050,37 @@ describe('peer combat facing', () => {
     const fighters = shows.map((shown) => shown.at(-1)).filter((place) => place !== undefined).sort((a, b) => a.x - b.x);
     expect(fighters, 'drawn fighters').toHaveLength(2);
     expect(fighters.map((place) => place.floorPose?.turn), 'facing of the left and the right fighter').toEqual([1, -1]);
+  });
+
+  it('draws two peers of one position together on the ground between exchanges', () => {
+    const players: readonly OtherPlayer[] = [
+      { id: 7, x: 0.4, pose: 'stand', gender: 'girl', age: 30, kimono: 'black', belt: 'white', busy: true, combatHold: { id: 41, position: 'mount', top: true } },
+      { id: 8, x: 0.43, pose: 'stand', gender: 'boy', age: 30, kimono: 'white', belt: 'white', busy: true, combatHold: { id: 41, position: 'mount', top: false } },
+    ];
+    const shows: Parameters<RoomPerson['show']>[0][][] = [];
+    const stage: OthersStage = {
+      loadPerson: () => true,
+      addPerson: () => {
+        const shown: Parameters<RoomPerson['show']>[0][] = [];
+        shows.push(shown);
+        return {
+          gait: { walkSpeed: 200, jumpHeight: 80, jumpMs: 400, stepMs: 400, stepSwing: 0.5 },
+          show: (place) => { shown.push(place); },
+          setDepth: () => undefined,
+          destroy: () => undefined,
+        };
+      },
+      addHand: () => ({ circle: shownObject(), drawing: shownObject() }) as unknown as HandButton,
+      addStar: () => shownObject() as unknown as ReturnType<OthersStage['addStar']>,
+      jump: () => true,
+    };
+    const meeting: Meeting = { others: () => players, here: () => undefined, away: () => undefined, giveFive: () => undefined, takeFives: () => [] };
+    const others = addOthers(meeting, stage);
+    const me: StandingPerson = { width: 1280, height: 720, heightShare: characterLook('girl', { age: 30 }).heightShare, offset: 0 };
+    others.move(0, { me, isBusy: false, buttons: [], world: street });
+    const drawn = shows.map((shown) => shown.at(-1));
+    expect(drawn.map((place) => place?.floorPose === undefined), 'standing pictures of the two peers').toEqual([false, false]);
+    expect(others.fighters(), 'both peers are fighters of one pair').toHaveLength(2);
   });
 });
 
