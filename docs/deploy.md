@@ -28,9 +28,11 @@ messages count as one request (Cloudflare Workers limits and Durable Objects pri
    zone `sadensmol.com`. Copy the token once; never paste it into a chat, an issue or git.
 3. In GitHub, repository `sadensmol/game_gladius` → Settings → Secrets and variables → Actions: add
    `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID` (the account id from the dashboard overview).
-4. Networking → Tunnels → the tunnel `game_gladius`: delete its public hostname `gladius.sadensmol.com`, then the
-   tunnel. Cloudflare refuses the Worker's domain while that record exists. On the board, delete
-   `~/game_gladius/tunnel.env`.
+4. Only if `gladius.sadensmol.com` already has a route: a tunnel `game_gladius` under Networking → Tunnels with that
+   public hostname, or a DNS record `gladius` in the zone `sadensmol.com`. Delete that hostname and the tunnel, or
+   the record, because Cloudflare refuses the Worker's domain while one exists. If the board still has
+   `~/game_gladius/tunnel.env`, delete it. On 2026-12-24 neither the tunnel nor the record existed, so skip this
+   step unless one has been made since.
 5. Re-run the latest CI run of `main`. Its `edge` job deploys the Worker and takes `gladius.sadensmol.com`.
 
 Until steps 2–3 are done, the `edge` job ends green with a notice that names the missing secrets.
