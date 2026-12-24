@@ -3,8 +3,16 @@ import type * as Phaser from 'phaser';
 import type { GameSession } from '../meet/meeting';
 import { fitTextWidth, type Texts } from '../texts';
 import { clockStripHeight } from './clock-place';
+import type { Rect } from './settings-backdrop';
 
 export type RosterView = { readonly resize: () => void; readonly destroy: () => void };
+
+// window pixels: the list fills the window below the clock strip, at most 560 wide
+export function rosterArea(width: number, height: number): Rect {
+  const strip = clockStripHeight(width, height);
+  const contentWidth = Math.max(1, Math.min(560, width - 24));
+  return { x: (width - contentWidth) / 2, y: strip + 8, width: contentWidth, height: Math.max(0, height - strip - 16) };
+}
 
 type RosterData = { readonly session: GameSession | undefined; readonly close: () => void; readonly texts: Texts['online'] };
 
@@ -58,10 +66,8 @@ export function addRoster(scene: Phaser.Scene, { session, close, texts }: Roster
   const render = (): void => {
     if (!active) return;
     const { width, height } = scene.scale;
-    const strip = clockStripHeight(width, height);
-    const contentWidth = Math.max(1, Math.min(560, width - 24));
-    const available = Math.max(0, height - strip - 16);
-    column.setPosition(width / 2, strip + 8);
+    const { y: top, width: contentWidth, height: available } = rosterArea(width, height);
+    column.setPosition(width / 2, top);
     fitTextWidth(title, 28, contentWidth);
     fitTextWidth(status, 20, contentWidth);
     rowsPerView = Math.max(1, Math.min(20, Math.floor((available - 200) / 40)));
