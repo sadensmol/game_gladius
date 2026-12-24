@@ -105,12 +105,15 @@ func TestARoomTakesNoNewGameWhileItHoldsSixteenDroppedGames(t *testing.T) {
 
 	deadline := time.Now().Add(SOON)
 	probe := startGame(t, url)
+	extra := 0
 	for probe.openStatus() == meetv2.OpenStatus_OPEN_STATUS_CREATED && time.Now().Before(deadline) {
+		extra++
 		require.NoError(t, probe.conn.CloseNow())
 		time.Sleep(20 * time.Millisecond)
 		probe = startGame(t, url)
 	}
 	assert.Equal(t, meetv2.OpenStatus_OPEN_STATUS_FULL, probe.openStatus())
+	assert.Less(t, extra, 8, "new games after the sixteenth dropped one")
 
 	passTheHold(clocks)
 	assert.Equal(t, meetv2.OpenStatus_OPEN_STATUS_CREATED, joinWhenFree(t, url).openStatus())
