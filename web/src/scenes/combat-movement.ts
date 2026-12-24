@@ -1,5 +1,5 @@
 import type * as Phaser from 'phaser';
-import type { CombatMove, CombatResult, CombatRole, PublicCombat } from '../meet/gameplay';
+import type { CombatMove, CombatResult, CombatRole, PublicCombat, PublicCombatHold } from '../meet/gameplay';
 import { PERSON_FRAME, radians } from '../person-motion';
 import { type Angles, BJJ_FRAMES, type BjjActorPlace, type BjjPlacement, blendFrames, type Frame, STAND, toPose } from './bjj-movement';
 import { FOREARM, MIDDLE_X, type Point, SHOULDER_Y, SOLE_Y, type TurnedBody, turnedBody, turnedExtent, UPPER_ARM } from './person-limbs';
@@ -63,6 +63,22 @@ function windupFrames(move: CombatMove | undefined): readonly Frame[] {
       return [STAND, GUARD, FRAME_UP];
     case 'hip-escape':
       return [STAND, GUARD, HIP_ESCAPE_SIT];
+    case 'closed-guard':
+    case 'knee-cut':
+    case 'mount':
+    case 'toreando':
+    case 'armbar':
+    case 'triangle':
+    case 'scissor-sweep':
+    case 'americana':
+    case 'kimura':
+    case 'collar-choke':
+    case 'technical-stand-up':
+    case 'knee-shield':
+    case 'posture':
+    case 'base':
+    case 'elbow-tuck':
+    case 'bridge':
     case undefined:
       return [STAND, GUARD, GUARD];
   }
@@ -83,6 +99,22 @@ function actionFrames(move: CombatMove | undefined, result: CombatResult | undef
       return [start, FRAME_PUSH, FRAME_PUSH];
     case 'hip-escape':
       return [start, HIP_ESCAPE_POST, HIP_ESCAPE_SHRIMP];
+    case 'closed-guard':
+    case 'knee-cut':
+    case 'mount':
+    case 'toreando':
+    case 'armbar':
+    case 'triangle':
+    case 'scissor-sweep':
+    case 'americana':
+    case 'kimura':
+    case 'collar-choke':
+    case 'technical-stand-up':
+    case 'knee-shield':
+    case 'posture':
+    case 'base':
+    case 'elbow-tuck':
+    case 'bridge':
     case undefined:
       return [start, GUARD];
   }
@@ -112,7 +144,11 @@ export function combatTargetOnSide(selfX: number, facing: Facing, peers: readonl
     .sort((a, b) => Math.abs(a.x - selfX) - Math.abs(b.x - selfX))[0]?.id;
 }
 
-export type CombatFighter = Readonly<{ combat: PublicCombat; middleX: number; floorY: number; size: number; facing: Facing }>;
+// a fighter in a position carries its hold, also between exchanges, when it has no exchange
+export type CombatFighter = Readonly<{ combat?: PublicCombat; middleX: number; floorY: number; size: number; facing: Facing; hold?: PublicCombatHold }>;
+type Engaged = CombatFighter & Readonly<{ combat: PublicCombat }>;
+// the ordinary standing picture of a fighter with no exchange
+const STILL: PublicCombat = { id: 0, role: 'defender', phase: 'windup', elapsedMs: 0, durationMs: END_MS };
 export type CombatBody = TurnedBody;
 export type CombatFigure = BjjActorPlace & Readonly<{ body: CombatBody }>;
 
@@ -132,7 +168,7 @@ const SPRAWL_HEIGHT = 0.08;
 
 // the frame and the place of one fighter, all in the frame of a fighter who faces right
 type Posed = Readonly<{
-  fighter: CombatFighter; facing: Facing; frame: Frame;
+  fighter: Engaged; facing: Facing; frame: Frame;
   // in window pixels, toward the partner and up
   shift: number; lift: number;
 }>;
@@ -229,11 +265,27 @@ function gripOf(own: PublicCombat): Grip | undefined {
     case 'sprawl':
     case 'frame':
     case 'hip-escape':
+    case 'closed-guard':
+    case 'knee-cut':
+    case 'mount':
+    case 'toreando':
+    case 'armbar':
+    case 'triangle':
+    case 'scissor-sweep':
+    case 'americana':
+    case 'kimura':
+    case 'collar-choke':
+    case 'technical-stand-up':
+    case 'knee-shield':
+    case 'posture':
+    case 'base':
+    case 'elbow-tuck':
+    case 'bridge':
     case undefined:
       return undefined;
   }
 }
-function alone(fighter: CombatFighter): CombatFigure {
+function alone(fighter: Engaged): CombatFigure {
   return figureOf({ fighter, facing: fighter.facing, frame: combatFrame(fighter.combat), shift: 0, lift: 0 });
 }
 
@@ -286,9 +338,9 @@ function reaching(posed: Posed, grip: Grip | undefined, partner: CombatBody): Co
 }
 
 // both fighters of one exchange turn to each other and act on each other
-function pairFigures(one: CombatFighter, two: CombatFighter): readonly [CombatFigure, CombatFigure] {
+function pairFigures(one: Engaged, two: Engaged): readonly [CombatFigure, CombatFigure] {
   const facing: Facing = two.middleX > one.middleX ? 1 : two.middleX < one.middleX ? -1 : one.facing;
-  const base = (fighter: CombatFighter, side: Facing, partner: CombatFighter): Posed => ({
+  const base = (fighter: Engaged, side: Facing, partner: Engaged): Posed => ({
     fighter, facing: side, frame: withHeldLeg(combatFrame(fighter.combat), fighter.combat, partner.combat), shift: 0, lift: 0,
   });
   const firstBase = base(one, facing, two);
@@ -310,15 +362,16 @@ function pairFigures(one: CombatFighter, two: CombatFighter): readonly [CombatFi
 // fighters that share an exchange are a pair; the figures come in the order of the fighters
 export function combatFigures(fighters: readonly CombatFighter[]): readonly CombatFigure[] {
   const paired = new Map<number, CombatFigure>();
-  fighters.forEach((fighter, index) => {
-    if (paired.has(index)) return;
-    const partnerIndex = fighters.findIndex((other, at) => at > index && !paired.has(at) && other.combat.id === fighter.combat.id);
-    const partner = fighters[partnerIndex];
+  const engaged = fighters.map((fighter): Engaged => ({ ...fighter, combat: fighter.combat ?? STILL }));
+  engaged.forEach((fighter, index) => {
+    if (paired.has(index) || fighters[index]?.combat === undefined) return;
+    const partnerIndex = engaged.findIndex((other, at) => at > index && !paired.has(at) && fighters[at]?.combat !== undefined && other.combat.id === fighter.combat.id);
+    const partner = engaged[partnerIndex];
     if (partner === undefined) return;
     const [own, other] = pairFigures(fighter, partner);
     paired.set(index, own).set(partnerIndex, other);
   });
-  return fighters.map((fighter, index) => paired.get(index) ?? alone(fighter));
+  return engaged.map((fighter, index) => paired.get(index) ?? alone(fighter));
 }
 
 // the one who does the move is black, the partner grey, as the black pictures of the other buttons

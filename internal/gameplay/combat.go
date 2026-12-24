@@ -22,6 +22,30 @@ func (c combatRelease) blocks(now time.Time) bool {
 	return !c.ended.IsZero() && now.Sub(c.ended) < combatReattackWindow
 }
 
+// where a pair goes after an exchange; standing ends the hold
+type CombatNext struct {
+	Position CombatPosition
+	AttackerTop bool
+}
+
+// the moves of a slot for the top or the bottom fighter of a position, most common first
+func CombatList(position CombatPosition, top bool, slot CombatSlot) []CombatMove {
+	return []CombatMove{}
+}
+
+// the attacker's result and the next position; a nil response is unanswered, a defense answers and an attack is reciprocal
+func ResolveCombat(position CombatPosition, attack CombatMove, response *CombatMove) (CombatResult, CombatNext) {
+	return CombatResultUnspecified, CombatNext{}
+}
+
+func (m CombatMove) attacks() bool {
+	return (m >= CombatMoveDoubleLeg && m <= CombatMoveBodyLock) || (m >= CombatMoveClosedGuard && m <= CombatMoveCollarChoke)
+}
+
+func (m CombatMove) defends() bool {
+	return (m >= CombatMoveSprawl && m <= CombatMoveHipEscape) || (m >= CombatMoveTechnicalStandUp && m <= CombatMoveBridge)
+}
+
 func combatState(state *OwnerSnapshot) *CombatState {
 	if state.Core.Combat == nil {
 		state.Core.Combat = &CombatState{Attack: CombatMoveDoubleLeg, Defense: CombatMoveSprawl}
@@ -96,6 +120,7 @@ func (t *Transaction) combat(intent Intent) Decision {
 	switch value := intent.(type) {
 	case CombatSelectIntent:
 		if t.state.Paused || activeCombat(*t.state) != nil { return Decision{Refusal: RefusalBusy} }
+		if (value.Slot == CombatSlotAttack && value.Move > CombatMoveBodyLock) || (value.Slot == CombatSlotDefense && value.Move > CombatMoveHipEscape) { return Decision{Refusal: RefusalBlocked} }
 		state := combatState(t.state)
 		if value.Slot == CombatSlotAttack { state.Attack = value.Move } else { state.Defense = value.Move }
 		return Decision{Applied: true}
