@@ -1258,4 +1258,44 @@ describe('peer interpolation', () => {
     scene.receive(0.02, scene.elapsedMs());
     expect(scene.frame(), 'at the far place at once').toBeCloseTo(left + 0.02 * STREET.width * scale, 5);
   });
+
+  // defect: a layout without time passing (an inventory slot, a drink, a kimono) restarted the peer track, so the peer stopped
+  function peerSceneWithLayouts(framesPerLayout: number): ReturnType<typeof peerScene> {
+    let players: readonly OtherPlayer[] = [];
+    let sampledMs: number | undefined;
+    let drawn: number | undefined;
+    let frames = 0;
+    const person: RoomPerson = {
+      gait: { walkSpeed: 200, jumpHeight: 80, jumpMs: 400, stepMs: 400, stepSwing: 0.5 },
+      show: (place) => { drawn = place.x + place.size / 2; },
+      setDepth: () => undefined,
+      destroy: () => undefined,
+    };
+    const stage: OthersStage = {
+      loadPerson: () => true,
+      addPerson: () => person,
+      addHand: () => ({ circle: drawnObject(), drawing: drawnObject() }) as unknown as HandButton,
+      addStar: () => drawnObject() as unknown as ReturnType<OthersStage['addStar']>,
+      jump: () => true,
+    };
+    const meeting: Meeting = { others: () => players, here: () => undefined, away: () => undefined, giveFive: () => undefined,
+      takeFives: () => [], othersSampledMs: () => sampledMs };
+    const others = addOthers(meeting, stage);
+    const start = performance.now();
+    return {
+      elapsedMs: () => performance.now() - start,
+      receive: (x: number, atMs: number) => { players = [{ ...PEER, x }]; sampledMs = start + atMs; },
+      frame: (): number | undefined => {
+        frames += 1;
+        if (frames % framesPerLayout === 0) others.move(0, { me: ME, isBusy: false, buttons: [], world: STREET, nowMs: performance.now() });
+        vi.advanceTimersByTime(FRAME_MS);
+        others.move(FRAME_MS, { me: ME, isBusy: false, buttons: [], world: STREET, nowMs: performance.now() });
+        return drawn;
+      },
+    };
+  }
+
+  it('keeps a walking peer moving on every frame across layouts without time passing', () => {
+    expectMovedOnEveryFrame(walkUnderJitter(peerSceneWithLayouts(7), 30));
+  });
 });
