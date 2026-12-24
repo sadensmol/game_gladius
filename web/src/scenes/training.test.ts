@@ -23,6 +23,7 @@ import { type Belt, type Character } from '../character';
 import { DOOR_TIME_MS, FakeGame, type Shown, type Box, boxOf, portalBox, use } from '../test-support/fake-game';
 import { combatButtons, isCombatButton } from '../test-support/combat-buttons';
 import { englishDevice, SchoolGame, approachSchool, startSchoolDrill, useSchool } from '../test-support/school-harness';
+import { installActualSessions, sessionFrame, socketForNewGame, startActualGame } from '../test-support/combined-game';
 import type * as Phaser from 'phaser';
 
 const sceneRuntime = vi.hoisted(() => ({
@@ -2949,5 +2950,35 @@ describe('solo combat side', () => {
     game.run(500);
     useCombatButton(game, input, 'defense');
     expect(sideTurns(game, 1800), 'the defense after a walk to the left is mirrored to the left').toEqual(Array.from({ length: 18 }, () => true));
+  });
+});
+
+describe('connected own movement', () => {
+  let network: ReturnType<typeof installActualSessions> | undefined;
+
+  afterEach(() => {
+    network?.destroy();
+    network = undefined;
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('moves the own character on the first frame after a press, before the server answers', () => {
+    vi.useFakeTimers();
+    network = installActualSessions({ managed: true });
+    const game = startActualGame({ room: 'bedroom' });
+    const socket = socketForNewGame(0);
+    sessionFrame(socket, 480_000);
+    game.run(100);
+    const middle = (): number => {
+      const { x, originX, displayWidth } = game.body();
+      return x + (0.5 - originX) * displayWidth;
+    };
+    const before = middle();
+    game.key('ArrowRight');
+    game.run(20);
+    expect(socket.intents().some(({ body }) => body.case === 'move' && body.value.direction === 1), 'the move is sent').toBe(true);
+    expect(middle() - before, 'moved before any answer').toBeGreaterThan(1);
   });
 });
