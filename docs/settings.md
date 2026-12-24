@@ -9,6 +9,18 @@ Descriptions of local activity counters below apply to independent standalone sc
 An open restaurant menu or shopping catalogue captures all taps and keys. Close it before either settings screen opens.
 Returning retains the shop origin, actor and inventory; a home-stop edit keeps the original street-room identity on exit.
 
+## Backdrop
+
+The character setup screen and game settings stand on one shared dojo backdrop over the whole window, with no white stripe.
+The setup screen shows it on the first launch and when it opens from the training screen.
+The upper three quarters are a navy wall that grows lighter downwards, with faint light beams.
+A gold line over an orange band, the colours of the Gladius emblem and the title fighter's kimono, marks the join of wall and floor.
+The floor is tatami: straw-green mats with darker seams, every other row shifted by half a mat.
+All controls keep their black text and sit on one white card with rounded corners, a soft shadow and a gold rim at the top.
+The card wraps the setup column, the settings column or the open online players list, stays inside the window and never reaches the clock strip.
+Every resize and rotation redraws the backdrop and moves the card. The backdrop takes no tap.
+The intro screen keeps its white page; the rooms keep their own scenery.
+
 ## Character settings
 
 Either settings screen cancels an unfinished combat exchange without replaying it on return.
