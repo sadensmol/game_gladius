@@ -275,6 +275,246 @@ describe('Varketili shop', () => {
     expect(notices).toContain('inventoryFull');
     expect(loadInventory()).toEqual(inventory);
   });
+
+  it('AC2 leads back to the home street after a full refusal and Close', () => {
+    // Phaser 4.2.1 destroys the display list on SHUTDOWN before the scene's own shutdown listeners run; a destroyed object has
+    // no scene, so its input methods read scene.sys and throw. The fake scene harness skips that step, so the test applies it.
+    const shutDownLikePhaser = (target: SchoolGame): void => {
+      type Input = { readonly sys: { readonly input: { readonly enable: (object: object) => void; readonly disable: (object: object) => void } } };
+      type Listener = { readonly handler: () => void; readonly context: unknown; readonly once: boolean };
+      const room = (target as unknown as { readonly room: { readonly objects: object[]; readonly listeners: Map<string, Listener[]> } }).room;
+      const destroyDisplayList = (): void => {
+        for (const object of room.objects) {
+          (object as { readonly destroy: () => void }).destroy();
+          Object.assign(object, {
+            scene: undefined, active: false, isDestroyed: true, destroy: () => undefined,
+            setInteractive(this: { readonly scene: Input }) { this.scene.sys.input.enable(this); return this; },
+            disableInteractive(this: { readonly scene: Input }) { this.scene.sys.input.disable(this); return this; },
+          });
+        }
+      };
+      room.listeners.set('shutdown', [{ handler: destroyDisplayList, context: undefined, once: true }, ...(room.listeners.get('shutdown') ?? [])]);
+    };
+    device(FULL);
+    const game = enter(FULL, false);
+    checkout(game);
+    game.tap(/^Water$/);
+    game.tap(/^Buy$/);
+    expect(notices).toContain('inventoryFull');
+    if (game.canTap(/^Close$/)) game.tap(/^Close$/);
+    expect(game.canTap(/^Buy$/), 'Close closes the catalogue').toBe(false);
+    shutDownLikePhaser(game);
+    expect(() => game.use('leftDoor'), 'the shop scene must shut down without an error').not.toThrow();
+    expect(game.data.room).toBe('street');
+    expect(game.data.inventory).toEqual(FULL);
+  });
+
+  it('AC2 leads back to the visitor street after a full refusal and Close', () => {
+    // Phaser 4.2.1 destroys the display list on SHUTDOWN before the scene's own shutdown listeners run; a destroyed object has
+    // no scene, so its input methods read scene.sys and throw. The fake scene harness skips that step, so the test applies it.
+    const shutDownLikePhaser = (target: SchoolGame): void => {
+      type Input = { readonly sys: { readonly input: { readonly enable: (object: object) => void; readonly disable: (object: object) => void } } };
+      type Listener = { readonly handler: () => void; readonly context: unknown; readonly once: boolean };
+      const room = (target as unknown as { readonly room: { readonly objects: object[]; readonly listeners: Map<string, Listener[]> } }).room;
+      const destroyDisplayList = (): void => {
+        for (const object of room.objects) {
+          (object as { readonly destroy: () => void }).destroy();
+          Object.assign(object, {
+            scene: undefined, active: false, isDestroyed: true, destroy: () => undefined,
+            setInteractive(this: { readonly scene: Input }) { this.scene.sys.input.enable(this); return this; },
+            disableInteractive(this: { readonly scene: Input }) { this.scene.sys.input.disable(this); return this; },
+          });
+        }
+      };
+      room.listeners.set('shutdown', [{ handler: destroyDisplayList, context: undefined, once: true }, ...(room.listeners.get('shutdown') ?? [])]);
+    };
+    device(FULL);
+    const game = enter(FULL, true);
+    checkout(game);
+    game.tap(/^Water$/);
+    game.tap(/^Buy$/);
+    expect(notices).toContain('inventoryFull');
+    if (game.canTap(/^Close$/)) game.tap(/^Close$/);
+    expect(game.canTap(/^Buy$/), 'Close closes the catalogue').toBe(false);
+    shutDownLikePhaser(game);
+    expect(() => game.use('leftDoor'), 'the shop scene must shut down without an error').not.toThrow();
+    expect(game.data.room).toBe('varketiliStreet');
+    expect(game.data.inventory).toEqual(FULL);
+  });
+
+  it('AC3 owner path: buy until full, try one more, select a slot and leave with the same four items', () => {
+    // Phaser 4.2.1 destroys the display list on SHUTDOWN before the scene's own shutdown listeners run; a destroyed object has
+    // no scene, so its input methods read scene.sys and throw. The fake scene harness skips that step, so the test applies it.
+    const shutDownLikePhaser = (target: SchoolGame): void => {
+      type Input = { readonly sys: { readonly input: { readonly enable: (object: object) => void; readonly disable: (object: object) => void } } };
+      type Listener = { readonly handler: () => void; readonly context: unknown; readonly once: boolean };
+      const room = (target as unknown as { readonly room: { readonly objects: object[]; readonly listeners: Map<string, Listener[]> } }).room;
+      const destroyDisplayList = (): void => {
+        for (const object of room.objects) {
+          (object as { readonly destroy: () => void }).destroy();
+          Object.assign(object, {
+            scene: undefined, active: false, isDestroyed: true, destroy: () => undefined,
+            setInteractive(this: { readonly scene: Input }) { this.scene.sys.input.enable(this); return this; },
+            disableInteractive(this: { readonly scene: Input }) { this.scene.sys.input.disable(this); return this; },
+          });
+        }
+      };
+      room.listeners.set('shutdown', [{ handler: destroyDisplayList, context: undefined, once: true }, ...(room.listeners.get('shutdown') ?? [])]);
+    };
+    const start: Inventory = { slots: [HOME_MUG, undefined, undefined, undefined], selected: 0 };
+    const full: Inventory = { slots: [HOME_MUG, GOODS[0].entry, GOODS[1].entry, GOODS[2].entry], selected: 0 };
+    device(start);
+    const game = enter(start);
+    for (const label of ['Water', 'Apple', 'Cookies']) {
+      checkout(game);
+      game.tap(new RegExp(`^${label}$`));
+      game.tap(/^Buy$/);
+    }
+    expect(loadInventory().slots.every((entry) => entry !== undefined), 'three purchases fill the bag').toBe(true);
+    for (let attempt = 0; attempt < 1; attempt += 1) {
+      checkout(game);
+      game.tap(/^Soap$/);
+      game.tap(/^Buy$/);
+      if (game.canTap(/^Close$/)) game.tap(/^Close$/);
+    }
+    expect(notices.filter((notice) => notice === 'inventoryFull')).toHaveLength(1);
+    const slot = inventoryLayout(game.scale.width, game.scale.height)[0];
+    if (slot === undefined) return expect.fail('slot 1 must be drawn');
+    game.tapPoint({ x: slot.x + slot.width / 2, y: slot.y + slot.height / 2 });
+    shutDownLikePhaser(game);
+    expect(() => game.use('leftDoor'), 'the shop scene must shut down without an error').not.toThrow();
+    expect(game.data.room).toBe('street');
+    expect(game.data.inventory).toEqual(full);
+  });
+
+  it('AC3 repeated refused purchases keep the four items and still let the player leave', () => {
+    // Phaser 4.2.1 destroys the display list on SHUTDOWN before the scene's own shutdown listeners run; a destroyed object has
+    // no scene, so its input methods read scene.sys and throw. The fake scene harness skips that step, so the test applies it.
+    const shutDownLikePhaser = (target: SchoolGame): void => {
+      type Input = { readonly sys: { readonly input: { readonly enable: (object: object) => void; readonly disable: (object: object) => void } } };
+      type Listener = { readonly handler: () => void; readonly context: unknown; readonly once: boolean };
+      const room = (target as unknown as { readonly room: { readonly objects: object[]; readonly listeners: Map<string, Listener[]> } }).room;
+      const destroyDisplayList = (): void => {
+        for (const object of room.objects) {
+          (object as { readonly destroy: () => void }).destroy();
+          Object.assign(object, {
+            scene: undefined, active: false, isDestroyed: true, destroy: () => undefined,
+            setInteractive(this: { readonly scene: Input }) { this.scene.sys.input.enable(this); return this; },
+            disableInteractive(this: { readonly scene: Input }) { this.scene.sys.input.disable(this); return this; },
+          });
+        }
+      };
+      room.listeners.set('shutdown', [{ handler: destroyDisplayList, context: undefined, once: true }, ...(room.listeners.get('shutdown') ?? [])]);
+    };
+    const start: Inventory = { slots: [HOME_MUG, undefined, undefined, undefined], selected: 0 };
+    const full: Inventory = { slots: [HOME_MUG, GOODS[0].entry, GOODS[1].entry, GOODS[2].entry], selected: 0 };
+    device(start);
+    const game = enter(start);
+    for (const label of ['Water', 'Apple', 'Cookies']) {
+      checkout(game);
+      game.tap(new RegExp(`^${label}$`));
+      game.tap(/^Buy$/);
+    }
+    expect(loadInventory().slots.every((entry) => entry !== undefined), 'three purchases fill the bag').toBe(true);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      checkout(game);
+      game.tap(/^Soap$/);
+      game.tap(/^Buy$/);
+      if (game.canTap(/^Close$/)) game.tap(/^Close$/);
+    }
+    expect(notices.filter((notice) => notice === 'inventoryFull')).toHaveLength(3);
+    const slot = inventoryLayout(game.scale.width, game.scale.height)[0];
+    if (slot === undefined) return expect.fail('slot 1 must be drawn');
+    game.tapPoint({ x: slot.x + slot.width / 2, y: slot.y + slot.height / 2 });
+    expect(loadInventory()).toEqual(full);
+    shutDownLikePhaser(game);
+    expect(() => game.use('leftDoor'), 'the shop scene must shut down without an error').not.toThrow();
+    expect(game.data.room).toBe('street');
+    expect(game.data.inventory).toEqual(full);
+  });
+
+  it('AC4 the street responds to movement after leaving the shop', () => {
+    // Phaser 4.2.1 destroys the display list on SHUTDOWN before the scene's own shutdown listeners run; a destroyed object has
+    // no scene, so its input methods read scene.sys and throw. The fake scene harness skips that step, so the test applies it.
+    const shutDownLikePhaser = (target: SchoolGame): void => {
+      type Input = { readonly sys: { readonly input: { readonly enable: (object: object) => void; readonly disable: (object: object) => void } } };
+      type Listener = { readonly handler: () => void; readonly context: unknown; readonly once: boolean };
+      const room = (target as unknown as { readonly room: { readonly objects: object[]; readonly listeners: Map<string, Listener[]> } }).room;
+      const destroyDisplayList = (): void => {
+        for (const object of room.objects) {
+          (object as { readonly destroy: () => void }).destroy();
+          Object.assign(object, {
+            scene: undefined, active: false, isDestroyed: true, destroy: () => undefined,
+            setInteractive(this: { readonly scene: Input }) { this.scene.sys.input.enable(this); return this; },
+            disableInteractive(this: { readonly scene: Input }) { this.scene.sys.input.disable(this); return this; },
+          });
+        }
+      };
+      room.listeners.set('shutdown', [{ handler: destroyDisplayList, context: undefined, once: true }, ...(room.listeners.get('shutdown') ?? [])]);
+    };
+    device(FULL);
+    const game = enter(FULL, false);
+    checkout(game);
+    game.tap(/^Water$/);
+    game.tap(/^Buy$/);
+    expect(notices).toContain('inventoryFull');
+    if (game.canTap(/^Close$/)) game.tap(/^Close$/);
+    expect(game.canTap(/^Buy$/), 'Close closes the catalogue').toBe(false);
+    shutDownLikePhaser(game);
+    expect(() => game.use('leftDoor'), 'the shop scene must shut down without an error').not.toThrow();
+    expect(game.data.room).toBe('street');
+    const playerX = (): number => {
+      const body = game.shown().find((node) => node.kind === 'image' && /^room-(boy|girl)(-moving-(front|side))?$/.test(node.key));
+      if (body === undefined) return expect.fail('the street must draw its player');
+      return body.x + (0.5 - body.originX) * body.displayWidth;
+    };
+    const before = playerX();
+    const point = buttonLayout(game.scale.width, game.scale.height).right;
+    const arrow = game.shown().find((node) => node.kind === 'circle' && node.interactive && node.x === point.x && node.y === point.y);
+    if (arrow === undefined) return expect.fail('the right arrow must take a touch');
+    for (const listener of arrow.listeners.filter(({ event }) => event === 'pointerdown')) listener.handler.call(listener.context, { id: 1, pointerId: 11 });
+    game.run(600);
+    for (const listener of arrow.listeners.filter(({ event }) => event === 'pointerup')) listener.handler.call(listener.context, { id: 1, pointerId: 11 });
+    expect(playerX()).toBeGreaterThan(before);
+  });
+
+  it('AC4 the shop opens again and its counter offers the catalogue after leaving', () => {
+    // Phaser 4.2.1 destroys the display list on SHUTDOWN before the scene's own shutdown listeners run; a destroyed object has
+    // no scene, so its input methods read scene.sys and throw. The fake scene harness skips that step, so the test applies it.
+    const shutDownLikePhaser = (target: SchoolGame): void => {
+      type Input = { readonly sys: { readonly input: { readonly enable: (object: object) => void; readonly disable: (object: object) => void } } };
+      type Listener = { readonly handler: () => void; readonly context: unknown; readonly once: boolean };
+      const room = (target as unknown as { readonly room: { readonly objects: object[]; readonly listeners: Map<string, Listener[]> } }).room;
+      const destroyDisplayList = (): void => {
+        for (const object of room.objects) {
+          (object as { readonly destroy: () => void }).destroy();
+          Object.assign(object, {
+            scene: undefined, active: false, isDestroyed: true, destroy: () => undefined,
+            setInteractive(this: { readonly scene: Input }) { this.scene.sys.input.enable(this); return this; },
+            disableInteractive(this: { readonly scene: Input }) { this.scene.sys.input.disable(this); return this; },
+          });
+        }
+      };
+      room.listeners.set('shutdown', [{ handler: destroyDisplayList, context: undefined, once: true }, ...(room.listeners.get('shutdown') ?? [])]);
+    };
+    device(FULL);
+    const game = enter(FULL, false);
+    checkout(game);
+    game.tap(/^Water$/);
+    game.tap(/^Buy$/);
+    expect(notices).toContain('inventoryFull');
+    if (game.canTap(/^Close$/)) game.tap(/^Close$/);
+    expect(game.canTap(/^Buy$/), 'Close closes the catalogue').toBe(false);
+    shutDownLikePhaser(game);
+    expect(() => game.use('leftDoor'), 'the shop scene must shut down without an error').not.toThrow();
+    expect(game.data.room).toBe('street');
+    walk(game, () => aperture(game));
+    game.tapPoint(aperture(game));
+    game.until(() => String(game.data.room) === 'varketiliShop');
+    expect(game.data.room).toBe('varketiliShop');
+    checkout(game);
+    expect(game.canTap(/^Buy$/)).toBe(true);
+  });
 });
 });
 

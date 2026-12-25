@@ -25,6 +25,7 @@ An owned source hides its object but keeps its nearby return hand.
 Tap that hand to return that exact object, even when another slot is selected.
 The source then shows the object again. A source cannot supply a second copy while its object remains owned.
 Food sources replenish after consumption, as before. A full bag leaves the refused source unchanged.
+After a full refusal the player still walks, selects slots, opens settings and leaves through the place's door, without a reload.
 The full-inventory notice explains the refusal in the selected language.
 
 ## Use and cooking

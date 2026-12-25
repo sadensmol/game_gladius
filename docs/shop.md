@@ -44,6 +44,7 @@ Opening and closing release held movement input. Close restores ordinary control
 Inventory selection, food actions, doors and settings do not operate behind the catalogue.
 Close the catalogue before opening either settings screen.
 Resize and rotation keep the visible labels and hit areas together; very small unusable views close it safely.
+Leaving the shop always opens the street, also after a full refusal or with no purchase. At scene shutdown Phaser has already destroyed the catalogue objects, so the shutdown only destroys them and never changes their input (TECH-204).
 
 ## Current server boundary
 
