@@ -738,7 +738,7 @@ func (r *Runtime) advanceLocked(now time.Time, notify bool) error {
 		if uint64(candidate.Sequence) > MaxSafeCounter { game.fault = ErrInternal; continue }
 		candidates[id] = candidate
 	}
-	ended := r.advanceCombats(candidates, uint32(min(wholeMS, int64(604800000))), combatExits)
+	ended := r.advanceCombats(candidates, uint32(min(wholeMS, int64(604800000))), combatExits, now)
 	for _, candidate := range candidates { if err := r.validateOwner(candidate); err != nil { return err } }
 	for _, id := range ended { r.games[id].lastCombatReceived.ended = now }
 	for id, candidate := range candidates {

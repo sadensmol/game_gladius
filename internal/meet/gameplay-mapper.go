@@ -266,7 +266,7 @@ func toWireCore(value gameplay.CoreState) *meetv2.CoreState {
 		core.Navigation = &meetv2.NavigationState{Origin: meetv2.PortalOrigin(value.Navigation.Origin)}
 		if retained := value.Navigation.RetainedTrain; retained != nil { core.Navigation.RetainedTrain = &meetv2.RetainedTrainArrival{Train: string(retained.Train), OriginGameMs: retained.OriginGameMS, Stop: string(retained.Stop), RemainingOpenGameMs: retained.RemainingOpenGameMS, Publishable: retained.Publishable} }
 	}
-	if state := value.Combat; state != nil && (state.Active != nil || state.Attack != gameplay.CombatMoveDoubleLeg || state.Defense != gameplay.CombatMoveSprawl) {
+	if state := value.Combat; state != nil {
 		core.Combat = &meetv2.CombatState{Attack: meetv2.CombatMove(state.Attack), Defense: meetv2.CombatMove(state.Defense)}
 		if e := state.Active; e != nil {
 			active := &meetv2.CombatExchange{Id: e.ID, OpponentId: e.OpponentID, Role: meetv2.CombatRole(e.Role),
@@ -274,6 +274,11 @@ func toWireCore(value gameplay.CoreState) *meetv2.CoreState {
 			if e.Move != nil { move := meetv2.CombatMove(*e.Move); active.Move = &move }
 			if e.IncomingMove != nil { move := meetv2.CombatMove(*e.IncomingMove); active.IncomingMove = &move }
 			core.Combat.Active = active
+		}
+		if hold := state.Hold; hold != nil {
+			core.Combat.Hold = &meetv2.CombatHold{Id: hold.ID, PartnerId: hold.PartnerID, Position: meetv2.CombatPosition(hold.Position), Top: hold.Top, IdleMs: hold.IdleMS}
+			if hold.Attack != nil { move := meetv2.CombatMove(*hold.Attack); core.Combat.Hold.Attack = &move }
+			if hold.Defense != nil { move := meetv2.CombatMove(*hold.Defense); core.Combat.Hold.Defense = &move }
 		}
 	}
 	return core
@@ -301,6 +306,9 @@ func ToWirePublic(value gameplay.PublicSnapshot) (*meetv2.Players, error) {
 			character.Combat = &meetv2.PublicCombat{Id: e.ID, Phase: meetv2.CombatPhase(e.Phase), ElapsedMs: e.ElapsedMS,
 				DurationMs: e.DurationMS, Result: meetv2.CombatResult(e.Result), Role: meetv2.CombatRole(e.Role)}
 			if e.Move != nil { move := meetv2.CombatMove(*e.Move); character.Combat.Move = &move }
+		}
+		if hold := player.CombatHold; hold != nil {
+			character.CombatHold = &meetv2.PublicCombatHold{Id: hold.ID, Position: meetv2.CombatPosition(hold.Position), Top: hold.Top}
 		}
 		result.Players = append(result.Players, &meetv2.OtherPlayer{Id: player.ID, Character: character})
 	}

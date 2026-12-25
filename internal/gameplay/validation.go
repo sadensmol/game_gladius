@@ -142,6 +142,10 @@ func cloneOwner(value OwnerSnapshot) OwnerSnapshot {
 			active.IncomingMove = copyValue(active.IncomingMove)
 			active.OpponentID = copyValue(active.OpponentID)
 		}
+		if hold := copyValue(value.Core.Combat.Hold); hold != nil {
+			hold.Attack, hold.Defense = copyValue(hold.Attack), copyValue(hold.Defense)
+			value.Core.Combat.Hold = hold
+		}
 	}
 	value.Profile.Belt = copyValue(value.Profile.Belt)
 	value.Actor.Seat = copyValue(value.Actor.Seat)

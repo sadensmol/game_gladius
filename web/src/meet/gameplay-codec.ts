@@ -2,8 +2,8 @@ import { create } from '@bufbuild/protobuf';
 import * as wire from './gen/gladius/meet/v2/meet_pb';
 import * as common from './gen/gladius/meet/v2/common_pb';
 import type * as combatWire from './gen/gladius/meet/v2/combat_pb';
-import { COMBAT_MOVES, combatChoice } from '../combat';
-import type { CombatExchange, CombatState, PublicCombat } from './gameplay';
+import { COMBAT_ATTACKS, COMBAT_DEFENSES, COMBAT_MOVES, combatChoice, combatList } from '../combat';
+import type { CombatExchange, CombatHold, CombatMove, CombatPosition, CombatState, PublicCombat, PublicCombatHold } from './gameplay';
 import { WholeBottleSchema, KitchenWaterSeedSchema } from './gen/gladius/meet/v2/hydration_pb';
 import { BELTS, HOME_STOPS, KIMONO_COLORS } from '../character';
 import type { Inventory, InventoryEntry, InventorySlot } from '../inventory';
@@ -237,7 +237,12 @@ function toAppCombat(value: combatWire.PublicCombat | combatWire.CombatExchange)
 function toAppCombatState(value: combatWire.CombatState): CombatState | undefined {
   const attack = COMBAT_MOVES[value.attack - 1];
   const defense = COMBAT_MOVES[value.defense - 1];
-  if (attack === undefined || defense === undefined || !combatChoice('attack', attack) || !combatChoice('defense', defense)) return undefined;
+  if (attack === undefined || defense === undefined || !COMBAT_ATTACKS.includes(attack) || !COMBAT_DEFENSES.includes(defense)) return undefined;
+  let hold: CombatHold | undefined;
+  if (value.hold !== undefined) {
+    hold = toAppCombatHold(value.hold);
+    if (hold === undefined) return undefined;
+  }
   let active: CombatExchange | undefined;
   if (value.active !== undefined) {
     const raw = value.active;
@@ -248,7 +253,30 @@ function toAppCombatState(value: combatWire.CombatState): CombatState | undefine
     active = { ...publicPart, ...(raw.opponentId === undefined ? {} : { opponentId: Number(raw.opponentId) }),
       ...(incomingMove === undefined ? {} : { incomingMove }) };
   }
-  return { attack, defense, ...(active === undefined ? {} : { active }) };
+  return { attack, defense, ...(active === undefined ? {} : { active }), ...(hold === undefined ? {} : { hold }) };
+}
+
+const POSITIONS = ['down', 'guard', 'side-control', 'mount'] as const satisfies readonly CombatPosition[];
+
+function toAppPublicHold(value: Pick<combatWire.PublicCombatHold, 'id' | 'position' | 'top'>): PublicCombatHold | undefined {
+  const position = POSITIONS[value.position - 1];
+  if (!safe(value.id, true) || position === undefined) return undefined;
+  return { id: Number(value.id), position, top: value.top };
+}
+
+function toAppCombatHold(value: combatWire.CombatHold): CombatHold | undefined {
+  const place = toAppPublicHold(value);
+  if (place === undefined || !safe(value.partnerId, true) || !Number.isInteger(value.idleMs) || value.idleMs < 0 || value.idleMs >= 5000) return undefined;
+  const chosen = (slot: 'attack' | 'defense', raw: number | undefined): CombatMove | undefined | false => {
+    if (raw === undefined) return undefined;
+    const move = COMBAT_MOVES[raw - 1];
+    return move !== undefined && combatList(place, slot).includes(move) ? move : false;
+  };
+  const attack = chosen('attack', value.attack);
+  const defense = chosen('defense', value.defense);
+  if (attack === false || defense === false) return undefined;
+  return { ...place, partnerId: Number(value.partnerId), idleMs: value.idleMs,
+    ...(attack === undefined ? {} : { attack }), ...(defense === undefined ? {} : { defense }) };
 }
 
 function toAppCore(value: wire.CoreState | undefined): CoreState | undefined {
@@ -476,9 +504,11 @@ export function toAppPlayers(value: wire.Players): PublicSnapshot | undefined {
     const motion = toAppMotion(character.motion);
     const combat = character.combat === undefined ? undefined : toAppCombat(character.combat);
     if (character.combat !== undefined && (combat === undefined || !character.busy)) return undefined;
+    const combatHold = character.combatHold === undefined ? undefined : toAppPublicHold(character.combatHold);
+    if (character.combatHold !== undefined && (combatHold === undefined || !character.busy)) return undefined;
     if (profile === undefined || (character.pose === 4 && seat === undefined && value.world?.room !== 'club' && value.world?.room !== 'school98Cafe') || (character.seat !== undefined && seat === undefined) || (character.motion !== undefined && motion === undefined)) return undefined;
     if (seat !== undefined && !world?.seats.some((current) => current.seat === seat && current.occupant === 'player' && current.publicPlayerId === Number(peer.id) && current.anchor !== undefined)) return undefined;
-    players.push({ id: Number(peer.id), x: character.x, pose: character.pose === 1 ? 'stand' : character.pose === 2 ? 'jump' : character.pose === 3 ? 'pushUp' : 'sit', gender: profile.gender, age: profile.age, kimono: profile.kimono, ...(outfit === undefined ? {} : { outfit }), ...(profile.belt === undefined ? {} : { belt: profile.belt }), ...(character.pushUpMs === 0 ? {} : { pushUpMs: character.pushUpMs }), ...(character.busy ? { busy: true } : {}), ...(seat === undefined ? {} : { seat }), ...(motion === undefined ? {} : { motion }), ...(combat === undefined ? {} : { combat }), ...toAppFacing(character.facing) });
+    players.push({ id: Number(peer.id), x: character.x, pose: character.pose === 1 ? 'stand' : character.pose === 2 ? 'jump' : character.pose === 3 ? 'pushUp' : 'sit', gender: profile.gender, age: profile.age, kimono: profile.kimono, ...(outfit === undefined ? {} : { outfit }), ...(profile.belt === undefined ? {} : { belt: profile.belt }), ...(character.pushUpMs === 0 ? {} : { pushUpMs: character.pushUpMs }), ...(character.busy ? { busy: true } : {}), ...(seat === undefined ? {} : { seat }), ...(motion === undefined ? {} : { motion }), ...(combat === undefined ? {} : { combat }), ...(combatHold === undefined ? {} : { combatHold }), ...toAppFacing(character.facing) });
   }
   return freeze({ generation: Number(value.generation), sequence: Number(value.sequence), entry: Number(value.entry), players, ...(world === undefined ? {} : { world }) });
 }
