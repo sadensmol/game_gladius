@@ -54,6 +54,7 @@ Autopilot may push this project and open pull requests on GitHub without another
 - On a desktop, left and right arrows walk, Ctrl with a direction runs, up jumps and space uses the nearby hand; every screen with these controls follows the same rules, and typing moves nothing. Rules: [docs/character.md](docs/character.md).
 - On touch devices, one held direction walks; tap and release, then press and hold the same direction to run until release. Rules: [docs/character.md](docs/character.md).
 - Running moves the local character at 7 times its age- and gender-specific walking speed with a matching faster stepping cadence; walking, jumping, NPCs, automatic warm-up and the game clock stay unchanged. Rules: [docs/character.md](docs/character.md).
+- Online movement stays smooth on the Cloudflare edge: the own character moves at once by client prediction and the server's confirmations correct it gently; other characters are drawn between server samples, timed by their arrival. The server still owns every position, and display motion never authorizes an action. Rules: [docs/together.md](docs/together.md).
 
 ## Flow
 

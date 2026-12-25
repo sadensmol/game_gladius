@@ -98,6 +98,7 @@ Real-time lesson, warm-up, penalty and audio progress remain local and never res
 `worldTime()` exposes the same world source with correction-free duration: [world-time.md](world-time.md).
 
 Peer visibility retains reciprocal capped edges, recipient entry stamping, latest-state 100ms batching and stale-entry rejection.
+While one request is in flight, a new movement request replaces a movement request that still waits, keeping its request number; the browser measures the request round trip for its own-character prediction.
 High fives require both peers to be eligible, preserve the one-second cooldown and follow a current peer snapshot.
 Opening either settings screen retains public presence and sleeps local activity/presentation without replacing the room or clock.
 Pause freezes owner actions and marks its allowed public projection busy. Menus retain their existing public membership.

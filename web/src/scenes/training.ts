@@ -95,7 +95,7 @@ import { NO_ORDER, type Order, passTime as passOrderTime } from '../mcdonalds-or
 import { type Meeting, type GameSession, MEETING_KEY } from '../meet/meeting';
 import { DEFAULT_COMBAT, advancePractice, combatCaption, combatList, practiceCombat } from '../combat';
 import { COMBAT_TEXTS } from '../combat-texts';
-import type { CombatSlot, CombatState } from '../meet/gameplay';
+import type { CombatSlot, CombatState, Direction } from '../meet/gameplay';
 import { addCombatControls, type CombatButtonPlaces, combatButtonPlaces } from './combat-controls';
 import { type CombatFighter, combatFigures, combatTargetOnSide, type Facing } from './combat-movement';
 import { SCENE_GAMEPLAY_KEY, type GameplayIntent, type OwnerSnapshot, type SceneGameplay, type ShopSource } from '../meet/gameplay';
@@ -2886,6 +2886,7 @@ export class TrainingScene extends Phaser.Scene {
       meeting.here(place, appearance, rest !== undefined || isBusy());
       others?.move(deltaMs, {
         me,
+        nowMs: performance.now(),
         ...(managedOwner === undefined ? {} : { world: managedOwner.place }),
         ...(fighter === undefined ? {} : { fighter }),
         isBusy: rest !== undefined || isBusy(),
@@ -3623,7 +3624,19 @@ export class TrainingScene extends Phaser.Scene {
           hydrationContinueRequest = undefined;
         }
         const base = personMiddle({ width: this.scale.width, height: this.scale.height, heightShare, offset: 0 });
-        ownerMotion = advanceOwnerMotion(ownerMotion, { snapshot: owner, deltaMs, enabled: !inSettings && !meetingSuspended });
+        const heldInput = (): Readonly<{ direction: Direction; canRun: boolean; running: boolean }> => {
+          const left = phoneMove === undefined && !areKeysOff() && (held.left.size > 0 || this.heldKeys.has('left'));
+          const right = phoneMove === undefined && !areKeysOff() && (held.right.size > 0 || this.heldKeys.has('right'));
+          const direction = left === right ? 0 : right ? 1 : -1;
+          const canRun = rest === undefined && !isBusy() && owner.core.rest.kind === 'none' && owner.actor.seat === undefined && owner.inventory.using === undefined && owner.core.transition === undefined;
+          const activeDir: 'left' | 'right' = direction === 1 ? 'right' : 'left';
+          const running = canRun && direction !== 0
+            && ([...activePointers.values()].some((entry) => entry.direction === activeDir && entry.running) || (this.isCtrlHeld() && !areKeysOff()));
+          return { direction, canRun, running };
+        };
+        const predictedInput = heldInput();
+        ownerMotion = advanceOwnerMotion(ownerMotion, { snapshot: owner, deltaMs, enabled: !inSettings && !meetingSuspended,
+          input: { direction: predictedInput.direction, running: predictedInput.running }, roundTripMs: managed.roundTripMs?.() });
         motion = { ...ownerMotion.motion, offset: exterior || room === 'club' ? ownerMotion.motion.offset
           : (roomLeft(this.scale.width, this.scale.height) + ownerMotion.motion.offset * scale - base) / scale };
         const nextRest: RestPart | undefined = owner.actor.seat ?? (owner.core.rest.kind === 'none' ? undefined : owner.core.rest.kind);
@@ -3757,24 +3770,15 @@ export class TrainingScene extends Phaser.Scene {
             }
           }
         }
-        const left = phoneMove === undefined && !areKeysOff() && (held.left.size > 0 || this.heldKeys.has('left'));
-        const right = phoneMove === undefined && !areKeysOff() && (held.right.size > 0 || this.heldKeys.has('right'));
-        const direction = left === right ? 0 : right ? 1 : -1;
-        const canRun = rest === undefined && !isBusy() && owner.core.rest.kind === 'none' && owner.actor.seat === undefined && owner.inventory.using === undefined && owner.core.transition === undefined;
-        let wantRunning = false;
-        if (canRun && direction !== 0) {
-          const activeDir: 'left' | 'right' = direction === 1 ? 'right' : 'left';
-          const pointerRuns = [...activePointers.values()].some((entry) => entry.direction === activeDir && entry.running);
-          const ctrlRuns = this.isCtrlHeld() && !areKeysOff();
-          wantRunning = pointerRuns || ctrlRuns;
-        } else if (!canRun) {
+        const { direction, canRun, running: wantRunning } = heldInput();
+        if (!canRun) {
           lastTap = undefined;
           for (const entry of activePointers.values()) {
             entry.running = false;
             entry.invalidated = true;
           }
         }
-        isRunning = owner.actor.direction !== 0 && ownerMotion.running;
+        isRunning = ownerMotion.running;
         if (direction !== lastDirection || wantRunning !== lastRunning || (direction !== 0 && inputMs - lastMoveMs >= 100)) {
           if (submit({ kind: 'move', direction, ...(wantRunning ? { running: true } : {}) }, true) !== undefined) {
             lastDirection = direction;
