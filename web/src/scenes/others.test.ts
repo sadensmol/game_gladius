@@ -1790,6 +1790,8 @@ describe('combat target on the game screen', () => {
       { top: false, hold: { defense: 6 }, slot: 'attack', sent: undefined, notice: 'combatNoAttack' },
       { top: false, hold: { defense: 6 }, slot: 'defense', sent: undefined, notice: 'combatWaitAttack' },
     ] as const) {
+      for (const session of activeSessions.splice(0)) session.destroy();
+      vi.restoreAllMocks();
       vi.mocked(showNotice).mockClear();
       const started = startManaged({ room: 'samgoriStreet', from: 'samgori', kimonoOn: true });
       attach(started.socket, ownerInit({ sequence: 1n, place: STREET, actor: { worldX: OWNER_X, floorY: 580, pose: 1, direction: 0, kimonoOn: true, facing: Facing.RIGHT },
