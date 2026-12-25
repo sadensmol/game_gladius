@@ -3,6 +3,8 @@ export type Notice =
   | 'combatKimono'
   | 'combatTarget'
   | 'combatUnavailable'
+  | 'combatNoAttack'
+  | 'combatWaitAttack'
   | 'chooseShopItem'
   | 'shopUnavailable'
   | 'shopCloseFirst'

@@ -135,9 +135,10 @@ function sideOf({ facing }: OtherPlayer): Facing {
 }
 
 function fighterOf({ player, heightShare, motion }: Other, view: StandingPerson): CombatFighter | undefined {
-  if (player.combat === undefined) return undefined;
+  if (player.combat === undefined && player.combatHold === undefined) return undefined;
   const box = personBox(view.width, view.height, heightShare);
-  return { combat: player.combat, middleX: personMiddle({ ...view, heightShare, offset: motion.offset }), floorY: box.y + box.height, size: box.width, facing: sideOf(player) };
+  return { ...(player.combat === undefined ? {} : { combat: player.combat }), ...(player.combatHold === undefined ? {} : { hold: player.combatHold }),
+    middleX: personMiddle({ ...view, heightShare, offset: motion.offset }), floorY: box.y + box.height, size: box.width, facing: sideOf(player) };
 }
 
 function show({ player, person, heightShare, motion }: Other, view: StandingPerson, placeState: PlaceState | undefined, figure: CombatFigure | undefined): void {
@@ -231,7 +232,7 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
         if (waiting !== undefined) {
           const [previousKey, previous] = waiting;
           here.set(previousKey, { ...previous,
-            player: { ...previous.player, x: player.x, pose: player.pose, seat: player.seat, busy: player.busy, combat: player.combat },
+            player: { ...previous.player, x: player.x, pose: player.pose, seat: player.seat, busy: player.busy, combat: player.combat, combatHold: player.combatHold },
             track: isNew ? tracked(previous, player, atMs, size, placeState) : previous.track });
         }
       }

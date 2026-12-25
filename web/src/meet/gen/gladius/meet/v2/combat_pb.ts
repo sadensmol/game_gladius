@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file gladius/meet/v2/combat.proto.
  */
 export const file_gladius_meet_v2_combat: GenFile = /*@__PURE__*/
-  fileDesc("ChxnbGFkaXVzL21lZXQvdjIvY29tYmF0LnByb3RvEg9nbGFkaXVzLm1lZXQudjIiZAoMQ29tYmF0U2VsZWN0EikKBHNsb3QYASABKA4yGy5nbGFkaXVzLm1lZXQudjIuQ29tYmF0U2xvdBIpCgRtb3ZlGAIgASgOMhsuZ2xhZGl1cy5tZWV0LnYyLkNvbWJhdE1vdmUiXAoJQ29tYmF0VXNlEikKBHNsb3QYASABKA4yGy5nbGFkaXVzLm1lZXQudjIuQ29tYmF0U2xvdBIWCgl0YXJnZXRfaWQYAiABKARIAIgBAUIMCgpfdGFyZ2V0X2lkIpkBCgtDb21iYXRTdGF0ZRIrCgZhdHRhY2sYASABKA4yGy5nbGFkaXVzLm1lZXQudjIuQ29tYmF0TW92ZRIsCgdkZWZlbnNlGAIgASgOMhsuZ2xhZGl1cy5tZWV0LnYyLkNvbWJhdE1vdmUSLwoGYWN0aXZlGAMgASgLMh8uZ2xhZGl1cy5tZWV0LnYyLkNvbWJhdEV4Y2hhbmdlIvoCCg5Db21iYXRFeGNoYW5nZRIKCgJpZBgBIAEoBBIYCgtvcHBvbmVudF9pZBgCIAEoBEgAiAEBEikKBHJvbGUYAyABKA4yGy5nbGFkaXVzLm1lZXQudjIuQ29tYmF0Um9sZRIuCgRtb3ZlGAQgASgOMhsuZ2xhZGl1cy5tZWV0LnYyLkNvbWJhdE1vdmVIAYgBARIrCgVwaGFzZRgFIAEoDjIcLmdsYWRpdXMubWVldC52Mi5Db21iYXRQaGFzZRISCgplbGFwc2VkX21zGAYgASgNEhMKC2R1cmF0aW9uX21zGAcgASgNEi0KBnJlc3VsdBgIIAEoDjIdLmdsYWRpdXMubWVldC52Mi5Db21iYXRSZXN1bHQSNwoNaW5jb21pbmdfbW92ZRgJIAEoDjIbLmdsYWRpdXMubWVldC52Mi5Db21iYXRNb3ZlSAKIAQFCDgoMX29wcG9uZW50X2lkQgcKBV9tb3ZlQhAKDl9pbmNvbWluZ19tb3ZlIoMCCgxQdWJsaWNDb21iYXQSCgoCaWQYASABKAQSLgoEbW92ZRgCIAEoDjIbLmdsYWRpdXMubWVldC52Mi5Db21iYXRNb3ZlSACIAQESKwoFcGhhc2UYAyABKA4yHC5nbGFkaXVzLm1lZXQudjIuQ29tYmF0UGhhc2USEgoKZWxhcHNlZF9tcxgEIAEoDRITCgtkdXJhdGlvbl9tcxgFIAEoDRItCgZyZXN1bHQYBiABKA4yHS5nbGFkaXVzLm1lZXQudjIuQ29tYmF0UmVzdWx0EikKBHJvbGUYByABKA4yGy5nbGFkaXVzLm1lZXQudjIuQ29tYmF0Um9sZUIHCgVfbW92ZSpaCgpDb21iYXRTbG90EhsKF0NPTUJBVF9TTE9UX1VOU1BFQ0lGSUVEEAASFgoSQ09NQkFUX1NMT1RfQVRUQUNLEAESFwoTQ09NQkFUX1NMT1RfREVGRU5TRRACKscBCgpDb21iYXRNb3ZlEhsKF0NPTUJBVF9NT1ZFX1VOU1BFQ0lGSUVEEAASGgoWQ09NQkFUX01PVkVfRE9VQkxFX0xFRxABEhoKFkNPTUJBVF9NT1ZFX1NJTkdMRV9MRUcQAhIZChVDT01CQVRfTU9WRV9CT0RZX0xPQ0sQAxIWChJDT01CQVRfTU9WRV9TUFJBV0wQBBIVChFDT01CQVRfTU9WRV9GUkFNRRAFEhoKFkNPTUJBVF9NT1ZFX0hJUF9FU0NBUEUQBipdCgpDb21iYXRSb2xlEhsKF0NPTUJBVF9ST0xFX1VOU1BFQ0lGSUVEEAASGAoUQ09NQkFUX1JPTEVfQVRUQUNLRVIQARIYChRDT01CQVRfUk9MRV9ERUZFTkRFUhACKngKC0NvbWJhdFBoYXNlEhwKGENPTUJBVF9QSEFTRV9VTlNQRUNJRklFRBAAEhcKE0NPTUJBVF9QSEFTRV9XSU5EVVAQARIXChNDT01CQVRfUEhBU0VfQUNUSU9OEAISGQoVQ09NQkFUX1BIQVNFX1JFQ09WRVJZEAMq5AEKDENvbWJhdFJlc3VsdBIdChlDT01CQVRfUkVTVUxUX1VOU1BFQ0lGSUVEEAASFQoRQ09NQkFUX1JFU1VMVF9XT04QARIWChJDT01CQVRfUkVTVUxUX0xPU1QQAhIaChZDT01CQVRfUkVTVUxUX0RFRkVOREVEEAMSGQoVQ09NQkFUX1JFU1VMVF9FU0NBUEVEEAQSFgoSQ09NQkFUX1JFU1VMVF9EUkFXEAUSGwoXQ09NQkFUX1JFU1VMVF9DQU5DRUxMRUQQBhIaChZDT01CQVRfUkVTVUxUX1BSQUNUSUNFEAdCP1o9Z2l0aHViLmNvbS9zYWRlbnNtb2wvZ2FtZV9nbGFkaXVzL2ludGVybmFsL21lZXQvbWVldHYyO21lZXR2MmIGcHJvdG8z");
+  fileDesc("ChxnbGFkaXVzL21lZXQvdjIvY29tYmF0LnByb3RvEg9nbGFkaXVzLm1lZXQudjIiZAoMQ29tYmF0U2VsZWN0EikKBHNsb3QYASABKA4yGy5nbGFkaXVzLm1lZXQudjIuQ29tYmF0U2xvdBIpCgRtb3ZlGAIgASgOMhsuZ2xhZGl1cy5tZWV0LnYyLkNvbWJhdE1vdmUiXAoJQ29tYmF0VXNlEikKBHNsb3QYASABKA4yGy5nbGFkaXVzLm1lZXQudjIuQ29tYmF0U2xvdBIWCgl0YXJnZXRfaWQYAiABKARIAIgBAUIMCgpfdGFyZ2V0X2lkIsQBCgtDb21iYXRTdGF0ZRIrCgZhdHRhY2sYASABKA4yGy5nbGFkaXVzLm1lZXQudjIuQ29tYmF0TW92ZRIsCgdkZWZlbnNlGAIgASgOMhsuZ2xhZGl1cy5tZWV0LnYyLkNvbWJhdE1vdmUSLwoGYWN0aXZlGAMgASgLMh8uZ2xhZGl1cy5tZWV0LnYyLkNvbWJhdEV4Y2hhbmdlEikKBGhvbGQYBCABKAsyGy5nbGFkaXVzLm1lZXQudjIuQ29tYmF0SG9sZCL5AQoKQ29tYmF0SG9sZBIKCgJpZBgBIAEoBBISCgpwYXJ0bmVyX2lkGAIgASgEEjEKCHBvc2l0aW9uGAMgASgOMh8uZ2xhZGl1cy5tZWV0LnYyLkNvbWJhdFBvc2l0aW9uEgsKA3RvcBgEIAEoCBIwCgZhdHRhY2sYBSABKA4yGy5nbGFkaXVzLm1lZXQudjIuQ29tYmF0TW92ZUgAiAEBEjEKB2RlZmVuc2UYBiABKA4yGy5nbGFkaXVzLm1lZXQudjIuQ29tYmF0TW92ZUgBiAEBEg8KB2lkbGVfbXMYByABKA1CCQoHX2F0dGFja0IKCghfZGVmZW5zZSJeChBQdWJsaWNDb21iYXRIb2xkEgoKAmlkGAEgASgEEjEKCHBvc2l0aW9uGAIgASgOMh8uZ2xhZGl1cy5tZWV0LnYyLkNvbWJhdFBvc2l0aW9uEgsKA3RvcBgDIAEoCCL6AgoOQ29tYmF0RXhjaGFuZ2USCgoCaWQYASABKAQSGAoLb3Bwb25lbnRfaWQYAiABKARIAIgBARIpCgRyb2xlGAMgASgOMhsuZ2xhZGl1cy5tZWV0LnYyLkNvbWJhdFJvbGUSLgoEbW92ZRgEIAEoDjIbLmdsYWRpdXMubWVldC52Mi5Db21iYXRNb3ZlSAGIAQESKwoFcGhhc2UYBSABKA4yHC5nbGFkaXVzLm1lZXQudjIuQ29tYmF0UGhhc2USEgoKZWxhcHNlZF9tcxgGIAEoDRITCgtkdXJhdGlvbl9tcxgHIAEoDRItCgZyZXN1bHQYCCABKA4yHS5nbGFkaXVzLm1lZXQudjIuQ29tYmF0UmVzdWx0EjcKDWluY29taW5nX21vdmUYCSABKA4yGy5nbGFkaXVzLm1lZXQudjIuQ29tYmF0TW92ZUgCiAEBQg4KDF9vcHBvbmVudF9pZEIHCgVfbW92ZUIQCg5faW5jb21pbmdfbW92ZSKDAgoMUHVibGljQ29tYmF0EgoKAmlkGAEgASgEEi4KBG1vdmUYAiABKA4yGy5nbGFkaXVzLm1lZXQudjIuQ29tYmF0TW92ZUgAiAEBEisKBXBoYXNlGAMgASgOMhwuZ2xhZGl1cy5tZWV0LnYyLkNvbWJhdFBoYXNlEhIKCmVsYXBzZWRfbXMYBCABKA0SEwoLZHVyYXRpb25fbXMYBSABKA0SLQoGcmVzdWx0GAYgASgOMh0uZ2xhZGl1cy5tZWV0LnYyLkNvbWJhdFJlc3VsdBIpCgRyb2xlGAcgASgOMhsuZ2xhZGl1cy5tZWV0LnYyLkNvbWJhdFJvbGVCBwoFX21vdmUqWgoKQ29tYmF0U2xvdBIbChdDT01CQVRfU0xPVF9VTlNQRUNJRklFRBAAEhYKEkNPTUJBVF9TTE9UX0FUVEFDSxABEhcKE0NPTUJBVF9TTE9UX0RFRkVOU0UQAir2BAoKQ29tYmF0TW92ZRIbChdDT01CQVRfTU9WRV9VTlNQRUNJRklFRBAAEhoKFkNPTUJBVF9NT1ZFX0RPVUJMRV9MRUcQARIaChZDT01CQVRfTU9WRV9TSU5HTEVfTEVHEAISGQoVQ09NQkFUX01PVkVfQk9EWV9MT0NLEAMSFgoSQ09NQkFUX01PVkVfU1BSQVdMEAQSFQoRQ09NQkFUX01PVkVfRlJBTUUQBRIaChZDT01CQVRfTU9WRV9ISVBfRVNDQVBFEAYSHAoYQ09NQkFUX01PVkVfQ0xPU0VEX0dVQVJEEAcSGAoUQ09NQkFUX01PVkVfS05FRV9DVVQQCBIVChFDT01CQVRfTU9WRV9NT1VOVBAJEhgKFENPTUJBVF9NT1ZFX1RPUkVBTkRPEAoSFgoSQ09NQkFUX01PVkVfQVJNQkFSEAsSGAoUQ09NQkFUX01PVkVfVFJJQU5HTEUQDBIdChlDT01CQVRfTU9WRV9TQ0lTU09SX1NXRUVQEA0SGQoVQ09NQkFUX01PVkVfQU1FUklDQU5BEA4SFgoSQ09NQkFUX01PVkVfS0lNVVJBEA8SHAoYQ09NQkFUX01PVkVfQ09MTEFSX0NIT0tFEBASIgoeQ09NQkFUX01PVkVfVEVDSE5JQ0FMX1NUQU5EX1VQEBESGwoXQ09NQkFUX01PVkVfS05FRV9TSElFTEQQEhIXChNDT01CQVRfTU9WRV9QT1NUVVJFEBMSFAoQQ09NQkFUX01PVkVfQkFTRRAUEhoKFkNPTUJBVF9NT1ZFX0VMQk9XX1RVQ0sQFRIWChJDT01CQVRfTU9WRV9CUklER0UQFiqjAQoOQ29tYmF0UG9zaXRpb24SHwobQ09NQkFUX1BPU0lUSU9OX1VOU1BFQ0lGSUVEEAASGAoUQ09NQkFUX1BPU0lUSU9OX0RPV04QARIZChVDT01CQVRfUE9TSVRJT05fR1VBUkQQAhIgChxDT01CQVRfUE9TSVRJT05fU0lERV9DT05UUk9MEAMSGQoVQ09NQkFUX1BPU0lUSU9OX01PVU5UEAQqXQoKQ29tYmF0Um9sZRIbChdDT01CQVRfUk9MRV9VTlNQRUNJRklFRBAAEhgKFENPTUJBVF9ST0xFX0FUVEFDS0VSEAESGAoUQ09NQkFUX1JPTEVfREVGRU5ERVIQAip4CgtDb21iYXRQaGFzZRIcChhDT01CQVRfUEhBU0VfVU5TUEVDSUZJRUQQABIXChNDT01CQVRfUEhBU0VfV0lORFVQEAESFwoTQ09NQkFUX1BIQVNFX0FDVElPThACEhkKFUNPTUJBVF9QSEFTRV9SRUNPVkVSWRADKuQBCgxDb21iYXRSZXN1bHQSHQoZQ09NQkFUX1JFU1VMVF9VTlNQRUNJRklFRBAAEhUKEUNPTUJBVF9SRVNVTFRfV09OEAESFgoSQ09NQkFUX1JFU1VMVF9MT1NUEAISGgoWQ09NQkFUX1JFU1VMVF9ERUZFTkRFRBADEhkKFUNPTUJBVF9SRVNVTFRfRVNDQVBFRBAEEhYKEkNPTUJBVF9SRVNVTFRfRFJBVxAFEhsKF0NPTUJBVF9SRVNVTFRfQ0FOQ0VMTEVEEAYSGgoWQ09NQkFUX1JFU1VMVF9QUkFDVElDRRAHQj9aPWdpdGh1Yi5jb20vc2FkZW5zbW9sL2dhbWVfZ2xhZGl1cy9pbnRlcm5hbC9tZWV0L21lZXR2MjttZWV0djJiBnByb3RvMw");
 
 /**
  * @generated from message gladius.meet.v2.CombatSelect
@@ -74,6 +74,11 @@ export type CombatState = Message<"gladius.meet.v2.CombatState"> & {
    * @generated from field: gladius.meet.v2.CombatExchange active = 3;
    */
   active?: CombatExchange | undefined;
+
+  /**
+   * @generated from field: gladius.meet.v2.CombatHold hold = 4;
+   */
+  hold?: CombatHold | undefined;
 };
 
 /**
@@ -82,6 +87,82 @@ export type CombatState = Message<"gladius.meet.v2.CombatState"> & {
  */
 export const CombatStateSchema: GenMessage<CombatState> = /*@__PURE__*/
   messageDesc(file_gladius_meet_v2_combat, 2);
+
+/**
+ * the position a pair keeps between exchanges; id is the exchange that opened it
+ *
+ * @generated from message gladius.meet.v2.CombatHold
+ */
+export type CombatHold = Message<"gladius.meet.v2.CombatHold"> & {
+  /**
+   * @generated from field: uint64 id = 1;
+   */
+  id: bigint;
+
+  /**
+   * @generated from field: uint64 partner_id = 2;
+   */
+  partnerId: bigint;
+
+  /**
+   * @generated from field: gladius.meet.v2.CombatPosition position = 3;
+   */
+  position: CombatPosition;
+
+  /**
+   * @generated from field: bool top = 4;
+   */
+  top: boolean;
+
+  /**
+   * @generated from field: optional gladius.meet.v2.CombatMove attack = 5;
+   */
+  attack?: CombatMove | undefined;
+
+  /**
+   * @generated from field: optional gladius.meet.v2.CombatMove defense = 6;
+   */
+  defense?: CombatMove | undefined;
+
+  /**
+   * @generated from field: uint32 idle_ms = 7;
+   */
+  idleMs: number;
+};
+
+/**
+ * Describes the message gladius.meet.v2.CombatHold.
+ * Use `create(CombatHoldSchema)` to create a new message.
+ */
+export const CombatHoldSchema: GenMessage<CombatHold> = /*@__PURE__*/
+  messageDesc(file_gladius_meet_v2_combat, 3);
+
+/**
+ * @generated from message gladius.meet.v2.PublicCombatHold
+ */
+export type PublicCombatHold = Message<"gladius.meet.v2.PublicCombatHold"> & {
+  /**
+   * @generated from field: uint64 id = 1;
+   */
+  id: bigint;
+
+  /**
+   * @generated from field: gladius.meet.v2.CombatPosition position = 2;
+   */
+  position: CombatPosition;
+
+  /**
+   * @generated from field: bool top = 3;
+   */
+  top: boolean;
+};
+
+/**
+ * Describes the message gladius.meet.v2.PublicCombatHold.
+ * Use `create(PublicCombatHoldSchema)` to create a new message.
+ */
+export const PublicCombatHoldSchema: GenMessage<PublicCombatHold> = /*@__PURE__*/
+  messageDesc(file_gladius_meet_v2_combat, 4);
 
 /**
  * @generated from message gladius.meet.v2.CombatExchange
@@ -138,7 +219,7 @@ export type CombatExchange = Message<"gladius.meet.v2.CombatExchange"> & {
  * Use `create(CombatExchangeSchema)` to create a new message.
  */
 export const CombatExchangeSchema: GenMessage<CombatExchange> = /*@__PURE__*/
-  messageDesc(file_gladius_meet_v2_combat, 3);
+  messageDesc(file_gladius_meet_v2_combat, 5);
 
 /**
  * @generated from message gladius.meet.v2.PublicCombat
@@ -185,7 +266,7 @@ export type PublicCombat = Message<"gladius.meet.v2.PublicCombat"> & {
  * Use `create(PublicCombatSchema)` to create a new message.
  */
 export const PublicCombatSchema: GenMessage<PublicCombat> = /*@__PURE__*/
-  messageDesc(file_gladius_meet_v2_combat, 4);
+  messageDesc(file_gladius_meet_v2_combat, 6);
 
 /**
  * @generated from enum gladius.meet.v2.CombatSlot
@@ -251,6 +332,86 @@ export enum CombatMove {
    * @generated from enum value: COMBAT_MOVE_HIP_ESCAPE = 6;
    */
   HIP_ESCAPE = 6,
+
+  /**
+   * @generated from enum value: COMBAT_MOVE_CLOSED_GUARD = 7;
+   */
+  CLOSED_GUARD = 7,
+
+  /**
+   * @generated from enum value: COMBAT_MOVE_KNEE_CUT = 8;
+   */
+  KNEE_CUT = 8,
+
+  /**
+   * @generated from enum value: COMBAT_MOVE_MOUNT = 9;
+   */
+  MOUNT = 9,
+
+  /**
+   * @generated from enum value: COMBAT_MOVE_TOREANDO = 10;
+   */
+  TOREANDO = 10,
+
+  /**
+   * @generated from enum value: COMBAT_MOVE_ARMBAR = 11;
+   */
+  ARMBAR = 11,
+
+  /**
+   * @generated from enum value: COMBAT_MOVE_TRIANGLE = 12;
+   */
+  TRIANGLE = 12,
+
+  /**
+   * @generated from enum value: COMBAT_MOVE_SCISSOR_SWEEP = 13;
+   */
+  SCISSOR_SWEEP = 13,
+
+  /**
+   * @generated from enum value: COMBAT_MOVE_AMERICANA = 14;
+   */
+  AMERICANA = 14,
+
+  /**
+   * @generated from enum value: COMBAT_MOVE_KIMURA = 15;
+   */
+  KIMURA = 15,
+
+  /**
+   * @generated from enum value: COMBAT_MOVE_COLLAR_CHOKE = 16;
+   */
+  COLLAR_CHOKE = 16,
+
+  /**
+   * @generated from enum value: COMBAT_MOVE_TECHNICAL_STAND_UP = 17;
+   */
+  TECHNICAL_STAND_UP = 17,
+
+  /**
+   * @generated from enum value: COMBAT_MOVE_KNEE_SHIELD = 18;
+   */
+  KNEE_SHIELD = 18,
+
+  /**
+   * @generated from enum value: COMBAT_MOVE_POSTURE = 19;
+   */
+  POSTURE = 19,
+
+  /**
+   * @generated from enum value: COMBAT_MOVE_BASE = 20;
+   */
+  BASE = 20,
+
+  /**
+   * @generated from enum value: COMBAT_MOVE_ELBOW_TUCK = 21;
+   */
+  ELBOW_TUCK = 21,
+
+  /**
+   * @generated from enum value: COMBAT_MOVE_BRIDGE = 22;
+   */
+  BRIDGE = 22,
 }
 
 /**
@@ -258,6 +419,44 @@ export enum CombatMove {
  */
 export const CombatMoveSchema: GenEnum<CombatMove> = /*@__PURE__*/
   enumDesc(file_gladius_meet_v2_combat, 1);
+
+/**
+ * standing has no hold
+ *
+ * @generated from enum gladius.meet.v2.CombatPosition
+ */
+export enum CombatPosition {
+  /**
+   * @generated from enum value: COMBAT_POSITION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: COMBAT_POSITION_DOWN = 1;
+   */
+  DOWN = 1,
+
+  /**
+   * @generated from enum value: COMBAT_POSITION_GUARD = 2;
+   */
+  GUARD = 2,
+
+  /**
+   * @generated from enum value: COMBAT_POSITION_SIDE_CONTROL = 3;
+   */
+  SIDE_CONTROL = 3,
+
+  /**
+   * @generated from enum value: COMBAT_POSITION_MOUNT = 4;
+   */
+  MOUNT = 4,
+}
+
+/**
+ * Describes the enum gladius.meet.v2.CombatPosition.
+ */
+export const CombatPositionSchema: GenEnum<CombatPosition> = /*@__PURE__*/
+  enumDesc(file_gladius_meet_v2_combat, 2);
 
 /**
  * @generated from enum gladius.meet.v2.CombatRole
@@ -283,7 +482,7 @@ export enum CombatRole {
  * Describes the enum gladius.meet.v2.CombatRole.
  */
 export const CombatRoleSchema: GenEnum<CombatRole> = /*@__PURE__*/
-  enumDesc(file_gladius_meet_v2_combat, 2);
+  enumDesc(file_gladius_meet_v2_combat, 3);
 
 /**
  * @generated from enum gladius.meet.v2.CombatPhase
@@ -314,7 +513,7 @@ export enum CombatPhase {
  * Describes the enum gladius.meet.v2.CombatPhase.
  */
 export const CombatPhaseSchema: GenEnum<CombatPhase> = /*@__PURE__*/
-  enumDesc(file_gladius_meet_v2_combat, 3);
+  enumDesc(file_gladius_meet_v2_combat, 4);
 
 /**
  * @generated from enum gladius.meet.v2.CombatResult
@@ -365,5 +564,5 @@ export enum CombatResult {
  * Describes the enum gladius.meet.v2.CombatResult.
  */
 export const CombatResultSchema: GenEnum<CombatResult> = /*@__PURE__*/
-  enumDesc(file_gladius_meet_v2_combat, 4);
+  enumDesc(file_gladius_meet_v2_combat, 5);
 

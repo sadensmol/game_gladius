@@ -6,7 +6,7 @@ import { CHARACTER, CLIENT, EPOCH, readFrame, serverFrame, encodeServerFixture, 
 import { canHighFive } from './meeting';
 import { POSE_CHARACTER, POSE_CLIENT, poseFrame as frame, readPose as read, POSE_SERVER as SERVER, call, client, PUBLIC_PEER, ready, badPublicSeat } from '../test-support/authority-harness';
 import * as wire from './gen/gladius/meet/v2/meet_pb';
-import { CombatStateSchema, PublicCombatSchema } from './gen/gladius/meet/v2/combat_pb';
+import { type CombatPosition, CombatStateSchema, PublicCombatHoldSchema, PublicCombatSchema } from './gen/gladius/meet/v2/combat_pb';
 import protobuf from 'protobufjs';
 import samples from './wire-samples.json';
 
@@ -217,6 +217,66 @@ describe('combat binary state', () => {
     if (owner.core === undefined) return;
     owner.core.combat = create(CombatStateSchema, { attack: 4, defense: 1 });
     expect.soft(toAppOwner(owner)).toBeUndefined();
+  });
+
+  it('encodes the choice of every ground move in its own slot', () => {
+    const header = { generation: 1, request: 2, entry: 3 };
+    const attacks = ['closed-guard', 'knee-cut', 'mount', 'toreando', 'armbar', 'triangle', 'scissor-sweep', 'americana', 'kimura', 'collar-choke'] as const;
+    const defenses = ['technical-stand-up', 'knee-shield', 'posture', 'base', 'elbow-tuck', 'bridge'] as const;
+    for (const [slot, moves, number, start] of [['attack', attacks, 1, 7], ['defense', defenses, 2, 17]] as const) {
+      for (const [index, move] of moves.entries()) {
+        expect(toWireIntent({ kind: 'combat-select', slot, move }, header), `${slot} ${move}`).toMatchObject({
+          body: { case: 'combatSelect', value: { slot: number, move: start + index } },
+        });
+      }
+    }
+    expect(toWireIntent({ kind: 'combat-select', slot: 'attack', move: 'bridge' }, header), 'a defense in the attack slot').toBeUndefined();
+    expect(toWireIntent({ kind: 'combat-select', slot: 'defense', move: 'armbar' }, header), 'an attack in the defense slot').toBeUndefined();
+  });
+
+  it('decodes the own hold with its selections and a peer hold with only its pair, position and side', () => {
+    for (const { hold, expected } of [
+      { hold: { id: 41n, partnerId: 7n, position: 4, top: true, attack: 14, idleMs: 1200 },
+        expected: { id: 41, partnerId: 7, position: 'mount', top: true, attack: 'americana', idleMs: 1200 } },
+      { hold: { id: 41n, partnerId: 8n, position: 2, top: false, attack: 11, defense: 18 },
+        expected: { id: 41, partnerId: 8, position: 'guard', top: false, attack: 'armbar', defense: 'knee-shield', idleMs: 0 } },
+      { hold: { id: 9n, partnerId: 8n, position: 1, top: false, defense: 6, idleMs: 4999 },
+        expected: { id: 9, partnerId: 8, position: 'down', top: false, defense: 'hip-escape', idleMs: 4999 } },
+    ]) {
+      const owner = makeOwnerSnapshot(2);
+      if (owner.core === undefined) return expect.fail('no owner core');
+      owner.core.combat = create(CombatStateSchema, { attack: 2, defense: 4, hold });
+      expect(toAppOwner(owner)?.core.combat, `the ${expected.position} hold`).toEqual({ attack: 'single-leg', defense: 'sprawl', hold: expected });
+    }
+    const players = makePlayersSnapshot(2);
+    players.players = [create(wire.OtherPlayerSchema, { id: 8n, character: { x: 0.42, pose: 1, gender: 1, age: 8, kimono: 'black', busy: true,
+      combatHold: create(PublicCombatHoldSchema, { id: 41n, position: 3, top: false }) } })];
+    expect(toAppPlayers(players)?.players[0]?.combatHold).toEqual({ id: 41, position: 'side-control', top: false });
+  });
+
+  it('rejects a hold outside its lists or positions and a public hold on a peer that is not busy', () => {
+    const UNKNOWN_POSITION = 5 as CombatPosition;
+    for (const [name, hold] of [
+      ['standing has no hold', { id: 41n, partnerId: 7n, position: 0, top: true, attack: 1 }],
+      ['an unknown position', { id: 41n, partnerId: 7n, position: UNKNOWN_POSITION, top: true }],
+      ['a guard move in mount', { id: 41n, partnerId: 7n, position: 4, top: true, attack: 7 }],
+      ['a bottom attack in opponent down', { id: 41n, partnerId: 7n, position: 1, top: false, attack: 11 }],
+      ['a bottom defense for the top in guard', { id: 41n, partnerId: 7n, position: 2, top: true, defense: 18 }],
+      ['a standing defense in side control', { id: 41n, partnerId: 7n, position: 3, top: false, defense: 4 }],
+    ] as const) {
+      const owner = makeOwnerSnapshot(2);
+      if (owner.core === undefined) return expect.fail('no owner core');
+      owner.core.combat = create(CombatStateSchema, { attack: 1, defense: 4, hold });
+      expect(toAppOwner(owner), name).toBeUndefined();
+    }
+    for (const [name, character] of [
+      ['a peer that is not busy', { busy: false, combatHold: create(PublicCombatHoldSchema, { id: 41n, position: 4, top: true }) }],
+      ['an unknown public position', { busy: true, combatHold: create(PublicCombatHoldSchema, { id: 41n, position: UNKNOWN_POSITION, top: true }) }],
+    ] as const) {
+      const players = makePlayersSnapshot(2);
+      players.players = [create(wire.OtherPlayerSchema, { id: 8n, character: { x: 0.42, pose: 1, gender: 1, age: 8, kimono: 'black', ...character } })];
+      expect(toAppPlayers(players), name).toBeUndefined();
+    }
   });
 });
 

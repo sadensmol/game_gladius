@@ -65,8 +65,7 @@ func validateCoreIntent(intent Intent) error {
 		if value.Move != nil && (*value.Move < BjjMoveFrame || *value.Move > BjjMoveHipSwitch) { return ErrPolicy }
 	case CombatSelectIntent:
 		if (value.Slot != CombatSlotAttack && value.Slot != CombatSlotDefense) ||
-			(value.Slot == CombatSlotAttack && (value.Move < CombatMoveDoubleLeg || value.Move > CombatMoveBodyLock)) ||
-			(value.Slot == CombatSlotDefense && (value.Move < CombatMoveSprawl || value.Move > CombatMoveHipEscape)) { return ErrPolicy }
+			(value.Slot == CombatSlotAttack && !value.Move.attacks()) || (value.Slot == CombatSlotDefense && !value.Move.defends()) { return ErrPolicy }
 	case CombatUseIntent:
 		if (value.Slot != CombatSlotAttack && value.Slot != CombatSlotDefense) ||
 			(value.TargetID != nil && (*value.TargetID == 0 || *value.TargetID > MaxSafeCounter)) { return ErrPolicy }
@@ -142,6 +141,10 @@ func cloneOwner(value OwnerSnapshot) OwnerSnapshot {
 			active.Move = copyValue(active.Move)
 			active.IncomingMove = copyValue(active.IncomingMove)
 			active.OpponentID = copyValue(active.OpponentID)
+		}
+		if hold := copyValue(value.Core.Combat.Hold); hold != nil {
+			hold.Attack, hold.Defense = copyValue(hold.Attack), copyValue(hold.Defense)
+			value.Core.Combat.Hold = hold
 		}
 	}
 	value.Profile.Belt = copyValue(value.Profile.Belt)

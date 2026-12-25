@@ -283,6 +283,9 @@ func (r *Runtime) publicLocked(game *gameRecord) PublicSnapshot {
 			snapshot.Players[len(snapshot.Players)-1].Combat = &PublicCombat{ID: e.ID, Move: copyValue(e.Move), Phase: e.Phase,
 				ElapsedMS: e.ElapsedMS, DurationMS: e.DurationMS, Result: e.Result, Role: e.Role}
 		}
+		if hold := combatHold(other.state); hold != nil {
+			snapshot.Players[len(snapshot.Players)-1].CombatHold = &PublicCombatHold{ID: hold.ID, Position: hold.Position, Top: hold.Top}
+		}
 	}
 	return snapshot
 }
@@ -309,7 +312,7 @@ func (r *Runtime) ownerViewLocked(game *gameRecord) OwnerView {
 }
 
 func (r *Runtime) playerBusyLocked(game *gameRecord) bool {
-	if activeCombat(game.state) != nil { return true }
+	if activeCombat(game.state) != nil || combatHold(game.state) != nil { return true }
 	if game.state.Paused || game.state.Actor.Seat != nil || game.state.Actor.Pose == PoseSit || game.state.Actor.Pose == PosePushUp || game.state.Actor.JumpMS != 0 ||
 		game.state.Core.Rest.Kind != RestKindNone || game.state.Inventory.Using != nil || game.state.Core.Transition != nil ||
 		game.state.Core.Restaurant.Step == RestaurantStepChoosing {

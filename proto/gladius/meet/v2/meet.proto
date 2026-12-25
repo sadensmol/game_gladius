@@ -66,6 +66,7 @@ message Character {
   optional Outfit outfit = 11;
   PublicCombat combat = 12;
   Facing facing = 13;
+  PublicCombatHold combat_hold = 14;
 }
 message OtherPlayer {
   uint64 id = 1;

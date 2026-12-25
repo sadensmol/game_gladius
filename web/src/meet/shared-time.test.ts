@@ -2135,6 +2135,10 @@ describe('combat authority', () => {
         expect(combatOwner(first)?.core?.combat?.active?.id).toBe(combatOwner(second)?.core?.combat?.active?.id);
         await production.advance(1050);
         await expect.poll(() => [first, second].map((peer) => combatOwner(peer)?.core?.combat?.active), { timeout: 2_000, interval: 1 }).toEqual([undefined, undefined]);
+        if (result !== 5) {
+          await production.advance(5_000);
+          await production.advance(1_000);
+        }
       }
     }
   });
@@ -2387,7 +2391,9 @@ describe('combat authority', () => {
     const target = BigInt(onlyPeer(first).id);
     expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } })).toMatchObject({ status: 1 });
     const settled = combatOwner(first)?.core?.combat?.active?.id;
-    await production.advance(1950);
+    await production.advance(400);
+    expect(await combatSubmit(second, { body: { case: 'combatUse', value: { slot: 2, targetId: BigInt(onlyPeer(second).id) } } })).toMatchObject({ status: 1 });
+    await production.advance(1550);
     expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } })).toMatchObject({ status: 2, refusal: 4 });
     expect(combatOwner(first)?.core?.combat?.active).toBeUndefined();
     await expect.poll(() => combatOwner(second)?.core?.combat?.active, { timeout: 2_000, interval: 1 }).toBeUndefined();
@@ -2404,6 +2410,7 @@ describe('combat authority', () => {
     // Regression: TECH-173 B1, two attackers taking turns froze one target indefinitely.
     const [first, second] = await combatPair(production);
     const target = BigInt(onlyPeer(first).id);
+    const attacker = BigInt(onlyPeer(second).id);
     const third = await publicOpen(production);
     await commonArea(production, third);
     await through(production, third, 'leftDoor', 'street');
@@ -2411,7 +2418,9 @@ describe('combat authority', () => {
     await expect.poll(() => combatPlayers(third)?.players.map(({ id }) => id), { timeout: 2_000, interval: 1 }).toContain(target);
     expect(await combatSubmit(first, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } })).toMatchObject({ status: 1 });
     const settled = combatOwner(first)?.core?.combat?.active?.id;
-    await production.advance(1950);
+    await production.advance(400);
+    expect(await combatSubmit(second, { body: { case: 'combatUse', value: { slot: 2, targetId: attacker } } })).toMatchObject({ status: 1 });
+    await production.advance(1550);
     expect(await combatSubmit(third, { body: { case: 'combatUse', value: { slot: 1, targetId: target } } })).toMatchObject({ status: 2, refusal: 4 });
     expect(combatOwner(third)?.core?.combat?.active).toBeUndefined();
     await expect.poll(() => combatOwner(second)?.core?.combat?.active, { timeout: 2_000, interval: 1 }).toBeUndefined();
@@ -2545,5 +2554,227 @@ describe('combat authority', () => {
 
   it('a frame answers a body-lock from one short step', async () => {
     await answeredAttack({ attack: 3, defense: 5, distance: 147 });
+  });
+
+  type Fighter = Readonly<{ peer: Peer; id: bigint }>;
+  const DOWN = 1;
+  const GUARD = 2;
+  const SIDE_CONTROL = 3;
+  const MOUNT = 4;
+
+  async function fighters(): Promise<readonly [Fighter, Fighter]> {
+    const [first, second] = await combatPair(production);
+    return [{ peer: first, id: BigInt(onlyPeer(second).id) }, { peer: second, id: BigInt(onlyPeer(first).id) }];
+  }
+
+  function holdOf({ peer }: Fighter) {
+    const hold = combatOwner(peer)?.core?.combat?.hold;
+    return hold === undefined ? undefined : { id: hold.id, partnerId: hold.partnerId, position: hold.position, top: hold.top, attack: hold.attack, defense: hold.defense };
+  }
+
+  function select({ peer }: Fighter, slot: number, move: number) {
+    return combatSubmit(peer, { body: { case: 'combatSelect', value: { slot, move } } });
+  }
+
+  function use({ peer }: Fighter, slot: number, target: Fighter) {
+    return combatSubmit(peer, { body: { case: 'combatUse', value: { slot, targetId: target.id } } });
+  }
+
+  async function settle(params: { attacker: Fighter; partner: Fighter; defend?: boolean; results: readonly [number, number] }): Promise<bigint | undefined> {
+    const { attacker, partner } = params;
+    expect(await use(attacker, 1, partner), 'the attack').toMatchObject({ status: 1 });
+    const id = combatOwner(attacker.peer)?.core?.combat?.active?.id;
+    if (params.defend === true) {
+      await production.advance(400);
+      expect(await use(partner, 2, attacker), 'the defense').toMatchObject({ status: 1 });
+      await production.advance(500);
+    } else {
+      await production.advance(900);
+    }
+    await expect.poll(() => [attacker, partner].map(({ peer }) => combatOwner(peer)?.core?.combat?.active?.result), { timeout: 2_000, interval: 1 })
+      .toEqual(params.results);
+    await production.advance(1050);
+    await expect.poll(() => [attacker, partner].map(({ peer }) => combatOwner(peer)?.core?.combat?.active), { timeout: 2_000, interval: 1 })
+      .toEqual([undefined, undefined]);
+    return id;
+  }
+
+  async function heldIn(pair: readonly [Fighter, Fighter], expected: readonly [Partial<NonNullable<ReturnType<typeof holdOf>>>, Partial<NonNullable<ReturnType<typeof holdOf>>>]): Promise<void> {
+    await expect.poll(() => pair.map(holdOf), { timeout: 2_000, interval: 1 })
+      .toEqual(expected.map((hold) => expect.objectContaining(hold)));
+  }
+
+  async function released(pair: readonly Fighter[]): Promise<void> {
+    await expect.poll(() => pair.map(holdOf), { timeout: 2_000, interval: 1 }).toEqual(pair.map(() => undefined));
+  }
+
+  it('a won takedown keeps the winner on top of the partner in opponent down with the first moves of their lists selected', async () => {
+    const [top, bottom] = await fighters();
+    expect(await select(top, 1, 2), 'the standing single-leg').toMatchObject({ status: 1 });
+    expect(await select(bottom, 2, 5), 'the standing frame').toMatchObject({ status: 1 });
+    const places = [top, bottom].map(({ peer }) => state(peer).actor.worldX);
+    const id = await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    expect(id).toBeGreaterThan(0n);
+    await expect.poll(() => [top, bottom].map(holdOf), { timeout: 2_000, interval: 1 }).toEqual([
+      { id, partnerId: bottom.id, position: DOWN, top: true, attack: 7, defense: undefined },
+      { id, partnerId: top.id, position: DOWN, top: false, attack: undefined, defense: 6 },
+    ]);
+    expect([top, bottom].map(({ peer }) => [combatOwner(peer)?.core?.combat?.attack, combatOwner(peer)?.core?.combat?.defense]), 'the standing choices stay')
+      .toEqual([[2, 4], [1, 5]]);
+    expect([top, bottom].map(({ peer }) => state(peer).actor.worldX), 'both keep their world places').toEqual(places);
+  });
+
+  it('takes the default chain from opponent down through guard, side control and mount to a submission', async () => {
+    const [top, bottom] = await fighters();
+    expect(await select(top, 1, 2), 'the standing single-leg').toMatchObject({ status: 1 });
+    const places = [top, bottom].map(({ peer }) => state(peer).actor.worldX);
+    const id = await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    await heldIn([top, bottom], [{ id, position: DOWN, top: true }, { id, position: DOWN, top: false }]);
+    await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    await heldIn([top, bottom], [{ id, position: GUARD, top: true, attack: 8, defense: 19 }, { id, position: GUARD, top: false, attack: 11, defense: 18 }]);
+    await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    await heldIn([top, bottom], [{ id, position: SIDE_CONTROL, top: true, attack: 14, defense: undefined }, { id, position: SIDE_CONTROL, top: false, attack: undefined, defense: 21 }]);
+    expect(await select(top, 1, 15), 'the kimura of side control').toMatchObject({ status: 1 });
+    expect(holdOf(top)?.attack).toBe(15);
+    expect(await select(top, 1, 11), 'an armbar is no side-control move').toMatchObject({ status: 2, refusal: 8 });
+    expect(holdOf(top)?.attack).toBe(15);
+    expect(await select(top, 1, 9), 'the mount of side control').toMatchObject({ status: 1 });
+    await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    await heldIn([top, bottom], [{ id, position: MOUNT, top: true, attack: 14, defense: undefined }, { id, position: MOUNT, top: false, attack: undefined, defense: 21 }]);
+    expect(await select(top, 1, 9), 'mount offers only submissions').toMatchObject({ status: 2, refusal: 8 });
+    expect(await select(top, 1, 16), 'the cross-collar choke of mount').toMatchObject({ status: 1 });
+    expect(await select(top, 1, 14), 'back to the americana').toMatchObject({ status: 1 });
+    await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    await released([top, bottom]);
+    expect([top, bottom].map(({ peer }) => [combatOwner(peer)?.core?.combat?.attack, combatOwner(peer)?.core?.combat?.defense]), 'the standing lists return with the standing choices')
+      .toEqual([[2, 4], [1, 4]]);
+    expect([top, bottom].map(({ peer }) => state(peer).actor.worldX), 'both stand at their own places').toEqual(places);
+  });
+
+  it('lets the bottom fighter in guard submit with an armbar and sweep to mount with a scissor sweep', async () => {
+    const [top, bottom] = await fighters();
+    await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    await heldIn([top, bottom], [{ position: GUARD, top: true }, { position: GUARD, top: false, attack: 11 }]);
+    await settle({ attacker: bottom, partner: top, results: [1, 2] });
+    await released([top, bottom]);
+    await production.advance(1_000);
+    await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    await heldIn([top, bottom], [{ position: GUARD, top: true }, { position: GUARD, top: false }]);
+    expect(await select(bottom, 1, 13), 'the scissor sweep').toMatchObject({ status: 1 });
+    await settle({ attacker: bottom, partner: top, results: [1, 2] });
+    await heldIn([bottom, top], [{ position: MOUNT, top: true, attack: 14 }, { position: MOUNT, top: false, defense: 21 }]);
+  });
+
+  it('stops attacks in every position with the effect of the matching defense', async () => {
+    const [top, bottom] = await fighters();
+    await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    await settle({ attacker: top, partner: bottom, defend: true, results: [4, 4] });
+    await heldIn([top, bottom], [{ position: DOWN, top: true }, { position: DOWN, top: false }]);
+    expect(await select(top, 1, 8), 'the knee-cut pass').toMatchObject({ status: 1 });
+    expect(await select(bottom, 2, 18), 'the knee shield').toMatchObject({ status: 1 });
+    await settle({ attacker: top, partner: bottom, defend: true, results: [3, 3] });
+    await heldIn([top, bottom], [{ position: GUARD, top: true }, { position: GUARD, top: false }]);
+    await settle({ attacker: bottom, partner: top, defend: true, results: [3, 3] });
+    await heldIn([top, bottom], [{ position: GUARD, top: true }, { position: GUARD, top: false }]);
+    await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    await heldIn([top, bottom], [{ position: SIDE_CONTROL, top: true }, { position: SIDE_CONTROL, top: false }]);
+    expect(await select(top, 1, 9), 'the mount').toMatchObject({ status: 1 });
+    await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    expect(await select(top, 1, 16), 'the cross-collar choke').toMatchObject({ status: 1 });
+    expect(await select(bottom, 2, 22), 'the bridge').toMatchObject({ status: 1 });
+    await settle({ attacker: top, partner: bottom, defend: true, results: [3, 3] });
+    await heldIn([bottom, top], [{ position: GUARD, top: true }, { position: GUARD, top: false }]);
+    await production.advance(5_000);
+    await released([top, bottom]);
+    await production.advance(1_000);
+    await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    await heldIn([top, bottom], [{ position: DOWN, top: true }, { position: DOWN, top: false }]);
+    expect(await select(bottom, 2, 17), 'the technical stand-up').toMatchObject({ status: 1 });
+    await settle({ attacker: top, partner: bottom, defend: true, results: [3, 3] });
+    await released([top, bottom]);
+  });
+
+  it('refuses moves outside the lists of opponent down and changes nothing', async () => {
+    const [top, bottom] = await fighters();
+    expect(await select(top, 1, 2), 'the standing single-leg').toMatchObject({ status: 1 });
+    await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    await heldIn([top, bottom], [{ position: DOWN, top: true }, { position: DOWN, top: false }]);
+    const before = [top, bottom].map(({ peer }) => combatOwner(peer)?.core?.combat);
+    expect(await use(bottom, 1, top), 'an attack from an empty list').toMatchObject({ status: 2, refusal: 8 });
+    expect(await use(top, 2, bottom), 'a top defense with no incoming attack').toMatchObject({ status: 2, refusal: 8 });
+    expect(await use(bottom, 2, top), 'a bottom defense with no incoming attack').toMatchObject({ status: 2, refusal: 8 });
+    expect(await select(top, 1, 11), 'an armbar is no move of opponent down').toMatchObject({ status: 2, refusal: 8 });
+    expect(await select(top, 1, 1), 'a standing takedown on the ground').toMatchObject({ status: 2, refusal: 8 });
+    expect(await select(bottom, 1, 7), 'the bottom has no attack in opponent down').toMatchObject({ status: 2, refusal: 8 });
+    expect(await select(bottom, 2, 4), 'a sprawl is no ground defense').toMatchObject({ status: 2, refusal: 8 });
+    expect([top, bottom].map(({ peer }) => combatOwner(peer)?.core?.combat), 'nothing changes').toEqual(before);
+    expect(await select(top, 1, 9), 'the mount of opponent down').toMatchObject({ status: 1 });
+    expect(await select(bottom, 2, 17), 'the technical stand-up of opponent down').toMatchObject({ status: 1 });
+    expect([holdOf(top)?.attack, holdOf(bottom)?.defense], 'the ground choices').toEqual([9, 17]);
+    expect([top, bottom].map(({ peer }) => [combatOwner(peer)?.core?.combat?.attack, combatOwner(peer)?.core?.combat?.defense]), 'the standing choices stay')
+      .toEqual([[2, 4], [1, 4]]);
+  });
+
+  it('keeps a pair in a position busy for every other action and every other player, and shows peers only the pair, position and side', async () => {
+    const [top, bottom] = await fighters();
+    const third = await publicOpen(production);
+    await commonArea(production, third);
+    await through(production, third, 'leftDoor', 'street');
+    await walk(production, third, { x: state(top.peer).actor.worldX, reach: 1 });
+    await expect.poll(() => combatPlayers(third)?.players.map(({ id }) => id).sort(), { timeout: 2_000, interval: 1 }).toEqual([top.id, bottom.id].sort());
+    await expect.poll(() => combatPlayers(top.peer)?.players.length, { timeout: 2_000, interval: 1 }).toBe(2);
+    const thirdID = combatPlayers(top.peer)?.players.map(({ id }) => id).find((id) => id !== bottom.id);
+    assert(thirdID !== undefined);
+    const id = await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    await heldIn([top, bottom], [{ position: DOWN, top: true }, { position: DOWN, top: false }]);
+    const shown = (observer: Peer, player: bigint) => combatPlayers(observer)?.players.find((each) => each.id === player)?.character;
+    await expect.poll(() => [shown(third, top.id), shown(third, bottom.id), shown(bottom.peer, top.id), shown(top.peer, bottom.id)]
+      .map((character) => character?.combatHold === undefined ? undefined : { busy: character.busy, id: character.combatHold.id, position: character.combatHold.position, top: character.combatHold.top }),
+    { timeout: 2_000, interval: 1 }).toEqual([
+      { busy: true, id, position: DOWN, top: true }, { busy: true, id, position: DOWN, top: false },
+      { busy: true, id, position: DOWN, top: true }, { busy: true, id, position: DOWN, top: false },
+    ]);
+    expect(Object.keys(shown(third, bottom.id)?.combatHold ?? {}).sort(), 'no partner and no choices').toEqual(['$typeName', 'id', 'position', 'top']);
+    const places = [top, bottom].map(({ peer }) => state(peer).actor.worldX);
+    expect(await intent(top.peer, { move: { direction: 1 } }, 1), 'a walk of the top').toMatchObject({ status: 2, refusal: 4 });
+    expect(await intent(bottom.peer, { jump: {} }, 1), 'a jump of the bottom').toMatchObject({ status: 2, refusal: 4 });
+    await production.advance(200);
+    expect([top, bottom].map(({ peer }) => state(peer).actor.worldX), 'nobody walks').toEqual(places);
+    expect(await combatSubmit(third, { body: { case: 'combatUse', value: { slot: 1, targetId: top.id } } }), 'a third attack on the top').toMatchObject({ status: 2, refusal: 4 });
+    expect(await combatSubmit(third, { body: { case: 'combatUse', value: { slot: 1, targetId: bottom.id } } }), 'a third attack on the bottom').toMatchObject({ status: 2, refusal: 4 });
+    expect(await combatSubmit(top.peer, { body: { case: 'combatUse', value: { slot: 1, targetId: thirdID } } }), 'an attack on someone else than the partner').toMatchObject({ status: 2, refusal: 2 });
+    expect(combatOwner(third)?.core?.combat?.active).toBeUndefined();
+    await heldIn([top, bottom], [{ id, position: DOWN, top: true }, { id, position: DOWN, top: false }]);
+  });
+
+  it('ends a position with no winner after five quiet seconds', async () => {
+    const [top, bottom] = await fighters();
+    const places = [top, bottom].map(({ peer }) => state(peer).actor.worldX);
+    await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    await heldIn([top, bottom], [{ position: DOWN, top: true }, { position: DOWN, top: false }]);
+    await production.advance(4_900);
+    await expect.poll(() => combatOwner(top.peer)?.core?.combat?.hold?.idleMs, { timeout: 2_000, interval: 1 }).toBeGreaterThanOrEqual(4_000);
+    expect([top, bottom].map((fighter) => holdOf(fighter)?.position), 'still held before five seconds').toEqual([DOWN, DOWN]);
+    await production.advance(100);
+    await released([top, bottom]);
+    expect([top, bottom].map(({ peer }) => combatOwner(peer)?.core?.combat?.active), 'no new exchange and no winner').toEqual([undefined, undefined]);
+    expect([top, bottom].map(({ peer }) => state(peer).actor.worldX), 'both stand at their own places').toEqual(places);
+  });
+
+  it('ends a position at once for both fighters when either one pauses or disconnects', async () => {
+    const [top, bottom] = await fighters();
+    await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    await heldIn([top, bottom], [{ position: DOWN, top: true }, { position: DOWN, top: false }]);
+    expect(await intent(bottom.peer, { pause: {} }, 1), 'the bottom opens settings').toMatchObject({ status: 1 });
+    await released([top, bottom]);
+    expect(await intent(bottom.peer, { resume: {} }, 1)).toMatchObject({ status: 1 });
+    await production.advance(1_000);
+    await settle({ attacker: top, partner: bottom, results: [1, 2] });
+    await heldIn([top, bottom], [{ position: DOWN, top: true }, { position: DOWN, top: false }]);
+    top.peer.socket.close();
+    await expect.poll(() => top.peer.closeCode, { timeout: 2_000, interval: 1 }).toBeDefined();
+    await released([bottom]);
   });
 });

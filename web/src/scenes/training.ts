@@ -93,7 +93,7 @@ import { BACKGROUND_MUSIC, GAME_AUDIO_KEY, type GameAudio, LOCATION_SOUNDS } fro
 import { loadLanguage } from '../language';
 import { NO_ORDER, type Order, passTime as passOrderTime } from '../mcdonalds-order';
 import { type Meeting, type GameSession, MEETING_KEY } from '../meet/meeting';
-import { DEFAULT_COMBAT, advancePractice, practiceCombat } from '../combat';
+import { DEFAULT_COMBAT, advancePractice, combatCaption, combatList, practiceCombat } from '../combat';
 import { COMBAT_TEXTS } from '../combat-texts';
 import type { CombatSlot, CombatState, Direction } from '../meet/gameplay';
 import { addCombatControls, type CombatButtonPlaces, combatButtonPlaces } from './combat-controls';
@@ -1338,7 +1338,8 @@ export class TrainingScene extends Phaser.Scene {
       const authority = managed.authority();
       return authority.kind === 'ready' ? combat : { attack: combat.attack, defense: combat.defense };
     };
-    const combatActive = (): boolean => currentCombat().active !== undefined;
+    // a position between exchanges keeps the fighter busy as an exchange does
+    const combatActive = (): boolean => { const { active, hold } = currentCombat(); return active !== undefined || hold !== undefined; };
     let ownerMotion: OwnerMotion | undefined;
     const pendingActions = new Set<number>();
     const pendingIntents = new Map<number, GameplayIntent>();
@@ -2825,8 +2826,10 @@ export class TrainingScene extends Phaser.Scene {
       };
       const eating = eatenMs === undefined ? undefined : { leftShare: leftShare(eatenMs), mouth };
       const practicePlace = lesson?.playerPlace();
-      const active = currentCombat().active;
-      fighter = active === undefined ? undefined : { combat: active, middleX: standing.x + box.width / 2, floorY: box.y + box.height, size: box.width, facing };
+      const { active, hold } = currentCombat();
+      fighter = active === undefined && hold === undefined ? undefined : {
+        ...(active === undefined ? {} : { combat: active }), ...(hold === undefined ? {} : { hold: { id: hold.id, position: hold.position, top: hold.top } }),
+        middleX: standing.x + box.width / 2, floorY: box.y + box.height, size: box.width, facing };
       if (room === 'club' && hydration.phase === 'recovering') {
         if (lesson?.active) {
           const stage = bjjStage(width, height, lesson.state.phase === 'choosing' || lesson.state.phase === 'moving');
@@ -3193,7 +3196,6 @@ export class TrainingScene extends Phaser.Scene {
         combatTargetMark?.lineStyle(3, 0xd59c22).strokeEllipse(x, box.y + box.height, Math.max(24, box.width * 0.45), 12);
       }
       const combat = currentCombat();
-      const active = combat.active;
       const places = combatPlaces(width, height);
       const visible = managedReady() && !inSettings && !meetingSuspended && !lesson?.active && !school?.shown &&
         pushUps === undefined && !isWarmingUp() && greetingMs === undefined &&
@@ -3201,8 +3203,7 @@ export class TrainingScene extends Phaser.Scene {
         !(room === 'club' && hydration.phase === 'recovering');
       combatControls?.show(combat, {
         visible,
-        message: active?.result !== undefined ? COMBAT_TEXTS[language].results[active.result]
-          : active?.role === 'defender' ? COMBAT_TEXTS[language].incoming : '',
+        message: combatCaption(combat, COMBAT_TEXTS[language]),
         ...(places === undefined ? {} : { places }),
       });
     };
@@ -3447,14 +3448,18 @@ export class TrainingScene extends Phaser.Scene {
     };
     const useCombat = (slot: CombatSlot): void => {
       if (!combatAvailable()) return;
-      const active = currentCombat().active;
+      const { active, hold } = currentCombat();
       if (managed === undefined) {
         if (active !== undefined) { showNotice('combatBusy'); return; }
         localCombat = { ...localCombat, active: practiceCombat(localCombat[slot], ++practiceID) };
         return;
       }
       let targetId = active?.opponentId;
-      if (active === undefined && slot === 'attack') {
+      if (active === undefined && hold !== undefined) {
+        if (slot === 'defense') { showNotice('combatWaitAttack'); return; }
+        if (combatList(hold, 'attack').length === 0) { showNotice('combatNoAttack'); return; }
+        targetId = hold.partnerId;
+      } else if (active === undefined && slot === 'attack') {
         targetId = heldCombatTarget;
         if (targetId !== undefined && nearestCombatTarget()?.peer.id !== targetId) { showNotice('combatTarget'); return; }
       }
@@ -3471,7 +3476,7 @@ export class TrainingScene extends Phaser.Scene {
         }
       },
       select: (slot, move) => {
-        if (combatActive()) { showNotice('combatBusy'); return; }
+        if (currentCombat().active !== undefined) { showNotice('combatBusy'); return; }
         if (managed !== undefined) {
           const request = submit({ kind: 'combat-select', slot, move });
           if (request !== undefined) combatRequests.add(request);

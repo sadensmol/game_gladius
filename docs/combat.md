@@ -1,9 +1,11 @@
 # BJJ combat
 
 Each player has two move slots, separate from the four inventory slots.
-The attack slot offers double-leg, single-leg and body-lock takedowns.
-The defense slot offers sprawl, frame and hip escape.
+Standing, the attack slot offers double-leg, single-leg and body-lock takedowns,
+and the defense slot offers sprawl, frame and hip escape.
 The default choices are double-leg and sprawl.
+Combat goes in chains by position: a won takedown keeps the partner down, and each position has its own lists
+for the top and the bottom fighter, which switch with the position (see *Positions*).
 These are short, non-injurious grappling exchanges. They add no strikes, damage, scores or stakes.
 
 ## Controls
@@ -39,6 +41,53 @@ An attack checks that target again on release. A stale target refuses instead of
 A defense during an incoming exchange addresses only that exchange's opponent.
 Without a target, either slot demonstrates its move alone toward the side the character faces, with no victory or fabricated opponent.
 
+## Positions
+
+A won takedown starts a position for both fighters: the server keeps a hold (`CombatState.Hold`) with the pair number,
+the partner, the position, the side (top or bottom), the selections and the idle time.
+In each list the first move is the most common one and is selected by default. The last list holds submissions.
+The fighter underneath can defend in every position, also against a submission.
+
+| Position | Top attacks | Top defenses | Bottom attacks | Bottom defenses |
+|---|---|---|---|---|
+| Standing | double-leg, single-leg, body-lock | sprawl, frame, hip escape | — | — |
+| Opponent down | closed guard, knee-cut pass, mount | — | — | hip escape, knee shield, technical stand-up |
+| Guard | knee-cut pass, toreando pass | posture, base | armbar, triangle, scissor sweep | knee shield, hip escape |
+| Side control | americana, kimura, mount | — | — | elbow tuck, hip escape |
+| Mount | americana, cross-collar choke, armbar | — | — | elbow tuck, bridge |
+
+| From | Attack | Unanswered | Matching defense | Defended |
+|---|---|---|---|---|
+| Standing | double-leg, single-leg, body-lock | opponent down, attacker on top | sprawl, hip escape, frame | standing |
+| Opponent down | closed guard | guard, attacker on top | technical stand-up | standing |
+| Opponent down | knee-cut pass | side control | knee shield | guard, attacker on top |
+| Opponent down | mount | mount | hip escape | guard, attacker on top |
+| Guard (top) | knee-cut pass / toreando pass | side control | knee shield / hip escape | guard |
+| Guard (bottom) | armbar / triangle | submission, both stand | posture | guard |
+| Guard (bottom) | scissor sweep | mount, the sweeper on top | base | guard |
+| Side control | americana / kimura | submission, both stand | elbow tuck | side control |
+| Side control | mount | mount | hip escape | guard, attacker on top |
+| Mount | americana / armbar | submission, both stand | elbow tuck | mount |
+| Mount | cross-collar choke | submission, both stand | bridge | guard, defender on top |
+
+Another timely defense gives `escaped` and keeps the position. Two attacks on the ground in the reciprocal window draw
+and keep the position. Standing keeps its matchups.
+Selections reset to the first move of each list when the position or the side changes, and stay when both stay.
+The standing loadout is never changed by a position.
+An empty list (the bottom's attacks in opponent down, side control and mount; the top's defenses there) is refused as blocked.
+In a position an attack goes only to the partner, with no reach or facing check; a defense answers only an incoming attack.
+A third player cannot attack either fighter of a position. Walking, jumping and every action other than selection,
+use, pause, resume and profile edit are refused while a position lasts.
+A position ends after 5000 ms with no exchange, after a submission, a technical stand-up, a cancel, a pause, a disconnect
+or lost eligibility of either fighter; then both stand at their own places and the 1000 ms re-attack protection covers both.
+The server alone judges; `web/src/combat.ts` mirrors the table only for the lists, the names and the pictures.
+
+The buttons show the selected move of the current list, and the selector offers only that list with the first move marked.
+An empty list leaves its button in place, dimmed and without a picture; a tap shows *no attack from here* (`combatNoAttack`).
+A defense tap in a position with no incoming attack shows *wait for the partner's attack* (`combatWaitAttack`).
+Captions on the ground name the position reached, a reversal, a submission won (the partner taps) or lost (you tap),
+and *attack blocked* for `escaped`.
+
 ## Facing
 
 Every character keeps the side it last walked to; a new one faces right. A turn against a wall counts.
@@ -62,11 +111,22 @@ Every move has its own key poses, blended smoothly through windup, action and re
 | Hip escape | Sit down; post one hand, slide the hips away; technical stand-up |
 
 A defender without a response waits in a guarded stance.
-Recovery shows the outcome: a winner follows to a top kneel, a taken-down player falls to the back with guard frames
-and stands up technically, a sprawled double-leg shooter is flattened, a draw is a collar-tie clinch, and other
-results return to stance. Every exchange ends standing, at the height of the ordinary standing picture.
+Recovery shows the outcome: a winner follows to a top kneel over the taken-down player on its back (the opponent-down picture),
+a sprawled double-leg shooter is flattened, a draw is a collar-tie clinch, and other results return to stance.
+An exchange that opens no position ends standing, at the height of the ordinary standing picture.
 
-The two fighters of one exchange, matched by the shared exchange number, are posed together (`combatFigures`).
+Each position has one pair picture, shown between exchanges by the owner and by peers (`POSITION_FRAMES`):
+opponent down (top kneel at the legs, bottom on the back), guard (top kneeling upright between the legs, bottom on the back
+with the legs up round the waist), side control (top chest across the chest) and mount (top sitting on the hips).
+The top fighter is placed over the hips or the middle of the fighter underneath.
+A ground exchange keeps the start picture through windup, adds the key change of its move in the action
+(passes slide the knee across or push the knees aside, mount steps a leg over, the sweep scissors the legs,
+americana and kimura bend the near arm, the armbar swings a leg over, the triangle closes the legs, the choke crosses the hands,
+the defenses post, base, shield, tuck the elbows or bridge) with the hands on the partner, and blends in recovery to the picture
+of the place its result leads to; a submission or a technical stand-up ends with both standing.
+
+The two fighters of one exchange, matched by the shared exchange number, or of one position, matched by the pair number,
+are posed together (`combatFigures`).
 They turn to each other. The attacker closes the gap and its hands land on the partner's grip points:
 
 | Attack | Grip |
@@ -79,7 +139,7 @@ The partner answers in the same time line: an unanswered or beaten partner falls
 a sprawl lies over the flattened shooter; a hip escape frees the held leg; a frame pushes both hands against the attacker's chest;
 a frame against another attack breaks the grip; two equal attacks end in a collar-tie clinch with a hand on each neck.
 A lone fighter, also a practice move, faces its own side. A figure turned left is the mirror picture of the same place turned right.
-Drawing shifts never change world positions, and both fighters end standing at their own places.
+Drawing shifts never change world positions; when a position ends both fighters stand at their own places.
 
 ## Eligibility
 
@@ -139,8 +199,9 @@ Paused owners retain recovery until explicit resume; their partners recover norm
 Both candidates validate before either commits, including response and cancellation changes.
 Exchange advancement uses stable exchange order. A failed participant cannot commit only its partner's combat progress.
 
-The owner receives its loadout and current exchange.
-Peers receive only performed moves, role, phase, elapsed time and visible result.
+The owner receives its loadout, current exchange and hold.
+Peers receive only performed moves, role, phase, elapsed time and visible result, and for a position only the pair number,
+the position and the side (`PublicCombatHold`), on a busy fighter.
 They receive no unplayed choices, opponent identity, inventory, source identity, name or lesson data.
 Positions remain authoritative world centers; vector poses only change the drawing.
 Managed recovery never falls back to local combat.
@@ -150,6 +211,10 @@ Managed recovery never falls back to local combat.
 The additive v2 intents are CombatSelect44 and CombatUse45.
 CoreState combat uses tag 9; Character public combat uses tag 12, after the released Outfit at tag 11.
 The facing side is the enum `Facing` (unspecified, left, right): `Character.facing` uses tag 13 and `ActorState.facing` tag 11.
+`CombatMove` values 7–22 are the ground moves; `CombatPosition` is standing 0, down 1, guard 2, side control 3, mount 4.
+`CombatState.hold` uses tag 4 (`CombatHold`: id, partner_id, position, top, optional attack and defense, idle_ms);
+`Character.combat_hold` uses tag 14 (`PublicCombatHold`: id, position, top).
+The browser rejects a hold outside positions 1–4, a selection outside its list or a public hold on a fighter that is not busy.
 Unspecified means right.
 Selection accepts only a move from its slot. Explicit invalid targets refuse rather than becoming practice.
 Absent combat means default idle state. Malformed present combat cannot replace accepted state.

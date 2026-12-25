@@ -18,6 +18,31 @@ enum CombatMove {
   COMBAT_MOVE_SPRAWL = 4;
   COMBAT_MOVE_FRAME = 5;
   COMBAT_MOVE_HIP_ESCAPE = 6;
+  COMBAT_MOVE_CLOSED_GUARD = 7;
+  COMBAT_MOVE_KNEE_CUT = 8;
+  COMBAT_MOVE_MOUNT = 9;
+  COMBAT_MOVE_TOREANDO = 10;
+  COMBAT_MOVE_ARMBAR = 11;
+  COMBAT_MOVE_TRIANGLE = 12;
+  COMBAT_MOVE_SCISSOR_SWEEP = 13;
+  COMBAT_MOVE_AMERICANA = 14;
+  COMBAT_MOVE_KIMURA = 15;
+  COMBAT_MOVE_COLLAR_CHOKE = 16;
+  COMBAT_MOVE_TECHNICAL_STAND_UP = 17;
+  COMBAT_MOVE_KNEE_SHIELD = 18;
+  COMBAT_MOVE_POSTURE = 19;
+  COMBAT_MOVE_BASE = 20;
+  COMBAT_MOVE_ELBOW_TUCK = 21;
+  COMBAT_MOVE_BRIDGE = 22;
+}
+
+// standing has no hold
+enum CombatPosition {
+  COMBAT_POSITION_UNSPECIFIED = 0;
+  COMBAT_POSITION_DOWN = 1;
+  COMBAT_POSITION_GUARD = 2;
+  COMBAT_POSITION_SIDE_CONTROL = 3;
+  COMBAT_POSITION_MOUNT = 4;
 }
 
 enum CombatRole {
@@ -58,6 +83,24 @@ message CombatState {
   CombatMove attack = 1;
   CombatMove defense = 2;
   CombatExchange active = 3;
+  CombatHold hold = 4;
+}
+
+// the position a pair keeps between exchanges; id is the exchange that opened it
+message CombatHold {
+  uint64 id = 1;
+  uint64 partner_id = 2;
+  CombatPosition position = 3;
+  bool top = 4;
+  optional CombatMove attack = 5;
+  optional CombatMove defense = 6;
+  uint32 idle_ms = 7;
+}
+
+message PublicCombatHold {
+  uint64 id = 1;
+  CombatPosition position = 2;
+  bool top = 3;
 }
 
 message CombatExchange {

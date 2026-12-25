@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import type * as Phaser from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { COMBAT_ATTACKS } from '../combat';
+import { COMBAT_ATTACKS, COMBAT_MOVES, combatList } from '../combat';
 import { COMBAT_TEXTS } from '../combat-texts';
 import type { Language } from '../language';
 import type { CombatExchange, CombatMove, CombatSlot, CombatState } from '../meet/gameplay';
@@ -369,5 +369,84 @@ describe('combat controls', () => {
     view.setView({ visible: true });
     expect(view.discAt(places.attack), 'attack button').toBeDefined();
     expect(view.discAt(places.defense), 'defense button').toBeDefined();
+  });
+});
+
+describe('combat lists by position', () => {
+  const HOLD = { id: 41, partnerId: 7, idleMs: 0 } as const;
+
+  it('lists for every position and side only its own moves, most common first, and the standing moves without a hold', () => {
+    for (const [hold, attacks, defenses] of [
+      [undefined, ['double-leg', 'single-leg', 'body-lock'], ['sprawl', 'frame', 'hip-escape']],
+      [{ position: 'down', top: true }, ['closed-guard', 'knee-cut', 'mount'], []],
+      [{ position: 'down', top: false }, [], ['hip-escape', 'knee-shield', 'technical-stand-up']],
+      [{ position: 'guard', top: true }, ['knee-cut', 'toreando'], ['posture', 'base']],
+      [{ position: 'guard', top: false }, ['armbar', 'triangle', 'scissor-sweep'], ['knee-shield', 'hip-escape']],
+      [{ position: 'side-control', top: true }, ['americana', 'kimura', 'mount'], []],
+      [{ position: 'side-control', top: false }, [], ['elbow-tuck', 'hip-escape']],
+      [{ position: 'mount', top: true }, ['americana', 'collar-choke', 'armbar'], []],
+      [{ position: 'mount', top: false }, [], ['elbow-tuck', 'bridge']],
+    ] as const) {
+      const where = hold === undefined ? 'standing' : `${hold.position} ${hold.top ? 'top' : 'bottom'}`;
+      expect([combatList(hold, 'attack'), combatList(hold, 'defense')], where).toEqual([attacks, defenses]);
+    }
+  });
+
+  function choiceTexts(view: ReturnType<typeof controlsAt>): readonly string[] {
+    const names: readonly string[] = Object.values(COMBAT_TEXTS.en.moves);
+    return view.drawings.filter((drawing) => drawing.visible && drawing.text !== '' && names.includes(drawing.text))
+      .sort((a, b) => a.y - b.y || a.x - b.x).map(({ text }) => text);
+  }
+
+  it('opens only the moves of the current position and side and selects the one tapped', () => {
+    for (const [slot, hold, moves] of [
+      ['attack', { position: 'guard', top: false, attack: 'armbar', defense: 'knee-shield' }, ['armbar', 'triangle', 'scissor-sweep']],
+      ['attack', { position: 'guard', top: true, attack: 'knee-cut', defense: 'posture' }, ['knee-cut', 'toreando']],
+      ['defense', { position: 'mount', top: false, defense: 'elbow-tuck' }, ['elbow-tuck', 'bridge']],
+    ] as const) {
+      const view = controlsAt();
+      view.setState({ attack: 'single-leg', defense: 'sprawl', hold: { ...HOLD, ...hold } });
+      const pressed = slot === 'attack' ? view.attack() : placesOf(WIDE).defense;
+      view.down(pressed);
+      view.hold();
+      const names = moves.map((move) => COMBAT_TEXTS.en.moves[move]);
+      expect(choiceTexts(view), `${hold.position} ${slot} choices`).toEqual(names);
+      view.up({ x: 10, y: 10 });
+      const last = view.point(names.at(-1) ?? expect.unreachable('no move'));
+      view.down(last);
+      view.up(last);
+      expect(view.selections, `${hold.position} ${slot} tap`).toEqual([{ slot, move: moves.at(-1) }]);
+    }
+  });
+
+  it('dims a button whose list is empty in the position and opens no choices for it', () => {
+    for (const [slot, hold] of [
+      ['attack', { position: 'down', top: false, defense: 'hip-escape' }],
+      ['defense', { position: 'mount', top: true, attack: 'americana' }],
+    ] as const) {
+      const view = controlsAt();
+      view.setState({ attack: 'single-leg', defense: 'sprawl', hold: { ...HOLD, ...hold } });
+      const places = placesOf(WIDE);
+      const empty = slot === 'attack' ? places.attack : places.defense;
+      const full = slot === 'attack' ? places.defense : places.attack;
+      expect(view.discAt(empty)?.alpha, `${slot} of ${hold.position}`).toBeLessThan(1);
+      expect(view.discAt(full)?.alpha, `the other button of ${hold.position}`).toBe(1);
+      view.down(empty);
+      view.hold();
+      expect(choiceTexts(view), `choices of the empty ${slot}`).toEqual([]);
+      expect(view.selections).toEqual([]);
+    }
+  });
+
+  it('names every move and every chain caption and notice in all four languages', () => {
+    for (const language of ['en', 'ka', 'ru', 'uk'] as const) {
+      const texts = COMBAT_TEXTS[language];
+      const names = COMBAT_MOVES.map((move) => texts.moves[move]);
+      expect(names.filter((name) => name.trim() === ''), `${language}: moves without a name`).toEqual([]);
+      expect(new Set(names).size, `${language}: every move has its own name`).toBe(COMBAT_MOVES.length);
+      const chain = { noAttack: texts.noAttack, waitAttack: texts.waitAttack, reversal: texts.reversal, submissionWon: texts.submissionWon,
+        submissionLost: texts.submissionLost, blocked: texts.blocked, ...texts.positions };
+      expect(Object.entries(chain).filter(([, text]) => text.trim() === '').map(([key]) => key), `${language}: captions without text`).toEqual([]);
+    }
   });
 });
