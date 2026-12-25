@@ -146,6 +146,7 @@ export function addShopCatalogue(scene: Phaser.Scene, texts: ShopTexts, onClose:
     close,
     isOpen: () => opened,
     layOut,
-    destroy: () => { retired = true; close(); for (const object of objects) object.destroy(); },
+    // at scene shutdown Phaser has already destroyed these objects, and changing their input then throws
+    destroy: () => { retired = true; opened = false; chosen = undefined; for (const object of objects) object.destroy(); },
   };
 }
