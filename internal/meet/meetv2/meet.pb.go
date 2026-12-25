@@ -1918,6 +1918,7 @@ type Character struct {
 	Outfit        *Outfit                `protobuf:"varint,11,opt,name=outfit,proto3,enum=gladius.meet.v2.Outfit,oneof" json:"outfit,omitempty"`
 	Combat        *PublicCombat          `protobuf:"bytes,12,opt,name=combat,proto3" json:"combat,omitempty"`
 	Facing        Facing                 `protobuf:"varint,13,opt,name=facing,proto3,enum=gladius.meet.v2.Facing" json:"facing,omitempty"`
+	CombatHold    *PublicCombatHold      `protobuf:"bytes,14,opt,name=combat_hold,json=combatHold,proto3" json:"combat_hold,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2041,6 +2042,13 @@ func (x *Character) GetFacing() Facing {
 		return x.Facing
 	}
 	return Facing_FACING_UNSPECIFIED
+}
+
+func (x *Character) GetCombatHold() *PublicCombatHold {
+	if x != nil {
+		return x.CombatHold
+	}
+	return nil
 }
 
 type OtherPlayer struct {
@@ -6457,7 +6465,7 @@ const file_gladius_meet_v2_meet_proto_rawDesc = "" +
 	"\n" +
 	"generation\x18\x05 \x01(\x04R\n" +
 	"generationB\x0f\n" +
-	"\r_game_time_ms\"\xb3\x04\n" +
+	"\r_game_time_ms\"\xf7\x04\n" +
 	"\tCharacter\x12\x11\n" +
 	"\x01x\x18\x01 \x01(\x01H\x00R\x01x\x88\x01\x01\x12)\n" +
 	"\x04pose\x18\x02 \x01(\x0e2\x15.gladius.meet.v2.PoseR\x04pose\x12/\n" +
@@ -6473,7 +6481,9 @@ const file_gladius_meet_v2_meet_proto_rawDesc = "" +
 	" \x01(\v2\x1d.gladius.meet.v2.PublicMotionR\x06motion\x124\n" +
 	"\x06outfit\x18\v \x01(\x0e2\x17.gladius.meet.v2.OutfitH\x03R\x06outfit\x88\x01\x01\x125\n" +
 	"\x06combat\x18\f \x01(\v2\x1d.gladius.meet.v2.PublicCombatR\x06combat\x12/\n" +
-	"\x06facing\x18\r \x01(\x0e2\x17.gladius.meet.v2.FacingR\x06facingB\x04\n" +
+	"\x06facing\x18\r \x01(\x0e2\x17.gladius.meet.v2.FacingR\x06facing\x12B\n" +
+	"\vcombat_hold\x18\x0e \x01(\v2!.gladius.meet.v2.PublicCombatHoldR\n" +
+	"combatHoldB\x04\n" +
 	"\x02_xB\a\n" +
 	"\x05_beltB\a\n" +
 	"\x05_seatB\t\n" +
@@ -7131,30 +7141,31 @@ var file_gladius_meet_v2_meet_proto_goTypes = []any{
 	(Belt)(0),                    // 91: gladius.meet.v2.Belt
 	(TrainSeat)(0),               // 92: gladius.meet.v2.TrainSeat
 	(*PublicCombat)(nil),         // 93: gladius.meet.v2.PublicCombat
-	(*WholeBottle)(nil),          // 94: gladius.meet.v2.WholeBottle
-	(*KitchenWaterSeed)(nil),     // 95: gladius.meet.v2.KitchenWaterSeed
-	(*CombatSelect)(nil),         // 96: gladius.meet.v2.CombatSelect
-	(*CombatUse)(nil),            // 97: gladius.meet.v2.CombatUse
-	(*SchoolUseTarget)(nil),      // 98: gladius.meet.v2.SchoolUseTarget
-	(*SchoolAnswer)(nil),         // 99: gladius.meet.v2.SchoolAnswer
-	(*SchoolContinue)(nil),       // 100: gladius.meet.v2.SchoolContinue
-	(*SchoolChoose)(nil),         // 101: gladius.meet.v2.SchoolChoose
-	(*SchoolReplay)(nil),         // 102: gladius.meet.v2.SchoolReplay
-	(*SchoolClose)(nil),          // 103: gladius.meet.v2.SchoolClose
-	(*SchoolServe)(nil),          // 104: gladius.meet.v2.SchoolServe
-	(*SchoolReview)(nil),         // 105: gladius.meet.v2.SchoolReview
-	(*HydrationDrink)(nil),       // 106: gladius.meet.v2.HydrationDrink
-	(*HydrationRefill)(nil),      // 107: gladius.meet.v2.HydrationRefill
-	(*HydrationSuspend)(nil),     // 108: gladius.meet.v2.HydrationSuspend
-	(*HydrationContinue)(nil),    // 109: gladius.meet.v2.HydrationContinue
-	(Dish)(0),                    // 110: gladius.meet.v2.Dish
-	(BjjMove)(0),                 // 111: gladius.meet.v2.BjjMove
-	(*SchoolState)(nil),          // 112: gladius.meet.v2.SchoolState
-	(*HydrationState)(nil),       // 113: gladius.meet.v2.HydrationState
-	(*Box)(nil),                  // 114: gladius.meet.v2.Box
-	(*Anchor)(nil),               // 115: gladius.meet.v2.Anchor
-	(PortalOrigin)(0),            // 116: gladius.meet.v2.PortalOrigin
-	(*CombatState)(nil),          // 117: gladius.meet.v2.CombatState
+	(*PublicCombatHold)(nil),     // 94: gladius.meet.v2.PublicCombatHold
+	(*WholeBottle)(nil),          // 95: gladius.meet.v2.WholeBottle
+	(*KitchenWaterSeed)(nil),     // 96: gladius.meet.v2.KitchenWaterSeed
+	(*CombatSelect)(nil),         // 97: gladius.meet.v2.CombatSelect
+	(*CombatUse)(nil),            // 98: gladius.meet.v2.CombatUse
+	(*SchoolUseTarget)(nil),      // 99: gladius.meet.v2.SchoolUseTarget
+	(*SchoolAnswer)(nil),         // 100: gladius.meet.v2.SchoolAnswer
+	(*SchoolContinue)(nil),       // 101: gladius.meet.v2.SchoolContinue
+	(*SchoolChoose)(nil),         // 102: gladius.meet.v2.SchoolChoose
+	(*SchoolReplay)(nil),         // 103: gladius.meet.v2.SchoolReplay
+	(*SchoolClose)(nil),          // 104: gladius.meet.v2.SchoolClose
+	(*SchoolServe)(nil),          // 105: gladius.meet.v2.SchoolServe
+	(*SchoolReview)(nil),         // 106: gladius.meet.v2.SchoolReview
+	(*HydrationDrink)(nil),       // 107: gladius.meet.v2.HydrationDrink
+	(*HydrationRefill)(nil),      // 108: gladius.meet.v2.HydrationRefill
+	(*HydrationSuspend)(nil),     // 109: gladius.meet.v2.HydrationSuspend
+	(*HydrationContinue)(nil),    // 110: gladius.meet.v2.HydrationContinue
+	(Dish)(0),                    // 111: gladius.meet.v2.Dish
+	(BjjMove)(0),                 // 112: gladius.meet.v2.BjjMove
+	(*SchoolState)(nil),          // 113: gladius.meet.v2.SchoolState
+	(*HydrationState)(nil),       // 114: gladius.meet.v2.HydrationState
+	(*Box)(nil),                  // 115: gladius.meet.v2.Box
+	(*Anchor)(nil),               // 116: gladius.meet.v2.Anchor
+	(PortalOrigin)(0),            // 117: gladius.meet.v2.PortalOrigin
+	(*CombatState)(nil),          // 118: gladius.meet.v2.CombatState
 }
 var file_gladius_meet_v2_meet_proto_depIdxs = []int32{
 	23,  // 0: gladius.meet.v2.ClientFrame.join:type_name -> gladius.meet.v2.Join
@@ -7184,122 +7195,123 @@ var file_gladius_meet_v2_meet_proto_depIdxs = []int32{
 	7,   // 24: gladius.meet.v2.Character.outfit:type_name -> gladius.meet.v2.Outfit
 	93,  // 25: gladius.meet.v2.Character.combat:type_name -> gladius.meet.v2.PublicCombat
 	8,   // 26: gladius.meet.v2.Character.facing:type_name -> gladius.meet.v2.Facing
-	29,  // 27: gladius.meet.v2.OtherPlayer.character:type_name -> gladius.meet.v2.Character
-	30,  // 28: gladius.meet.v2.Players.players:type_name -> gladius.meet.v2.OtherPlayer
-	75,  // 29: gladius.meet.v2.Players.world:type_name -> gladius.meet.v2.PlaceState
-	35,  // 30: gladius.meet.v2.Roster.players:type_name -> gladius.meet.v2.RosterPlayer
-	90,  // 31: gladius.meet.v2.GameplayProfile.gender:type_name -> gladius.meet.v2.Gender
-	91,  // 32: gladius.meet.v2.GameplayProfile.belt:type_name -> gladius.meet.v2.Belt
-	39,  // 33: gladius.meet.v2.OpenGame.create:type_name -> gladius.meet.v2.CreateGame
-	40,  // 34: gladius.meet.v2.OpenGame.resume:type_name -> gladius.meet.v2.ResumeGame
-	37,  // 35: gladius.meet.v2.CreateGame.profile:type_name -> gladius.meet.v2.GameplayProfile
-	43,  // 36: gladius.meet.v2.CreateGame.inventory:type_name -> gladius.meet.v2.InventorySeed
-	94,  // 37: gladius.meet.v2.InventorySlot.water_bottle:type_name -> gladius.meet.v2.WholeBottle
-	41,  // 38: gladius.meet.v2.InventorySeed.slots:type_name -> gladius.meet.v2.InventorySlot
-	42,  // 39: gladius.meet.v2.InventorySeed.using:type_name -> gladius.meet.v2.ItemUse
-	95,  // 40: gladius.meet.v2.InventorySeed.kitchen_water:type_name -> gladius.meet.v2.KitchenWaterSeed
-	41,  // 41: gladius.meet.v2.InventoryState.slots:type_name -> gladius.meet.v2.InventorySlot
-	42,  // 42: gladius.meet.v2.InventoryState.using:type_name -> gladius.meet.v2.ItemUse
-	46,  // 43: gladius.meet.v2.GameplayIntent.move:type_name -> gladius.meet.v2.Move
-	47,  // 44: gladius.meet.v2.GameplayIntent.jump:type_name -> gladius.meet.v2.Jump
-	48,  // 45: gladius.meet.v2.GameplayIntent.use_target:type_name -> gladius.meet.v2.UseTarget
-	49,  // 46: gladius.meet.v2.GameplayIntent.sit:type_name -> gladius.meet.v2.Sit
-	50,  // 47: gladius.meet.v2.GameplayIntent.stand:type_name -> gladius.meet.v2.Stand
-	51,  // 48: gladius.meet.v2.GameplayIntent.select_slot:type_name -> gladius.meet.v2.SelectSlot
-	52,  // 49: gladius.meet.v2.GameplayIntent.use_selected:type_name -> gladius.meet.v2.UseSelected
-	53,  // 50: gladius.meet.v2.GameplayIntent.pause:type_name -> gladius.meet.v2.Pause
-	54,  // 51: gladius.meet.v2.GameplayIntent.resume:type_name -> gladius.meet.v2.Resume
-	55,  // 52: gladius.meet.v2.GameplayIntent.edit_profile:type_name -> gladius.meet.v2.EditProfile
-	56,  // 53: gladius.meet.v2.GameplayIntent.return_source:type_name -> gladius.meet.v2.ReturnSource
-	27,  // 54: gladius.meet.v2.GameplayIntent.give_five:type_name -> gladius.meet.v2.GiveFive
-	59,  // 55: gladius.meet.v2.GameplayIntent.restaurant:type_name -> gladius.meet.v2.Restaurant
-	60,  // 56: gladius.meet.v2.GameplayIntent.club:type_name -> gladius.meet.v2.Club
-	96,  // 57: gladius.meet.v2.GameplayIntent.combat_select:type_name -> gladius.meet.v2.CombatSelect
-	97,  // 58: gladius.meet.v2.GameplayIntent.combat_use:type_name -> gladius.meet.v2.CombatUse
-	57,  // 59: gladius.meet.v2.GameplayIntent.shop_buy:type_name -> gladius.meet.v2.ShopBuy
-	58,  // 60: gladius.meet.v2.GameplayIntent.shop_return:type_name -> gladius.meet.v2.ShopReturn
-	98,  // 61: gladius.meet.v2.GameplayIntent.school_use_target:type_name -> gladius.meet.v2.SchoolUseTarget
-	99,  // 62: gladius.meet.v2.GameplayIntent.school_answer:type_name -> gladius.meet.v2.SchoolAnswer
-	100, // 63: gladius.meet.v2.GameplayIntent.school_continue:type_name -> gladius.meet.v2.SchoolContinue
-	101, // 64: gladius.meet.v2.GameplayIntent.school_choose:type_name -> gladius.meet.v2.SchoolChoose
-	102, // 65: gladius.meet.v2.GameplayIntent.school_replay:type_name -> gladius.meet.v2.SchoolReplay
-	103, // 66: gladius.meet.v2.GameplayIntent.school_close:type_name -> gladius.meet.v2.SchoolClose
-	104, // 67: gladius.meet.v2.GameplayIntent.school_serve:type_name -> gladius.meet.v2.SchoolServe
-	105, // 68: gladius.meet.v2.GameplayIntent.school_review:type_name -> gladius.meet.v2.SchoolReview
-	106, // 69: gladius.meet.v2.GameplayIntent.hydration_drink:type_name -> gladius.meet.v2.HydrationDrink
-	107, // 70: gladius.meet.v2.GameplayIntent.hydration_refill:type_name -> gladius.meet.v2.HydrationRefill
-	108, // 71: gladius.meet.v2.GameplayIntent.hydration_suspend:type_name -> gladius.meet.v2.HydrationSuspend
-	109, // 72: gladius.meet.v2.GameplayIntent.hydration_continue:type_name -> gladius.meet.v2.HydrationContinue
-	92,  // 73: gladius.meet.v2.Sit.seat:type_name -> gladius.meet.v2.TrainSeat
-	0,   // 74: gladius.meet.v2.UseSelected.action:type_name -> gladius.meet.v2.SelectedAction
-	37,  // 75: gladius.meet.v2.EditProfile.profile:type_name -> gladius.meet.v2.GameplayProfile
-	1,   // 76: gladius.meet.v2.ShopBuy.sku:type_name -> gladius.meet.v2.ShopSku
-	2,   // 77: gladius.meet.v2.Restaurant.action:type_name -> gladius.meet.v2.RestaurantAction
-	110, // 78: gladius.meet.v2.Restaurant.dish:type_name -> gladius.meet.v2.Dish
-	3,   // 79: gladius.meet.v2.Club.action:type_name -> gladius.meet.v2.ClubAction
-	111, // 80: gladius.meet.v2.Club.move:type_name -> gladius.meet.v2.BjjMove
-	4,   // 81: gladius.meet.v2.IntentResult.status:type_name -> gladius.meet.v2.IntentStatus
-	5,   // 82: gladius.meet.v2.IntentResult.refusal:type_name -> gladius.meet.v2.Refusal
-	6,   // 83: gladius.meet.v2.OpenResult.status:type_name -> gladius.meet.v2.OpenStatus
-	75,  // 84: gladius.meet.v2.OwnerSnapshot.place:type_name -> gladius.meet.v2.PlaceState
-	66,  // 85: gladius.meet.v2.OwnerSnapshot.actor:type_name -> gladius.meet.v2.ActorState
-	44,  // 86: gladius.meet.v2.OwnerSnapshot.inventory:type_name -> gladius.meet.v2.InventoryState
-	67,  // 87: gladius.meet.v2.OwnerSnapshot.sources:type_name -> gladius.meet.v2.SourceState
-	68,  // 88: gladius.meet.v2.OwnerSnapshot.activities:type_name -> gladius.meet.v2.ActivityState
-	65,  // 89: gladius.meet.v2.OwnerSnapshot.domains:type_name -> gladius.meet.v2.DomainState
-	37,  // 90: gladius.meet.v2.OwnerSnapshot.profile:type_name -> gladius.meet.v2.GameplayProfile
-	87,  // 91: gladius.meet.v2.OwnerSnapshot.core:type_name -> gladius.meet.v2.CoreState
-	112, // 92: gladius.meet.v2.DomainState.school:type_name -> gladius.meet.v2.SchoolState
-	113, // 93: gladius.meet.v2.DomainState.hydration:type_name -> gladius.meet.v2.HydrationState
-	89,  // 94: gladius.meet.v2.ActorState.pose:type_name -> gladius.meet.v2.Pose
-	92,  // 95: gladius.meet.v2.ActorState.seat:type_name -> gladius.meet.v2.TrainSeat
-	7,   // 96: gladius.meet.v2.ActorState.outfit:type_name -> gladius.meet.v2.Outfit
-	8,   // 97: gladius.meet.v2.ActorState.facing:type_name -> gladius.meet.v2.Facing
-	114, // 98: gladius.meet.v2.TargetSpec.bounds:type_name -> gladius.meet.v2.Box
-	9,   // 99: gladius.meet.v2.TargetSpec.reach_kind:type_name -> gladius.meet.v2.ReachKind
-	92,  // 100: gladius.meet.v2.SeatState.seat:type_name -> gladius.meet.v2.TrainSeat
-	10,  // 101: gladius.meet.v2.SeatState.occupant:type_name -> gladius.meet.v2.OccupantKind
-	115, // 102: gladius.meet.v2.SeatState.anchor:type_name -> gladius.meet.v2.Anchor
-	11,  // 103: gladius.meet.v2.PublicMotion.kind:type_name -> gladius.meet.v2.MotionKind
-	92,  // 104: gladius.meet.v2.NpcState.seat:type_name -> gladius.meet.v2.TrainSeat
-	72,  // 105: gladius.meet.v2.NpcState.motion:type_name -> gladius.meet.v2.PublicMotion
-	69,  // 106: gladius.meet.v2.PlaceState.targets:type_name -> gladius.meet.v2.TargetSpec
-	70,  // 107: gladius.meet.v2.PlaceState.seats:type_name -> gladius.meet.v2.SeatState
-	71,  // 108: gladius.meet.v2.PlaceState.journey:type_name -> gladius.meet.v2.JourneyState
-	73,  // 109: gladius.meet.v2.PlaceState.npcs:type_name -> gladius.meet.v2.NpcState
-	74,  // 110: gladius.meet.v2.PlaceState.lift:type_name -> gladius.meet.v2.LiftState
-	12,  // 111: gladius.meet.v2.RestState.kind:type_name -> gladius.meet.v2.RestKind
-	76,  // 112: gladius.meet.v2.RestState.sleep:type_name -> gladius.meet.v2.SleepState
-	14,  // 113: gladius.meet.v2.CookingState.dish:type_name -> gladius.meet.v2.CookedDish
-	110, // 114: gladius.meet.v2.TableUse.dish:type_name -> gladius.meet.v2.Dish
-	15,  // 115: gladius.meet.v2.RestaurantState.step:type_name -> gladius.meet.v2.RestaurantStep
-	110, // 116: gladius.meet.v2.RestaurantState.dishes:type_name -> gladius.meet.v2.Dish
-	79,  // 117: gladius.meet.v2.RestaurantState.eating:type_name -> gladius.meet.v2.TableUse
-	17,  // 118: gladius.meet.v2.PracticeState.phase:type_name -> gladius.meet.v2.PracticePhase
-	18,  // 119: gladius.meet.v2.PracticeState.feedback:type_name -> gladius.meet.v2.PracticeFeedback
-	111, // 120: gladius.meet.v2.PracticeState.move:type_name -> gladius.meet.v2.BjjMove
-	16,  // 121: gladius.meet.v2.ClubState.phase:type_name -> gladius.meet.v2.ClubPhase
-	81,  // 122: gladius.meet.v2.ClubState.practice:type_name -> gladius.meet.v2.PracticeState
-	19,  // 123: gladius.meet.v2.WashState.part:type_name -> gladius.meet.v2.WashPart
-	20,  // 124: gladius.meet.v2.DoorState.kind:type_name -> gladius.meet.v2.DoorKind
-	115, // 125: gladius.meet.v2.DoorState.arrival:type_name -> gladius.meet.v2.Anchor
-	116, // 126: gladius.meet.v2.DoorState.portal_origin:type_name -> gladius.meet.v2.PortalOrigin
-	116, // 127: gladius.meet.v2.NavigationState.origin:type_name -> gladius.meet.v2.PortalOrigin
-	85,  // 128: gladius.meet.v2.NavigationState.retained_train:type_name -> gladius.meet.v2.RetainedTrainArrival
-	77,  // 129: gladius.meet.v2.CoreState.rest:type_name -> gladius.meet.v2.RestState
-	13,  // 130: gladius.meet.v2.CoreState.holders:type_name -> gladius.meet.v2.HolderId
-	78,  // 131: gladius.meet.v2.CoreState.cooking:type_name -> gladius.meet.v2.CookingState
-	80,  // 132: gladius.meet.v2.CoreState.restaurant:type_name -> gladius.meet.v2.RestaurantState
-	82,  // 133: gladius.meet.v2.CoreState.club:type_name -> gladius.meet.v2.ClubState
-	83,  // 134: gladius.meet.v2.CoreState.wash:type_name -> gladius.meet.v2.WashState
-	84,  // 135: gladius.meet.v2.CoreState.transition:type_name -> gladius.meet.v2.DoorState
-	86,  // 136: gladius.meet.v2.CoreState.navigation:type_name -> gladius.meet.v2.NavigationState
-	117, // 137: gladius.meet.v2.CoreState.combat:type_name -> gladius.meet.v2.CombatState
-	138, // [138:138] is the sub-list for method output_type
-	138, // [138:138] is the sub-list for method input_type
-	138, // [138:138] is the sub-list for extension type_name
-	138, // [138:138] is the sub-list for extension extendee
-	0,   // [0:138] is the sub-list for field type_name
+	94,  // 27: gladius.meet.v2.Character.combat_hold:type_name -> gladius.meet.v2.PublicCombatHold
+	29,  // 28: gladius.meet.v2.OtherPlayer.character:type_name -> gladius.meet.v2.Character
+	30,  // 29: gladius.meet.v2.Players.players:type_name -> gladius.meet.v2.OtherPlayer
+	75,  // 30: gladius.meet.v2.Players.world:type_name -> gladius.meet.v2.PlaceState
+	35,  // 31: gladius.meet.v2.Roster.players:type_name -> gladius.meet.v2.RosterPlayer
+	90,  // 32: gladius.meet.v2.GameplayProfile.gender:type_name -> gladius.meet.v2.Gender
+	91,  // 33: gladius.meet.v2.GameplayProfile.belt:type_name -> gladius.meet.v2.Belt
+	39,  // 34: gladius.meet.v2.OpenGame.create:type_name -> gladius.meet.v2.CreateGame
+	40,  // 35: gladius.meet.v2.OpenGame.resume:type_name -> gladius.meet.v2.ResumeGame
+	37,  // 36: gladius.meet.v2.CreateGame.profile:type_name -> gladius.meet.v2.GameplayProfile
+	43,  // 37: gladius.meet.v2.CreateGame.inventory:type_name -> gladius.meet.v2.InventorySeed
+	95,  // 38: gladius.meet.v2.InventorySlot.water_bottle:type_name -> gladius.meet.v2.WholeBottle
+	41,  // 39: gladius.meet.v2.InventorySeed.slots:type_name -> gladius.meet.v2.InventorySlot
+	42,  // 40: gladius.meet.v2.InventorySeed.using:type_name -> gladius.meet.v2.ItemUse
+	96,  // 41: gladius.meet.v2.InventorySeed.kitchen_water:type_name -> gladius.meet.v2.KitchenWaterSeed
+	41,  // 42: gladius.meet.v2.InventoryState.slots:type_name -> gladius.meet.v2.InventorySlot
+	42,  // 43: gladius.meet.v2.InventoryState.using:type_name -> gladius.meet.v2.ItemUse
+	46,  // 44: gladius.meet.v2.GameplayIntent.move:type_name -> gladius.meet.v2.Move
+	47,  // 45: gladius.meet.v2.GameplayIntent.jump:type_name -> gladius.meet.v2.Jump
+	48,  // 46: gladius.meet.v2.GameplayIntent.use_target:type_name -> gladius.meet.v2.UseTarget
+	49,  // 47: gladius.meet.v2.GameplayIntent.sit:type_name -> gladius.meet.v2.Sit
+	50,  // 48: gladius.meet.v2.GameplayIntent.stand:type_name -> gladius.meet.v2.Stand
+	51,  // 49: gladius.meet.v2.GameplayIntent.select_slot:type_name -> gladius.meet.v2.SelectSlot
+	52,  // 50: gladius.meet.v2.GameplayIntent.use_selected:type_name -> gladius.meet.v2.UseSelected
+	53,  // 51: gladius.meet.v2.GameplayIntent.pause:type_name -> gladius.meet.v2.Pause
+	54,  // 52: gladius.meet.v2.GameplayIntent.resume:type_name -> gladius.meet.v2.Resume
+	55,  // 53: gladius.meet.v2.GameplayIntent.edit_profile:type_name -> gladius.meet.v2.EditProfile
+	56,  // 54: gladius.meet.v2.GameplayIntent.return_source:type_name -> gladius.meet.v2.ReturnSource
+	27,  // 55: gladius.meet.v2.GameplayIntent.give_five:type_name -> gladius.meet.v2.GiveFive
+	59,  // 56: gladius.meet.v2.GameplayIntent.restaurant:type_name -> gladius.meet.v2.Restaurant
+	60,  // 57: gladius.meet.v2.GameplayIntent.club:type_name -> gladius.meet.v2.Club
+	97,  // 58: gladius.meet.v2.GameplayIntent.combat_select:type_name -> gladius.meet.v2.CombatSelect
+	98,  // 59: gladius.meet.v2.GameplayIntent.combat_use:type_name -> gladius.meet.v2.CombatUse
+	57,  // 60: gladius.meet.v2.GameplayIntent.shop_buy:type_name -> gladius.meet.v2.ShopBuy
+	58,  // 61: gladius.meet.v2.GameplayIntent.shop_return:type_name -> gladius.meet.v2.ShopReturn
+	99,  // 62: gladius.meet.v2.GameplayIntent.school_use_target:type_name -> gladius.meet.v2.SchoolUseTarget
+	100, // 63: gladius.meet.v2.GameplayIntent.school_answer:type_name -> gladius.meet.v2.SchoolAnswer
+	101, // 64: gladius.meet.v2.GameplayIntent.school_continue:type_name -> gladius.meet.v2.SchoolContinue
+	102, // 65: gladius.meet.v2.GameplayIntent.school_choose:type_name -> gladius.meet.v2.SchoolChoose
+	103, // 66: gladius.meet.v2.GameplayIntent.school_replay:type_name -> gladius.meet.v2.SchoolReplay
+	104, // 67: gladius.meet.v2.GameplayIntent.school_close:type_name -> gladius.meet.v2.SchoolClose
+	105, // 68: gladius.meet.v2.GameplayIntent.school_serve:type_name -> gladius.meet.v2.SchoolServe
+	106, // 69: gladius.meet.v2.GameplayIntent.school_review:type_name -> gladius.meet.v2.SchoolReview
+	107, // 70: gladius.meet.v2.GameplayIntent.hydration_drink:type_name -> gladius.meet.v2.HydrationDrink
+	108, // 71: gladius.meet.v2.GameplayIntent.hydration_refill:type_name -> gladius.meet.v2.HydrationRefill
+	109, // 72: gladius.meet.v2.GameplayIntent.hydration_suspend:type_name -> gladius.meet.v2.HydrationSuspend
+	110, // 73: gladius.meet.v2.GameplayIntent.hydration_continue:type_name -> gladius.meet.v2.HydrationContinue
+	92,  // 74: gladius.meet.v2.Sit.seat:type_name -> gladius.meet.v2.TrainSeat
+	0,   // 75: gladius.meet.v2.UseSelected.action:type_name -> gladius.meet.v2.SelectedAction
+	37,  // 76: gladius.meet.v2.EditProfile.profile:type_name -> gladius.meet.v2.GameplayProfile
+	1,   // 77: gladius.meet.v2.ShopBuy.sku:type_name -> gladius.meet.v2.ShopSku
+	2,   // 78: gladius.meet.v2.Restaurant.action:type_name -> gladius.meet.v2.RestaurantAction
+	111, // 79: gladius.meet.v2.Restaurant.dish:type_name -> gladius.meet.v2.Dish
+	3,   // 80: gladius.meet.v2.Club.action:type_name -> gladius.meet.v2.ClubAction
+	112, // 81: gladius.meet.v2.Club.move:type_name -> gladius.meet.v2.BjjMove
+	4,   // 82: gladius.meet.v2.IntentResult.status:type_name -> gladius.meet.v2.IntentStatus
+	5,   // 83: gladius.meet.v2.IntentResult.refusal:type_name -> gladius.meet.v2.Refusal
+	6,   // 84: gladius.meet.v2.OpenResult.status:type_name -> gladius.meet.v2.OpenStatus
+	75,  // 85: gladius.meet.v2.OwnerSnapshot.place:type_name -> gladius.meet.v2.PlaceState
+	66,  // 86: gladius.meet.v2.OwnerSnapshot.actor:type_name -> gladius.meet.v2.ActorState
+	44,  // 87: gladius.meet.v2.OwnerSnapshot.inventory:type_name -> gladius.meet.v2.InventoryState
+	67,  // 88: gladius.meet.v2.OwnerSnapshot.sources:type_name -> gladius.meet.v2.SourceState
+	68,  // 89: gladius.meet.v2.OwnerSnapshot.activities:type_name -> gladius.meet.v2.ActivityState
+	65,  // 90: gladius.meet.v2.OwnerSnapshot.domains:type_name -> gladius.meet.v2.DomainState
+	37,  // 91: gladius.meet.v2.OwnerSnapshot.profile:type_name -> gladius.meet.v2.GameplayProfile
+	87,  // 92: gladius.meet.v2.OwnerSnapshot.core:type_name -> gladius.meet.v2.CoreState
+	113, // 93: gladius.meet.v2.DomainState.school:type_name -> gladius.meet.v2.SchoolState
+	114, // 94: gladius.meet.v2.DomainState.hydration:type_name -> gladius.meet.v2.HydrationState
+	89,  // 95: gladius.meet.v2.ActorState.pose:type_name -> gladius.meet.v2.Pose
+	92,  // 96: gladius.meet.v2.ActorState.seat:type_name -> gladius.meet.v2.TrainSeat
+	7,   // 97: gladius.meet.v2.ActorState.outfit:type_name -> gladius.meet.v2.Outfit
+	8,   // 98: gladius.meet.v2.ActorState.facing:type_name -> gladius.meet.v2.Facing
+	115, // 99: gladius.meet.v2.TargetSpec.bounds:type_name -> gladius.meet.v2.Box
+	9,   // 100: gladius.meet.v2.TargetSpec.reach_kind:type_name -> gladius.meet.v2.ReachKind
+	92,  // 101: gladius.meet.v2.SeatState.seat:type_name -> gladius.meet.v2.TrainSeat
+	10,  // 102: gladius.meet.v2.SeatState.occupant:type_name -> gladius.meet.v2.OccupantKind
+	116, // 103: gladius.meet.v2.SeatState.anchor:type_name -> gladius.meet.v2.Anchor
+	11,  // 104: gladius.meet.v2.PublicMotion.kind:type_name -> gladius.meet.v2.MotionKind
+	92,  // 105: gladius.meet.v2.NpcState.seat:type_name -> gladius.meet.v2.TrainSeat
+	72,  // 106: gladius.meet.v2.NpcState.motion:type_name -> gladius.meet.v2.PublicMotion
+	69,  // 107: gladius.meet.v2.PlaceState.targets:type_name -> gladius.meet.v2.TargetSpec
+	70,  // 108: gladius.meet.v2.PlaceState.seats:type_name -> gladius.meet.v2.SeatState
+	71,  // 109: gladius.meet.v2.PlaceState.journey:type_name -> gladius.meet.v2.JourneyState
+	73,  // 110: gladius.meet.v2.PlaceState.npcs:type_name -> gladius.meet.v2.NpcState
+	74,  // 111: gladius.meet.v2.PlaceState.lift:type_name -> gladius.meet.v2.LiftState
+	12,  // 112: gladius.meet.v2.RestState.kind:type_name -> gladius.meet.v2.RestKind
+	76,  // 113: gladius.meet.v2.RestState.sleep:type_name -> gladius.meet.v2.SleepState
+	14,  // 114: gladius.meet.v2.CookingState.dish:type_name -> gladius.meet.v2.CookedDish
+	111, // 115: gladius.meet.v2.TableUse.dish:type_name -> gladius.meet.v2.Dish
+	15,  // 116: gladius.meet.v2.RestaurantState.step:type_name -> gladius.meet.v2.RestaurantStep
+	111, // 117: gladius.meet.v2.RestaurantState.dishes:type_name -> gladius.meet.v2.Dish
+	79,  // 118: gladius.meet.v2.RestaurantState.eating:type_name -> gladius.meet.v2.TableUse
+	17,  // 119: gladius.meet.v2.PracticeState.phase:type_name -> gladius.meet.v2.PracticePhase
+	18,  // 120: gladius.meet.v2.PracticeState.feedback:type_name -> gladius.meet.v2.PracticeFeedback
+	112, // 121: gladius.meet.v2.PracticeState.move:type_name -> gladius.meet.v2.BjjMove
+	16,  // 122: gladius.meet.v2.ClubState.phase:type_name -> gladius.meet.v2.ClubPhase
+	81,  // 123: gladius.meet.v2.ClubState.practice:type_name -> gladius.meet.v2.PracticeState
+	19,  // 124: gladius.meet.v2.WashState.part:type_name -> gladius.meet.v2.WashPart
+	20,  // 125: gladius.meet.v2.DoorState.kind:type_name -> gladius.meet.v2.DoorKind
+	116, // 126: gladius.meet.v2.DoorState.arrival:type_name -> gladius.meet.v2.Anchor
+	117, // 127: gladius.meet.v2.DoorState.portal_origin:type_name -> gladius.meet.v2.PortalOrigin
+	117, // 128: gladius.meet.v2.NavigationState.origin:type_name -> gladius.meet.v2.PortalOrigin
+	85,  // 129: gladius.meet.v2.NavigationState.retained_train:type_name -> gladius.meet.v2.RetainedTrainArrival
+	77,  // 130: gladius.meet.v2.CoreState.rest:type_name -> gladius.meet.v2.RestState
+	13,  // 131: gladius.meet.v2.CoreState.holders:type_name -> gladius.meet.v2.HolderId
+	78,  // 132: gladius.meet.v2.CoreState.cooking:type_name -> gladius.meet.v2.CookingState
+	80,  // 133: gladius.meet.v2.CoreState.restaurant:type_name -> gladius.meet.v2.RestaurantState
+	82,  // 134: gladius.meet.v2.CoreState.club:type_name -> gladius.meet.v2.ClubState
+	83,  // 135: gladius.meet.v2.CoreState.wash:type_name -> gladius.meet.v2.WashState
+	84,  // 136: gladius.meet.v2.CoreState.transition:type_name -> gladius.meet.v2.DoorState
+	86,  // 137: gladius.meet.v2.CoreState.navigation:type_name -> gladius.meet.v2.NavigationState
+	118, // 138: gladius.meet.v2.CoreState.combat:type_name -> gladius.meet.v2.CombatState
+	139, // [139:139] is the sub-list for method output_type
+	139, // [139:139] is the sub-list for method input_type
+	139, // [139:139] is the sub-list for extension type_name
+	139, // [139:139] is the sub-list for extension extendee
+	0,   // [0:139] is the sub-list for field type_name
 }
 
 func init() { file_gladius_meet_v2_meet_proto_init() }

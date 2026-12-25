@@ -1,5 +1,5 @@
 import type * as Phaser from 'phaser';
-import { COMBAT_ATTACKS, COMBAT_DEFENSES } from '../combat';
+import { combatList, DEFAULT_COMBAT } from '../combat';
 import { COMBAT_TEXTS } from '../combat-texts';
 import type { Language } from '../language';
 import type { CombatMove, CombatSlot, CombatState } from '../meet/gameplay';
@@ -91,6 +91,9 @@ export function addCombatControls(scene: Phaser.Scene, language: Language, callb
   const hint = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '12px', color: '#000000', backgroundColor: '#ffffff', align: 'right' })
     .setOrigin(1, 1).setDepth(8).setVisible(false);
   let open: CombatSlot | undefined;
+  let current: CombatState = DEFAULT_COMBAT;
+  const movesOf = (slot: CombatSlot): readonly CombatMove[] => combatList(current.hold, slot);
+  const selectedOf = (slot: CombatSlot): CombatMove | undefined => current.hold === undefined ? current[slot] : current.hold[slot];
   let pending: { id: number; slot: CombatSlot; time: number; x: number; y: number } | undefined;
   let enabled = false;
   let lastWidth = 0;
@@ -99,7 +102,7 @@ export function addCombatControls(scene: Phaser.Scene, language: Language, callb
     hit.visible && Math.abs(pointer.x - hit.x) <= hit.displayWidth / 2 && Math.abs(pointer.y - hit.y) <= hit.displayHeight / 2;
   const cancel = (): void => { pending = undefined; open = undefined; };
   const pick = (index: number): void => {
-    const move = (open === 'attack' ? COMBAT_ATTACKS : COMBAT_DEFENSES)[index];
+    const move = open === undefined ? undefined : movesOf(open)[index];
     if (open !== undefined && move !== undefined) callbacks.select(open, move);
     cancel();
   };
@@ -108,7 +111,7 @@ export function addCombatControls(scene: Phaser.Scene, language: Language, callb
       if (!enabled || pointer === undefined) return;
       if (pending !== undefined) { cancel(); return; }
       callbacks.release();
-      if (open !== undefined) { open = open === slot ? undefined : slot; return; }
+      if (open !== undefined) { open = open === slot || movesOf(slot).length === 0 ? undefined : slot; return; }
       pending = { id: pointer.id, slot, time: performance.now(), x: pointer.x, y: pointer.y };
     }).on('pointerout', () => { if (open === undefined) pending = undefined; });
   }
@@ -124,7 +127,11 @@ export function addCombatControls(scene: Phaser.Scene, language: Language, callb
       return;
     }
     const card = slots.find(({ slot }) => slot === pending?.slot);
-    if (performance.now() - pending.time >= HOLD_MS) { open = pending.slot; pending = undefined; return; }
+    if (performance.now() - pending.time >= HOLD_MS) {
+      if (movesOf(pending.slot).length > 0) open = pending.slot;
+      pending = undefined;
+      return;
+    }
     const slot = pending.slot;
     cancel();
     if (card !== undefined && contains(card.hit, pointer)) callbacks.use(slot);
@@ -177,34 +184,37 @@ export function addCombatControls(scene: Phaser.Scene, language: Language, callb
       if (!enabled || width !== lastWidth || height !== lastHeight) cancel();
       lastWidth = width; lastHeight = height;
       if (!enabled || places === undefined) { hideAll(); return; }
-      if (pending !== undefined && performance.now() - pending.time >= HOLD_MS) open = pending.slot;
+      current = state;
+      if (pending !== undefined && performance.now() - pending.time >= HOLD_MS && movesOf(pending.slot).length > 0) open = pending.slot;
       shield.setVisible(open !== undefined).setPosition(width / 2, height / 2).setSize(width, height).setDisplaySize(width, height);
       if (shield.visible) shield.setInteractive(); else shield.disableInteractive();
       const response = state.active?.phase === 'windup' && state.active.role === 'defender' && state.active.move === undefined;
       const alpha = state.active === undefined || response ? 1 : DIMMED;
       for (const card of slots) {
         const { x, y, radius } = places[card.slot];
-        const move = state[card.slot];
+        const move = selectedOf(card.slot);
+        const empty = movesOf(card.slot).length === 0;
         const isOpen = open === card.slot;
+        const shade = empty ? DIMMED : alpha;
         card.hit.setVisible(true).setPosition(x, y).setDisplaySize(2 * radius, 2 * radius).setDepth(open === undefined ? 1 : 7)
-          .setStrokeStyle(isOpen ? BUTTON_BORDER_WIDTH + 2 : BUTTON_BORDER_WIDTH, isOpen ? OPEN_RIM : 0x000000).setAlpha(alpha).setInteractive();
-        if (card.drawn !== move) { drawCombatIcon(card.icon, move); card.drawn = move; }
-        card.icon.setVisible(true).setPosition(x, y).setScale(radius / BUTTON_RADIUS).setDepth(open === undefined ? 2 : 8).setAlpha(alpha);
+          .setStrokeStyle(isOpen ? BUTTON_BORDER_WIDTH + 2 : BUTTON_BORDER_WIDTH, isOpen ? OPEN_RIM : 0x000000).setAlpha(shade).setInteractive();
+        if (move !== undefined && card.drawn !== move) { drawCombatIcon(card.icon, move); card.drawn = move; }
+        card.icon.setVisible(!empty && move !== undefined).setPosition(x, y).setScale(radius / BUTTON_RADIUS).setDepth(open === undefined ? 2 : 8).setAlpha(shade);
       }
       const pairTop = Math.min(places.attack.y - places.attack.radius, places.defense.y - places.defense.radius);
       const clockBottom = clockStripHeight(width, height);
-      const moves = open === 'attack' ? COMBAT_ATTACKS : COMBAT_DEFENSES;
+      const moves = open === undefined ? [] : movesOf(open);
       const inRow = height < 500;
       const choiceWidth = inRow ? Math.min(210, (width - 2 * EDGE - 2 * CHOICE_GAP) / 3) : Math.min(width - 3 * EDGE, 300);
       const bottom = pairTop - EDGE;
       const choicesTop = Math.max(clockBottom + CHOICE_GAP, inRow ? bottom - CHOICE_HEIGHT : bottom - 3 * CHOICE_HEIGHT - 2 * CHOICE_GAP);
       choices.forEach((card, index) => {
         const move = moves[index] ?? 'sprawl';
-        const shown = open !== undefined;
+        const shown = open !== undefined && index < moves.length;
         const x = inRow ? width - EDGE - choiceWidth / 2 - (2 - index) * (choiceWidth + CHOICE_GAP) : width - EDGE - choiceWidth / 2;
         const y = (inRow ? choicesTop : choicesTop + index * (CHOICE_HEIGHT + CHOICE_GAP)) + CHOICE_HEIGHT / 2;
         card.hit.setVisible(shown).setPosition(x, y).setSize(choiceWidth, CHOICE_HEIGHT).setDisplaySize(choiceWidth, CHOICE_HEIGHT)
-          .setStrokeStyle(state[open ?? 'attack'] === move ? BUTTON_BORDER_WIDTH : 2, 0x000000);
+          .setStrokeStyle(selectedOf(open ?? 'attack') === move ? BUTTON_BORDER_WIDTH : 2, 0x000000);
         if (card.drawn !== move) { drawCombatIcon(card.icon, move); card.drawn = move; }
         card.icon.setVisible(shown).setPosition(x - choiceWidth / 2 + 30, y).setScale(0.5);
         card.label.setVisible(shown).setWordWrapWidth(choiceWidth - 60, true).setText(texts.moves[move]).setPosition(x + 22, y);

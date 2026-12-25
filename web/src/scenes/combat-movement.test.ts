@@ -1,6 +1,8 @@
+import type * as Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
-import type { CombatMove, CombatResult, CombatRole, PublicCombat } from '../meet/gameplay';
-import { type CombatBody, type CombatFigure, combatFigures, combatTargetOnSide, type Facing } from './combat-movement';
+import { COMBAT_MOVES } from '../combat';
+import type { CombatMove, CombatPosition, CombatResult, CombatRole, PublicCombat } from '../meet/gameplay';
+import { type CombatBody, type CombatFigure, combatFigures, combatTargetOnSide, drawCombatIcon, type Facing } from './combat-movement';
 import type { Point } from './person-limbs';
 
 const SIZE = 400;
@@ -271,7 +273,7 @@ describe('combat pair', () => {
   });
 
   it('ends every exchange with both fighters standing at their own places', () => {
-    for (const each of SCENARIOS) {
+    for (const each of SCENARIOS.filter(({ first }) => first.result !== 'won')) {
       for (const firstOnLeft of [true, false]) {
         const [first, second] = pair(each, END_MS, firstOnLeft);
         const firstX = firstOnLeft ? LEFT_X : LEFT_X + GAP;
@@ -287,7 +289,7 @@ describe('combat move alone', () => {
   const ahead = (body: CombatBody, point: Point, facing: Facing) => facing * (point.x - body.chest.x);
   const kneeOnMat = (body: CombatBody) => Math.min(...body.knees.map(above)) <= 0.075 * SIZE;
   const handsTogether = ({ hands: [first, second] }: CombatBody) => Math.hypot(first.x - second.x, first.y - second.y) <= 0.075 * SIZE;
-  const KEY_POSES: Readonly<Record<CombatMove, (body: CombatBody, facing: Facing) => boolean>> = {
+  const KEY_POSES: Readonly<Record<'double-leg' | 'single-leg' | 'body-lock' | 'sprawl' | 'frame' | 'hip-escape', (body: CombatBody, facing: Facing) => boolean>> = {
     'double-leg': (body, facing) => kneeOnMat(body) && body.hands.every((hand) => ahead(body, hand, facing) >= 0.05 * SIZE && hand.y > body.chest.y - 0.05 * SIZE),
     'single-leg': (body, facing) => kneeOnMat(body) && handsTogether(body) && body.hands.every((hand) => ahead(body, hand, facing) >= 0.05 * SIZE),
     'body-lock': (body, facing) => handsTogether(body) && body.hands.every((hand) => ahead(body, hand, facing) >= 0.05 * SIZE &&
@@ -316,5 +318,75 @@ describe('combat move alone', () => {
       expect(right.pose.turn, `${elapsedMs} ms facing right`).toBe(1);
       expectMirror(left, right, LEFT_X, `${move} ${elapsedMs} ms`);
     }
+  });
+});
+
+describe('combat positions', () => {
+  const POSITIONS = ['down', 'guard', 'side-control', 'mount'] as const;
+
+  function held(position: CombatPosition, topOnLeft: boolean, fighters?: Readonly<{ top?: PublicCombat; bottom?: PublicCombat }>): readonly [CombatFigure, CombatFigure] {
+    const topX = topOnLeft ? LEFT_X : LEFT_X + GAP;
+    const bottomX = topOnLeft ? LEFT_X + GAP : LEFT_X;
+    const figures = combatFigures([
+      { middleX: topX, floorY: FLOOR_Y, size: SIZE, facing: topOnLeft ? 1 : -1, hold: { id: 41, position, top: true },
+        ...(fighters?.top === undefined ? {} : { combat: fighters.top }) },
+      { middleX: bottomX, floorY: FLOOR_Y, size: SIZE, facing: topOnLeft ? -1 : 1, hold: { id: 41, position, top: false },
+        ...(fighters?.bottom === undefined ? {} : { combat: fighters.bottom }) },
+    ]);
+    const [top, bottom] = figures;
+    if (top === undefined || bottom === undefined) return expect.fail('missing figure');
+    return [top, bottom];
+  }
+
+  it('draws the pair of every position together between exchanges, the top fighter over the one on its back, on both sides', () => {
+    for (const position of POSITIONS) {
+      for (const topOnLeft of [true, false]) {
+        const [top, bottom] = held(position, topOnLeft);
+        expect(onTop(top.body, bottom.body), `${position}, top on the ${topOnLeft ? 'left' : 'right'}`).toBe(true);
+      }
+    }
+  });
+
+  it('ends an exchange that opens or keeps a position in the picture of that position', () => {
+    const won = (move: CombatMove): Side => ({ role: 'attacker', move, result: 'won' });
+    for (const [name, check] of [
+      ['an unanswered standing double-leg ends in opponent down', () => {
+        const [attacker, partner] = pair(scenario('unanswered double-leg'), END_MS);
+        return onTop(attacker.body, partner.body);
+      }],
+      ['an unanswered knee-cut pass from opponent down ends in side control', () => {
+        const [top, bottom] = held('down', true, { top: exchange(won('knee-cut'), END_MS), bottom: exchange(UNANSWERED, END_MS) });
+        return onTop(top.body, bottom.body);
+      }],
+      ['an unanswered scissor sweep from the bottom of guard ends with the sweeper on top in mount', () => {
+        const [top, bottom] = held('guard', true, { top: exchange(UNANSWERED, END_MS), bottom: exchange(won('scissor-sweep'), END_MS) });
+        return onTop(bottom.body, top.body);
+      }],
+      ['a bridge against a cross-collar choke in mount ends with the defender on top in guard', () => {
+        const [top, bottom] = held('mount', true, {
+          top: exchange({ role: 'attacker', move: 'collar-choke', result: 'defended' }, END_MS),
+          bottom: exchange({ role: 'defender', move: 'bridge', result: 'defended' }, END_MS),
+        });
+        return onTop(bottom.body, top.body);
+      }],
+    ] as const) {
+      expect(check(), name).toBe(true);
+    }
+  });
+});
+
+describe('combat move icons', () => {
+  function drawn(move: CombatMove): string {
+    const calls: string[] = [];
+    const graphics: Phaser.GameObjects.Graphics = new Proxy({} as Phaser.GameObjects.Graphics, {
+      get: (_target, name) => (...args: unknown[]) => { calls.push(`${String(name)}(${args.join(',')})`); return graphics; },
+    });
+    drawCombatIcon(graphics, move);
+    return calls.join(';');
+  }
+
+  it('gives every move its own picture', () => {
+    const pictures = COMBAT_MOVES.map(drawn);
+    expect(new Set(pictures).size, 'distinct pictures').toBe(COMBAT_MOVES.length);
   });
 });

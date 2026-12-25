@@ -73,34 +73,82 @@ func (CombatSlot) EnumDescriptor() ([]byte, []int) {
 type CombatMove int32
 
 const (
-	CombatMove_COMBAT_MOVE_UNSPECIFIED CombatMove = 0
-	CombatMove_COMBAT_MOVE_DOUBLE_LEG  CombatMove = 1
-	CombatMove_COMBAT_MOVE_SINGLE_LEG  CombatMove = 2
-	CombatMove_COMBAT_MOVE_BODY_LOCK   CombatMove = 3
-	CombatMove_COMBAT_MOVE_SPRAWL      CombatMove = 4
-	CombatMove_COMBAT_MOVE_FRAME       CombatMove = 5
-	CombatMove_COMBAT_MOVE_HIP_ESCAPE  CombatMove = 6
+	CombatMove_COMBAT_MOVE_UNSPECIFIED        CombatMove = 0
+	CombatMove_COMBAT_MOVE_DOUBLE_LEG         CombatMove = 1
+	CombatMove_COMBAT_MOVE_SINGLE_LEG         CombatMove = 2
+	CombatMove_COMBAT_MOVE_BODY_LOCK          CombatMove = 3
+	CombatMove_COMBAT_MOVE_SPRAWL             CombatMove = 4
+	CombatMove_COMBAT_MOVE_FRAME              CombatMove = 5
+	CombatMove_COMBAT_MOVE_HIP_ESCAPE         CombatMove = 6
+	CombatMove_COMBAT_MOVE_CLOSED_GUARD       CombatMove = 7
+	CombatMove_COMBAT_MOVE_KNEE_CUT           CombatMove = 8
+	CombatMove_COMBAT_MOVE_MOUNT              CombatMove = 9
+	CombatMove_COMBAT_MOVE_TOREANDO           CombatMove = 10
+	CombatMove_COMBAT_MOVE_ARMBAR             CombatMove = 11
+	CombatMove_COMBAT_MOVE_TRIANGLE           CombatMove = 12
+	CombatMove_COMBAT_MOVE_SCISSOR_SWEEP      CombatMove = 13
+	CombatMove_COMBAT_MOVE_AMERICANA          CombatMove = 14
+	CombatMove_COMBAT_MOVE_KIMURA             CombatMove = 15
+	CombatMove_COMBAT_MOVE_COLLAR_CHOKE       CombatMove = 16
+	CombatMove_COMBAT_MOVE_TECHNICAL_STAND_UP CombatMove = 17
+	CombatMove_COMBAT_MOVE_KNEE_SHIELD        CombatMove = 18
+	CombatMove_COMBAT_MOVE_POSTURE            CombatMove = 19
+	CombatMove_COMBAT_MOVE_BASE               CombatMove = 20
+	CombatMove_COMBAT_MOVE_ELBOW_TUCK         CombatMove = 21
+	CombatMove_COMBAT_MOVE_BRIDGE             CombatMove = 22
 )
 
 // Enum value maps for CombatMove.
 var (
 	CombatMove_name = map[int32]string{
-		0: "COMBAT_MOVE_UNSPECIFIED",
-		1: "COMBAT_MOVE_DOUBLE_LEG",
-		2: "COMBAT_MOVE_SINGLE_LEG",
-		3: "COMBAT_MOVE_BODY_LOCK",
-		4: "COMBAT_MOVE_SPRAWL",
-		5: "COMBAT_MOVE_FRAME",
-		6: "COMBAT_MOVE_HIP_ESCAPE",
+		0:  "COMBAT_MOVE_UNSPECIFIED",
+		1:  "COMBAT_MOVE_DOUBLE_LEG",
+		2:  "COMBAT_MOVE_SINGLE_LEG",
+		3:  "COMBAT_MOVE_BODY_LOCK",
+		4:  "COMBAT_MOVE_SPRAWL",
+		5:  "COMBAT_MOVE_FRAME",
+		6:  "COMBAT_MOVE_HIP_ESCAPE",
+		7:  "COMBAT_MOVE_CLOSED_GUARD",
+		8:  "COMBAT_MOVE_KNEE_CUT",
+		9:  "COMBAT_MOVE_MOUNT",
+		10: "COMBAT_MOVE_TOREANDO",
+		11: "COMBAT_MOVE_ARMBAR",
+		12: "COMBAT_MOVE_TRIANGLE",
+		13: "COMBAT_MOVE_SCISSOR_SWEEP",
+		14: "COMBAT_MOVE_AMERICANA",
+		15: "COMBAT_MOVE_KIMURA",
+		16: "COMBAT_MOVE_COLLAR_CHOKE",
+		17: "COMBAT_MOVE_TECHNICAL_STAND_UP",
+		18: "COMBAT_MOVE_KNEE_SHIELD",
+		19: "COMBAT_MOVE_POSTURE",
+		20: "COMBAT_MOVE_BASE",
+		21: "COMBAT_MOVE_ELBOW_TUCK",
+		22: "COMBAT_MOVE_BRIDGE",
 	}
 	CombatMove_value = map[string]int32{
-		"COMBAT_MOVE_UNSPECIFIED": 0,
-		"COMBAT_MOVE_DOUBLE_LEG":  1,
-		"COMBAT_MOVE_SINGLE_LEG":  2,
-		"COMBAT_MOVE_BODY_LOCK":   3,
-		"COMBAT_MOVE_SPRAWL":      4,
-		"COMBAT_MOVE_FRAME":       5,
-		"COMBAT_MOVE_HIP_ESCAPE":  6,
+		"COMBAT_MOVE_UNSPECIFIED":        0,
+		"COMBAT_MOVE_DOUBLE_LEG":         1,
+		"COMBAT_MOVE_SINGLE_LEG":         2,
+		"COMBAT_MOVE_BODY_LOCK":          3,
+		"COMBAT_MOVE_SPRAWL":             4,
+		"COMBAT_MOVE_FRAME":              5,
+		"COMBAT_MOVE_HIP_ESCAPE":         6,
+		"COMBAT_MOVE_CLOSED_GUARD":       7,
+		"COMBAT_MOVE_KNEE_CUT":           8,
+		"COMBAT_MOVE_MOUNT":              9,
+		"COMBAT_MOVE_TOREANDO":           10,
+		"COMBAT_MOVE_ARMBAR":             11,
+		"COMBAT_MOVE_TRIANGLE":           12,
+		"COMBAT_MOVE_SCISSOR_SWEEP":      13,
+		"COMBAT_MOVE_AMERICANA":          14,
+		"COMBAT_MOVE_KIMURA":             15,
+		"COMBAT_MOVE_COLLAR_CHOKE":       16,
+		"COMBAT_MOVE_TECHNICAL_STAND_UP": 17,
+		"COMBAT_MOVE_KNEE_SHIELD":        18,
+		"COMBAT_MOVE_POSTURE":            19,
+		"COMBAT_MOVE_BASE":               20,
+		"COMBAT_MOVE_ELBOW_TUCK":         21,
+		"COMBAT_MOVE_BRIDGE":             22,
 	}
 )
 
@@ -129,6 +177,62 @@ func (x CombatMove) Number() protoreflect.EnumNumber {
 // Deprecated: Use CombatMove.Descriptor instead.
 func (CombatMove) EnumDescriptor() ([]byte, []int) {
 	return file_gladius_meet_v2_combat_proto_rawDescGZIP(), []int{1}
+}
+
+// standing has no hold
+type CombatPosition int32
+
+const (
+	CombatPosition_COMBAT_POSITION_UNSPECIFIED  CombatPosition = 0
+	CombatPosition_COMBAT_POSITION_DOWN         CombatPosition = 1
+	CombatPosition_COMBAT_POSITION_GUARD        CombatPosition = 2
+	CombatPosition_COMBAT_POSITION_SIDE_CONTROL CombatPosition = 3
+	CombatPosition_COMBAT_POSITION_MOUNT        CombatPosition = 4
+)
+
+// Enum value maps for CombatPosition.
+var (
+	CombatPosition_name = map[int32]string{
+		0: "COMBAT_POSITION_UNSPECIFIED",
+		1: "COMBAT_POSITION_DOWN",
+		2: "COMBAT_POSITION_GUARD",
+		3: "COMBAT_POSITION_SIDE_CONTROL",
+		4: "COMBAT_POSITION_MOUNT",
+	}
+	CombatPosition_value = map[string]int32{
+		"COMBAT_POSITION_UNSPECIFIED":  0,
+		"COMBAT_POSITION_DOWN":         1,
+		"COMBAT_POSITION_GUARD":        2,
+		"COMBAT_POSITION_SIDE_CONTROL": 3,
+		"COMBAT_POSITION_MOUNT":        4,
+	}
+)
+
+func (x CombatPosition) Enum() *CombatPosition {
+	p := new(CombatPosition)
+	*p = x
+	return p
+}
+
+func (x CombatPosition) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CombatPosition) Descriptor() protoreflect.EnumDescriptor {
+	return file_gladius_meet_v2_combat_proto_enumTypes[2].Descriptor()
+}
+
+func (CombatPosition) Type() protoreflect.EnumType {
+	return &file_gladius_meet_v2_combat_proto_enumTypes[2]
+}
+
+func (x CombatPosition) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CombatPosition.Descriptor instead.
+func (CombatPosition) EnumDescriptor() ([]byte, []int) {
+	return file_gladius_meet_v2_combat_proto_rawDescGZIP(), []int{2}
 }
 
 type CombatRole int32
@@ -164,11 +268,11 @@ func (x CombatRole) String() string {
 }
 
 func (CombatRole) Descriptor() protoreflect.EnumDescriptor {
-	return file_gladius_meet_v2_combat_proto_enumTypes[2].Descriptor()
+	return file_gladius_meet_v2_combat_proto_enumTypes[3].Descriptor()
 }
 
 func (CombatRole) Type() protoreflect.EnumType {
-	return &file_gladius_meet_v2_combat_proto_enumTypes[2]
+	return &file_gladius_meet_v2_combat_proto_enumTypes[3]
 }
 
 func (x CombatRole) Number() protoreflect.EnumNumber {
@@ -177,7 +281,7 @@ func (x CombatRole) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CombatRole.Descriptor instead.
 func (CombatRole) EnumDescriptor() ([]byte, []int) {
-	return file_gladius_meet_v2_combat_proto_rawDescGZIP(), []int{2}
+	return file_gladius_meet_v2_combat_proto_rawDescGZIP(), []int{3}
 }
 
 type CombatPhase int32
@@ -216,11 +320,11 @@ func (x CombatPhase) String() string {
 }
 
 func (CombatPhase) Descriptor() protoreflect.EnumDescriptor {
-	return file_gladius_meet_v2_combat_proto_enumTypes[3].Descriptor()
+	return file_gladius_meet_v2_combat_proto_enumTypes[4].Descriptor()
 }
 
 func (CombatPhase) Type() protoreflect.EnumType {
-	return &file_gladius_meet_v2_combat_proto_enumTypes[3]
+	return &file_gladius_meet_v2_combat_proto_enumTypes[4]
 }
 
 func (x CombatPhase) Number() protoreflect.EnumNumber {
@@ -229,7 +333,7 @@ func (x CombatPhase) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CombatPhase.Descriptor instead.
 func (CombatPhase) EnumDescriptor() ([]byte, []int) {
-	return file_gladius_meet_v2_combat_proto_rawDescGZIP(), []int{3}
+	return file_gladius_meet_v2_combat_proto_rawDescGZIP(), []int{4}
 }
 
 type CombatResult int32
@@ -280,11 +384,11 @@ func (x CombatResult) String() string {
 }
 
 func (CombatResult) Descriptor() protoreflect.EnumDescriptor {
-	return file_gladius_meet_v2_combat_proto_enumTypes[4].Descriptor()
+	return file_gladius_meet_v2_combat_proto_enumTypes[5].Descriptor()
 }
 
 func (CombatResult) Type() protoreflect.EnumType {
-	return &file_gladius_meet_v2_combat_proto_enumTypes[4]
+	return &file_gladius_meet_v2_combat_proto_enumTypes[5]
 }
 
 func (x CombatResult) Number() protoreflect.EnumNumber {
@@ -293,7 +397,7 @@ func (x CombatResult) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CombatResult.Descriptor instead.
 func (CombatResult) EnumDescriptor() ([]byte, []int) {
-	return file_gladius_meet_v2_combat_proto_rawDescGZIP(), []int{4}
+	return file_gladius_meet_v2_combat_proto_rawDescGZIP(), []int{5}
 }
 
 type CombatSelect struct {
@@ -405,6 +509,7 @@ type CombatState struct {
 	Attack        CombatMove             `protobuf:"varint,1,opt,name=attack,proto3,enum=gladius.meet.v2.CombatMove" json:"attack,omitempty"`
 	Defense       CombatMove             `protobuf:"varint,2,opt,name=defense,proto3,enum=gladius.meet.v2.CombatMove" json:"defense,omitempty"`
 	Active        *CombatExchange        `protobuf:"bytes,3,opt,name=active,proto3" json:"active,omitempty"`
+	Hold          *CombatHold            `protobuf:"bytes,4,opt,name=hold,proto3" json:"hold,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -460,6 +565,166 @@ func (x *CombatState) GetActive() *CombatExchange {
 	return nil
 }
 
+func (x *CombatState) GetHold() *CombatHold {
+	if x != nil {
+		return x.Hold
+	}
+	return nil
+}
+
+// the position a pair keeps between exchanges; id is the exchange that opened it
+type CombatHold struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	PartnerId     uint64                 `protobuf:"varint,2,opt,name=partner_id,json=partnerId,proto3" json:"partner_id,omitempty"`
+	Position      CombatPosition         `protobuf:"varint,3,opt,name=position,proto3,enum=gladius.meet.v2.CombatPosition" json:"position,omitempty"`
+	Top           bool                   `protobuf:"varint,4,opt,name=top,proto3" json:"top,omitempty"`
+	Attack        *CombatMove            `protobuf:"varint,5,opt,name=attack,proto3,enum=gladius.meet.v2.CombatMove,oneof" json:"attack,omitempty"`
+	Defense       *CombatMove            `protobuf:"varint,6,opt,name=defense,proto3,enum=gladius.meet.v2.CombatMove,oneof" json:"defense,omitempty"`
+	IdleMs        uint32                 `protobuf:"varint,7,opt,name=idle_ms,json=idleMs,proto3" json:"idle_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CombatHold) Reset() {
+	*x = CombatHold{}
+	mi := &file_gladius_meet_v2_combat_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CombatHold) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CombatHold) ProtoMessage() {}
+
+func (x *CombatHold) ProtoReflect() protoreflect.Message {
+	mi := &file_gladius_meet_v2_combat_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CombatHold.ProtoReflect.Descriptor instead.
+func (*CombatHold) Descriptor() ([]byte, []int) {
+	return file_gladius_meet_v2_combat_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *CombatHold) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *CombatHold) GetPartnerId() uint64 {
+	if x != nil {
+		return x.PartnerId
+	}
+	return 0
+}
+
+func (x *CombatHold) GetPosition() CombatPosition {
+	if x != nil {
+		return x.Position
+	}
+	return CombatPosition_COMBAT_POSITION_UNSPECIFIED
+}
+
+func (x *CombatHold) GetTop() bool {
+	if x != nil {
+		return x.Top
+	}
+	return false
+}
+
+func (x *CombatHold) GetAttack() CombatMove {
+	if x != nil && x.Attack != nil {
+		return *x.Attack
+	}
+	return CombatMove_COMBAT_MOVE_UNSPECIFIED
+}
+
+func (x *CombatHold) GetDefense() CombatMove {
+	if x != nil && x.Defense != nil {
+		return *x.Defense
+	}
+	return CombatMove_COMBAT_MOVE_UNSPECIFIED
+}
+
+func (x *CombatHold) GetIdleMs() uint32 {
+	if x != nil {
+		return x.IdleMs
+	}
+	return 0
+}
+
+type PublicCombatHold struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Position      CombatPosition         `protobuf:"varint,2,opt,name=position,proto3,enum=gladius.meet.v2.CombatPosition" json:"position,omitempty"`
+	Top           bool                   `protobuf:"varint,3,opt,name=top,proto3" json:"top,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicCombatHold) Reset() {
+	*x = PublicCombatHold{}
+	mi := &file_gladius_meet_v2_combat_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicCombatHold) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicCombatHold) ProtoMessage() {}
+
+func (x *PublicCombatHold) ProtoReflect() protoreflect.Message {
+	mi := &file_gladius_meet_v2_combat_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicCombatHold.ProtoReflect.Descriptor instead.
+func (*PublicCombatHold) Descriptor() ([]byte, []int) {
+	return file_gladius_meet_v2_combat_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *PublicCombatHold) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *PublicCombatHold) GetPosition() CombatPosition {
+	if x != nil {
+		return x.Position
+	}
+	return CombatPosition_COMBAT_POSITION_UNSPECIFIED
+}
+
+func (x *PublicCombatHold) GetTop() bool {
+	if x != nil {
+		return x.Top
+	}
+	return false
+}
+
 type CombatExchange struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -477,7 +742,7 @@ type CombatExchange struct {
 
 func (x *CombatExchange) Reset() {
 	*x = CombatExchange{}
-	mi := &file_gladius_meet_v2_combat_proto_msgTypes[3]
+	mi := &file_gladius_meet_v2_combat_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -489,7 +754,7 @@ func (x *CombatExchange) String() string {
 func (*CombatExchange) ProtoMessage() {}
 
 func (x *CombatExchange) ProtoReflect() protoreflect.Message {
-	mi := &file_gladius_meet_v2_combat_proto_msgTypes[3]
+	mi := &file_gladius_meet_v2_combat_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -502,7 +767,7 @@ func (x *CombatExchange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatExchange.ProtoReflect.Descriptor instead.
 func (*CombatExchange) Descriptor() ([]byte, []int) {
-	return file_gladius_meet_v2_combat_proto_rawDescGZIP(), []int{3}
+	return file_gladius_meet_v2_combat_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CombatExchange) GetId() uint64 {
@@ -583,7 +848,7 @@ type PublicCombat struct {
 
 func (x *PublicCombat) Reset() {
 	*x = PublicCombat{}
-	mi := &file_gladius_meet_v2_combat_proto_msgTypes[4]
+	mi := &file_gladius_meet_v2_combat_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -595,7 +860,7 @@ func (x *PublicCombat) String() string {
 func (*PublicCombat) ProtoMessage() {}
 
 func (x *PublicCombat) ProtoReflect() protoreflect.Message {
-	mi := &file_gladius_meet_v2_combat_proto_msgTypes[4]
+	mi := &file_gladius_meet_v2_combat_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -608,7 +873,7 @@ func (x *PublicCombat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublicCombat.ProtoReflect.Descriptor instead.
 func (*PublicCombat) Descriptor() ([]byte, []int) {
-	return file_gladius_meet_v2_combat_proto_rawDescGZIP(), []int{4}
+	return file_gladius_meet_v2_combat_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *PublicCombat) GetId() uint64 {
@@ -672,11 +937,29 @@ const file_gladius_meet_v2_combat_proto_rawDesc = "" +
 	"\x04slot\x18\x01 \x01(\x0e2\x1b.gladius.meet.v2.CombatSlotR\x04slot\x12 \n" +
 	"\ttarget_id\x18\x02 \x01(\x04H\x00R\btargetId\x88\x01\x01B\f\n" +
 	"\n" +
-	"_target_id\"\xb2\x01\n" +
+	"_target_id\"\xe3\x01\n" +
 	"\vCombatState\x123\n" +
 	"\x06attack\x18\x01 \x01(\x0e2\x1b.gladius.meet.v2.CombatMoveR\x06attack\x125\n" +
 	"\adefense\x18\x02 \x01(\x0e2\x1b.gladius.meet.v2.CombatMoveR\adefense\x127\n" +
-	"\x06active\x18\x03 \x01(\v2\x1f.gladius.meet.v2.CombatExchangeR\x06active\"\xca\x03\n" +
+	"\x06active\x18\x03 \x01(\v2\x1f.gladius.meet.v2.CombatExchangeR\x06active\x12/\n" +
+	"\x04hold\x18\x04 \x01(\v2\x1b.gladius.meet.v2.CombatHoldR\x04hold\"\xb0\x02\n" +
+	"\n" +
+	"CombatHold\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1d\n" +
+	"\n" +
+	"partner_id\x18\x02 \x01(\x04R\tpartnerId\x12;\n" +
+	"\bposition\x18\x03 \x01(\x0e2\x1f.gladius.meet.v2.CombatPositionR\bposition\x12\x10\n" +
+	"\x03top\x18\x04 \x01(\bR\x03top\x128\n" +
+	"\x06attack\x18\x05 \x01(\x0e2\x1b.gladius.meet.v2.CombatMoveH\x00R\x06attack\x88\x01\x01\x12:\n" +
+	"\adefense\x18\x06 \x01(\x0e2\x1b.gladius.meet.v2.CombatMoveH\x01R\adefense\x88\x01\x01\x12\x17\n" +
+	"\aidle_ms\x18\a \x01(\rR\x06idleMsB\t\n" +
+	"\a_attackB\n" +
+	"\n" +
+	"\b_defense\"q\n" +
+	"\x10PublicCombatHold\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12;\n" +
+	"\bposition\x18\x02 \x01(\x0e2\x1f.gladius.meet.v2.CombatPositionR\bposition\x12\x10\n" +
+	"\x03top\x18\x03 \x01(\bR\x03top\"\xca\x03\n" +
 	"\x0eCombatExchange\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12$\n" +
 	"\vopponent_id\x18\x02 \x01(\x04H\x00R\n" +
@@ -708,7 +991,7 @@ const file_gladius_meet_v2_combat_proto_rawDesc = "" +
 	"CombatSlot\x12\x1b\n" +
 	"\x17COMBAT_SLOT_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12COMBAT_SLOT_ATTACK\x10\x01\x12\x17\n" +
-	"\x13COMBAT_SLOT_DEFENSE\x10\x02*\xc7\x01\n" +
+	"\x13COMBAT_SLOT_DEFENSE\x10\x02*\xf6\x04\n" +
 	"\n" +
 	"CombatMove\x12\x1b\n" +
 	"\x17COMBAT_MOVE_UNSPECIFIED\x10\x00\x12\x1a\n" +
@@ -717,7 +1000,30 @@ const file_gladius_meet_v2_combat_proto_rawDesc = "" +
 	"\x15COMBAT_MOVE_BODY_LOCK\x10\x03\x12\x16\n" +
 	"\x12COMBAT_MOVE_SPRAWL\x10\x04\x12\x15\n" +
 	"\x11COMBAT_MOVE_FRAME\x10\x05\x12\x1a\n" +
-	"\x16COMBAT_MOVE_HIP_ESCAPE\x10\x06*]\n" +
+	"\x16COMBAT_MOVE_HIP_ESCAPE\x10\x06\x12\x1c\n" +
+	"\x18COMBAT_MOVE_CLOSED_GUARD\x10\a\x12\x18\n" +
+	"\x14COMBAT_MOVE_KNEE_CUT\x10\b\x12\x15\n" +
+	"\x11COMBAT_MOVE_MOUNT\x10\t\x12\x18\n" +
+	"\x14COMBAT_MOVE_TOREANDO\x10\n" +
+	"\x12\x16\n" +
+	"\x12COMBAT_MOVE_ARMBAR\x10\v\x12\x18\n" +
+	"\x14COMBAT_MOVE_TRIANGLE\x10\f\x12\x1d\n" +
+	"\x19COMBAT_MOVE_SCISSOR_SWEEP\x10\r\x12\x19\n" +
+	"\x15COMBAT_MOVE_AMERICANA\x10\x0e\x12\x16\n" +
+	"\x12COMBAT_MOVE_KIMURA\x10\x0f\x12\x1c\n" +
+	"\x18COMBAT_MOVE_COLLAR_CHOKE\x10\x10\x12\"\n" +
+	"\x1eCOMBAT_MOVE_TECHNICAL_STAND_UP\x10\x11\x12\x1b\n" +
+	"\x17COMBAT_MOVE_KNEE_SHIELD\x10\x12\x12\x17\n" +
+	"\x13COMBAT_MOVE_POSTURE\x10\x13\x12\x14\n" +
+	"\x10COMBAT_MOVE_BASE\x10\x14\x12\x1a\n" +
+	"\x16COMBAT_MOVE_ELBOW_TUCK\x10\x15\x12\x16\n" +
+	"\x12COMBAT_MOVE_BRIDGE\x10\x16*\xa3\x01\n" +
+	"\x0eCombatPosition\x12\x1f\n" +
+	"\x1bCOMBAT_POSITION_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14COMBAT_POSITION_DOWN\x10\x01\x12\x19\n" +
+	"\x15COMBAT_POSITION_GUARD\x10\x02\x12 \n" +
+	"\x1cCOMBAT_POSITION_SIDE_CONTROL\x10\x03\x12\x19\n" +
+	"\x15COMBAT_POSITION_MOUNT\x10\x04*]\n" +
 	"\n" +
 	"CombatRole\x12\x1b\n" +
 	"\x17COMBAT_ROLE_UNSPECIFIED\x10\x00\x12\x18\n" +
@@ -750,19 +1056,22 @@ func file_gladius_meet_v2_combat_proto_rawDescGZIP() []byte {
 	return file_gladius_meet_v2_combat_proto_rawDescData
 }
 
-var file_gladius_meet_v2_combat_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_gladius_meet_v2_combat_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_gladius_meet_v2_combat_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_gladius_meet_v2_combat_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_gladius_meet_v2_combat_proto_goTypes = []any{
-	(CombatSlot)(0),        // 0: gladius.meet.v2.CombatSlot
-	(CombatMove)(0),        // 1: gladius.meet.v2.CombatMove
-	(CombatRole)(0),        // 2: gladius.meet.v2.CombatRole
-	(CombatPhase)(0),       // 3: gladius.meet.v2.CombatPhase
-	(CombatResult)(0),      // 4: gladius.meet.v2.CombatResult
-	(*CombatSelect)(nil),   // 5: gladius.meet.v2.CombatSelect
-	(*CombatUse)(nil),      // 6: gladius.meet.v2.CombatUse
-	(*CombatState)(nil),    // 7: gladius.meet.v2.CombatState
-	(*CombatExchange)(nil), // 8: gladius.meet.v2.CombatExchange
-	(*PublicCombat)(nil),   // 9: gladius.meet.v2.PublicCombat
+	(CombatSlot)(0),          // 0: gladius.meet.v2.CombatSlot
+	(CombatMove)(0),          // 1: gladius.meet.v2.CombatMove
+	(CombatPosition)(0),      // 2: gladius.meet.v2.CombatPosition
+	(CombatRole)(0),          // 3: gladius.meet.v2.CombatRole
+	(CombatPhase)(0),         // 4: gladius.meet.v2.CombatPhase
+	(CombatResult)(0),        // 5: gladius.meet.v2.CombatResult
+	(*CombatSelect)(nil),     // 6: gladius.meet.v2.CombatSelect
+	(*CombatUse)(nil),        // 7: gladius.meet.v2.CombatUse
+	(*CombatState)(nil),      // 8: gladius.meet.v2.CombatState
+	(*CombatHold)(nil),       // 9: gladius.meet.v2.CombatHold
+	(*PublicCombatHold)(nil), // 10: gladius.meet.v2.PublicCombatHold
+	(*CombatExchange)(nil),   // 11: gladius.meet.v2.CombatExchange
+	(*PublicCombat)(nil),     // 12: gladius.meet.v2.PublicCombat
 }
 var file_gladius_meet_v2_combat_proto_depIdxs = []int32{
 	0,  // 0: gladius.meet.v2.CombatSelect.slot:type_name -> gladius.meet.v2.CombatSlot
@@ -770,21 +1079,26 @@ var file_gladius_meet_v2_combat_proto_depIdxs = []int32{
 	0,  // 2: gladius.meet.v2.CombatUse.slot:type_name -> gladius.meet.v2.CombatSlot
 	1,  // 3: gladius.meet.v2.CombatState.attack:type_name -> gladius.meet.v2.CombatMove
 	1,  // 4: gladius.meet.v2.CombatState.defense:type_name -> gladius.meet.v2.CombatMove
-	8,  // 5: gladius.meet.v2.CombatState.active:type_name -> gladius.meet.v2.CombatExchange
-	2,  // 6: gladius.meet.v2.CombatExchange.role:type_name -> gladius.meet.v2.CombatRole
-	1,  // 7: gladius.meet.v2.CombatExchange.move:type_name -> gladius.meet.v2.CombatMove
-	3,  // 8: gladius.meet.v2.CombatExchange.phase:type_name -> gladius.meet.v2.CombatPhase
-	4,  // 9: gladius.meet.v2.CombatExchange.result:type_name -> gladius.meet.v2.CombatResult
-	1,  // 10: gladius.meet.v2.CombatExchange.incoming_move:type_name -> gladius.meet.v2.CombatMove
-	1,  // 11: gladius.meet.v2.PublicCombat.move:type_name -> gladius.meet.v2.CombatMove
-	3,  // 12: gladius.meet.v2.PublicCombat.phase:type_name -> gladius.meet.v2.CombatPhase
-	4,  // 13: gladius.meet.v2.PublicCombat.result:type_name -> gladius.meet.v2.CombatResult
-	2,  // 14: gladius.meet.v2.PublicCombat.role:type_name -> gladius.meet.v2.CombatRole
-	15, // [15:15] is the sub-list for method output_type
-	15, // [15:15] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	11, // 5: gladius.meet.v2.CombatState.active:type_name -> gladius.meet.v2.CombatExchange
+	9,  // 6: gladius.meet.v2.CombatState.hold:type_name -> gladius.meet.v2.CombatHold
+	2,  // 7: gladius.meet.v2.CombatHold.position:type_name -> gladius.meet.v2.CombatPosition
+	1,  // 8: gladius.meet.v2.CombatHold.attack:type_name -> gladius.meet.v2.CombatMove
+	1,  // 9: gladius.meet.v2.CombatHold.defense:type_name -> gladius.meet.v2.CombatMove
+	2,  // 10: gladius.meet.v2.PublicCombatHold.position:type_name -> gladius.meet.v2.CombatPosition
+	3,  // 11: gladius.meet.v2.CombatExchange.role:type_name -> gladius.meet.v2.CombatRole
+	1,  // 12: gladius.meet.v2.CombatExchange.move:type_name -> gladius.meet.v2.CombatMove
+	4,  // 13: gladius.meet.v2.CombatExchange.phase:type_name -> gladius.meet.v2.CombatPhase
+	5,  // 14: gladius.meet.v2.CombatExchange.result:type_name -> gladius.meet.v2.CombatResult
+	1,  // 15: gladius.meet.v2.CombatExchange.incoming_move:type_name -> gladius.meet.v2.CombatMove
+	1,  // 16: gladius.meet.v2.PublicCombat.move:type_name -> gladius.meet.v2.CombatMove
+	4,  // 17: gladius.meet.v2.PublicCombat.phase:type_name -> gladius.meet.v2.CombatPhase
+	5,  // 18: gladius.meet.v2.PublicCombat.result:type_name -> gladius.meet.v2.CombatResult
+	3,  // 19: gladius.meet.v2.PublicCombat.role:type_name -> gladius.meet.v2.CombatRole
+	20, // [20:20] is the sub-list for method output_type
+	20, // [20:20] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_gladius_meet_v2_combat_proto_init() }
@@ -794,14 +1108,15 @@ func file_gladius_meet_v2_combat_proto_init() {
 	}
 	file_gladius_meet_v2_combat_proto_msgTypes[1].OneofWrappers = []any{}
 	file_gladius_meet_v2_combat_proto_msgTypes[3].OneofWrappers = []any{}
-	file_gladius_meet_v2_combat_proto_msgTypes[4].OneofWrappers = []any{}
+	file_gladius_meet_v2_combat_proto_msgTypes[5].OneofWrappers = []any{}
+	file_gladius_meet_v2_combat_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_gladius_meet_v2_combat_proto_rawDesc), len(file_gladius_meet_v2_combat_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   5,
+			NumEnums:      6,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -55,6 +55,7 @@ type CombatMove uint32
 type CombatRole uint32
 type CombatPhase uint32
 type CombatResult uint32
+type CombatPosition uint32
 
 const MaxSafeCounter uint64 = 9007199254740991
 
@@ -287,6 +288,22 @@ const (
 	CombatMoveSprawl CombatMove = 4
 	CombatMoveFrame CombatMove = 5
 	CombatMoveHipEscape CombatMove = 6
+	CombatMoveClosedGuard CombatMove = 7
+	CombatMoveKneeCut CombatMove = 8
+	CombatMoveMount CombatMove = 9
+	CombatMoveToreando CombatMove = 10
+	CombatMoveArmbar CombatMove = 11
+	CombatMoveTriangle CombatMove = 12
+	CombatMoveScissorSweep CombatMove = 13
+	CombatMoveAmericana CombatMove = 14
+	CombatMoveKimura CombatMove = 15
+	CombatMoveCollarChoke CombatMove = 16
+	CombatMoveTechnicalStandUp CombatMove = 17
+	CombatMoveKneeShield CombatMove = 18
+	CombatMovePosture CombatMove = 19
+	CombatMoveBase CombatMove = 20
+	CombatMoveElbowTuck CombatMove = 21
+	CombatMoveBridge CombatMove = 22
 	CombatRoleUnspecified CombatRole = 0
 	CombatRoleAttacker CombatRole = 1
 	CombatRoleDefender CombatRole = 2
@@ -302,6 +319,11 @@ const (
 	CombatResultDraw CombatResult = 5
 	CombatResultCancelled CombatResult = 6
 	CombatResultPractice CombatResult = 7
+	CombatPositionStanding CombatPosition = 0
+	CombatPositionDown CombatPosition = 1
+	CombatPositionGuard CombatPosition = 2
+	CombatPositionSideControl CombatPosition = 3
+	CombatPositionMount CombatPosition = 4
 )
 
 func (v OwnerID) String() string { return string(v) }
@@ -511,6 +533,7 @@ type PublicPlayer struct {
 	Seat *TrainSeat
 	Motion *PublicMotion
 	Combat *PublicCombat
+	CombatHold *PublicCombatHold
 	Outfit Outfit
 	Facing Direction
 }
@@ -549,6 +572,20 @@ type CombatState struct {
 	Attack CombatMove
 	Defense CombatMove
 	Active *CombatExchange
+	Hold *CombatHold
+}
+type CombatHold struct {
+	ID uint64
+	PartnerID uint64
+	Position CombatPosition
+	Top bool
+	Attack, Defense *CombatMove
+	IdleMS uint32
+}
+type PublicCombatHold struct {
+	ID uint64
+	Position CombatPosition
+	Top bool
 }
 type CombatExchange struct {
 	ID uint64

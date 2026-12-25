@@ -80,7 +80,11 @@ export type SelectedAction = 'eat' | 'cook' | 'washHands';
 export type ShopSKU = 'waterBottle' | 'apple' | 'cookies' | 'soap';
 export type ShopSource = 'varketiliShop.water' | 'varketiliShop.apple' | 'varketiliShop.cookies' | 'varketiliShop.soap';
 export type CombatSlot = 'attack' | 'defense';
-export type CombatMove = 'double-leg' | 'single-leg' | 'body-lock' | 'sprawl' | 'frame' | 'hip-escape';
+export type CombatMove = 'double-leg' | 'single-leg' | 'body-lock' | 'sprawl' | 'frame' | 'hip-escape'
+  | 'closed-guard' | 'knee-cut' | 'mount' | 'toreando' | 'armbar' | 'triangle' | 'scissor-sweep' | 'americana' | 'kimura'
+  | 'collar-choke' | 'technical-stand-up' | 'knee-shield' | 'posture' | 'base' | 'elbow-tuck' | 'bridge';
+// standing has no hold
+export type CombatPosition = 'down' | 'guard' | 'side-control' | 'mount';
 export type CombatRole = 'attacker' | 'defender';
 export type CombatPhase = 'windup' | 'action' | 'recovery';
 export type CombatResult = 'won' | 'lost' | 'defended' | 'escaped' | 'draw' | 'cancelled' | 'practice';
@@ -88,7 +92,13 @@ export type CombatExchange = Readonly<{
   id: number; opponentId?: number; role: CombatRole; move?: CombatMove; phase: CombatPhase;
   elapsedMs: number; durationMs: number; result?: CombatResult; incomingMove?: CombatMove;
 }>;
-export type CombatState = Readonly<{ attack: CombatMove; defense: CombatMove; active?: CombatExchange }>;
+// the position a pair keeps between exchanges; id is the exchange that opened it
+export type CombatHold = Readonly<{
+  id: number; partnerId: number; position: CombatPosition; top: boolean;
+  attack?: CombatMove; defense?: CombatMove; idleMs: number;
+}>;
+export type PublicCombatHold = Readonly<{ id: number; position: CombatPosition; top: boolean }>;
+export type CombatState = Readonly<{ attack: CombatMove; defense: CombatMove; active?: CombatExchange; hold?: CombatHold }>;
 export type PublicCombat = Readonly<{
   id: number; move?: CombatMove; phase: CombatPhase; elapsedMs: number; durationMs: number;
   result?: CombatResult; role: CombatRole;
