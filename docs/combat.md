@@ -31,7 +31,9 @@ The selector opens right above the pair, right-aligned: a column in a tall windo
 Its choices keep picture and name, in the same white-and-black style.
 The hint, the incoming-attack line and the result sit right above the pair, or above the open selector.
 Selection shows only confirmed owner choices online.
-The closest current on-screen peer within 75 world units on the side the character faces receives a gold floor marker.
+The closest current on-screen peer within 150 world units on the side the character faces receives a gold floor marker.
+Reach counts between the middles of the two bodies: two adults chest to chest are about 120 apart, so a partner who stands next to the character or one short step away is in reach.
+A grab is never only an animation: with a partner in reach the attack holds that partner.
 A peer at the same place counts on both sides; a peer behind is never a target until the character turns to it.
 An attack checks that target again on release. A stale target refuses instead of selecting another player.
 A defense during an incoming exchange addresses only that exchange's opponent.
@@ -82,7 +84,7 @@ Drawing shifts never change world positions, and both fighters end standing at t
 ## Eligibility
 
 Both participants must actually wear a kimono and stand free of other activities.
-An attack needs its target within 75 world units on the side the attacker faces; the server refuses a target behind as out of reach.
+An attack needs its target within 150 world units on the side the attacker faces; the server refuses a target behind as out of reach.
 A defense answers the incoming exchange whatever side the defender faces.
 Choosing a kimono color in character settings does not mean wearing it.
 Rest, jumping, push-ups, washing, unfinished item use, menus, lessons, warm-up, hydration recovery and door transitions block combat.

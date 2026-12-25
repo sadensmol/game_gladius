@@ -8,6 +8,7 @@ import { readAuthorityFrame, writeAuthorityFrame } from './authority-wire';
 import { savedInventoryIsBound } from './bootstrap';
 import { OwnerAckSchema, ResumeGameSchema, OpenGameSchema, ProfileSchema, RosterRequestSchema, type ClientFrame } from './gen/gladius/meet/v2/meet_pb';
 import { rosterName } from './name';
+import { type PeerClock, peerSampleTime } from '../peer-motion';
 
 export const MEETING_KEY = 'meeting';
 export type Meeting = {
@@ -16,6 +17,8 @@ export type Meeting = {
   readonly away: () => void;
   readonly giveFive: (to: number) => void;
   readonly takeFives: () => readonly number[];
+  // on the performance.now() clock, when the positions of others() were true
+  readonly othersSampledMs?: () => number | undefined;
 };
 export type MeetingTransport = Meeting & { readonly destroy: () => void };
 
@@ -39,13 +42,18 @@ export type GameSession = MeetingTransport & {
   readonly requestRoster: (afterId?: number) => void;
   readonly roster: () => RosterPage | undefined;
   readonly rosterCursor: () => number | undefined;
+  readonly roundTripMs?: () => number | undefined;
 };
 
 export function canHighFive({ pose, busy }: Pick<OtherPlayer, 'pose' | 'busy'>): boolean {
   return pose !== 'pushUp' && pose !== 'sit' && busy !== true;
 }
 
-type Pending = { readonly request: number; readonly generation: number; readonly entry: number; readonly intent: GameplayIntent; readonly bytes: Uint8Array };
+type Pending = { readonly request: number; readonly generation: number; readonly entry: number; readonly intent: GameplayIntent; readonly bytes: Uint8Array;
+  readonly sentMs?: number; readonly replayed?: boolean };
+// a new round trip weighs this share of the measured one
+const ROUND_TRIP_WEIGHT = 0.25;
+const MAX_ROUND_TRIP_MS = 2000;
 type Recovery =
   | { readonly format: 1; readonly kind: 'creating'; readonly startNonce: string }
   | { readonly format: 1; readonly kind: 'attached'; readonly generation: number; readonly confirmedSequence: number; readonly credential: string };
@@ -125,6 +133,9 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
   let nextRequest = 1;
   let suppressed = false;
   let sentTimes: number[] = [];
+  let roundTripMs: number | undefined;
+  let peerClock: PeerClock | undefined;
+  let othersSampledMs: number | undefined;
   let savedInventory: string | undefined;
   let joinedCalendarMs: number | undefined;
 
@@ -158,7 +169,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
     if (queue.length !== previousLength) nextRequest = view.appliedRequest + queue.length + 1;
     const pending = queue[0];
     if (pending === undefined || !transmit(pending.bytes)) return;
-    current = pending;
+    current = { ...pending, sentMs: performance.now() };
     queue = queue.slice(1);
     clearTimeout(resend);
     resend = setTimeout(replay, 750);
@@ -166,6 +177,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
   const replay = (): void => {
     if (state.kind !== 'ready' || current === undefined) return;
     transmit(current.bytes);
+    current = { ...current, replayed: true };
     resend = setTimeout(replay, 750);
   };
   const reconcile = (): void => {
@@ -185,6 +197,10 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
         queue = []; current = undefined; nextRequest = view.appliedRequest + 1; clearTimeout(resend);
         results = [...results, result];
       } else if (view.sequence >= result.ownerSequence && view.appliedRequest >= result.request) {
+        if (current.sentMs !== undefined && current.replayed !== true) {
+          const measured = Math.min(MAX_ROUND_TRIP_MS, Math.max(0, performance.now() - current.sentMs));
+          roundTripMs = roundTripMs === undefined ? measured : roundTripMs + (measured - roundTripMs) * ROUND_TRIP_WEIGHT;
+        }
         current = undefined;
         clearTimeout(resend);
         results = [...results, result];
@@ -214,7 +230,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
         const value = toAppOwner(frame.payload.value);
         if (value === undefined || (session !== undefined && value.generation !== session.generation) || (view !== undefined && value.sequence <= view.sequence) || (view !== undefined && value.generation === view.generation && (value.entry < view.entry || value.appliedRequest < view.appliedRequest))) return;
         if (frame.payload.value.resumeCredential !== undefined && frame.payload.value.resumeCredential.length !== 32) return;
-        if (view?.entry !== value.entry || view.generation !== value.generation) { peers = []; fives = []; }
+        if (view?.entry !== value.entry || view.generation !== value.generation) { peers = []; fives = []; peerClock = undefined; othersSampledMs = undefined; }
         if (value.paused) fives = [];
         view = value;
         const capability = frame.payload.value.resumeCredential;
@@ -255,6 +271,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
         if (value === undefined || state.kind !== 'ready' || view === undefined || suppressed || value.generation !== view.generation || value.entry !== view.entry || value.sequence <= publicSequence) return;
         publicSequence = value.sequence;
         peers = value.players;
+        ({ clock: peerClock, atMs: othersSampledMs } = peerSampleTime(peerClock, performance.now()));
         fives = fives.filter((id) => peers.some((peer) => peer.id === id && canHighFive(peer)));
         break;
       }
@@ -294,6 +311,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
     silence = undefined; resend = undefined; ack = undefined;
     session = undefined; opened = undefined; receivedCapability = false; joinedCalendarMs = undefined;
     peers = []; fives = []; queue = []; current = undefined; waitingResults = []; publicSequence = 0;
+    roundTripMs = undefined; peerClock = undefined; othersSampledMs = undefined;
     page = undefined;
     acceptedRosterCursor = undefined;
     rosterRequest = undefined;
@@ -351,6 +369,15 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
   const sendIntent = (intent: GameplayIntent): number | undefined => {
     if (state.kind !== 'ready' || view === undefined || destroyed || !running || queue.length + (current === undefined ? 0 : 1) >= 16 || !Number.isSafeInteger(nextRequest) || nextRequest < 1) return undefined;
     if (view.paused && intent.kind !== 'pause' && intent.kind !== 'resume' && intent.kind !== 'edit-profile' && intent.kind !== 'hydration-suspend' && intent.kind !== 'hydration-continue') return undefined;
+    const waiting = queue.at(-1);
+    if (intent.kind === 'move' && waiting?.intent.kind === 'move' && waiting.generation === view.generation && waiting.entry === view.entry) {
+      const replacement = toWireIntent(intent, waiting);
+      const replacementBytes = replacement === undefined ? undefined : writeAuthorityFrame({ case: 'intent', value: replacement });
+      if (replacementBytes === undefined) return undefined;
+      queue = [...queue.slice(0, -1), { generation: waiting.generation, request: waiting.request, entry: waiting.entry, intent, bytes: replacementBytes }];
+      flush();
+      return waiting.request;
+    }
     const header = { generation: view.generation, request: nextRequest, entry: view.entry };
     const payload = toWireIntent(intent, header);
     if (payload === undefined) return undefined;
@@ -414,5 +441,7 @@ export function serverMeeting(clock: GameClock = new GameClock()): GameSession {
     away: () => { suppressed = true; peers = []; fives = []; },
     giveFive: (to) => { if (peers.some((peer) => peer.id === to && canHighFive(peer))) sendIntent({ kind: 'five', to }); },
     takeFives: () => { const taken = fives; fives = []; return taken; },
+    othersSampledMs: () => othersSampledMs,
+    roundTripMs: () => roundTripMs,
   };
 }

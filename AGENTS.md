@@ -53,6 +53,7 @@ Autopilot may push this project and open pull requests on GitHub without another
 - On a desktop, left and right arrows walk, Ctrl with a direction runs, up jumps and space uses the nearby hand; every screen with these controls follows the same rules, and typing moves nothing. Rules: [docs/character.md](docs/character.md).
 - On touch devices, one held direction walks; tap and release, then press and hold the same direction to run until release. Rules: [docs/character.md](docs/character.md).
 - Running moves the local character at 7 times its age- and gender-specific walking speed with a matching faster stepping cadence; walking, jumping, NPCs, automatic warm-up and the game clock stay unchanged. Rules: [docs/character.md](docs/character.md).
+- Online movement stays smooth on the Cloudflare edge: the own character moves at once by client prediction and the server's confirmations correct it gently; other characters are drawn between server samples, timed by their arrival. The server still owns every position, and display motion never authorizes an action. Rules: [docs/together.md](docs/together.md).
 
 ## Flow
 
@@ -64,7 +65,7 @@ Autopilot may push this project and open pull requests on GitHub without another
 - The training screen has left and right movement buttons, a jump button, the existing top-left character settings button, and a separate top-right game settings button. Character movement stays natural. Rules: [docs/character.md](docs/character.md) and [docs/settings.md](docs/settings.md).
 - Attack and defense are round buttons in the design of the movement buttons, in one fixed place next to jump on every screen with combat: above jump in a tall window, left of jump in its row in a wide window where two 44 px buttons fit there, else above jump as in a tall window; they never disappear for lack of room in the row. They never move during play. Rules: [docs/combat.md](docs/combat.md).
 - A character in a kimono faces a side: it keeps the side it last walked to when it stops. Its BJJ moves go to that side, and an attack reaches only a partner on that side. Moves work in both directions. Rules: [docs/combat.md](docs/combat.md).
-- Combat is the core of the game. In a BJJ exchange both fighters act on each other: the attacker grips the partner's legs or waist, and the partner visibly defends, escapes or falls. Both animations match on every screen. Rules: [docs/combat.md](docs/combat.md).
+- Combat is the core of the game. A grab is never only an animation: a partner who stands next to the attacker on the facing side, chest to chest or one short step away, is in reach, and the attacker really holds it. In a BJJ exchange both fighters act on each other: the attacker grips the partner's legs or waist, and the partner visibly defends, escapes or falls. Both animations match on every screen. Rules: [docs/combat.md](docs/combat.md).
 - Characters with an age follow the age height rule on every screen. The school teacher is an adult and has adult height. Rules: [docs/character.md](docs/character.md).
 - Character settings and game settings are separate. Character edits continue the same running game, location, clock and progress instead of starting again. Rules: [docs/settings.md](docs/settings.md).
 - The player's room has two doors on the right: the right one to the hall and, next to it, a smaller one with a toilet sign to the toilet room. When the character comes to a door, a hand appears right on the door; a tap on the hand or on the door opens it and leads to the next room. Rules: [docs/rooms.md](docs/rooms.md).
@@ -129,6 +130,7 @@ Autopilot may push this project and open pull requests on GitHub without another
 - Every location keeps coherent, varied scenery; street buildings reduce excessive empty sky, and internal scenery joins never cut neighboring buildings. Rules: [docs/metro-visuals.md](docs/metro-visuals.md).
 - Every screen looks right in every window, big or small: the walls, the floor, the doors and the things of a room have one scale and stand in their place. The door of a metro train never covers a window. Rules: [docs/rooms.md](docs/rooms.md).
 - The game fills the whole browser window, on a white background with black text. The room of the training screen covers the whole window instead.
+- The character setup and game settings screens show the Gladius dojo backdrop over the whole window, with their black-text controls on a light card. Rules: [docs/settings.md](docs/settings.md).
 - Pictures are flat vector drawings in the style of the title fighter. New characters and animals use the same style.
 - Metro landmarks form coherent flat vector scenery with their surrounding terrain and houses, using consistent scale, perspective and depth. Never paste rectangular landmark pictures over unrelated buildings. Rules: [docs/metro.md](docs/metro.md).
 - The title fighter wears an orange kimono.

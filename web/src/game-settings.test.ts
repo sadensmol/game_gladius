@@ -132,6 +132,7 @@ function screen(): {
     events: { once: (event: string, handler: Handler) => { if (event === 'shutdown') shutdown = handler; } },
     add: {
       container: () => fluent({}),
+      graphics: () => fluent({}),
       text: (_x: number, _y: number, text: string) => {
         const shown = { text };
         words.push(shown);
@@ -278,6 +279,7 @@ function settingsAt(size: Size, language: keyof typeof TEXTS) {
         return object;
       },
       rectangle: (x: number, y: number, width: number, height: number) => draw('rectangle', x, y, width, height),
+      graphics: () => fluent({}),
       text: (x: number, y: number, text: string, style?: { fontSize?: string }) => draw('text', x, y, 0, 0, text, Number.parseFloat(style?.fontSize ?? '28')),
     },
   });

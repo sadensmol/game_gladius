@@ -52,8 +52,8 @@ Active lessons block high fives; apartments remain private.
 - A walk, a jump and push-ups of one player show to the other one within half a second.
 - Push-ups share the current repetition's progress, not a repeating remote timer. A pause stays on straight arms until another tap.
   The local hundred-tap penalty, blocked exit, and completion rules do not change.
-- Remote positions catch up within 100 milliseconds of an update, regardless of window shape. Age and sex still control gait animation.
-- The connected owner's ordinary walking display also blends between confirmed positions within 100 milliseconds, without prediction or overshoot.
+- Other characters are drawn 150 ms behind their newest server sample, between the samples around that moment, so they walk at an even speed; late samples let them walk on for at most 100 ms. Samples are timed by their arrival, fitted to the server's 100 ms rhythm. Positions stay world positions, regardless of window shape. Age and sex still control gait animation.
+- The connected owner's walking and running display moves at once while a direction is held and the server would let it walk; each confirmation is compared with the display one round trip earlier and corrected within 300 ms, a difference over 400 units at once.
   Activity anchors, pause, room changes and reconnects discard the old blend. Display motion never authorizes an action.
 - On streets, the shared horizontal position is a fraction of the fixed street world, not of the visible window.
   Each device applies its own view offset after reconstructing that world position. Rotation and scrolling send no camera data.

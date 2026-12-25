@@ -5,6 +5,7 @@ import { canHighFive, type Meeting } from '../meet/meeting';
 import type { OtherPlayer } from '../meet/wire';
 import type { PlaceState } from '../meet/gameplay';
 import { AT_REST, moveOn, PERSON_FRAME, type PersonMotion, startJump } from '../person-motion';
+import { addPeerSample, peerPlace, type PeerTrack } from '../peer-motion';
 import { pushUpDepth } from '../push-ups';
 import { BUTTON_RADIUS, type ButtonPlace, handRadius } from './button-place';
 import { pushUpButtonPlace } from './club';
@@ -37,6 +38,8 @@ export type OthersMoment = {
   readonly world?: PlaceState;
   // in window pixels, while this player's character is in a BJJ exchange
   readonly fighter?: CombatFighter;
+  // the frame time on the performance.now() clock
+  readonly nowMs?: number;
 };
 
 export type Others = {
@@ -52,9 +55,7 @@ type Other = {
   readonly person: RoomPerson;
   readonly heightShare: number;
   readonly motion: PersonMotion;
-  readonly positionMs: number;
-  // the time since it came to the place that its player sent last
-  readonly arrivedMs: number;
+  readonly track: PeerTrack;
 };
 
 type HighFive = {
@@ -68,9 +69,6 @@ type HighFive = {
 
 // between the furniture and this player's character, also one that sits
 const OTHERS_DEPTH = -1.5;
-// the next place of a player that walks on comes within this time, so its legs do not stop in between
-const WALK_ON_MS = 250;
-const POSITION_MS = 100;
 // a farther way than this share of the room is no walk
 const JUMP_SHARE = 0.5;
 // the chest, and the head and the belt for when another button is in front of the chest, in the frame of a person
@@ -106,38 +104,30 @@ function offsetOf({ x }: OtherPlayer, heightShare: number, person: StandingPerso
   return min + x * (max - min);
 }
 
-function moved(other: Other, deltaMs: number, size: StandingPerson, placeState?: PlaceState): Other {
-  const { player, person, heightShare, motion, arrivedMs } = other;
+function spanOf(size: StandingPerson, heightShare: number, placeState?: PlaceState): number {
   const world = worldViewOf(size);
-  const span = world !== undefined ? (placeState?.width ?? world.width) : placeState !== undefined ? placeState.width : (() => {
-    const { min, max } = walkLimits(size.width, size.height, heightShare);
-    return max - min;
-  })();
-  const offset = offsetOf(player, heightShare, size, placeState);
-  const way = offset - motion.offset;
+  if (world !== undefined) return placeState?.width ?? world.width;
+  if (placeState !== undefined) return placeState.width;
+  const { min, max } = walkLimits(size.width, size.height, heightShare);
+  return max - min;
+}
+
+// a way over half the place is no walk: the track starts again there
+function tracked(other: Pick<Other, 'track' | 'motion' | 'heightShare'>, player: OtherPlayer, atMs: number, size: StandingPerson, placeState?: PlaceState): PeerTrack {
+  const far = Math.abs(offsetOf(player, other.heightShare, size, placeState) - other.motion.offset) > JUMP_SHARE * spanOf(size, other.heightShare, placeState);
+  return addPeerSample(far ? undefined : other.track, { x: player.x, atMs });
+}
+
+function moved(other: Other, deltaMs: number, nowMs: number, size: StandingPerson, placeState?: PlaceState): Other {
+  const { player, person, heightShare, motion, track } = other;
   if (player.pose === 'pushUp') {
-    return { ...other, motion: { ...AT_REST, offset } };
+    return { ...other, motion: { ...AT_REST, offset: offsetOf(player, heightShare, size, placeState) } };
   }
-  if (deltaMs === 0 || Math.abs(way) > JUMP_SHARE * span) {
-    return { ...other, motion: { ...motion, offset } };
-  }
-  if (Math.abs(way) > (person.gait.walkSpeed * deltaMs) / 1000) {
-    return {
-      ...other,
-      motion: {
-        ...moveOn(motion, { direction: way > 0 ? 1 : -1, deltaMs, gait: person.gait }),
-        offset: motion.offset + way * Math.min(1, deltaMs / Math.max(other.positionMs, deltaMs)),
-      },
-      positionMs: Math.max(0, other.positionMs - deltaMs),
-      arrivedMs: 0,
-    };
-  }
-  const direction = arrivedMs < WALK_ON_MS ? motion.direction : 0;
-  return {
-    ...other,
-    motion: { ...moveOn(motion, { direction, deltaMs, gait: person.gait }), offset },
-    arrivedMs: arrivedMs + deltaMs,
-  };
+  const place = peerPlace(track, nowMs);
+  const offset = offsetOf({ ...player, x: place.x }, heightShare, size, placeState);
+  // a layout without time passing keeps the walk and its track; it only fits the place to the new size
+  if (deltaMs === 0) return { ...other, motion: { ...motion, offset } };
+  return { ...other, motion: { ...moveOn(motion, { direction: place.direction, deltaMs, gait: person.gait }), offset } };
 }
 
 function sideOf({ facing }: OtherPlayer): Facing {
@@ -207,9 +197,19 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
   let highFive: HighFive | undefined;
   const hand = stage.addHand();
 
-  const watch = (size: StandingPerson, placeState?: PlaceState): void => {
+  // the own clock of the drawn motion, in ms
+  let clockMs = 0;
+  let lastPlayers: readonly OtherPlayer[] | undefined;
+  let lastSampledMs: number | undefined;
+  const watch = (size: StandingPerson, placeState: PlaceState | undefined, nowMs: number | undefined): void => {
     const here = new Map<string, Other>();
-    for (const player of meeting.others()) {
+    const players = meeting.others();
+    const sampledMs = meeting.othersSampledMs?.();
+    const isNew = players !== lastPlayers || sampledMs !== lastSampledMs;
+    lastPlayers = players;
+    lastSampledMs = sampledMs;
+    const atMs = sampledMs === undefined || nowMs === undefined ? clockMs : Math.min(clockMs, clockMs - (nowMs - sampledMs));
+    for (const player of players) {
       const key = personKey(player);
       const known = others.get(key);
       if (known !== undefined) {
@@ -218,21 +218,21 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
           ...known,
           player,
           motion: isJump ? startJump(known.motion) : known.motion,
-          positionMs: known.player.x === player.x ? known.positionMs : POSITION_MS,
+          track: isNew ? tracked(known, player, atMs, size, placeState) : known.track,
         });
       } else if (stage.loadPerson(player)) {
         const person = stage.addPerson(player);
         person.setDepth(OTHERS_DEPTH);
         const { heightShare } = characterLook(player.gender, player);
         const motion = { ...AT_REST, offset: offsetOf(player, heightShare, size, placeState) };
-        here.set(key, { player, person, heightShare, motion, positionMs: 0, arrivedMs: WALK_ON_MS });
+        here.set(key, { player, person, heightShare, motion, track: addPeerSample(undefined, { x: player.x, atMs }) });
       } else {
         const waiting = [...others].find(([, other]) => other.player.id === player.id);
         if (waiting !== undefined) {
           const [previousKey, previous] = waiting;
           here.set(previousKey, { ...previous,
             player: { ...previous.player, x: player.x, pose: player.pose, seat: player.seat, busy: player.busy, combat: player.combat },
-            positionMs: previous.player.x === player.x ? previous.positionMs : POSITION_MS });
+            track: isNew ? tracked(previous, player, atMs, size, placeState) : previous.track });
         }
       }
     }
@@ -340,8 +340,9 @@ export function addOthers(meeting: Meeting, stage: OthersStage): Others {
     move: (deltaMs, moment) => {
       const { me, world } = moment;
       lastMoment = moment;
-      watch(me, world);
-      others = new Map([...others].map(([key, other]) => [key, moved(other, deltaMs, me, world)]));
+      clockMs += Number.isFinite(deltaMs) ? Math.max(0, deltaMs) : 0;
+      watch(me, world, moment.nowMs);
+      others = new Map([...others].map(([key, other]) => [key, moved(other, deltaMs, clockMs, me, world)]));
       for (const id of meeting.takeFives()) {
         celebrate(id, me);
       }

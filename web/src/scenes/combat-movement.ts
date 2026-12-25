@@ -6,8 +6,8 @@ import { FOREARM, MIDDLE_X, type Point, SHOULDER_Y, SOLE_Y, type TurnedBody, tur
 
 export type Facing = -1 | 1;
 
-// in world units, as far as an attack reaches
-const REACH = 75;
+// in world units between the middles of two bodies: chest to chest is about 120, and a short step more
+const REACH = 150;
 const WINDUP_MS = 900;
 const ACTION_MS = 1350;
 const END_MS = 1950;

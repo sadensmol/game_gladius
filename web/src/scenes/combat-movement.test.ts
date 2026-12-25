@@ -6,7 +6,7 @@ import type { Point } from './person-limbs';
 const SIZE = 400;
 const FLOOR_Y = 600;
 const LEFT_X = 500;
-// two fighters within reach stand this far apart in the window: 69 of the 75 world units an attack reaches
+// two fighters within reach stand this far apart in the window: 69 world units
 const GAP = 0.15 * SIZE;
 const TOUCH = 0.08 * SIZE;
 const END_MS = 1949;
@@ -162,8 +162,22 @@ describe('combat target side', () => {
   it('takes a partner at the same place on either side and none beyond reach', () => {
     expect(combatTargetOnSide(500, 1, [{ id: 9, x: 500 }]), 'same place, facing right').toBe(9);
     expect(combatTargetOnSide(500, -1, [{ id: 9, x: 500 }]), 'same place, facing left').toBe(9);
-    expect(combatTargetOnSide(500, 1, [{ id: 11, x: 574 }]), 'just within reach').toBe(11);
-    expect(combatTargetOnSide(500, 1, [{ id: 10, x: 576 }]), 'just beyond reach').toBeUndefined();
+    expect(combatTargetOnSide(500, 1, [{ id: 11, x: 649 }]), 'just within reach').toBe(11);
+    expect(combatTargetOnSide(500, 1, [{ id: 10, x: 651 }]), 'just beyond reach').toBeUndefined();
+  });
+
+  it('takes a partner chest to chest or one short step ahead on the facing side', () => {
+    expect(combatTargetOnSide(500, 1, [{ id: 7, x: 620 }]), 'chest to chest, facing right').toBe(7);
+    expect(combatTargetOnSide(500, -1, [{ id: 7, x: 380 }]), 'chest to chest, facing left').toBe(7);
+    expect(combatTargetOnSide(500, 1, [{ id: 8, x: 645 }]), 'one short step, facing right').toBe(8);
+    expect(combatTargetOnSide(500, -1, [{ id: 8, x: 355 }]), 'one short step, facing left').toBe(8);
+  });
+
+  it('never takes a partner chest to chest behind, only the one ahead', () => {
+    const peers = [{ id: 7, x: 390 }, { id: 8, x: 620 }];
+    expect(combatTargetOnSide(500, 1, peers), 'facing right past the nearer partner behind').toBe(8);
+    expect(combatTargetOnSide(500, -1, peers), 'after a turn to the left').toBe(7);
+    expect(combatTargetOnSide(500, 1, [{ id: 7, x: 390 }]), 'only a partner behind').toBeUndefined();
   });
 });
 

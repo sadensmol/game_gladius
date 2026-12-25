@@ -3,6 +3,7 @@
 The player makes the character on the character setup screen. It opens after the intro screen
 greets the player, and "Готово" opens the training screen. The button in the top-left corner of the
 training screen opens it again during the game.
+It stands on the dojo backdrop of the settings screens: [settings.md](settings.md), *Backdrop*.
 The screen follows the owner's drawing: five rows, top to bottom.
 The screen speaks the chosen language. The labels below are the Russian texts; all four languages are in
 [language.md](language.md).

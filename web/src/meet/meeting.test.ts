@@ -1,12 +1,15 @@
 import { afterEach, assert, beforeEach, expect, it, vi, describe } from 'vitest';
 import { encode, AuthoritySocket, client, PUBLIC_PEER, ready, SNAPSHOT, APP_SEED, call, SESSION as AUTH_SESSION, view } from '../test-support/authority-harness';
-import { type GameplayProfile, type BootstrapSeed } from './gameplay';
-import { type SharedCharacter } from './wire';
+import { type GameplayProfile, type BootstrapSeed, type PlaceState } from './gameplay';
+import { type OtherPlayer, type SharedCharacter } from './wire';
 import { GameClock } from '../game-clock';
 import { serverMeeting, type Meeting } from './meeting';
 import { EPOCH, BOY_PLAYER, FakeMeeting, live, meetIn, otherBodies, otherHands } from '../test-support/meet-server';
 import { TRAIN_DOORS_OPEN } from '../assets';
-import { buttonLayout, type RoomName, handPlace, type RoomPerson } from '../scenes/training';
+import { buttonLayout, type HandButton, type RoomName, handPlace, type RoomPerson } from '../scenes/training';
+import { characterLook } from '../character-look';
+import { type StandingPerson } from '../scenes/person-place';
+import { roomScale } from '../scenes/room-geometry';
 import { TEXTS } from '../texts';
 import { boxOf, FakeGame, goThroughTrainDoors, use, isHandAt, walkTo } from '../test-support/fake-game';
 import { englishDevice, SchoolGame } from '../test-support/school-harness';
@@ -1022,4 +1025,237 @@ describe('healthy peer lifecycle', () => {
     expect(Number.isFinite(meeting.sent.at(-1)?.character.x)).toBe(true);
   });
 });
+});
+
+describe('movement requests and round trip', () => {
+  beforeEach(() => {
+    globalThis.sessionStorage?.clear();
+    vi.useFakeTimers({ toFake: ['performance', 'Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  });
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  const sentIntents = (socket: AuthoritySocket) => socket.messages().flatMap(({ intent }) => intent === undefined ? [] : [intent]);
+  const answer = (socket: AuthoritySocket, request: number): void => {
+    socket.receive({ ownerSnapshot: { ...SNAPSHOT, sequence: request + 1, appliedRequest: request } });
+    socket.receive({ intentResult: { generation: 1, request, status: 1, ownerSequence: request + 1 } });
+  };
+
+  it('keeps at most one held movement request waiting and lets a release replace it', () => {
+    const { session, socket } = client();
+    try {
+      ready(socket);
+      expect(session.sendIntent({ kind: 'move', direction: 1 })).toBe(1);
+      for (let repeat = 0; repeat < 20; repeat += 1) {
+        expect(session.sendIntent({ kind: 'move', direction: 1 }), `repeat ${repeat}`).toBe(2);
+      }
+      expect(session.sendIntent({ kind: 'move', direction: 0 }), 'the release').toBe(2);
+      expect(sentIntents(socket), 'one request in flight').toHaveLength(1);
+      answer(socket, 1);
+      const sent = sentIntents(socket);
+      expect(sent).toHaveLength(2);
+      expect(sent[1]).toMatchObject({ generation: 1, request: 2 });
+      expect(sent[1]?.move, 'the release replaced the waiting walk').toEqual({});
+      answer(socket, 2);
+      vi.advanceTimersByTime(1_000);
+      expect(sentIntents(socket), 'nothing else waited').toHaveLength(2);
+    } finally { session.destroy(); }
+  });
+
+  it('lets a turn replace a waiting move but never replaces or drops a waiting other request', () => {
+    const { session, socket } = client();
+    try {
+      ready(socket);
+      expect(session.sendIntent({ kind: 'move', direction: 1 })).toBe(1);
+      expect(session.sendIntent({ kind: 'jump' })).toBe(2);
+      expect(session.sendIntent({ kind: 'move', direction: 1 })).toBe(3);
+      expect(session.sendIntent({ kind: 'move', direction: -1 }), 'the turn').toBe(3);
+      answer(socket, 1);
+      answer(socket, 2);
+      expect(sentIntents(socket)).toMatchObject([
+        { request: 1, move: { direction: 1 } },
+        { request: 2, jump: {} },
+        { request: 3, move: { direction: -1 } },
+      ]);
+    } finally { session.destroy(); }
+  });
+
+  it('measures the round trip of answered requests and forgets it with the connection', () => {
+    const { session, socket } = client();
+    try {
+      ready(socket);
+      expect(session.roundTripMs?.(), 'before the first answer').toBeUndefined();
+      let request = 0;
+      const exchange = (ms: number): void => {
+        request = session.sendIntent({ kind: 'move', direction: request % 2 === 0 ? 1 : 0 }) ?? 0;
+        expect(request).toBeGreaterThan(0);
+        vi.advanceTimersByTime(ms);
+        answer(socket, request);
+      };
+      for (let count = 0; count < 12; count += 1) exchange(300);
+      const slow = session.roundTripMs?.();
+      expect(slow, 'measured').toBeTypeOf('number');
+      expect(slow).toBeGreaterThanOrEqual(285);
+      expect(slow).toBeLessThanOrEqual(301);
+      for (let count = 0; count < 12; count += 1) exchange(60);
+      const fast = session.roundTripMs?.();
+      expect(fast, 'measured').toBeTypeOf('number');
+      expect(fast).toBeGreaterThanOrEqual(59);
+      expect(fast).toBeLessThanOrEqual(75);
+      socket.close();
+      expect(session.roundTripMs?.(), 'after the connection is lost').toBeUndefined();
+    } finally { session.destroy(); }
+  });
+
+  it('does not take the round trip from an answer to a replayed request', () => {
+    const { session, socket } = client();
+    try {
+      ready(socket);
+      for (let request = 1; request <= 12; request += 1) {
+        expect(session.sendIntent({ kind: 'move', direction: request % 2 === 0 ? 0 : 1 })).toBe(request);
+        vi.advanceTimersByTime(100);
+        answer(socket, request);
+      }
+      expect(session.roundTripMs?.()).toBeCloseTo(100, 0);
+      expect(session.sendIntent({ kind: 'move', direction: 1 })).toBe(13);
+      vi.advanceTimersByTime(1_000);
+      expect(sentIntents(socket).filter(({ request }) => request === 13).length, 'replayed').toBeGreaterThan(1);
+      answer(socket, 13);
+      expect(session.roundTripMs?.()).toBeCloseTo(100, 0);
+    } finally { session.destroy(); }
+  });
+
+  it('times peer samples from their arrival and starts again on a new entry and a lost connection', () => {
+    const { session, socket } = client();
+    try {
+      ready(socket);
+      expect(session.othersSampledMs?.(), 'before any peers').toBeUndefined();
+      vi.advanceTimersByTime(500);
+      const first = performance.now();
+      socket.receive({ players: { generation: 1, sequence: 1, players: [PUBLIC_PEER] } });
+      expect(session.othersSampledMs?.(), 'the first sample').toBe(first);
+      vi.advanceTimersByTime(110);
+      socket.receive({ players: { generation: 1, sequence: 2, players: [PUBLIC_PEER] } });
+      const second = session.othersSampledMs?.() ?? Number.NaN;
+      expect(second).toBeGreaterThanOrEqual(first + 100);
+      expect(second, 'never after the arrival').toBeLessThanOrEqual(performance.now());
+      vi.advanceTimersByTime(30);
+      socket.receive({ players: { generation: 1, sequence: 2, players: [] } });
+      expect(session.othersSampledMs?.(), 'a stale frame').toBe(second);
+      socket.receive({ ownerSnapshot: { ...SNAPSHOT, sequence: 2, entry: 1 } });
+      vi.advanceTimersByTime(210);
+      socket.receive({ players: { generation: 1, sequence: 3, entry: 1, players: [PUBLIC_PEER] } });
+      expect(session.othersSampledMs?.(), 'a new entry').toBe(performance.now());
+      socket.close();
+      expect(session.othersSampledMs?.(), 'a lost connection').toBeUndefined();
+    } finally { session.destroy(); }
+  });
+});
+
+describe('peer interpolation', () => {
+  const FRAME_MS = 20;
+  const SAMPLE_MS = 100;
+  const SPEED = 0.25 / 1000;
+  const STREET: PlaceState = { room: 'clubStreet', instance: 'club-street', width: 800, floorY: 580, minX: 40, maxX: 760, targets: [], seats: [], npcs: [] };
+  const PEER: OtherPlayer = { id: 7, x: 0.1, pose: 'stand', gender: 'girl', age: 30, kimono: 'black', belt: 'white' };
+  const WIDTH = 1280;
+  const HEIGHT = 720;
+  const ME: StandingPerson = { width: WIDTH, height: HEIGHT, heightShare: characterLook('girl', { age: 30 }).heightShare, offset: 0 };
+  const drawnObject = () => ({
+    setPosition() { return this; }, setDisplaySize() { return this; }, setScale() { return this; },
+    setVisible() { return this; }, setAlpha() { return this; }, on() { return this; }, destroy() { return this; },
+  });
+
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['performance'] }); });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  function seeded(seed: number): () => number {
+    let state = seed;
+    return () => {
+      state = (state + 0x6d2b79f5) | 0;
+      let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+      mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+      return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function peerScene() {
+    let players: readonly OtherPlayer[] = [];
+    let sampledMs: number | undefined;
+    let drawn: number | undefined;
+    const person: RoomPerson = {
+      gait: { walkSpeed: 200, jumpHeight: 80, jumpMs: 400, stepMs: 400, stepSwing: 0.5 },
+      show: (place) => { drawn = place.x + place.size / 2; },
+      setDepth: () => undefined,
+      destroy: () => undefined,
+    };
+    const stage: OthersStage = {
+      loadPerson: () => true,
+      addPerson: () => person,
+      addHand: () => ({ circle: drawnObject(), drawing: drawnObject() }) as unknown as HandButton,
+      addStar: () => drawnObject() as unknown as ReturnType<OthersStage['addStar']>,
+      jump: () => true,
+    };
+    const meeting: Meeting = { others: () => players, here: () => undefined, away: () => undefined, giveFive: () => undefined,
+      takeFives: () => [], othersSampledMs: () => sampledMs };
+    const others = addOthers(meeting, stage);
+    const start = performance.now();
+    return {
+      elapsedMs: () => performance.now() - start,
+      receive: (x: number, atMs: number) => { players = [{ ...PEER, x }]; sampledMs = start + atMs; },
+      frame: (): number | undefined => {
+        vi.advanceTimersByTime(FRAME_MS);
+        others.move(FRAME_MS, { me: ME, isBusy: false, buttons: [], world: STREET, nowMs: performance.now() });
+        return drawn;
+      },
+    };
+  }
+
+  // positions taken up to 50 ms before each 100 ms publication arrive 40 to 90 ms after it
+  function walkUnderJitter(scene: ReturnType<typeof peerScene>, samples: number): readonly Readonly<{ t: number; middle: number }>[] {
+    const random = seeded(203);
+    const published = Array.from({ length: samples }, (_, k) => {
+      const age = random() * 50;
+      return { x: PEER.x + SPEED * (SAMPLE_MS * k - age), atMs: SAMPLE_MS * k + 40, receivedMs: SAMPLE_MS * k + 40 + random() * 50 };
+    });
+    const frames: { t: number; middle: number }[] = [];
+    let next = 0;
+    while (next < published.length) {
+      for (let sample = published[next]; sample !== undefined && sample.receivedMs <= scene.elapsedMs(); sample = published[++next]) {
+        scene.receive(sample.x, sample.atMs);
+      }
+      const middle = scene.frame();
+      if (middle !== undefined) frames.push({ t: scene.elapsedMs(), middle });
+    }
+    return frames;
+  }
+
+  function expectMovedOnEveryFrame(frames: readonly Readonly<{ t: number; middle: number }>[]): void {
+    const walking = frames.filter(({ t }) => t >= 400);
+    expect(walking.length).toBeGreaterThan(50);
+    for (const [index, frame] of walking.entries()) {
+      const previous = walking[index - 1];
+      if (previous !== undefined) expect(frame.middle - previous.middle, `moves on at ${frame.t} ms`).toBeGreaterThan(0);
+    }
+  }
+
+  it('draws a peer that walks under arrival jitter on every frame, never stopping or stepping back', () => {
+    expectMovedOnEveryFrame(walkUnderJitter(peerScene(), 30));
+  });
+
+  it('still shows a peer move over half the place at once after a smooth walk', () => {
+    const scene = peerScene();
+    expectMovedOnEveryFrame(walkUnderJitter(scene, 20));
+    const scale = roomScale(WIDTH, HEIGHT);
+    const left = (WIDTH - STREET.width * scale) / 2;
+    scene.receive(0.02, scene.elapsedMs());
+    expect(scene.frame(), 'at the far place at once').toBeCloseTo(left + 0.02 * STREET.width * scale, 5);
+  });
 });
