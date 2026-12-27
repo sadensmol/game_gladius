@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi, assert, describe } from 'vitest';
-import { STAR, BOY, BOY_GI, BOY_MOVING_SIDE, PASSENGERS } from '../assets';
+import { STAR, BOY, BOY_GI, BOY_MOVING_SIDE, PASSENGERS, TRAINER_HELLO, TRAINER_LATE, TRAINER_START } from '../assets';
+import type { Language } from '../language';
 import { FakeGame, boxOf, TOLERANCE, clockAtMinute, goThrough, jump, LEG_MS, MINUTE_MS } from '../test-support/fake-game';
 import { BOY_PLAYER, FakeMeeting, live, meetIn, otherBody, otherHands, otherBodies } from '../test-support/meet-server';
 import { CHARACTER_REGISTRY_KEY } from '../character';
@@ -654,6 +655,74 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
+
+type ClubInit = NonNullable<NonNullable<OwnerInit['core']>['club']>;
+type Gender = 'girl' | 'boy';
+
+const PUSH_UPS_CLUB: ClubInit = { phase: 2, pushUps: 99, repeatMs: 0, warmUpMs: 0, fromX: 0, gatherMs: 0, greetingMs: 0, practice: { phase: 1 } };
+const WARM_UP_CLUB: ClubInit = { ...PUSH_UPS_CLUB, phase: 4, pushUps: 100, warmUpMs: 400, fromX: 1200 };
+const LATER_WARM_UP_CLUB: ClubInit = { ...WARM_UP_CLUB, warmUpMs: 20_000 };
+const GATHERING_CLUB: ClubInit = { ...WARM_UP_CLUB, phase: 5, warmUpMs: 60_000, gatherMs: 500 };
+const READY_CLUB: ClubInit = { ...WARM_UP_CLUB, phase: 6, warmUpMs: 60_000, gatherMs: 3_000 };
+const PRACTICE_CLUB: ClubInit = { ...READY_CLUB, phase: 7, practice: { phase: 3, correctCount: 0, feedback: 1 } };
+
+const HELLO_WORDS: Readonly<Record<Language, string>> = {
+  ka: 'გამარჯობა! მოდი ვარჯიშზე!',
+  ru: 'Привет! Приходи на тренировку!',
+  uk: 'Привіт! Приходь на тренування!',
+  en: 'Hi! Come to training!',
+};
+const LATE_WORDS: Readonly<Record<Language, Readonly<Record<Gender, string>>>> = {
+  ka: { girl: 'დაიგვიანე! ასი აჯიმანია გააკეთე!', boy: 'დაიგვიანე! ასი აჯიმანია გააკეთე!' },
+  ru: { girl: 'Ты опоздала! Отожмись сто раз!', boy: 'Ты опоздал! Отожмись сто раз!' },
+  uk: { girl: 'Ти запізнилася! Віджмися сто разів!', boy: 'Ти запізнився! Віджмися сто разів!' },
+  en: { girl: 'You are late! Do a hundred push-ups!', boy: 'You are late! Do a hundred push-ups!' },
+};
+const START_WORDS: Readonly<Record<Language, string>> = {
+  ka: 'ვიწყებთ ვარჯიშს!',
+  ru: 'Начинаем тренировку!',
+  uk: 'Починаємо тренування!',
+  en: "Let's start the training!",
+};
+
+function lateClubSnapshot(sequence: bigint, club: ClubInit, gender: Gender): OwnerInit {
+  return ownerInit({
+    sequence,
+    place: { room: 'club', instance: 'club-1', width: 2400, floorY: 580, minX: 100, maxX: 2300, targets: [], seats: [], npcs: [] },
+    actor: { worldX: 1200, floorY: 580, pose: 1, direction: 0, kimonoOn: true },
+    profile: { gender: gender === 'girl' ? 1 : 2, age: 30, kimono: 'blue', belt: 2, homeStop: 'varketili', floor: 3 },
+    core: { rest: { kind: 1, preRestX: 400, toiletOpen: false }, holders: [], restaurant: { step: 1, dishes: [] }, club },
+  });
+}
+
+function lateInManagedClub({ language = 'en', gender = 'girl', hasSounds }: { readonly language?: Language; readonly gender?: Gender; readonly hasSounds?: boolean } = {}) {
+  ManagedSocket.all = [];
+  sessionStore = new Map<string, string>();
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => sessionStore.get(key) ?? null,
+    setItem: (key: string, value: string) => { sessionStore.set(key, value); },
+    removeItem: (key: string) => { sessionStore.delete(key); },
+  });
+  vi.stubGlobal('location', new URL('https://game.test/'));
+  vi.stubGlobal('WebSocket', ManagedSocket);
+  vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'gladius.language' ? language : null), setItem: () => undefined });
+  const clock = clockAt('tuesday', 11);
+  const session = serverMeeting(clock);
+  activeSessions.push(session);
+  const game = new FakeGame({ room: 'club', from: 'clubStreet', kimonoOn: true }, { clock, gameplay: { kind: 'managed', session }, player: { gender }, hasSounds });
+  const socket = ManagedSocket.all[0];
+  assert(socket !== undefined);
+  socket.open();
+  let sequence = 1n;
+  attach(socket, lateClubSnapshot(sequence, PUSH_UPS_CLUB, gender));
+  game.run(40);
+  const next = (club: ClubInit): void => {
+    sequence += 1n;
+    socket.receive({ case: 'ownerSnapshot', value: lateClubSnapshot(sequence, club, gender) });
+    game.run(40);
+  };
+  return { game, next };
+}
 
 describe('managed-mode TrainingScene integration', () => {
   it('reconciles snapshots, beltless profile stability, covers, toiletOpen, room restarts, and refusal notices', () => {
@@ -1727,6 +1796,90 @@ describe('managed-mode TrainingScene integration', () => {
       a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     expect(overlaps(reviewHit, resumedHall)).toBe(false);
     expect(overlaps(reviewHit, resumedTeacher)).toBe(false);
+  });
+
+  it('says hello instead of the late words when the server goes from the push-ups straight to the warm-up (TECH-227 AC1)', () => {
+    const { game, next } = lateInManagedClub();
+    expect(game.texts(), 'during the push-ups').toContain(LATE_WORDS.en.girl);
+    expect(game.sounds, 'the late voice once').toEqual([TRAINER_LATE.en.girl.key]);
+
+    next(WARM_UP_CLUB);
+
+    expect(game.texts(), 'the warm-up bubble').toContain(HELLO_WORDS.en);
+    expect(game.texts(), 'the warm-up bubble').not.toContain(LATE_WORDS.en.girl);
+    expect(game.sounds, 'voices').toEqual([TRAINER_LATE.en.girl.key, TRAINER_HELLO.en.key]);
+  });
+
+  it('says hello after the push-ups in every language, to a girl and to a boy (TECH-227 AC1)', () => {
+    for (const language of ['ka', 'ru', 'uk', 'en'] as const) {
+      for (const gender of ['girl', 'boy'] as const) {
+        const label = `${language}, ${gender}`;
+        const { game, next } = lateInManagedClub({ language, gender });
+        next(WARM_UP_CLUB);
+        expect(game.texts(), `${label}: the warm-up bubble`).toContain(HELLO_WORDS[language]);
+        expect(game.texts(), `${label}: the warm-up bubble`).not.toContain(LATE_WORDS[language][gender]);
+        expect(game.sounds, `${label}: voices`).toEqual([TRAINER_LATE[language][gender].key, TRAINER_HELLO[language].key]);
+        for (const session of activeSessions.splice(0)) session.destroy();
+      }
+    }
+  });
+
+  it('shows the hello words after the push-ups when no trainer voice could be loaded (TECH-227 AC1)', () => {
+    const { game, next } = lateInManagedClub({ hasSounds: false });
+    next(WARM_UP_CLUB);
+    expect(game.texts(), 'the warm-up bubble').toContain(HELLO_WORDS.en);
+    expect(game.texts(), 'the warm-up bubble').not.toContain(LATE_WORDS.en.girl);
+  });
+
+  it('never shows the late words through the warm-up, the gathering and the practice after the push-ups (TECH-227 AC2)', () => {
+    const { game, next } = lateInManagedClub();
+    for (const [step, club] of [['warm-up', WARM_UP_CLUB], ['later warm-up', LATER_WARM_UP_CLUB], ['gathering', GATHERING_CLUB], ['ready', READY_CLUB], ['practice', PRACTICE_CLUB]] as const) {
+      next(club);
+      game.run(1_000);
+      expect(game.texts(), step).not.toContain(LATE_WORDS.en.girl);
+    }
+  });
+
+  it('never shows the gendered late words to a boy in Russian after the push-ups (TECH-227 AC2)', () => {
+    const { game, next } = lateInManagedClub({ language: 'ru', gender: 'boy' });
+    expect(game.texts(), 'during the push-ups').toContain(LATE_WORDS.ru.boy);
+    for (const [step, club] of [['warm-up', WARM_UP_CLUB], ['later warm-up', LATER_WARM_UP_CLUB], ['gathering', GATHERING_CLUB], ['ready', READY_CLUB]] as const) {
+      next(club);
+      game.run(1_000);
+      expect(game.texts(), step).not.toContain(LATE_WORDS.ru.boy);
+    }
+  });
+
+  it('shows the start line instead of the late words when the server is past the warm-up after the push-ups (TECH-227 AC3)', () => {
+    const { game, next } = lateInManagedClub();
+    next(READY_CLUB);
+    expect(game.texts(), 'the bubble').toContain(START_WORDS.en);
+    expect(game.texts(), 'the bubble').not.toContain(LATE_WORDS.en.girl);
+    expect(game.sounds, 'voices').toEqual([TRAINER_LATE.en.girl.key, TRAINER_START.en.key]);
+    expect(game.texts(), 'the lesson control').toContain('Practice');
+  });
+
+  it('says the start line when the next server state after the push-ups is a running practice (TECH-227 AC3)', () => {
+    const { game, next } = lateInManagedClub({ language: 'ka', gender: 'boy' });
+    next(PRACTICE_CLUB);
+    expect(game.texts(), 'the practice screen').not.toContain(LATE_WORDS.ka.boy);
+    expect(game.sounds, 'voices').toEqual([TRAINER_LATE.ka.boy.key, TRAINER_START.ka.key]);
+  });
+
+  it('says the hello after the push-ups once while more warm-up states arrive (TECH-227 AC4)', () => {
+    const { game, next } = lateInManagedClub();
+    for (const warmUpMs of [400, 2_000, 6_000, 12_000, 20_000]) next({ ...WARM_UP_CLUB, warmUpMs });
+    expect(game.sounds, 'voices').toEqual([TRAINER_LATE.en.girl.key, TRAINER_HELLO.en.key]);
+    expect(game.texts(), 'the warm-up bubble').toContain(HELLO_WORDS.en);
+  });
+
+  it('follows the single hello after the push-ups with one start line at the gathering (TECH-227 AC4)', () => {
+    const { game, next } = lateInManagedClub();
+    next(WARM_UP_CLUB);
+    next(LATER_WARM_UP_CLUB);
+    next(GATHERING_CLUB);
+    next(READY_CLUB);
+    expect(game.sounds, 'voices').toEqual([TRAINER_LATE.en.girl.key, TRAINER_HELLO.en.key, TRAINER_START.en.key]);
   });
 });
 describe('combat target on the game screen', () => {
