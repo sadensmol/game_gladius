@@ -224,6 +224,8 @@ School uniform refuses entry with the localized kimono requirement. The player c
 - The hand on the door out is crossed out until then. The settings button works.
 - After the hundredth push-up the button and the counter go, the character stands up, and the trainer says hello, come to
   training.
+- The "you are late" bubble goes after the hundredth push-up, also online when the server skips the greeting step.
+  It never shows during the warm-up or the training; past the warm-up the trainer says the start line instead.
 - The next late entry starts from 0.
 
 ## Warm-up
