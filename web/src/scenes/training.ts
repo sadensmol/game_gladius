@@ -3700,6 +3700,9 @@ export class TrainingScene extends Phaser.Scene {
             if (club.phase === 'penalty') say(TEXTS[language].trainerLate[character.gender], TRAINER_LATE[language][character.gender]);
             else if (club.phase === 'greeting') say(TEXTS[language].trainerHello, TRAINER_HELLO[language]);
             else if (club.phase === 'gathering') say(TEXTS[language].trainerStart, TRAINER_START[language]);
+            // the server can pass the greeting, or the whole warm-up, in the same step that ends the push-ups
+            else if (lastClubPhase === 'penalty' && club.phase === 'warmup') say(TEXTS[language].trainerHello, TRAINER_HELLO[language]);
+            else if (lastClubPhase === 'penalty' && (club.phase === 'ready' || club.phase === 'practice')) say(TEXTS[language].trainerStart, TRAINER_START[language]);
             lastClubPhase = club.phase;
           }
           if (club.phase === 'warmup') {
