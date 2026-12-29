@@ -623,3 +623,47 @@ describe('character setup layout per window orientation', () => {
     expect(new Set(setup.visibleTexts().filter((text) => stopNames.includes(text))).size).toBe(1);
   });
 });
+
+describe('character setup questions in landscape windows', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('keeps every question clear of the choices, pictures and fields around it', () => {
+    for (const { width, height } of [...LANDSCAPE_PHONES, { width: 1180, height: 820 }]) {
+      for (const language of LANGUAGES) {
+        const setup = openSetup({ language, draft: COMPLETE_DRAFT, width, height });
+        const shown = setup.visibleNodes();
+        const controls = shown.filter((n) => n.kind === 'rectangle' || n.kind === 'image' || n.kind === 'dom');
+        for (const text of shown.filter((n) => n.kind === 'text' && n.text !== '')) {
+          const box = setup.worldBox(text);
+          const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+          for (const control of controls.filter((n) => !holds(setup.worldBox(n), middle))) {
+            expect(overlaps(box, setup.worldBox(control)), `"${text.text}" crosses a ${control.kind} ${control.key} in ${language} at ${width}x${height}`).toBe(false);
+          }
+        }
+        setup.shutdown();
+      }
+    }
+  });
+});
+
+describe('character setup texts in portrait windows', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('shows every setup text at 12 px or more in a portrait window in every language', () => {
+    for (const { width, height } of PORTRAIT_WINDOWS) {
+      for (const language of LANGUAGES) {
+        const setup = openSetup({ language, draft: COMPLETE_DRAFT, width, height });
+        for (const node of setup.visibleNodes().filter((n) => n.kind === 'dom' || (n.kind === 'text' && n.text !== ''))) {
+          expect(setup.shownPx(node), `"${node.text || 'text field'}" in ${language} at ${width}x${height}`).toBeGreaterThanOrEqual(MIN_TEXT_PX);
+        }
+        setup.shutdown();
+      }
+    }
+  });
+});
