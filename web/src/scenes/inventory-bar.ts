@@ -19,11 +19,22 @@ export function inventoryLayout(width: number, height: number): readonly Box[] {
   }));
 }
 
+export type InventoryPanelLayout = { readonly card: Box; readonly slots: readonly Box[]; readonly close: Box };
+
+export function inventoryButtonPlace(_width: number, _height: number): ButtonPlace | undefined {
+  return undefined;
+}
+
+export function inventoryPanelLayout(_width: number, _height: number): InventoryPanelLayout | undefined {
+  return undefined;
+}
+
 export type ContextualItemAction = { readonly label: string; readonly use: () => void };
 
 export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot: InventorySlot) => void): {
   readonly show: (inventory: Inventory, view: { readonly slotsVisible: boolean; readonly raiseBy?: number; readonly captionX?: number; readonly actionX?: number; readonly actionY?: number; readonly actionWidth?: number; readonly action?: ContextualItemAction }) => void;
   readonly targets: () => readonly ButtonPlace[];
+  readonly isOpen: () => boolean;
 } {
   const slots = ([0, 1, 2, 3] as const).map((slot) => ({
     hit: scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.9).setDepth(1).setInteractive().on('pointerdown', () => select(slot)),
@@ -115,6 +126,7 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
     targets: () => [...slots.map(({ hit }) => hit), actionHit].filter((hit) => hit.visible).map((hit) => ({
       x: hit.x, y: hit.y, radius: Math.hypot(hit.displayWidth, hit.displayHeight) / 2,
     })),
+    isOpen: () => false,
   };
 }
 
