@@ -33,7 +33,7 @@ browser), 820×1180 and 1180×820 (iPad).
 | Character setup | the column of the owner's drawing: pictures in row 1, then name and age, belt and floor, stop, pet and kimono, pet name and Done | the girl and the boy on the left; name, age, belt and stop in the middle; floor, pet, pet name, kimono and Done on the right |
 | Home stop list | one column of 11 stops | three columns of stops, top to bottom and then to the right |
 | Online players | the rows, then Previous, Next and Refresh in a row, then Close | the rows on the left over the full height; the four buttons stacked on the right |
-| McDonald's menu | two columns of dishes on a board as wide as the window allows | three columns of dishes at the scale of the room |
+| McDonald's menu | two columns of dishes on a board as wide as the window allows | three columns of wide dish cards at the scale of the room, so each name keeps 12 px or more |
 | Shopping catalogue | the board as wide as the window allows | the board at the scale of the room |
 | Phone | the picture over the caption, Next and Close | the picture on the left; the caption, Next and Close on the right |
 

@@ -25,9 +25,28 @@ const MORNING = { totalMs: 8 * 60 * MINUTE_MS, elapsedMs: 0, mode: 'solo' } as c
 const TEXT_STYLE = { fontFamily: 'sans-serif', color: '#172334', backgroundColor: 'rgba(255,255,255,0.9)', align: 'center', padding: { x: 6, y: 4 } };
 const HAND_TARGET_SIZE = 44;
 const CAFE_ACTION_GAP = 8;
+// in room units, between the middles of two hall doors
+const HALL_DOOR_SPACING = 200;
+const HALL_DOORS = ['classroomA', 'classroomB', 'cafe'] as const;
+type HallDoor = (typeof HALL_DOORS)[number];
+// the door labels fit at 12 px in every reference window; only a window smaller than those shrinks a long word further
+const SMALLEST_LABEL_FONT_SIZE = 9;
+const isHallDoor = (id: SchoolObject): id is HallDoor => (HALL_DOORS as readonly SchoolObject[]).includes(id);
 
 export const SCHOOL_SIZE = { width: 400, height: 280 };
 export const SCHOOL_SIZES = { wallpaper: WALLPAPER_BOX, floor: FLOOR_BOX, leftDoor: DOOR_BOX };
+
+// the labels of the hall doors take the door spacing, so a long word keeps 12 px; when the window edge pushes the
+// last one aside, the others move with it and stay apart
+function hallDoorLabels(width: number, boxes: Readonly<Record<SchoolObject, Box>>, scale: number): Readonly<Record<HallDoor, { readonly x: number; readonly width: number }>> {
+  const labelWidth = Math.max(44, Math.min(150, HALL_DOOR_SPACING * scale - CAFE_ACTION_GAP));
+  const lefts = HALL_DOORS.map((id) => Math.max(8, Math.min(width - 8 - labelWidth, boxes[id].x + boxes[id].width / 2 - labelWidth / 2)));
+  for (let index = lefts.length - 2; index >= 0; index -= 1) {
+    lefts[index] = Math.min(lefts[index]!, lefts[index + 1]! - CAFE_ACTION_GAP - labelWidth);
+  }
+  const label = (index: number): { readonly x: number; readonly width: number } => ({ x: lefts[index]!, width: labelWidth });
+  return { classroomA: label(0), classroomB: label(1), cafe: label(2) };
+}
 
 export function schoolBuildingBox(width: number, height: number): Box {
   const scale = roomScale(width, height);
@@ -323,16 +342,15 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
       .setVisible(normal && !serving);
     if (height < 420) fitTextWidth(status, 12, Math.max(1, landscapeStatusMaxW - 1));
     const portraitRowY = clockStripHeight(width, height) + 76 + Math.max(44, Math.min(56, width / 10)) + 27;
-    const classroomAWidth = Math.max(44, Math.min(150, boxes.classroomA.width + 20, 200 * scale - CAFE_ACTION_GAP));
-    const classroomALeft = Math.max(8, Math.min(width - 8 - classroomAWidth, boxes.classroomA.x + boxes.classroomA.width / 2 - classroomAWidth / 2));
-    const landscapeBoardMaxW = Math.max(60, classroomALeft - CAFE_ACTION_GAP - 8);
+    const doorLabels = hallDoorLabels(width, boxes, scale);
+    const landscapeBoardMaxW = Math.max(60, doorLabels.classroomA.x - CAFE_ACTION_GAP - 8);
     board.setText(`${texts.timetable}${width < 600 || height < 420 ? ' · ' : '\n'}${([0, 1, 2, 3, 4] as const).map((index) => {
       const slot = schoolSlotAt(time, index);
       return width < 600 || height < 420 ? `${timeText(clockTime(slot.startsAtMs))} ${texts.areas[slot.classroom].split(' ').at(-1)}`
         : `${index < completed ? '✓' : index + 1} · ${timeText(clockTime(slot.startsAtMs))} · ${texts.areas[slot.classroom]}`;
     }).join(width < 600 || height < 420 ? ' · ' : '\n')}`)
       .setPosition(height < 420 ? 8 + landscapeBoardMaxW / 2 : width / 2, height < 420 ? top + 46 : width < 600 ? portraitRowY : top + 50)
-      .setFontSize(height < 420 ? 11 : compact ? 12 : 14)
+      .setFontSize(compact ? 12 : 14)
       .setWordWrapWidth(Math.max(1, height < 420 ? landscapeBoardMaxW - 12 : width < 600 ? width - 24 : width - 130), true)
       .setVisible(normal && area === 'hall');
     handDrawing.clear().setVisible(normal && !paused);
@@ -353,14 +371,15 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
       const { x, y } = clearHand?.(home, worldHits.filter((other) => other.id !== id).map((other) => handHome(other.id))) ?? home;
       if (id === 'seat') button.label.setText(seated ? texts.getUp : texts.sit);
       const labelHeight = compact ? 44 : 52;
-      const labelWidth = area === 'hall'
-        ? Math.max(44, Math.min(150, box.width + 20, 200 * scale - CAFE_ACTION_GAP))
+      const doorLabel = area === 'hall' && isHallDoor(id) ? doorLabels[id] : undefined;
+      const labelWidth = doorLabel !== undefined
+        ? doorLabel.width
         : id === 'hall' ? Math.max(44, Math.min(140, box.width))
         : id === 'teacher' ? Math.max(72, Math.min(160, box.width))
         : id === 'counter' ? Math.max(64, Math.min(150, box.width + 16))
         : id === 'seat' ? Math.max(60, Math.min(120, box.width + 20))
         : Math.max(60, Math.min(140, box.width + 20));
-      const labelX = Math.max(8, Math.min(width - 8 - labelWidth, box.x + box.width / 2 - labelWidth / 2));
+      const labelX = doorLabel?.x ?? Math.max(8, Math.min(width - 8 - labelWidth, box.x + box.width / 2 - labelWidth / 2));
       const targetMidTop = box.y + box.height / 2 - labelHeight;
       const landscapeCafeTop = height - 115 - labelHeight;
       let labelTop = id === 'hall'
@@ -387,7 +406,8 @@ export function startSchoolVisit(scene: Phaser.Scene, { language, player, onStar
       place(button, { x: labelX, y: labelTop, width: labelWidth, height: labelHeight }, normal && !overlay, ready());
       let fontSize = compact ? 12 : 14;
       button.label.setFontSize(fontSize).setWordWrapWidth(Math.max(1, labelWidth - 8), true);
-      while (fontSize > 9 && (button.label.displayWidth > labelWidth - 4 || button.label.displayHeight > labelHeight - 4)) {
+      // the label with its padding may fill its button
+      while (fontSize > SMALLEST_LABEL_FONT_SIZE && (button.label.displayWidth > labelWidth || button.label.displayHeight > labelHeight - 4)) {
         fontSize -= 1;
         button.label.setFontSize(fontSize).setWordWrapWidth(Math.max(1, labelWidth - 8), true);
       }

@@ -23,6 +23,8 @@ The intro remains the first screen. School adds no character field or saved atte
 - Both resident and visitor entrances require the school uniform. A kimono or home-clothed attempt shows the localized uniform requirement,
   starts no door transition and records no arrival. Internal education, café and exit keep their existing rules.
 - The hall has a timetable and nearby doors to classroom A, classroom B and the kitchen/café.
+  The timetable and the door labels keep 12 px or more ([layout.md](layout.md)). Each door label is as wide as the door spacing
+  allows, 8 px from the next one. When the window edge pushes the last label aside, the others move with it.
 - Classroom A has a book board and blue mat. Classroom B uses a yellow mat. Both have a BJJ teacher.
   The teacher is a whole grown-up in an orange kimono, drawn like the lesson coach, as tall as an adult player.
   It stands on the player's floor line at 580 room units, turned to the class; a tap on its body, also on its legs, is its target.
