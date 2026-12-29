@@ -62,18 +62,15 @@ import { clockStripHeight } from './clock-place';
 import type { Box } from './room-geometry';
 import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
 import { addSettingsBackdrop, cardAround } from './settings-backdrop';
-import type { Orientation } from './window-orientation';
+import { type Orientation, windowOrientation } from './window-orientation';
 
-// a portrait column laid out like the owner's drawing; it scales as a whole to fit the window
-const COLUMN_WIDTH = 720;
-const COLUMN_HEIGHT = 1280;
 const MAX_SCALE = 1.5;
 // pictures are rasterised at twice their column size, so they stay sharp when the column scales up
 const RASTER_SCALE = 2;
 const BLACK = '#000000';
 const BLACK_COLOR = 0x000000;
 const WHITE_COLOR = 0xffffff;
-const LABEL_FONT_SIZE = 26;
+const CAPTION_FONT_SIZE = 26;
 const NONE_MARK = 'Ø';
 const NONE_FONT_SIZE = 40;
 const FRAME_WIDTH = 6;
@@ -87,56 +84,22 @@ const PET_SIZE = 100;
 const NONE_SIZE = 80;
 const BELT_WIDTH = 160;
 const BELT_HEIGHT = 60;
-const FLOOR_WIDTH = 150;
-const FLOOR_HEIGHT = 50;
-const FLOOR_PITCH = 56;
-const FLOOR_ONE_Y = 776;
 const KIMONO_SIZE = 48;
 const KIMONO_PITCH = 54;
-const KIMONO_COLUMNS = 4;
-const KIMONO_LEFT = 527;
-const KIMONO_TOP = 900;
 
-const NAME_INPUT_X = 200;
-const NAME_INPUT_Y = 390;
-const PET_NAME_INPUT_Y = 1190;
 const INPUT_WIDTH = 320;
 const INPUT_HEIGHT = 56;
 const INPUT_FONT_SIZE = 28;
 
-const AGE_TRACK_X = 545;
-const AGE_TRACK_Y = 400;
 const AGE_TRACK_WIDTH = 270;
 const AGE_TRACK_HEIGHT = 44;
 const AGE_LINE_HEIGHT = 6;
 const AGE_KNOB_RADIUS = 16;
 
-const READY_X = 560;
-const READY_Y = 1190;
-const READY_WIDTH = 240;
-const READY_HEIGHT = 90;
 const READY_FONT_SIZE = 32;
-const READY_TEXT_WIDTH = 220;
-
-const STOP_BUTTON_X = 260;
-const STOP_BUTTON_Y = 765;
-const STOP_BUTTON_WIDTH = 440;
 const STOP_BUTTON_HEIGHT = 70;
-const STOP_LIST_TOP = 180;
-const STOP_LIST_PITCH = 96;
-const STOP_LIST_WIDTH = 600;
 const STOP_LIST_HEIGHT = 76;
 const STOP_LIST_FONT_SIZE = 32;
-
-// the widest place each question may take before it reaches the next item of its row or the column edge
-const NAME_QUESTION_WIDTH = 340;
-const AGE_QUESTION_WIDTH = 240;
-const BELT_QUESTION_WIDTH = 460;
-const FLOOR_QUESTION_WIDTH = 190;
-const PET_QUESTION_WIDTH = 440;
-const KIMONO_QUESTION_WIDTH = 210;
-const PET_NAME_QUESTION_WIDTH = 640;
-const STOP_QUESTION_WIDTH = 440;
 
 const MISSING_NOTICES: Readonly<Record<MissingAnswer, Notice>> = {
   gender: 'missingGender',
@@ -145,34 +108,99 @@ const MISSING_NOTICES: Readonly<Record<MissingAnswer, Notice>> = {
   petName: 'missingPetName',
 };
 
-type Choice<T> = {
-  readonly value: T;
-  readonly x: number;
-  readonly y: number;
+const KIMONOS: readonly { readonly value: Kimono; readonly tint?: number }[] = [
+  { value: 'none' },
+  ...KIMONO_COLORS.map((color) => ({ value: color.key, tint: color.hex })),
+];
+
+type Spot = { readonly x: number; readonly y: number };
+// placed by its middle
+type Area = Spot & { readonly width: number; readonly height: number };
+// placed by its top left; the question may take this much width before it reaches the next item
+type LabelSpot = Spot & { readonly maxWidth: number };
+type Question = 'name' | 'age' | 'belt' | 'floor' | 'homeStop' | 'pet' | 'kimono' | 'petName';
+
+// every place in units of the arrangement's own content, which scales as a whole to fit the window
+type Arrangement = {
   readonly width: number;
   readonly height: number;
-  // no picture → the choice is the "no …" box with Ø, as in the drawing
-  readonly picture?: string;
-  readonly tint?: number;
-  readonly caption?: string;
+  readonly labelFontSize: number;
+  readonly labels: Readonly<Record<Question, LabelSpot>>;
+  readonly persons: Readonly<Record<Gender, Spot>>;
+  readonly nameInput: Spot;
+  readonly petNameInput: Spot;
+  readonly ageTrack: Spot;
+  // the top right of the chosen age
+  readonly shownAge: Spot;
+  readonly belts: Readonly<Record<Belt, Spot>>;
+  // floor 1, the step to the next floor and the size of each button
+  readonly floors: Area & { readonly stepX: number; readonly stepY: number };
+  readonly pets: Readonly<Record<Pet, Spot>>;
+  // the middle of the first kimono
+  readonly kimonos: Spot & { readonly columns: number };
+  readonly stop: Spot & { readonly width: number };
+  readonly ready: Area & { readonly textWidth: number };
+  // the stops go down each column, then on to the next one
+  readonly stopList: Spot & { readonly questionY: number; readonly rows: number; readonly stepX: number; readonly stepY: number; readonly width: number };
 };
 
-type ChoiceRow<T> = {
-  readonly mark: (value: T | undefined) => void;
-  readonly pictures: ReadonlyMap<T, Phaser.GameObjects.Image>;
-};
-
-// every layer is drawn in the 400×400 frame of the body, so all layers of a person share its position and size
-type PersonLayers = {
-  readonly gi: string;
-  readonly noGi: string;
-  readonly hair: string;
-  readonly details: readonly DetailPicture[];
-};
-
-const PERSON_LAYERS: Readonly<Record<Gender, PersonLayers>> = {
-  girl: { gi: GIRL_GI.key, noGi: GIRL_NO_GI.key, hair: GIRL_HAIR.key, details: DETAIL_PICTURES.girl },
-  boy: { gi: BOY_GI.key, noGi: BOY_NO_GI.key, hair: BOY_HAIR.key, details: DETAIL_PICTURES.boy },
+const ARRANGEMENTS: Readonly<Record<Orientation, Arrangement>> = {
+  // a column laid out like the owner's drawing
+  portrait: {
+    width: 720,
+    height: 1280,
+    labelFontSize: 26,
+    labels: {
+      name: { x: 40, y: 310, maxWidth: 340 },
+      age: { x: 400, y: 310, maxWidth: 240 },
+      belt: { x: 40, y: 490, maxWidth: 460 },
+      floor: { x: 520, y: 490, maxWidth: 190 },
+      homeStop: { x: 40, y: 685, maxWidth: 440 },
+      pet: { x: 40, y: 830, maxWidth: 440 },
+      kimono: { x: 500, y: 830, maxWidth: 210 },
+      petName: { x: 40, y: 1110, maxWidth: 640 },
+    },
+    persons: { girl: { x: 190, y: 150 }, boy: { x: 530, y: 150 } },
+    nameInput: { x: 200, y: 390 },
+    petNameInput: { x: 200, y: 1190 },
+    ageTrack: { x: 545, y: 400 },
+    shownAge: { x: 690, y: 310 },
+    belts: { none: { x: 80, y: 620 }, white: { x: 220, y: 620 }, 'grey-white': { x: 400, y: 620 } },
+    floors: { x: 615, y: 776, width: 150, height: 50, stepX: 0, stepY: -56 },
+    pets: { cat: { x: 90, y: 950 }, dog: { x: 205, y: 950 }, rabbit: { x: 320, y: 950 }, none: { x: 430, y: 950 } },
+    kimonos: { x: 527, y: 900, columns: 4 },
+    stop: { x: 260, y: 765, width: 440 },
+    ready: { x: 560, y: 1190, width: 240, height: 90, textWidth: 220 },
+    stopList: { x: 360, y: 180, questionY: 84, rows: 11, stepX: 0, stepY: 96, width: 600 },
+  },
+  // the pictures on the left, then two columns of questions, so the card fills a wide window
+  landscape: {
+    width: 1440,
+    height: 560,
+    labelFontSize: 28,
+    labels: {
+      name: { x: 310, y: 20, maxWidth: 470 },
+      age: { x: 310, y: 150, maxWidth: 380 },
+      belt: { x: 310, y: 290, maxWidth: 470 },
+      homeStop: { x: 310, y: 430, maxWidth: 470 },
+      floor: { x: 810, y: 20, maxWidth: 600 },
+      pet: { x: 810, y: 140, maxWidth: 600 },
+      petName: { x: 810, y: 290, maxWidth: 600 },
+      kimono: { x: 810, y: 410, maxWidth: 600 },
+    },
+    persons: { girl: { x: 150, y: 145 }, boy: { x: 150, y: 415 } },
+    nameInput: { x: 470, y: 100 },
+    petNameInput: { x: 970, y: 365 },
+    ageTrack: { x: 480, y: 230 },
+    shownAge: { x: 780, y: 150 },
+    belts: { none: { x: 350, y: 375 }, white: { x: 480, y: 375 }, 'grey-white': { x: 660, y: 375 } },
+    floors: { x: 850, y: 90, width: 80, height: 50, stepX: 90, stepY: 0 },
+    pets: { cat: { x: 860, y: 215 }, dog: { x: 975, y: 215 }, rabbit: { x: 1090, y: 215 }, none: { x: 1200, y: 215 } },
+    kimonos: { x: 834, y: 474, columns: 7 },
+    stop: { x: 530, y: 505, width: 440 },
+    ready: { x: 1320, y: 497, width: 200, height: 90, textWidth: 180 },
+    stopList: { x: 260, y: 150, questionY: 60, rows: 4, stepX: 460, stepY: 110, width: 420 },
+  },
 };
 
 export type SetupPart =
@@ -195,27 +223,106 @@ export type CharacterSetupLayout = {
   readonly parts: Readonly<Record<SetupPart, Box>>;
 };
 
-const NO_BOX: Box = { x: 0, y: 0, width: 0, height: 0 };
-
-export function characterSetupLayout(_width: number, _height: number): CharacterSetupLayout {
-  const parts: [SetupPart, Box][] = [
-    ...GENDERS.map((gender): [SetupPart, Box] => [gender, NO_BOX]),
-    ['name', NO_BOX],
-    ['age', NO_BOX],
-    ...BELTS.map((belt): [SetupPart, Box] => [`belt-${belt}`, NO_BOX]),
-    ...FLOORS.map((floor): [SetupPart, Box] => [`floor-${floor}`, NO_BOX]),
-    ['stop', NO_BOX],
-    ...PETS.map((pet): [SetupPart, Box] => [`pet-${pet}`, NO_BOX]),
-    ['petName', NO_BOX],
-    ...(['none', ...KIMONO_COLORS.map((color) => color.key)] as const).map((kimono): [SetupPart, Box] => [`kimono-${kimono}`, NO_BOX]),
-    ['ready', NO_BOX],
-  ];
-  return { orientation: 'portrait', scale: 0, content: NO_BOX, parts: Object.fromEntries(parts) as Record<SetupPart, Box> };
+function floorArea({ floors }: Arrangement, floor: Floor): Area {
+  return { ...floors, x: floors.x + (floor - 1) * floors.stepX, y: floors.y + (floor - 1) * floors.stepY };
 }
 
-type NameInput = { readonly element: Phaser.GameObjects.DOMElement; readonly field: HTMLInputElement };
+function kimonoArea({ kimonos }: Arrangement, index: number): Area {
+  return {
+    x: kimonos.x + (index % kimonos.columns) * KIMONO_PITCH,
+    y: kimonos.y + Math.floor(index / kimonos.columns) * KIMONO_PITCH,
+    width: KIMONO_SIZE,
+    height: KIMONO_SIZE,
+  };
+}
 
-type PlacedInput = { readonly element: Phaser.GameObjects.DOMElement; readonly x: number; readonly y: number };
+// the hit box of every control, in units of the arrangement
+function unitParts(arrangement: Arrangement): readonly (readonly [SetupPart, Area])[] {
+  const { persons, nameInput, petNameInput, ageTrack, belts, pets, stop, ready } = arrangement;
+  return [
+    ...GENDERS.map((gender) => [gender, { ...persons[gender], width: PERSON_SIZE, height: PERSON_SIZE }] as const),
+    ['name', { ...nameInput, width: INPUT_WIDTH, height: INPUT_HEIGHT }],
+    ['age', { ...ageTrack, width: AGE_TRACK_WIDTH, height: AGE_TRACK_HEIGHT }],
+    ...BELTS.map((belt) => [`belt-${belt}`, belt === 'none'
+      ? { ...belts[belt], width: NONE_SIZE, height: NONE_SIZE }
+      : { ...belts[belt], width: BELT_WIDTH, height: BELT_HEIGHT }] as const),
+    ...FLOORS.map((floor) => [`floor-${floor}`, floorArea(arrangement, floor)] as const),
+    ['stop', { ...stop, height: STOP_BUTTON_HEIGHT }],
+    ...PETS.map((pet) => [`pet-${pet}`, { ...pets[pet], width: pet === 'none' ? NONE_SIZE : PET_SIZE, height: pet === 'none' ? NONE_SIZE : PET_SIZE }] as const),
+    ['petName', { ...petNameInput, width: INPUT_WIDTH, height: INPUT_HEIGHT }],
+    ...KIMONOS.map(({ value }, index) => [`kimono-${value}`, kimonoArea(arrangement, index)] as const),
+    ['ready', ready],
+  ];
+}
+
+type Placement = { readonly orientation: Orientation; readonly arrangement: Arrangement; readonly scale: number; readonly left: number; readonly top: number };
+
+// the arrangement of the window's orientation, scaled as a whole to fit below the clock strip and centred
+function placement(width: number, height: number): Placement {
+  const orientation = windowOrientation(width, height);
+  const arrangement = ARRANGEMENTS[orientation];
+  const clockStrip = clockStripHeight(width, height);
+  const usableHeight = height - clockStrip;
+  const scale = Math.max(0, Math.min(width / arrangement.width, usableHeight / arrangement.height, MAX_SCALE));
+  return {
+    orientation,
+    arrangement,
+    scale,
+    left: (width - arrangement.width * scale) / 2,
+    top: clockStrip + (usableHeight - arrangement.height * scale) / 2,
+  };
+}
+
+export function characterSetupLayout(width: number, height: number): CharacterSetupLayout {
+  const { orientation, arrangement, scale, left, top } = placement(width, height);
+  const toWindow = (area: Area): Box => ({
+    x: left + scale * (area.x - area.width / 2),
+    y: top + scale * (area.y - area.height / 2),
+    width: scale * area.width,
+    height: scale * area.height,
+  });
+  const parts = unitParts(arrangement).map(([part, area]) => [part, toWindow(area)] as const);
+  return {
+    orientation,
+    scale,
+    content: { x: left, y: top, width: scale * arrangement.width, height: scale * arrangement.height },
+    // unitParts lists every part once
+    parts: Object.fromEntries(parts) as Record<SetupPart, Box>,
+  };
+}
+
+type Choice<T> = {
+  readonly value: T;
+  // no picture → the choice is the "no …" box with Ø, as in the drawing
+  readonly picture?: string;
+  readonly tint?: number;
+  readonly caption?: string;
+};
+
+type ChoiceRow<T> = {
+  readonly mark: (value: T | undefined) => void;
+  readonly place: (areaOf: (value: T) => Area) => void;
+  readonly pictures: ReadonlyMap<T, Phaser.GameObjects.Image>;
+};
+
+// every layer is drawn in the 400×400 frame of the body, so all layers of a person share its position and size
+type PersonLayers = {
+  readonly gi: string;
+  readonly noGi: string;
+  readonly hair: string;
+  readonly details: readonly DetailPicture[];
+};
+
+const PERSON_LAYERS: Readonly<Record<Gender, PersonLayers>> = {
+  girl: { gi: GIRL_GI.key, noGi: GIRL_NO_GI.key, hair: GIRL_HAIR.key, details: DETAIL_PICTURES.girl },
+  boy: { gi: BOY_GI.key, noGi: BOY_NO_GI.key, hair: BOY_HAIR.key, details: DETAIL_PICTURES.boy },
+};
+
+type Person = { readonly draw: (look: CharacterLook) => void; readonly follow: () => void };
+
+type AgePicker = { readonly place: (track: Spot, shownAge: Spot, labelFontSize: number) => void };
+
+type NameInput = { readonly element: Phaser.GameObjects.DOMElement; readonly field: HTMLInputElement };
 
 export class CharacterSetupScene extends Phaser.Scene {
   constructor() {
@@ -262,20 +369,17 @@ export class CharacterSetupScene extends Phaser.Scene {
     const texts = TEXTS[loadLanguage()];
     const backdrop = addSettingsBackdrop(this);
     const column = this.add.container(0, 0);
-    const label = (x: number, y: number, text: string, maxWidth: number): Phaser.GameObjects.Text => {
-      const shown = this.add.text(x, y, text, { fontFamily: 'sans-serif', fontSize: `${LABEL_FONT_SIZE}px`, color: BLACK });
-      fitTextWidth(shown, LABEL_FONT_SIZE, maxWidth);
+    let arrangement = placement(this.scale.width, this.scale.height).arrangement;
+    const question = (text: string): Phaser.GameObjects.Text => {
+      const shown = this.add.text(0, 0, text, { fontFamily: 'sans-serif', fontSize: `${arrangement.labelFontSize}px`, color: BLACK });
       column.add(shown);
       return shown;
     };
 
     const ready = [
-      this.add.rectangle(READY_X, READY_Y, READY_WIDTH, READY_HEIGHT, WHITE_COLOR).setStrokeStyle(NONE_BORDER_WIDTH, BLACK_COLOR),
-      this.add
-        .text(READY_X, READY_Y, texts.ready, { fontFamily: 'sans-serif', fontSize: `${READY_FONT_SIZE}px`, color: BLACK })
-        .setOrigin(0.5),
+      this.add.rectangle(0, 0, 1, 1, WHITE_COLOR).setStrokeStyle(NONE_BORDER_WIDTH, BLACK_COLOR),
+      this.add.text(0, 0, texts.ready, { fontFamily: 'sans-serif', fontSize: `${READY_FONT_SIZE}px`, color: BLACK }).setOrigin(0.5),
     ] as const;
-    fitTextWidth(ready[1], READY_FONT_SIZE, READY_TEXT_WIDTH);
     const update = (change: CharacterDraft): void => {
       hideNotice();
       draft = { ...draft, ...change };
@@ -292,56 +396,52 @@ export class CharacterSetupScene extends Phaser.Scene {
     const genderRow = this.addChoiceRow<Gender>(
       column,
       [
-        { value: 'girl', x: 190, y: 150, width: PERSON_SIZE, height: PERSON_SIZE, picture: GIRL.key },
-        { value: 'boy', x: 530, y: 150, width: PERSON_SIZE, height: PERSON_SIZE, picture: BOY.key },
+        { value: 'girl', picture: GIRL.key },
+        { value: 'boy', picture: BOY.key },
       ],
       (gender) => update({ gender }),
     );
     genderRow.mark(draft.gender);
     const persons = GENDERS.flatMap((gender) => {
       const body = genderRow.pictures.get(gender);
-      return body === undefined ? [] : [{ gender, draw: this.addPersonLayers(column, body, PERSON_LAYERS[gender]) }];
+      return body === undefined ? [] : [{ gender, ...this.addPersonLayers(column, body, PERSON_LAYERS[gender]) }];
     });
 
-    label(40, 310, texts.nameQuestion, NAME_QUESTION_WIDTH);
+    const labels: Readonly<Record<Question, Phaser.GameObjects.Text>> = {
+      name: question(texts.nameQuestion),
+      age: question(texts.ageQuestion),
+      belt: question(texts.beltQuestion),
+      floor: question(texts.floorQuestion),
+      pet: question(texts.petQuestion),
+      petName: question(texts.petNameQuestion),
+      kimono: question(texts.kimonoQuestion),
+      homeStop: question(texts.homeStopQuestion),
+    };
     const nameInput = this.addNameInput(draft.name, (name) => update({ name }));
+    const agePicker = this.addAgePicker(column, draft.age, (age) => update({ age }));
 
-    label(400, 310, texts.ageQuestion, AGE_QUESTION_WIDTH);
-    this.addAgePicker(column, draft.age, (age) => update({ age }));
-
-    label(40, 490, texts.beltQuestion, BELT_QUESTION_WIDTH);
     const beltRow = this.addChoiceRow<Belt>(
       column,
       [
-        { value: 'none', x: 80, y: 620, width: NONE_SIZE, height: NONE_SIZE },
-        { value: 'white', x: 220, y: 620, width: BELT_WIDTH, height: BELT_HEIGHT, picture: BELT_WHITE.key },
-        { value: 'grey-white', x: 400, y: 620, width: BELT_WIDTH, height: BELT_HEIGHT, picture: BELT_GREY_WHITE.key },
+        { value: 'none' },
+        { value: 'white', picture: BELT_WHITE.key },
+        { value: 'grey-white', picture: BELT_GREY_WHITE.key },
       ],
       (belt) => update({ belt }),
     );
     beltRow.mark(draft.belt);
 
-    label(520, 490, texts.floorQuestion, FLOOR_QUESTION_WIDTH);
     const floorRow = this.addChoiceRow<Floor>(
       column,
-      FLOORS.map((floor) => ({
-        value: floor,
-        x: 615,
-        y: FLOOR_ONE_Y - (floor - 1) * FLOOR_PITCH,
-        width: FLOOR_WIDTH,
-        height: FLOOR_HEIGHT,
-        caption: String(floor),
-      })),
+      FLOORS.map((floor) => ({ value: floor, caption: String(floor) })),
       (floor) => update({ floor }),
     );
     floorRow.mark(draft.floor);
 
-    label(40, 830, texts.petQuestion, PET_QUESTION_WIDTH);
-    const petNameLabel = label(40, 1110, texts.petNameQuestion, PET_NAME_QUESTION_WIDTH);
     const petNameInput = this.addNameInput(draft.petName, (petName) => update({ petName }));
     const showPetName = (pet: Pet): void => {
       const shown = pet !== 'none';
-      petNameLabel.setVisible(shown);
+      labels.petName.setVisible(shown);
       petNameInput.element.setVisible(shown);
       if (!shown) {
         petNameInput.field.value = '';
@@ -351,10 +451,10 @@ export class CharacterSetupScene extends Phaser.Scene {
     const petRow = this.addChoiceRow<Pet>(
       column,
       [
-        { value: 'cat', x: 90, y: 950, width: PET_SIZE, height: PET_SIZE, picture: PET_CAT.key },
-        { value: 'dog', x: 205, y: 950, width: PET_SIZE, height: PET_SIZE, picture: PET_DOG.key },
-        { value: 'rabbit', x: 320, y: 950, width: PET_SIZE, height: PET_SIZE, picture: PET_RABBIT.key },
-        { value: 'none', x: 430, y: 950, width: NONE_SIZE, height: NONE_SIZE },
+        { value: 'cat', picture: PET_CAT.key },
+        { value: 'dog', picture: PET_DOG.key },
+        { value: 'rabbit', picture: PET_RABBIT.key },
+        { value: 'none' },
       ],
       (pet) => {
         showPetName(pet);
@@ -363,22 +463,9 @@ export class CharacterSetupScene extends Phaser.Scene {
     );
     petRow.mark(draft.pet);
 
-    label(500, 830, texts.kimonoQuestion, KIMONO_QUESTION_WIDTH);
-    const kimonos: readonly { readonly value: Kimono; readonly tint?: number }[] = [
-      { value: 'none' },
-      ...KIMONO_COLORS.map((color) => ({ value: color.key, tint: color.hex })),
-    ];
     const kimonoRow = this.addChoiceRow<Kimono>(
       column,
-      kimonos.map(({ value, tint }, i) => ({
-        value,
-        x: KIMONO_LEFT + (i % KIMONO_COLUMNS) * KIMONO_PITCH,
-        y: KIMONO_TOP + Math.floor(i / KIMONO_COLUMNS) * KIMONO_PITCH,
-        width: KIMONO_SIZE,
-        height: KIMONO_SIZE,
-        picture: tint === undefined ? undefined : KIMONO.key,
-        tint,
-      })),
+      KIMONOS.map(({ value, tint }) => ({ value, picture: tint === undefined ? undefined : KIMONO.key, tint })),
       (kimono) => {
         update({ kimono });
         if (kimono === 'none') {
@@ -388,30 +475,33 @@ export class CharacterSetupScene extends Phaser.Scene {
     );
     kimonoRow.mark(draft.kimono);
 
-    label(40, 685, texts.homeStopQuestion, STOP_QUESTION_WIDTH);
-    const stopButton = this.add.rectangle(STOP_BUTTON_X, STOP_BUTTON_Y, STOP_BUTTON_WIDTH, STOP_BUTTON_HEIGHT, WHITE_COLOR).setStrokeStyle(NONE_BORDER_WIDTH, BLACK_COLOR);
-    const shownStop = this.add.text(STOP_BUTTON_X, STOP_BUTTON_Y, '', { fontFamily: 'sans-serif', fontSize: `${LABEL_FONT_SIZE}px`, color: BLACK }).setOrigin(0.5);
+    const stopButton = this.add.rectangle(0, 0, 1, 1, WHITE_COLOR).setStrokeStyle(NONE_BORDER_WIDTH, BLACK_COLOR);
+    const shownStop = this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: `${arrangement.labelFontSize}px`, color: BLACK }).setOrigin(0.5);
     column.add([stopButton, shownStop]);
     const showStop = (): void => {
       shownStop.setText(texts.stations[homeStopOf(draft)]);
-      fitTextWidth(shownStop, LABEL_FONT_SIZE, STOP_BUTTON_WIDTH * PICTURE_FILL);
+      fitTextWidth(shownStop, arrangement.labelFontSize, arrangement.stop.width * PICTURE_FILL);
     };
-    showStop();
     // a page field always lies over the canvas
     const showInputs = (shown: boolean): void => {
       nameInput.element.setVisible(shown);
       petNameInput.element.setVisible(shown && (draft.pet ?? 'none') !== 'none');
     };
-    // the finger that opens or closes the list must not touch what lies under it, so both wait until it lifts
-    stopButton.setInteractive().on('pointerup', () => {
-      showInputs(false);
-      this.addStopList(column, { texts, chosen: homeStopOf(draft) }, (homeStop) => {
+    let stopList: Phaser.GameObjects.Container | undefined;
+    const openStopList = (): void => {
+      stopList = this.addStopList(column, { texts, chosen: homeStopOf(draft), arrangement }, (homeStop) => {
+        stopList = undefined;
         if (homeStop !== undefined) {
           update({ homeStop });
           showStop();
         }
         showInputs(true);
       });
+    };
+    // the finger that opens or closes the list must not touch what lies under it, so both wait until it lifts
+    stopButton.setInteractive().on('pointerup', () => {
+      showInputs(false);
+      openStopList();
     });
 
     column.add([...ready]);
@@ -440,20 +530,50 @@ export class CharacterSetupScene extends Phaser.Scene {
       petNameInput.field.blur();
     });
 
-    const inputs: readonly PlacedInput[] = [
-      { element: nameInput.element, x: NAME_INPUT_X, y: NAME_INPUT_Y },
-      { element: petNameInput.element, x: NAME_INPUT_X, y: PET_NAME_INPUT_Y },
-    ];
+    // every object stays; a turn of the window only moves and resizes them, so the answers and the typed names stay
+    const arrange = (): void => {
+      const parts = new Map(unitParts(arrangement));
+      const areaOf = (part: SetupPart): Area => parts.get(part) ?? { x: 0, y: 0, width: 0, height: 0 };
+      genderRow.place(areaOf);
+      for (const person of persons) {
+        person.follow();
+      }
+      for (const [name, label] of Object.entries(labels) as [Question, Phaser.GameObjects.Text][]) {
+        const spot = arrangement.labels[name];
+        label.setPosition(spot.x, spot.y);
+        fitTextWidth(label, arrangement.labelFontSize, spot.maxWidth);
+      }
+      agePicker.place(arrangement.ageTrack, arrangement.shownAge, arrangement.labelFontSize);
+      beltRow.place((belt) => areaOf(`belt-${belt}`));
+      floorRow.place((floor) => areaOf(`floor-${floor}`));
+      petRow.place((pet) => areaOf(`pet-${pet}`));
+      kimonoRow.place((kimono) => areaOf(`kimono-${kimono}`));
+      const stop = areaOf('stop');
+      stopButton.setPosition(stop.x, stop.y).setSize(stop.width, stop.height);
+      shownStop.setPosition(stop.x, stop.y);
+      showStop();
+      const { x, y, width, height, textWidth } = arrangement.ready;
+      ready[0].setPosition(x, y).setSize(width, height);
+      ready[1].setPosition(x, y);
+      fitTextWidth(ready[1], READY_FONT_SIZE, textWidth);
+    };
+    let arrangedFor: Orientation | undefined;
     const layOut = (width: number, height: number): void => {
-      const clockStrip = clockStripHeight(width, height);
-      const usableHeight = height - clockStrip;
-      const scale = Math.min(width / COLUMN_WIDTH, usableHeight / COLUMN_HEIGHT, MAX_SCALE);
-      const left = (width - COLUMN_WIDTH * scale) / 2;
-      const top = clockStrip + (usableHeight - COLUMN_HEIGHT * scale) / 2;
+      const place = placement(width, height);
+      arrangement = place.arrangement;
+      if (place.orientation !== arrangedFor) {
+        arrangedFor = place.orientation;
+        arrange();
+        if (stopList !== undefined) {
+          stopList.destroy();
+          openStopList();
+        }
+      }
+      const { scale, left, top } = place;
       column.setPosition(left, top).setScale(scale);
-      backdrop.layOut(width, height, cardAround({ x: left, y: top, width: COLUMN_WIDTH * scale, height: COLUMN_HEIGHT * scale }, width, height));
-      for (const input of inputs) {
-        input.element.setPosition(left + scale * input.x, top + scale * input.y).setScale(scale);
+      backdrop.layOut(width, height, cardAround({ x: left, y: top, width: arrangement.width * scale, height: arrangement.height * scale }, width, height));
+      for (const [element, spot] of [[nameInput.element, arrangement.nameInput], [petNameInput.element, arrangement.petNameInput]] as const) {
+        element.setPosition(left + scale * spot.x, top + scale * spot.y).setScale(scale);
       }
     };
     layOut(this.scale.width, this.scale.height);
@@ -471,19 +591,26 @@ export class CharacterSetupScene extends Phaser.Scene {
     choices: readonly Choice<T>[],
     onPick: (value: T) => void,
   ): ChoiceRow<T> {
-    const frames: { readonly value: T; readonly frame: Phaser.GameObjects.Rectangle }[] = [];
+    const shown: {
+      readonly value: T;
+      readonly hit: Phaser.GameObjects.Rectangle;
+      readonly image?: Phaser.GameObjects.Image;
+      readonly mark?: Phaser.GameObjects.Text;
+      readonly frame: Phaser.GameObjects.Rectangle;
+    }[] = [];
     const pictures = new Map<T, Phaser.GameObjects.Image>();
     const mark = (value: T | undefined): void => {
-      for (const other of frames) {
+      for (const other of shown) {
         other.frame.setVisible(other.value === value);
       }
     };
     for (const choice of choices) {
-      const { x, y, width, height, picture } = choice;
-      const hit = this.add.rectangle(x, y, width, height, WHITE_COLOR);
+      const hit = this.add.rectangle(0, 0, 1, 1, WHITE_COLOR);
       column.add(hit);
-      if (picture !== undefined) {
-        const image = this.add.image(x, y, picture).setDisplaySize(width * PICTURE_FILL, height * PICTURE_FILL);
+      let image: Phaser.GameObjects.Image | undefined;
+      let sign: Phaser.GameObjects.Text | undefined;
+      if (choice.picture !== undefined) {
+        image = this.add.image(0, 0, choice.picture);
         if (choice.tint !== undefined) {
           image.setTint(choice.tint);
         }
@@ -491,60 +618,71 @@ export class CharacterSetupScene extends Phaser.Scene {
         pictures.set(choice.value, image);
       } else {
         hit.setStrokeStyle(NONE_BORDER_WIDTH, BLACK_COLOR);
-        const mark = choice.caption ?? NONE_MARK;
-        const fontSize = choice.caption === undefined ? NONE_FONT_SIZE : LABEL_FONT_SIZE;
-        column.add(this.add.text(x, y, mark, { fontFamily: 'sans-serif', fontSize: `${fontSize}px`, color: BLACK }).setOrigin(0.5));
+        const fontSize = choice.caption === undefined ? NONE_FONT_SIZE : CAPTION_FONT_SIZE;
+        sign = this.add.text(0, 0, choice.caption ?? NONE_MARK, { fontFamily: 'sans-serif', fontSize: `${fontSize}px`, color: BLACK }).setOrigin(0.5);
+        column.add(sign);
       }
-      const frame = this.add.rectangle(x, y, width + FRAME_WIDTH, height + FRAME_WIDTH).setStrokeStyle(FRAME_WIDTH, BLACK_COLOR).setVisible(false);
+      const frame = this.add.rectangle(0, 0, 1, 1).setStrokeStyle(FRAME_WIDTH, BLACK_COLOR).setVisible(false);
       column.add(frame);
-      frames.push({ value: choice.value, frame });
+      shown.push({ value: choice.value, hit, image, mark: sign, frame });
       hit.setInteractive().on('pointerdown', () => {
         mark(choice.value);
         onPick(choice.value);
       });
     }
-    return { mark, pictures };
+    const place = (areaOf: (value: T) => Area): void => {
+      for (const { value, hit, image, mark: sign, frame } of shown) {
+        const { x, y, width, height } = areaOf(value);
+        hit.setPosition(x, y).setSize(width, height);
+        image?.setPosition(x, y).setDisplaySize(width * PICTURE_FILL, height * PICTURE_FILL);
+        sign?.setPosition(x, y);
+        frame.setPosition(x, y).setSize(width + FRAME_WIDTH, height + FRAME_WIDTH);
+      }
+    };
+    return { mark, place, pictures };
   }
 
-  // over the whole column, until the player taps a stop, or beside them to keep the old one
+  // over the whole content, until the player taps a stop, or beside them to keep the old one
   private addStopList(
     column: Phaser.GameObjects.Container,
-    { texts, chosen }: { readonly texts: Texts; readonly chosen: Station },
+    { texts, chosen, arrangement }: { readonly texts: Texts; readonly chosen: Station; readonly arrangement: Arrangement },
     onClose: (stop: Station | undefined) => void,
-  ): void {
+  ): Phaser.GameObjects.Container {
     const list = this.add.container(0, 0);
     column.add(list);
-    const middle = COLUMN_WIDTH / 2;
+    const { width, height, stopList } = arrangement;
     const close = (stop: Station | undefined): void => {
       list.destroy();
       onClose(stop);
     };
     const question = this.add
-      .text(middle, STOP_LIST_TOP - STOP_LIST_PITCH, texts.homeStopQuestion, { fontFamily: 'sans-serif', fontSize: `${STOP_LIST_FONT_SIZE}px`, color: BLACK })
+      .text(width / 2, stopList.questionY, texts.homeStopQuestion, { fontFamily: 'sans-serif', fontSize: `${STOP_LIST_FONT_SIZE}px`, color: BLACK })
       .setOrigin(0.5);
-    fitTextWidth(question, STOP_LIST_FONT_SIZE, STOP_LIST_WIDTH);
-    const sheet = this.add.rectangle(middle, COLUMN_HEIGHT / 2, COLUMN_WIDTH, COLUMN_HEIGHT, WHITE_COLOR).setInteractive();
+    fitTextWidth(question, STOP_LIST_FONT_SIZE, width * PICTURE_FILL);
+    const sheet = this.add.rectangle(width / 2, height / 2, width, height, WHITE_COLOR).setInteractive();
     list.add([sheet.on('pointerup', () => close(undefined)), question]);
     HOME_STOPS.forEach((stop, index) => {
-      const y = STOP_LIST_TOP + index * STOP_LIST_PITCH;
+      const x = stopList.x + Math.floor(index / stopList.rows) * stopList.stepX;
+      const y = stopList.y + (index % stopList.rows) * stopList.stepY;
       const button = this.add
-        .rectangle(middle, y, STOP_LIST_WIDTH, STOP_LIST_HEIGHT, WHITE_COLOR)
+        .rectangle(x, y, stopList.width, STOP_LIST_HEIGHT, WHITE_COLOR)
         .setStrokeStyle(stop === chosen ? FRAME_WIDTH : NONE_BORDER_WIDTH, BLACK_COLOR)
         .setInteractive()
         .on('pointerup', () => close(stop));
       const name = this.add
-        .text(middle, y, texts.stations[stop], { fontFamily: 'sans-serif', fontSize: `${STOP_LIST_FONT_SIZE}px`, color: BLACK })
+        .text(x, y, texts.stations[stop], { fontFamily: 'sans-serif', fontSize: `${STOP_LIST_FONT_SIZE}px`, color: BLACK })
         .setOrigin(0.5);
-      fitTextWidth(name, STOP_LIST_FONT_SIZE, STOP_LIST_WIDTH * PICTURE_FILL);
+      fitTextWidth(name, STOP_LIST_FONT_SIZE, stopList.width * PICTURE_FILL);
       list.add([button, name]);
     });
+    return list;
   }
 
   private addPersonLayers(
     column: Phaser.GameObjects.Container,
     body: Phaser.GameObjects.Image,
     layers: PersonLayers,
-  ): (look: CharacterLook) => void {
+  ): Person {
     const layer = (key: string): Phaser.GameObjects.Image => {
       const image = this.add.image(body.x, body.y, key);
       column.add(image);
@@ -587,7 +725,7 @@ export class CharacterSetupScene extends Phaser.Scene {
       }
       targetShare = heightShare;
     };
-    return (look) => {
+    const draw = (look: CharacterLook): void => {
       gi.setVisible(look.outfit !== 'none').setTint(KIMONO_COLORS.find((color) => color.key === look.outfit)?.hex ?? WHITE_COLOR);
       noGi.setVisible(look.outfit === 'none');
       beltWhite.setVisible(look.belt === 'white');
@@ -601,33 +739,35 @@ export class CharacterSetupScene extends Phaser.Scene {
       }
       growTo(look.heightShare);
     };
+    const follow = (): void => {
+      for (const image of all) {
+        image.setPosition(body.x, body.y);
+      }
+    };
+    return { draw, follow };
   }
 
-  private addAgePicker(column: Phaser.GameObjects.Container, savedAge: number | undefined, onPick: (age: number) => void): void {
-    const trackLeft = AGE_TRACK_X - AGE_TRACK_WIDTH / 2;
-    const textStyle = { fontFamily: 'sans-serif', fontSize: `${LABEL_FONT_SIZE}px`, color: BLACK };
-    const shownAge = this.add.text(COLUMN_WIDTH - 30, 310, '?', textStyle).setOrigin(1, 0);
-    const track = this.add.rectangle(AGE_TRACK_X, AGE_TRACK_Y, AGE_TRACK_WIDTH, AGE_TRACK_HEIGHT, WHITE_COLOR);
-    const knob = this.add.circle(trackLeft, AGE_TRACK_Y, AGE_KNOB_RADIUS, BLACK_COLOR).setVisible(false);
-    column.add([
-      track,
-      this.add.rectangle(AGE_TRACK_X, AGE_TRACK_Y, AGE_TRACK_WIDTH, AGE_LINE_HEIGHT, BLACK_COLOR),
-      knob,
-      shownAge,
-      this.add.text(trackLeft, AGE_TRACK_Y + AGE_TRACK_HEIGHT / 2, String(AGE_MIN), textStyle).setOrigin(0.5, 0),
-      this.add.text(trackLeft + AGE_TRACK_WIDTH, AGE_TRACK_Y + AGE_TRACK_HEIGHT / 2, String(AGE_MAX), textStyle).setOrigin(0.5, 0),
-    ]);
-    const show = (age: number): void => {
+  private addAgePicker(column: Phaser.GameObjects.Container, savedAge: number | undefined, onPick: (age: number) => void): AgePicker {
+    const textStyle = { fontFamily: 'sans-serif', color: BLACK };
+    const shownAge = this.add.text(0, 0, '?', textStyle).setOrigin(1, 0);
+    const track = this.add.rectangle(0, 0, AGE_TRACK_WIDTH, AGE_TRACK_HEIGHT, WHITE_COLOR);
+    const line = this.add.rectangle(0, 0, AGE_TRACK_WIDTH, AGE_LINE_HEIGHT, BLACK_COLOR);
+    const knob = this.add.circle(0, 0, AGE_KNOB_RADIUS, BLACK_COLOR).setVisible(false);
+    const youngest = this.add.text(0, 0, String(AGE_MIN), textStyle).setOrigin(0.5, 0);
+    const oldest = this.add.text(0, 0, String(AGE_MAX), textStyle).setOrigin(0.5, 0);
+    column.add([track, line, knob, shownAge, youngest, oldest]);
+    let age = savedAge;
+    const show = (): void => {
+      if (age === undefined) {
+        return;
+      }
       shownAge.setText(String(age));
-      knob.setPosition(trackLeft + ((age - AGE_MIN) / (AGE_MAX - AGE_MIN)) * AGE_TRACK_WIDTH, AGE_TRACK_Y).setVisible(true);
+      knob.setPosition(track.x - AGE_TRACK_WIDTH / 2 + ((age - AGE_MIN) / (AGE_MAX - AGE_MIN)) * AGE_TRACK_WIDTH, track.y).setVisible(true);
     };
-    if (savedAge !== undefined) {
-      show(savedAge);
-    }
     const pick = (localX: number): void => {
       const share = Phaser.Math.Clamp(localX / AGE_TRACK_WIDTH, 0, 1);
-      const age = Math.round(AGE_MIN + share * (AGE_MAX - AGE_MIN));
-      show(age);
+      age = Math.round(AGE_MIN + share * (AGE_MAX - AGE_MIN));
+      show();
       onPick(age);
     };
     track
@@ -638,6 +778,17 @@ export class CharacterSetupScene extends Phaser.Scene {
           pick(localX);
         }
       });
+    return {
+      place: (spot, shownAgeSpot, fontSize) => {
+        const trackLeft = spot.x - AGE_TRACK_WIDTH / 2;
+        track.setPosition(spot.x, spot.y);
+        line.setPosition(spot.x, spot.y);
+        shownAge.setPosition(shownAgeSpot.x, shownAgeSpot.y).setFontSize(`${fontSize}px`);
+        youngest.setPosition(trackLeft, spot.y + AGE_TRACK_HEIGHT / 2).setFontSize(`${fontSize}px`);
+        oldest.setPosition(trackLeft + AGE_TRACK_WIDTH, spot.y + AGE_TRACK_HEIGHT / 2).setFontSize(`${fontSize}px`);
+        show();
+      },
+    };
   }
 
   private addNameInput(savedValue: string | undefined, onInput: (value: string) => void): NameInput {

@@ -33,7 +33,9 @@ Rules:
 ## Home stop
 
 - A button under the belts shows the stop where the player lives. A tap on it opens a list of the 11 stops over the whole
-  column: first the line from Varketili, then the rest of the second line. The stop of the button has the thick frame.
+  card: first the line from Varketili, then the rest of the second line. The stop of the button has the thick frame.
+  Upright the list is one column; sideways it fills three columns, top to bottom and then to the right. A turn of the
+  window while the list is open lays it out again: [layout.md](layout.md).
 - A tap on a stop chooses it and closes the list. A tap beside the stops only closes it. While the list is open, the name
   fields do not show.
 - Until the player chooses one, and after an unknown saved one, the stop is Varketili. The way from the house to it:

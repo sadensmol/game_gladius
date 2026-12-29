@@ -17,6 +17,7 @@ import {
   WALLPAPER_BOX,
   wallAndFloorTiles,
 } from './room-geometry';
+import { windowOrientation } from './window-orientation';
 
 export type ShopPart = 'wallpaper' | 'floor' | 'leftDoor' | 'shopCounter';
 
@@ -70,6 +71,9 @@ const DISABLED_ALPHA = 0.35;
 const BORDER_WIDTH = 2;
 const FRAME_WIDTH = 6;
 const BOTTOM_RESERVE = 68;
+const PORTRAIT_MARGIN = 24;
+// in pixels: a button the finger must hit is never smaller than this
+const MIN_TOUCH = 44;
 const WHITE_COLOR = 0xffffff;
 const BLACK_COLOR = 0x000000;
 const BORDER_COLOR = 0xb9c6d2;
@@ -111,10 +115,20 @@ export type ShoppingCatalogueLayout = {
   readonly close: Box;
 };
 
+function touchBox(box: Box): Box {
+  const width = Math.max(MIN_TOUCH, box.width);
+  const height = Math.max(MIN_TOUCH, box.height);
+  return { x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2, width, height };
+}
+
+// in window pixels; the take and close boxes are their touch targets
 export function shoppingCatalogueLayout(width: number, height: number): ShoppingCatalogueLayout {
   const topInset = clockStripHeight(width, height);
   const availableHeight = Math.max(0, height - topInset - BOTTOM_RESERVE);
-  const scale = Math.min(roomScale(width, height), availableHeight / BOARD.height);
+  // a tall window gives the board its width, so the names stay readable
+  const scale = windowOrientation(width, height) === 'landscape'
+    ? Math.min(roomScale(width, height), availableHeight / BOARD.height)
+    : Math.max(0, Math.min((width - PORTRAIT_MARGIN) / BOARD.width, availableHeight / BOARD.height, Math.max(1, roomScale(width, height))));
   const left = (width - scale * BOARD.width) / 2;
   const top = topInset + Math.max(0, (availableHeight - scale * BOARD.height) / 2);
   const place = (box: Box): Box => ({
@@ -135,8 +149,8 @@ export function shoppingCatalogueLayout(width: number, height: number): Shopping
       apple: cardBox(0),
       milk: cardBox(1),
     },
-    take: place(TAKE),
-    close: place(CLOSE),
+    take: touchBox(place(TAKE)),
+    close: touchBox(place(CLOSE)),
   };
 }
 

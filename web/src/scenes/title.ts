@@ -9,7 +9,7 @@ import { fetchVersion } from '../version';
 import { clockStripHeight } from './clock-place';
 import type { Box } from './room-geometry';
 import { CHARACTER_SETUP_SCENE_KEY } from './scene-keys';
-import type { Orientation } from './window-orientation';
+import { type Orientation, windowOrientation } from './window-orientation';
 
 export const TITLE_SCENE_KEY = 'title';
 
@@ -44,6 +44,7 @@ const ARM_SWAP_MS = 200;
 const SWITCH_PAUSE_MS = 300;
 const BLACK_COLOR = 0x000000;
 const WHITE_COLOR = 0xffffff;
+const TEXT_LINE_HEIGHT = 1.2;
 
 type LanguageButton = {
   readonly language: Language;
@@ -64,43 +65,105 @@ type TitleItems = {
 // in window pixels
 export type TitleLayout = {
   readonly orientation: Orientation;
+  readonly scale: number;
   readonly languageButtons: readonly Box[];
   readonly logo: Box;
   readonly title: Box;
   readonly subtitle: Box;
   readonly fighter: Box;
   readonly languageFontSize: number;
+  readonly titleFontSize: number;
   readonly subtitleFontSize: number;
 };
 
-export function titleLayout(_width: number, _height: number): TitleLayout {
-  const none: Box = { x: 0, y: 0, width: 0, height: 0 };
-  return { orientation: 'portrait', languageButtons: [], logo: none, title: none, subtitle: none, fighter: none, languageFontSize: 0, subtitleFontSize: 0 };
+type Point = { readonly x: number; readonly y: number };
+
+// in units of its own content; every item is placed by its middle
+type Arrangement = {
+  readonly width: number;
+  readonly height: number;
+  readonly languageButtons: readonly Point[];
+  readonly logo: Point & { readonly size: number };
+  readonly title: Point & { readonly fontSize: number };
+  readonly subtitle: Point & { readonly fontSize: number; readonly width: number };
+  readonly fighter: Point & { readonly size: number };
+};
+
+const LOGO_BOTTOM = LOGO_TOP + LOGO_SIZE;
+
+// a portrait column; in a landscape window the logo stands on the left of the other items
+const ARRANGEMENTS: Readonly<Record<Orientation, Arrangement>> = {
+  portrait: {
+    width: COLUMN_WIDTH,
+    height: COLUMN_HEIGHT,
+    languageButtons: LANGUAGES.map((_, i) => ({ x: FIRST_LANGUAGE_BUTTON_X + i * LANGUAGE_BUTTON_PITCH, y: LANGUAGE_BUTTON_Y })),
+    logo: { x: COLUMN_WIDTH / 2, y: LOGO_TOP + LOGO_SIZE / 2, size: LOGO_SIZE },
+    title: { x: COLUMN_WIDTH / 2, y: LOGO_BOTTOM + TITLE_GAP, fontSize: TITLE_FONT_SIZE },
+    subtitle: { x: COLUMN_WIDTH / 2, y: LOGO_BOTTOM + SUBTITLE_GAP, fontSize: SUBTITLE_FONT_SIZE, width: SUBTITLE_WIDTH },
+    fighter: { x: COLUMN_WIDTH / 2, y: FIGHTER_TOP + FIGHTER_SIZE / 2, size: FIGHTER_SIZE },
+  },
+  // the fighter keeps left of the bottom-right corner, where the version stands
+  landscape: {
+    width: 720,
+    height: 310,
+    languageButtons: LANGUAGES.map((_, i) => ({ x: 360 + i * LANGUAGE_BUTTON_PITCH, y: LANGUAGE_BUTTON_Y })),
+    logo: { x: 150, y: 155, size: 270 },
+    title: { x: 510, y: 100, fontSize: 48 },
+    subtitle: { x: 510, y: 145, fontSize: 20, width: 400 },
+    fighter: { x: 490, y: 235, size: 130 },
+  },
+};
+
+export function titleLayout(width: number, height: number): TitleLayout {
+  const orientation = windowOrientation(width, height);
+  const arrangement = ARRANGEMENTS[orientation];
+  const clockStrip = clockStripHeight(width, height);
+  const usableHeight = height - clockStrip - (orientation === 'portrait' && width < NARROW_WINDOW_WIDTH ? VERSION_STRIP : 0);
+  const scale = Math.max(0, Math.min(width / arrangement.width, usableHeight / arrangement.height, MAX_SCALE));
+  const left = (width - arrangement.width * scale) / 2;
+  const top = clockStrip + (usableHeight - arrangement.height * scale) / 2;
+  const box = ({ x, y }: Point, boxWidth: number, boxHeight: number): Box => ({
+    x: left + scale * (x - boxWidth / 2), y: top + scale * (y - boxHeight / 2), width: scale * boxWidth, height: scale * boxHeight,
+  });
+  const { logo, title, subtitle, fighter } = arrangement;
+  return {
+    orientation,
+    scale,
+    languageButtons: arrangement.languageButtons.map((point) => box(point, LANGUAGE_BUTTON_WIDTH, LANGUAGE_BUTTON_HEIGHT)),
+    logo: box(logo, logo.size, logo.size),
+    title: box(title, subtitle.width, TEXT_LINE_HEIGHT * title.fontSize),
+    subtitle: box(subtitle, subtitle.width, TEXT_LINE_HEIGHT * subtitle.fontSize),
+    fighter: box(fighter, fighter.size, fighter.size),
+    languageFontSize: scale * LANGUAGE_FONT_SIZE,
+    titleFontSize: scale * title.fontSize,
+    subtitleFontSize: scale * subtitle.fontSize,
+  };
+}
+
+function middle(box: Box): Point {
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
 function layOut(items: TitleItems, width: number, height: number): void {
-  const clockStrip = clockStripHeight(width, height);
-  const usableHeight = height - clockStrip - (width < NARROW_WINDOW_WIDTH ? VERSION_STRIP : 0);
-  const scale = Math.min(width / COLUMN_WIDTH, usableHeight / COLUMN_HEIGHT, MAX_SCALE);
-  const top = clockStrip + (usableHeight - COLUMN_HEIGHT * scale) / 2;
-  const centerX = width / 2;
-  const left = centerX - (COLUMN_WIDTH * scale) / 2;
-  const logoBottom = LOGO_TOP + LOGO_SIZE;
+  const layout = titleLayout(width, height);
   for (const [i, button] of items.languageButtons.entries()) {
-    const x = left + scale * (FIRST_LANGUAGE_BUTTON_X + i * LANGUAGE_BUTTON_PITCH);
-    const y = top + scale * LANGUAGE_BUTTON_Y;
-    button.box.setPosition(x, y).setScale(scale);
-    button.frame.setPosition(x, y).setScale(scale);
+    const place = layout.languageButtons[i];
+    if (place === undefined) continue;
+    const { x, y } = middle(place);
+    button.box.setPosition(x, y).setScale(layout.scale);
+    button.frame.setPosition(x, y).setScale(layout.scale);
     button.label.setPosition(x, y);
-    fitTextWidth(button.label, scale * LANGUAGE_FONT_SIZE, scale * LANGUAGE_TEXT_WIDTH);
+    fitTextWidth(button.label, layout.languageFontSize, layout.scale * LANGUAGE_TEXT_WIDTH);
   }
-  items.logo.setPosition(centerX, top + scale * (LOGO_TOP + LOGO_SIZE / 2)).setDisplaySize(scale * LOGO_SIZE, scale * LOGO_SIZE);
-  items.title.setPosition(centerX, top + scale * (logoBottom + TITLE_GAP)).setFontSize(`${scale * TITLE_FONT_SIZE}px`);
-  items.subtitle.setPosition(centerX, top + scale * (logoBottom + SUBTITLE_GAP));
-  fitTextWidth(items.subtitle, scale * SUBTITLE_FONT_SIZE, scale * SUBTITLE_WIDTH);
-  items.fighter
-    .setPosition(centerX, top + scale * (FIGHTER_TOP + FIGHTER_SIZE / 2))
-    .setDisplaySize(scale * FIGHTER_SIZE, scale * FIGHTER_SIZE);
+  const logo = middle(layout.logo);
+  items.logo.setPosition(logo.x, logo.y).setDisplaySize(layout.logo.width, layout.logo.height);
+  const title = middle(layout.title);
+  items.title.setPosition(title.x, title.y).setFontSize(`${layout.titleFontSize}px`);
+  const subtitle = middle(layout.subtitle);
+  items.subtitle.setPosition(subtitle.x, subtitle.y);
+  fitTextWidth(items.subtitle, layout.subtitleFontSize, layout.subtitle.width);
+  const fighter = middle(layout.fighter);
+  items.fighter.setPosition(fighter.x, fighter.y).setDisplaySize(layout.fighter.width, layout.fighter.height);
   items.version.setPosition(width - VERSION_MARGIN, height - VERSION_MARGIN);
 }
 
