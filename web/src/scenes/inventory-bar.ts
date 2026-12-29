@@ -20,6 +20,8 @@ const CARD_TOP_ROW = 48;
 const KEY_ROW = 16;
 const HINT_ROW = 44;
 const CLOSE_SIDE = 44;
+// the widest caption of the bar in larger windows; the card caption gets at least this room beside the close mark
+const CAPTION_ROOM = 280;
 const CARD_RIM = 0x233f46;
 const COVER_DEPTH = 11;
 const CARD_DEPTH = 12;
@@ -57,7 +59,7 @@ export function inventoryPanelLayout(width: number, height: number): InventoryPa
   if (button === undefined) return undefined;
   const side = slotSide(width);
   const row = 4 * side + 3 * SLOT_GAP;
-  const cardWidth = Math.min(width - 2 * CARD_MARGIN, row + 2 * CARD_PADDING);
+  const cardWidth = Math.min(width - 2 * CARD_MARGIN, Math.max(row + 2 * CARD_PADDING, CARD_PADDING + CAPTION_ROOM + 4 + CLOSE_SIDE));
   const cardHeight = CARD_TOP_ROW + side + KEY_ROW + HINT_ROW + CARD_MARGIN;
   const y = Math.max(clockStripHeight(width, height) + 4, button.y - button.radius - CARD_MARGIN - cardHeight);
   const card = { x: (width - cardWidth) / 2, y, width: cardWidth, height: cardHeight };
@@ -88,7 +90,7 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
     icon: scene.add.graphics().setDepth(BAR_DEPTH),
     number: undefined as Phaser.GameObjects.Text | undefined,
   }));
-  const caption = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#000000', backgroundColor: '#ffffff' }).setOrigin(0.5, 1).setDepth(BAR_DEPTH);
+  const caption = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#000000', backgroundColor: '#ffffff', align: 'center' }).setOrigin(0.5, 1).setDepth(BAR_DEPTH);
   let hint: Phaser.GameObjects.Text | undefined;
   const actionHit = scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.95).setDepth(2).setVisible(false);
   const actionText = scene.add.text(0, 0, '', { fontFamily: 'sans-serif', color: '#000000' }).setOrigin(0.5).setDepth(2).setVisible(false);
@@ -175,11 +177,11 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
     if (onCard) {
       const left = panel.card.x + CARD_PADDING;
       const right = panel.close.x - 4;
-      caption.setPosition((left + right) / 2, panel.card.y + CARD_TOP_ROW - 14);
-      fitTextWidth(caption, 16, Math.max(1, right - left));
+      caption.setOrigin(0.5, 0.5).setPosition((left + right) / 2, panel.card.y + CARD_TOP_ROW / 2);
+      fitTextLines(caption, 16, Math.max(1, right - left), CARD_TOP_ROW - 8);
     } else {
-      caption.setPosition(width / 2, top - 5);
-      fitTextWidth(caption, 16, Math.max(1, Math.min(280, width - 16)));
+      caption.setWordWrapWidth(null).setOrigin(0.5, 1).setPosition(width / 2, top - 5);
+      fitTextWidth(caption, 16, Math.max(1, Math.min(CAPTION_ROOM, width - 16)));
     }
     action = view.action;
     const actionVisible = action !== undefined && width > 0 && height > 0 && !onCard;
@@ -238,6 +240,15 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
       x: hit.x, y: hit.y, radius: Math.hypot(hit.displayWidth, hit.displayHeight) / 2,
     })),
   };
+}
+
+// a long translation first wraps onto a second line and only then gets a smaller font
+function fitTextLines(text: Phaser.GameObjects.Text, fontSize: number, maxWidth: number, maxHeight: number): void {
+  text.setWordWrapWidth(maxWidth, true);
+  for (let size = fontSize; size >= 1; size -= 1) {
+    text.setFontSize(`${size}px`);
+    if (text.width <= maxWidth && text.height <= maxHeight) return;
+  }
 }
 
 function drawBag(icon: Phaser.GameObjects.Graphics): void {

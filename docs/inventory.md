@@ -17,6 +17,7 @@ There the slots, the caption and the hint leave the room. A round inventory butt
 The button shows the carried item's picture, or an empty bag when the hands are free.
 A tap on the button opens a light card centred above it, below the clock strip and the top reminder line, clear of every round control.
 The card holds the caption, the four slots in one row, the desktop key under each slot, the free-hands hint and a close mark in its top-right corner.
+The caption gets the room of the bar caption (280 px) beside the close mark, or the whole card width less the close mark in a narrower window. A long translation wraps onto a second line before its font gets smaller.
 The card closes on a second tap of the button, on the close mark or on a tap outside it. That outside tap does nothing else.
 A slot tap in the card uses the ordinary selection path. An applied selection closes the card; a refused tap keeps it open with its notice.
 Turning the phone keeps the card open or closed and lays it out again. Wherever the slots are hidden, the button is hidden too and the card closes.

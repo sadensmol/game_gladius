@@ -25,8 +25,10 @@ A hand that the pair would cover moves instead: straight up or down to the neare
 other hands, or else to the nearest such place around it. The same rule moves room hands, school hands and a peer's hand.
 In a tall window (height above width) attack sits right above jump and defense right above the food or push-up slot, at the size of jump.
 In a wide window both sit in the row of jump: attack left of the food or push-up slot, defense left of attack.
-There they shrink, down to 44 pixels wide, to stay clear of the inventory bar. Where two 44-pixel buttons do not fit in that row,
-for example in a 600 × 560, 667 × 375 or 800 × 600 window, the pair takes the tall-window place above jump and the action slot.
+There they shrink, down to 44 pixels wide, to stay clear of the inventory bar. In a phone window (shorter side under 600 pixels,
+for example 568 × 320, 600 × 560 or 667 × 375) the inventory sits in its card, so the pair always stays in the row of jump.
+In a larger window where two 44-pixel buttons do not fit in that row, for example in a 640 × 600, 700 × 600 or 800 × 600 window,
+the pair takes the tall-window place above jump and the action slot.
 The pair hides only when that place too lies under the clock strip or the window is smaller than 280 pixels on a side.
 Both places lie low in the window, below the line where the doors end.
 The selector opens right above the pair, right-aligned: a column in a tall window, a row in a short one.
