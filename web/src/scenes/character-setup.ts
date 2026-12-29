@@ -31,6 +31,7 @@ import {
   AGE_MAX,
   AGE_MIN,
   type Belt,
+  BELTS,
   CHARACTER_REGISTRY_KEY,
   type CharacterDraft,
   completeCharacter,
@@ -46,6 +47,7 @@ import {
   missingAnswer,
   NAME_MAX_LENGTH,
   type Pet,
+  PETS,
   withDefaultAnswers,
 } from '../character';
 import { characterLook, type CharacterLook } from '../character-look';
@@ -57,8 +59,10 @@ import type { Station } from '../metro';
 import { hideNotice, type Notice, showNotice } from '../notices';
 import { fitTextWidth, type Texts, TEXTS } from '../texts';
 import { clockStripHeight } from './clock-place';
+import type { Box } from './room-geometry';
 import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY } from './scene-keys';
 import { addSettingsBackdrop, cardAround } from './settings-backdrop';
+import type { Orientation } from './window-orientation';
 
 // a portrait column laid out like the owner's drawing; it scales as a whole to fit the window
 const COLUMN_WIDTH = 720;
@@ -170,6 +174,44 @@ const PERSON_LAYERS: Readonly<Record<Gender, PersonLayers>> = {
   girl: { gi: GIRL_GI.key, noGi: GIRL_NO_GI.key, hair: GIRL_HAIR.key, details: DETAIL_PICTURES.girl },
   boy: { gi: BOY_GI.key, noGi: BOY_NO_GI.key, hair: BOY_HAIR.key, details: DETAIL_PICTURES.boy },
 };
+
+export type SetupPart =
+  | Gender
+  | 'name'
+  | 'age'
+  | `belt-${Belt}`
+  | `floor-${Floor}`
+  | 'stop'
+  | `pet-${Pet}`
+  | 'petName'
+  | `kimono-${Kimono}`
+  | 'ready';
+
+// in window pixels
+export type CharacterSetupLayout = {
+  readonly orientation: Orientation;
+  readonly scale: number;
+  readonly content: Box;
+  readonly parts: Readonly<Record<SetupPart, Box>>;
+};
+
+const NO_BOX: Box = { x: 0, y: 0, width: 0, height: 0 };
+
+export function characterSetupLayout(_width: number, _height: number): CharacterSetupLayout {
+  const parts: [SetupPart, Box][] = [
+    ...GENDERS.map((gender): [SetupPart, Box] => [gender, NO_BOX]),
+    ['name', NO_BOX],
+    ['age', NO_BOX],
+    ...BELTS.map((belt): [SetupPart, Box] => [`belt-${belt}`, NO_BOX]),
+    ...FLOORS.map((floor): [SetupPart, Box] => [`floor-${floor}`, NO_BOX]),
+    ['stop', NO_BOX],
+    ...PETS.map((pet): [SetupPart, Box] => [`pet-${pet}`, NO_BOX]),
+    ['petName', NO_BOX],
+    ...(['none', ...KIMONO_COLORS.map((color) => color.key)] as const).map((kimono): [SetupPart, Box] => [`kimono-${kimono}`, NO_BOX]),
+    ['ready', NO_BOX],
+  ];
+  return { orientation: 'portrait', scale: 0, content: NO_BOX, parts: Object.fromEntries(parts) as Record<SetupPart, Box> };
+}
 
 type NameInput = { readonly element: Phaser.GameObjects.DOMElement; readonly field: HTMLInputElement };
 

@@ -103,7 +103,7 @@ export function shopLayout(width: number, height: number): ShopLayout {
   };
 }
 
-type CatalogueLayout = {
+export type ShoppingCatalogueLayout = {
   readonly board: Box;
   readonly title: Box;
   readonly cards: Readonly<Record<ShopItem, Box>>;
@@ -111,7 +111,7 @@ type CatalogueLayout = {
   readonly close: Box;
 };
 
-function catalogueLayout(width: number, height: number): CatalogueLayout {
+export function shoppingCatalogueLayout(width: number, height: number): ShoppingCatalogueLayout {
   const topInset = clockStripHeight(width, height);
   const availableHeight = Math.max(0, height - topInset - BOTTOM_RESERVE);
   const scale = Math.min(roomScale(width, height), availableHeight / BOARD.height);
@@ -216,7 +216,7 @@ export function startShopVisit(
 
     return {
       show: (selected: ShopItem | undefined, width: number, height: number): void => {
-        const layout = catalogueLayout(width, height);
+        const layout = shoppingCatalogueLayout(width, height);
         const scale = layout.board.width / BOARD.width;
         fill(backdrop, { x: 0, y: 0, width, height });
         fill(board, layout.board);

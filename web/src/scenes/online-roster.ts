@@ -14,6 +14,20 @@ export function rosterArea(width: number, height: number): Rect {
   return { x: (width - contentWidth) / 2, y: strip + 8, width: contentWidth, height: Math.max(0, height - strip - 16) };
 }
 
+export type RosterButton = 'previous' | 'next' | 'refresh' | 'close';
+
+// in window pixels
+export type RosterLayout = {
+  readonly rowsPerView: number;
+  readonly rows: readonly Rect[];
+  readonly buttons: Readonly<Record<RosterButton, Rect>>;
+};
+
+export function rosterLayout(_width: number, _height: number): RosterLayout {
+  const none: Rect = { x: 0, y: 0, width: 0, height: 0 };
+  return { rowsPerView: 0, rows: [], buttons: { previous: none, next: none, refresh: none, close: none } };
+}
+
 type RosterData = { readonly session: GameSession | undefined; readonly close: () => void; readonly texts: Texts['online'] };
 
 export function addRoster(scene: Phaser.Scene, { session, close, texts }: RosterData): RosterView {

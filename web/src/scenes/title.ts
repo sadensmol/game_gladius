@@ -7,7 +7,9 @@ import { type Language, LANGUAGES, loadLanguage, saveLanguage } from '../languag
 import { fitTextWidth, showPageLanguage, TEXTS } from '../texts';
 import { fetchVersion } from '../version';
 import { clockStripHeight } from './clock-place';
+import type { Box } from './room-geometry';
 import { CHARACTER_SETUP_SCENE_KEY } from './scene-keys';
+import type { Orientation } from './window-orientation';
 
 export const TITLE_SCENE_KEY = 'title';
 
@@ -58,6 +60,23 @@ type TitleItems = {
   readonly fighter: Phaser.GameObjects.Image;
   readonly version: Phaser.GameObjects.Text;
 };
+
+// in window pixels
+export type TitleLayout = {
+  readonly orientation: Orientation;
+  readonly languageButtons: readonly Box[];
+  readonly logo: Box;
+  readonly title: Box;
+  readonly subtitle: Box;
+  readonly fighter: Box;
+  readonly languageFontSize: number;
+  readonly subtitleFontSize: number;
+};
+
+export function titleLayout(_width: number, _height: number): TitleLayout {
+  const none: Box = { x: 0, y: 0, width: 0, height: 0 };
+  return { orientation: 'portrait', languageButtons: [], logo: none, title: none, subtitle: none, fighter: none, languageFontSize: 0, subtitleFontSize: 0 };
+}
 
 function layOut(items: TitleItems, width: number, height: number): void {
   const clockStrip = clockStripHeight(width, height);
