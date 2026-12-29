@@ -130,6 +130,7 @@ Autopilot may push this project and open pull requests on GitHub without another
 - Varketili keeps substantial multi-storey residential buildings and its playground, not shed-like substitutes. Rules: [docs/metro-visuals.md](docs/metro-visuals.md).
 - Every location keeps coherent, varied scenery; street buildings reduce excessive empty sky, and internal scenery joins never cut neighboring buildings. Rules: [docs/metro-visuals.md](docs/metro-visuals.md).
 - Every screen looks right in every window, big or small: the walls, the floor, the doors and the things of a room have one scale and stand in their place. The door of a metro train never covers a window. Rules: [docs/rooms.md](docs/rooms.md).
+- Every screen has its own layout for portrait and for landscape windows. Its elements rearrange for each orientation, for example two columns in landscape, instead of one layout that only gets smaller. Texts stay readable and all controls stay inside the window. Rules: [docs/layout.md](docs/layout.md).
 - The game fills the whole browser window, on a white background with black text. The room of the training screen covers the whole window instead.
 - The character setup and game settings screens show the Gladius dojo backdrop over the whole window, with their black-text controls on a light card. Rules: [docs/settings.md](docs/settings.md).
 - Pictures are flat vector drawings in the style of the title fighter. New characters and animals use the same style.
