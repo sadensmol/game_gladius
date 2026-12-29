@@ -3162,6 +3162,29 @@ describe('phone inventory button and card', () => {
     expect(game.words()).not.toContain(TEXTS.en.inventory.freeHandsHint);
   });
 
+  // TECH-262 B2: the card gave its caption 164 px against the bar's 280 px, so a long translation shrank to an unreadable font
+  it('keeps the long Russian water bottle caption of the card at the font of the bar caption in portrait and landscape phones', () => {
+    const bottle = { item: 'waterBottle', sourceId: 'kitchen.fridge.waterBottle', remainingSips: 3 } as const;
+    const ru = TEXTS.ru.inventory;
+    const text = `${ru.title} · ${ru.items.waterBottle} · ${ru.remainingSips}: 3`;
+    const game = startGame({ room: 'bedroom', from: 'hall', inventory: { slots: [bottle, undefined, undefined, undefined], selected: 0 } },
+      { size: { width: 1180, height: 820 }, language: 'ru' });
+    const bar = shownText(game, text);
+    expect(bar, '1180x820: the bar caption shows').toBeDefined();
+    assert(bar !== undefined);
+    const barFont = bar.fontSize;
+    for (const size of [PORTRAIT, LANDSCAPE]) {
+      game.resize(size);
+      game.run(20);
+      tapButton(game);
+      const caption = shownText(game, text);
+      expectInCard(game, caption, `${named(size)}: the card caption`);
+      assert(caption !== undefined);
+      expect(caption.fontSize, `${named(size)}: the card caption font stays within one pixel step of the bar caption font`).toBeGreaterThan(barFont - 1);
+      tapButton(game);
+    }
+  });
+
   it('selects a slot from the card, frees the hands on the selected slot, and closes the card each time', () => {
     const game = phoneGame(CARRYING);
     tapButton(game);
