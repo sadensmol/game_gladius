@@ -18,6 +18,9 @@ import { roomScale } from './room-geometry';
 import { BJJ_COACH } from '../assets';
 import { openCombinedGame } from '../test-support/combined-game';
 import { combatButtons } from '../test-support/combat-buttons';
+import type * as Phaser from 'phaser';
+import { LANGUAGES } from '../language';
+import { startSchoolVisit } from './school';
 
 const sceneRuntime = ({ scene: undefined as unknown, scenes: [] as object[] });
 vi.mock('phaser', () => ({
@@ -1058,5 +1061,79 @@ describe('school hands beside the fight buttons', () => {
       return Math.hypot(disc.x - nearestX, disc.y - nearestY) < disc.radius;
     }).map((disc) => `hand at (${Math.round(hand.x)}, ${Math.round(hand.y)}) under the button at (${Math.round(disc.x)}, ${Math.round(disc.y)})`));
     expect(covered, 'school hands under the pair').toEqual([]);
+  });
+});
+
+describe('school hall texts at every reference window', () => {
+  const WINDOWS = [[390, 844], [844, 390], [750, 331], [820, 1180], [1180, 820]] as const;
+  type Words = { text: string; fontSize: number; wrap: number; padX: number; padY: number; visible: boolean };
+
+  // a text as Phaser lays it out: whole words per line within the wrap width, a longer word alone on its line, padding around
+  function size(words: Words): { width: number; height: number } {
+    const lines: string[] = [];
+    for (const word of words.text.split(/\s+/).filter((part) => part !== '')) {
+      const last = lines.at(-1);
+      if (last !== undefined && (last.length + 1 + word.length) * 0.6 * words.fontSize <= words.wrap) lines[lines.length - 1] = `${last} ${word}`;
+      else lines.push(word);
+    }
+    const width = Math.max(0, ...lines.map((line) => line.length * 0.6 * words.fontSize));
+    return { width: width + 2 * words.padX, height: lines.length * 1.2 * words.fontSize + 2 * words.padY };
+  }
+
+  function openHall(language: (typeof LANGUAGES)[number], width: number, height: number) {
+    const texts: Words[] = [];
+    const scale = { width, height };
+    const registry = new Map<string, unknown>([[GAME_CLOCK_KEY, {
+      worldTime: () => ({ totalMs: 860_000, elapsedMs: 380_000, mode: 'shared' }), totalMs: () => 480_000,
+      run: () => undefined, setPace: () => undefined, setPaused: () => undefined, nap: () => undefined, fallAsleep: () => undefined, applySession: () => undefined,
+    }]]);
+    const chained = (target: object, own: Record<string, unknown> = {}): object => {
+      const self: object = new Proxy(Object.assign(target, own), {
+        get: (object, key) => key in object || key === 'then' ? Reflect.get(object, key) : () => self,
+      });
+      return self;
+    };
+    const text = (_x: number, _y: number, words: string, style?: { fontSize?: string | number; padding?: { x?: number; y?: number } }): object => {
+      const shown: Words = { text: String(words), fontSize: Number.parseFloat(String(style?.fontSize ?? 16)), wrap: Infinity,
+        padX: style?.padding?.x ?? 0, padY: style?.padding?.y ?? 0, visible: true };
+      texts.push(shown);
+      const self: object = chained({}, {
+        setText: (value: string | number) => { shown.text = String(value); return self; },
+        setFontSize: (value: string | number) => { shown.fontSize = Number.parseFloat(String(value)); return self; },
+        setWordWrapWidth: (value: number) => { shown.wrap = value; return self; },
+        setVisible: (value: boolean) => { shown.visible = value; return self; },
+        destroy: () => { shown.visible = false; return self; },
+      });
+      for (const [key, pick] of [['width', 'width'], ['displayWidth', 'width'], ['height', 'height'], ['displayHeight', 'height']] as const) {
+        Object.defineProperty(self, key, { get: () => size(shown)[pick] });
+      }
+      return self;
+    };
+    const shape = (): object => chained({ displayWidth: 1, displayHeight: 1, width: 1, height: 1, visible: true });
+    const scene = { scale, registry, add: { text, rectangle: shape, image: shape, graphics: shape, circle: shape } } as unknown as Phaser.Scene;
+    const visit = startSchoolVisit(scene, {
+      language, player: () => ({ gender: 'girl', name: 'Test pupil', age: 30, belt: 'white', floor: 3, kimono: 'black', pet: 'none', homeStop: 'varketili' }),
+      onStart: () => undefined, near: () => true, acquire: () => true, itemBusy: () => false, onAreaChange: () => undefined,
+    });
+    visit.layOut();
+    return { visit, shown: () => texts.filter((words) => words.visible && words.text.trim() !== '') };
+  }
+
+  it('keeps the timetable and every hall door label at 12 px or more at every reference window in every language', () => {
+    for (const [width, height] of WINDOWS) {
+      for (const language of LANGUAGES) {
+        const hall = openHall(language, width, height);
+        const shown = hall.shown();
+        const school = TEXTS[language].school;
+        expect(shown.filter(({ text }) => text.startsWith(school.timetable)), `timetable in ${language} at ${width}x${height}`).toHaveLength(1);
+        for (const area of ['classroomA', 'classroomB', 'cafe'] as const) {
+          expect(shown.filter(({ text }) => text === school.areas[area]), `${area} label in ${language} at ${width}x${height}`).toHaveLength(1);
+        }
+        for (const words of shown) {
+          expect(words.fontSize, `"${words.text}" in ${language} at ${width}x${height}`).toBeGreaterThanOrEqual(12);
+        }
+        hall.visit.destroy();
+      }
+    }
   });
 });
