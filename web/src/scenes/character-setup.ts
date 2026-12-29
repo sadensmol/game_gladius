@@ -739,10 +739,12 @@ export class CharacterSetupScene extends Phaser.Scene {
       }
       growTo(look.heightShare);
     };
+    // the choice row sizes the body as a full-size picture when it places it, so the age size goes back on after it
     const follow = (): void => {
       for (const image of all) {
         image.setPosition(body.x, body.y);
       }
+      resize();
     };
     return { draw, follow };
   }
