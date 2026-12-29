@@ -110,6 +110,24 @@ describe("McDonald's menu in a portrait phone window", () => {
   });
 });
 
+describe("McDonald's menu names at every reference window", () => {
+  it('shows every dish name at 12 px or more at every reference window in every language', () => {
+    for (const [width, height] of REFERENCE_WINDOWS) {
+      for (const language of LANGUAGES) {
+        stubStorage({ 'gladius.language': language });
+        const game = new FakeGame({ room: 'mcdonalds', from: 'clubStreet', kimonoOn: true }, { clock: new GameClock(), player: { age: 30 }, size: { width, height } });
+        use(game, 'counter');
+        for (const dish of DISHES) {
+          const name = TEXTS[language].mcdonalds.dishes[dish];
+          const shown = game.shown().filter((node) => node.kind === 'text' && node.text === name);
+          expect(shown, `${dish} in ${language} at ${width}x${height}`).toHaveLength(1);
+          expect(shown[0]!.fontSize, `${dish} in ${language} at ${width}x${height}`).toBeGreaterThanOrEqual(12);
+        }
+      }
+    }
+  });
+});
+
 describe("McDonald's menu touch targets", () => {
   it('keeps the dish, Order and Close touch targets below the clock and apart at every reference window', () => {
     for (const [width, height] of REFERENCE_WINDOWS) {

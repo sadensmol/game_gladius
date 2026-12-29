@@ -5,11 +5,13 @@ import {
   AGE_HEADBAND,
   AGE_LAUGH_LINES,
   AGE_SMILE,
+  BOY,
   BOY_BEARD,
   BOY_GI,
   BOY_HAIR,
   BOY_NO_GI,
   BOY_STUBBLE,
+  GIRL,
   GIRL_BRAIDS,
   GIRL_BUN,
   GIRL_GI,
@@ -20,6 +22,7 @@ import {
   WORN_BELT_WHITE,
 } from '../assets';
 import {
+  ADULT_AGE,
   AGE_MAX,
   AGE_MIN,
   type CharacterDraft,
@@ -661,6 +664,47 @@ describe('character setup texts in portrait windows', () => {
         const setup = openSetup({ language, draft: COMPLETE_DRAFT, width, height });
         for (const node of setup.visibleNodes().filter((n) => n.kind === 'dom' || (n.kind === 'text' && n.text !== ''))) {
           expect(setup.shownPx(node), `"${node.text || 'text field'}" in ${language} at ${width}x${height}`).toBeGreaterThanOrEqual(MIN_TEXT_PX);
+        }
+        setup.shutdown();
+      }
+    }
+  });
+});
+
+describe('character setup person pictures', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const PERSONS = [
+    { body: GIRL.key, gi: GIRL_GI.key, hair: GIRL_HAIR.key },
+    { body: BOY.key, gi: BOY_GI.key, hair: BOY_HAIR.key },
+  ] as const;
+  const TURNS = [{ width: 844, height: 390 }, { width: 750, height: 331 }, { width: 1180, height: 820 }, { width: 390, height: 844 }] as const;
+
+  it('keeps the body at the size of its kimono, hair and belt for every child age at the first layout and after each turn', () => {
+    for (const gender of ['girl', 'boy'] as const) {
+      for (let age = AGE_MIN; age < ADULT_AGE; age += 1) {
+        const setup = openSetup({ draft: { ...COMPLETE_DRAFT, gender, age }, width: 390, height: 844 });
+        const expectBodyFits = (where: string): void => {
+          for (const person of PERSONS) {
+            const images = setup.visibleNodes().filter((n) => n.kind === 'image');
+            const body = images.find((n) => n.key === person.body);
+            expect(body, `${person.body} body for a ${gender} draft of age ${age} ${where}`).toBeDefined();
+            const layers = images.filter((n) => n.parent === body!.parent && n.x === body!.x && n.y === body!.y &&
+              (n.key === person.gi || n.key === person.hair || n.key === WORN_BELT_WHITE.key));
+            expect(layers.map((n) => n.key).sort(), `${person.body} layers ${where}`).toEqual([person.gi, person.hair, WORN_BELT_WHITE.key].sort());
+            for (const layer of layers) {
+              expect([body!.width, body!.height, body!.originY], `${person.body} body against ${layer.key} for a ${gender} draft of age ${age} ${where}`)
+                .toEqual([layer.width, layer.height, layer.originY]);
+            }
+          }
+        };
+        expectBodyFits('at 390x844');
+        for (const { width, height } of TURNS) {
+          setup.resize(width, height);
+          expectBodyFits(`after a turn to ${width}x${height}`);
         }
         setup.shutdown();
       }
