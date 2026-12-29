@@ -4,6 +4,8 @@ import { showNotice } from '../notices';
 import { startActualGame, installActualSessions, sessionFrame, socketForNewGame } from '../test-support/combined-game';
 import { APPLE, bedsidePhone, COOKIES, PHONE, PLATE, slot, ride, readSaved } from '../test-support/scene-helpers';
 import { BJJ_MOVE_PICTURES, PASSENGERS } from '../assets';
+import { phoneLayout } from './phone';
+import type { Box } from './room-geometry';
 import { handPlace, TrainingScene } from './training';
 
 const sceneRuntime = ({ scene: undefined as unknown, scenes: [] as object[] });
@@ -478,4 +480,44 @@ describe('phone review blocker regressions', () => {
     expect(game.checkpoint()).toEqual(inventory);
   });
 });
+});
+
+describe('phone viewer in a sideways phone window', () => {
+  const right = (box: Box): number => box.x + box.width;
+  const bottom = (box: Box): number => box.y + box.height;
+  const overlaps = (a: Box, b: Box): boolean =>
+    a.x < right(b) - 0.01 && b.x < right(a) - 0.01 && a.y < bottom(b) - 0.01 && b.y < bottom(a) - 0.01;
+
+  function expectLargePictureBesideControls(width: number, height: number): void {
+    const layout = phoneLayout(width, height);
+    expect(layout.picture.width, 'picture width').toBeGreaterThanOrEqual(200);
+    expect(layout.panel.x).toBeGreaterThanOrEqual(0);
+    expect(right(layout.panel)).toBeLessThanOrEqual(width);
+    expect(bottom(layout.panel)).toBeLessThanOrEqual(height);
+    const parts = { picture: layout.picture, caption: layout.caption, next: layout.next, close: layout.close };
+    for (const [name, box] of Object.entries(parts)) {
+      expect(box.width > 0 && box.height > 0, `${name} has a size`).toBe(true);
+      expect(box.x >= layout.panel.x && right(box) <= right(layout.panel) && box.y >= layout.panel.y && bottom(box) <= bottom(layout.panel),
+        `${name} inside the panel`).toBe(true);
+    }
+    for (const name of ['caption', 'next', 'close'] as const) {
+      expect(parts[name].x, `${name} stands beside the picture`).toBeGreaterThanOrEqual(right(layout.picture) - 0.01);
+    }
+    for (const name of ['next', 'close'] as const) {
+      expect(parts[name].width, `${name} touch width`).toBeGreaterThanOrEqual(44);
+      expect(parts[name].height, `${name} touch height`).toBeGreaterThanOrEqual(44);
+    }
+    const entries = Object.entries(parts);
+    for (const [index, [name, box]] of entries.entries()) {
+      for (const [other, otherBox] of entries.slice(index + 1)) expect(overlaps(box, otherBox), `${name} overlaps ${other}`).toBe(false);
+    }
+  }
+
+  it('shows the picture at least 200 px wide with the caption, Next and Close beside it in a 750 x 331 window', () => {
+    expectLargePictureBesideControls(750, 331);
+  });
+
+  it('shows the picture at least 200 px wide with the caption, Next and Close beside it in a 844 x 390 window', () => {
+    expectLargePictureBesideControls(844, 390);
+  });
 });
