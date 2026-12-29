@@ -5,6 +5,7 @@ import { fitTextWidth, type McDonaldsTexts } from '../texts';
 import { clockStripHeight } from './clock-place';
 import { DISH_PICTURES } from './mcdonalds-dishes';
 import { type Box, roomScale } from './room-geometry';
+import { closeTouchBox, touchBox } from './touch-target';
 import { type Orientation, windowOrientation } from './window-orientation';
 
 export type MenuLayout = {
@@ -30,8 +31,6 @@ const BOARDS: Readonly<Record<Orientation, Board>> = {
 };
 const FIRST_DISH: Box = { x: 15, y: 64, width: 170, height: 155 };
 const DISH_GAP = 10;
-// in pixels: a button the finger must hit is never smaller than this
-const MIN_TOUCH = 44;
 const PORTRAIT_MARGIN = 24;
 
 const PICTURE_SIZE = 100;
@@ -52,12 +51,6 @@ const BLACK_COLOR = 0x000000;
 const BORDER_COLOR = 0xb9c6d2;
 const ORDER_COLOR = 0xffc72c;
 const TEXT_STYLE = { fontFamily: 'sans-serif', color: '#000000' };
-
-function touchBox(box: Box): Box {
-  const width = Math.max(MIN_TOUCH, box.width);
-  const height = Math.max(MIN_TOUCH, box.height);
-  return { x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2, width, height };
-}
 
 // in window pixels; the order and close boxes are their touch targets
 export function menuLayout(width: number, height: number): MenuLayout {
@@ -90,7 +83,7 @@ export function menuLayout(width: number, height: number): MenuLayout {
       applePie: dishBox('applePie'),
     },
     order: touchBox(place(order)),
-    close: touchBox(place(close)),
+    close: closeTouchBox(place(close), place(size), width),
   };
 }
 

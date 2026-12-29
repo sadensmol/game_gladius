@@ -19,6 +19,8 @@ A screen or an overlay passes in a window when:
 - no two controls overlap;
 - every button of an overlay, settings or a lesson has a touch target of at least 44 × 44 px (a drawn button can be
   smaller and stands in the middle of its touch target).
+- a Close button of a menu or catalogue board that is too small to touch stands beside the board's top-right
+  corner at the touch size, so it covers no card and stays below the clock strip.
 
 The reference windows are 390×844 (phone upright), 844×390 (phone sideways), 750×331 (an iPhone sideways in an in-app
 browser), 820×1180 and 1180×820 (iPad).
