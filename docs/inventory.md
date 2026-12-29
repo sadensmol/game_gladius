@@ -10,6 +10,20 @@ During unfinished food, drying or brushing use, tapping the selected slot keeps 
 Desktop number-row and numpad keys1–4 use the same selection path. Keys5–9 and0 address unavailable slots and change nothing.
 Each desktop slot shows its key below it. Text fields, editable content, modifiers, repeated keydown, settings and blocked controls cannot select.
 
+## Phone inventory button
+
+A window whose shorter side is under 600 px is a phone window, in portrait and in landscape.
+There the slots, the caption and the hint leave the room. A round inventory button in the movement-button style sits right above the left movement button.
+The button shows the carried item's picture, or an empty bag when the hands are free.
+A tap on the button opens a light card centred above it, below the clock strip and the top reminder line, clear of every round control.
+The card holds the caption, the four slots in one row, the desktop key under each slot, the free-hands hint and a close mark in its top-right corner.
+The card closes on a second tap of the button, on the close mark or on a tap outside it. That outside tap does nothing else.
+A slot tap in the card uses the ordinary selection path. An applied selection closes the card; a refused tap keeps it open with its notice.
+Turning the phone keeps the card open or closed and lays it out again. Wherever the slots are hidden, the button is hidden too and the card closes.
+With the card closed, the selected item's action shows right of the button; it hides while the card is open. Club and school lessons keep their own action places.
+Desktop keys 1–4 select with the card open or closed. Windows of 600 px and more keep the always-visible bar.
+The card is presentation only: opening and closing it saves nothing and sends nothing to the server or to other players.
+
 ## Sources and returns
 
 Open furniture and approach its item hand to take an object.

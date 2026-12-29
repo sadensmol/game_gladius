@@ -9,6 +9,7 @@ import { warmUpAt } from '../warm-up';
 import { pushUpButtonPlace } from './club';
 import { CHARACTER_SETUP_SCENE_KEY } from './scene-keys';
 import { buttonLayout, TrainingScene, type RoomName, handPlace } from './training';
+import { inventoryButtonPlace } from './inventory-bar';
 import { clearLog, shownNotices, clockAt } from '../test-support/native-hud';
 import { FakeKeyboardGame, type KeyCode, type KeyOptions, comeInWithSettings } from '../test-support/scene-helpers';
 import { menuLayout } from './mcdonalds-menu';
@@ -2110,7 +2111,7 @@ describe('phone inventory clears the worn belt (TECH-155 B1)', () => {
     { pose: 'stop after a left walk', leftMs: 500, rightMs: 0, x: 126.828, flip: true, side: false },
     { pose: 'left walk', leftMs: 180, rightMs: 0, x: 169.884, flip: true, side: true },
     { pose: 'right reversal', leftMs: 500, rightMs: 180, x: 151.047, flip: false, side: true },
-  ])('keeps visible slots and caption off the belt and hands at $pose without merging touch targets', (sample) => {
+  ])('keeps the phone inventory button off the belt and hands at $pose without merging touch targets', (sample) => {
     const recordings = recordPhoneInventory();
     const game = new FakeGame({ room: 'toilet', from: 'bedroom', inventory: emptyInventory() }, {
       size: PHONE, hasSounds: false, player: { gender: 'girl', age: 18, kimono: 'black', belt: 'white' },
@@ -2140,9 +2141,11 @@ describe('phone inventory clears the worn belt (TECH-155 B1)', () => {
     expect(recording.flips.get(body.listeners)).toBe(sample.flip);
     const slots = recording.rectangles.filter(({ node, color, fillAlpha }) =>
       node.visible && node.alpha > 0 && node.interactive && color === 0xffffff && fillAlpha === 0.9);
-    expect(slots, 'four visible usable empty slots must remain available').toHaveLength(4);
-    const caption = game.shown().find((node) => node.kind === 'text' && node.text === 'Inventory · Empty');
-    assert(caption !== undefined, 'the empty-inventory caption must remain visible');
+    expect(slots, 'the closed phone inventory shows no slots').toHaveLength(0);
+    expect(game.shown().some((node) => node.kind === 'text' && node.text === 'Inventory · Empty'), 'the closed phone inventory shows no caption').toBe(false);
+    const place = inventoryButtonPlace(PHONE.width, PHONE.height) ?? expect.fail('a phone window has an inventory button');
+    const inventoryButton = game.shown().find((node) => node.kind === 'circle' && node.interactive && node.x === place.x && node.y === place.y);
+    assert(inventoryButton !== undefined, 'the inventory button must remain usable');
     const regions = [{ name: 'belt ink', box: project(body, sample.side ? SIDE_BELT : FRONT_BELT, sample.flip) }];
     if (sample.side) {
       const hands = game.shown().filter((node) => node.kind === 'graphics' && node.x === body.x && node.y === body.y)
@@ -2156,8 +2159,7 @@ describe('phone inventory clears the worn belt (TECH-155 B1)', () => {
     } else {
       for (const hand of STANDING_HANDS) regions.push({ name: 'standing-hand ink', box: project(body, hand, false) });
     }
-    const paint = [...slots.map(({ node }, index) => ({ name: `slot ${index + 1}`, box: boxOf(node) })),
-      { name: 'inventory caption', box: boxOf(caption) }];
+    const paint = [{ name: 'inventory button', box: boxOf(inventoryButton) }];
     expect.soft(paint.flatMap((hud) => regions.filter((region) => intersects(hud.box, region.box))
       .map((region) => ({ hud: hud.name, actor: region.name, hudBox: hud.box, actorBox: region.box }))),
     `${sample.pose}: visible inventory paint must not cover independent belt/hand landmarks`).toEqual([]);
@@ -2168,7 +2170,7 @@ describe('phone inventory clears the worn belt (TECH-155 B1)', () => {
       assert(node !== undefined, `the actual ${name} control remains usable`);
       return node;
     });
-    const targets = [...slots.map(({ node }) => node), ...movement];
+    const targets = [inventoryButton, ...movement];
     for (const [index, node] of targets.entries()) {
       const box = boxOf(node);
       expect(box.width, 'minimum touch width').toBeGreaterThanOrEqual(44);
