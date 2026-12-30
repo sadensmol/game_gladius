@@ -2982,3 +2982,221 @@ describe('connected own movement', () => {
     expect(middle() - before, 'moved before any answer').toBeGreaterThan(1);
   });
 });
+
+describe('discovery interactions', () => {
+  const shortcut = /a shortcut for birds[.!]?$/i;
+  const room = { room: 'passage', from: 'stationSquare' } as const;
+  let storage: Map<string, string>;
+  let network: ReturnType<typeof installActualSessions> | undefined;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    storage = stubEnglishStorage();
+  });
+
+  afterEach(() => {
+    network?.destroy();
+    network = undefined;
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  function walkToMiddle(game: FakeRunGame): void {
+    const center = game.window.width / 2;
+    const direction = game.bodyMiddleX() < center ? 'ArrowRight' : 'ArrowLeft';
+    game.keyDown(direction);
+    for (let frame = 0; frame < 140 && Math.abs(game.bodyMiddleX() - center) > 8; frame += 1) game.run(FRAME_MS);
+    game.keyUp(direction);
+    game.run(FRAME_MS);
+    expect(Math.abs(game.bodyMiddleX() - center)).toBeLessThanOrEqual(8);
+  }
+
+  function handAtMiddle(game: FakeRunGame): RunShown {
+    const center = game.window.width / 2;
+    const hand = game.interactiveHands().find((node) => Math.abs(node.x - center) < 55);
+    return hand ?? expect.fail('a nearby discovery offers a hand at the passage wall');
+  }
+
+  function hasCaption(game: FakeRunGame): boolean {
+    return game.texts().some(({ text }) => shortcut.test(text));
+  }
+
+  function pressSpace(game: ReturnType<typeof startActualGame>): void {
+    game.key('Space');
+    game.key('Space', 'keyup');
+    game.run(FRAME_MS);
+  }
+
+  function textRevealedIn(language: string): readonly string[] {
+    storage.set('gladius.language', language);
+    const game = new FakeRunGame(room);
+    walkToMiddle(game);
+    const before = new Set(game.texts().map(({ text }) => text));
+    game.tapKey('Space');
+    game.run(FRAME_MS);
+    return game.texts().map(({ text }) => text).filter((text) => !before.has(text));
+  }
+
+  it('reveals the same passage surprise by tap and Space', () => {
+    const tapped = new FakeRunGame(room);
+    walkToMiddle(tapped);
+    tapped.tapPoint(handAtMiddle(tapped));
+    tapped.run(FRAME_MS);
+    const keyed = new FakeRunGame(room);
+    walkToMiddle(keyed);
+    keyed.tapKey('Space');
+    keyed.run(FRAME_MS);
+    expect(tapped.texts().filter(({ text }) => shortcut.test(text)).map(({ text }) => text)).toHaveLength(1);
+    expect(keyed.texts().filter(({ text }) => shortcut.test(text)).map(({ text }) => text))
+      .toEqual(tapped.texts().filter(({ text }) => shortcut.test(text)).map(({ text }) => text));
+  });
+
+  it('rejects a stale hand from outside reach and accepts a fresh nearby press', () => {
+    const game = new FakeRunGame(room);
+    walkToMiddle(game);
+    const hand = handAtMiddle(game);
+    const press = hand.listeners.find(({ event }) => event === 'pointerdown') ?? expect.fail('the hand accepts a pointer press');
+    game.keyDown('ArrowRight');
+    game.run(420);
+    game.keyUp('ArrowRight');
+    expect(Math.abs(game.bodyMiddleX() - game.window.width / 2)).toBeGreaterThan(90);
+    press.handler.call(press.context, { id: 1, wasTouch: true }, 0, 0, { stopPropagation: () => undefined });
+    game.tapKey('Space');
+    game.run(FRAME_MS);
+    expect(hasCaption(game)).toBe(false);
+    walkToMiddle(game);
+    game.tapKey('Space', { tagName: 'INPUT' });
+    game.run(FRAME_MS);
+    expect(hasCaption(game), 'typing must not use the discovery').toBe(false);
+    game.tapKey('Space');
+    game.run(FRAME_MS);
+    expect(hasCaption(game)).toBe(true);
+  });
+
+  it('gives an eligible peer priority over the discovery on Space', () => {
+    const meeting = new FakeMeeting();
+    meetIn(meeting);
+    const game = new FakeRunGame(room);
+    walkToMiddle(game);
+    handAtMiddle(game);
+    const own = meeting.sent.at(-1)?.character ?? expect.fail('the local position is published');
+    meeting.players = [{ ...BOY_PLAYER, x: own.x }];
+    game.run(300);
+    game.tapKey('Space');
+    game.run(FRAME_MS);
+    expect(meeting.given).toEqual([BOY_PLAYER.id]);
+    expect(hasCaption(game)).toBe(false);
+  });
+
+  it('rejects a captured discovery press when a peer takes priority and restores the discovery after the peer leaves', () => {
+    const meeting = new FakeMeeting();
+    meetIn(meeting);
+    const game = new FakeRunGame(room);
+    walkToMiddle(game);
+    const press = handAtMiddle(game).listeners.find(({ event }) => event === 'pointerdown')
+      ?? expect.fail('the hand accepts a pointer press');
+    const own = meeting.sent.at(-1)?.character ?? expect.fail('the local position is published');
+    meeting.players = [{ ...BOY_PLAYER, x: own.x }];
+    game.run(300);
+    press.handler.call(press.context, { id: 1, wasTouch: true }, 0, 0, { stopPropagation: () => undefined });
+    game.run(FRAME_MS);
+    expect(hasCaption(game)).toBe(false);
+    meeting.players = [];
+    game.run(300);
+    game.tapKey('Space');
+    game.run(FRAME_MS);
+    expect(hasCaption(game)).toBe(true);
+  });
+
+  it('shows the passage caption in English and Georgian', () => {
+    expect(textRevealedIn('en')).toContainEqual(expect.stringMatching(shortcut));
+    expect(textRevealedIn('ka')).toContainEqual(expect.stringMatching(/\p{Script=Georgian}/u));
+  });
+
+  it('does not reuse one Cyrillic caption when the player switches between Russian and Ukrainian', () => {
+    const russian = textRevealedIn('ru').find((text) => /\p{Script=Cyrillic}/u.test(text));
+    const ukrainian = textRevealedIn('uk').find((text) => /\p{Script=Cyrillic}/u.test(text));
+    expect(russian).toEqual(expect.any(String));
+    expect(ukrainian).toEqual(expect.any(String));
+    expect(ukrainian).not.toBe(russian);
+  });
+
+  it('keeps a managed discovery on the activating client without sending a gameplay intent', () => {
+    const connected = installActualSessions({ managed: true });
+    network = connected;
+    const owner = startActualGame(room);
+    const ownerSocket = socketForNewGame(0);
+    const peer = startActualGame(room);
+    const peerSocket = socketForNewGame(1);
+    sessionFrame(ownerSocket, 480_000);
+    sessionFrame(peerSocket, 480_000, 1, undefined, { actor: { worldX: 620, floorY: 580, pose: 1, direction: 0 } });
+    owner.run(140);
+    peer.run(140);
+    const ownerIntents = ownerSocket.intents().length;
+    const peerIntents = peerSocket.intents().length;
+    const before = owner.body().x;
+    pressSpace(owner);
+    peer.run(FRAME_MS);
+    expect(owner.words()).toContainEqual(expect.stringMatching(shortcut));
+    expect(peer.words()).not.toContainEqual(expect.stringMatching(shortcut));
+    expect(ownerSocket.intents()).toHaveLength(ownerIntents);
+    expect(peerSocket.intents()).toHaveLength(peerIntents);
+    expect(owner.body().x).toBe(before);
+  });
+
+  it('refuses a prediction-only approach until the server confirms arrival', () => {
+    network = installActualSessions({ managed: true });
+    const game = startActualGame(room);
+    const socket = socketForNewGame(0);
+    const actor = { worldX: 315, floorY: 580, pose: 1, direction: 0 } as const;
+    sessionFrame(socket, 480_000, 1, undefined, { actor });
+    game.run(100);
+    game.key('ArrowRight');
+    game.run(100);
+    const { x, originX, displayWidth } = game.body();
+    expect(Math.abs(x + (0.5 - originX) * displayWidth - game.window.width / 2)).toBeLessThan(75 * roomScale(game.window.width, game.window.height));
+    const before = socket.intents().length;
+    pressSpace(game);
+    expect(game.words()).not.toContainEqual(expect.stringMatching(shortcut));
+    expect(socket.intents()).toHaveLength(before);
+    game.key('ArrowRight', 'keyup');
+    sessionFrame(socket, 480_100, 2, undefined, { actor: { ...actor, worldX: 400 } });
+    game.run(160);
+    pressSpace(game);
+    expect(game.words()).toContainEqual(expect.stringMatching(shortcut));
+  });
+
+  it('clears an active reveal immediately on leaving reach and does not replay on return', () => {
+    const game = new FakeRunGame(room);
+    walkToMiddle(game);
+    game.tapKey('Space');
+    game.run(FRAME_MS);
+    expect(hasCaption(game)).toBe(true);
+    game.keyDown('ArrowRight');
+    game.run(420);
+    game.keyUp('ArrowRight');
+    expect(hasCaption(game)).toBe(false);
+    walkToMiddle(game);
+    expect(hasCaption(game)).toBe(false);
+    game.tapKey('Space');
+    game.run(FRAME_MS);
+    expect(hasCaption(game)).toBe(true);
+  });
+
+  it('dismisses a reveal through either settings screen without replaying on wake', () => {
+    const game = new FakeRunGame(room);
+    walkToMiddle(game);
+    for (const settings of ['character', 'game'] as const) {
+      game.tapKey('Space');
+      game.run(FRAME_MS);
+      expect(hasCaption(game), `before ${settings} settings`).toBe(true);
+      game.visitSettings(settings, () => {
+        game.tapKey('Space');
+        expect(hasCaption(game), `during ${settings} settings`).toBe(false);
+      });
+      game.run(FRAME_MS);
+      expect(hasCaption(game), `after returning from ${settings} settings`).toBe(false);
+    }
+  });
+});

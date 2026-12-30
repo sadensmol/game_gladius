@@ -1682,3 +1682,45 @@ describe('city street viewport scrolling', () => {
     expect(scroll.room).toBe('isaniSight');
   });
 });
+
+describe('metro discoveries', () => {
+  function revealAlongStreet(game: FakeGame, leftPortalWorldX: number, discoveryWorldX: number): void {
+    const relativeX = discoveryWorldX - leftPortalWorldX;
+    const controls = Object.values(buttonLayout(game.window.width, game.window.height));
+    for (let step = 0; step < 300; step += 1) {
+      const x = portalCenter(boxOf(portal(game, 'leftDoor'))).x + relativeX;
+      const hand = game.shown().find((node) => node.kind === 'circle' && node.interactive && Math.abs(node.x - x) < 45
+        && controls.every((control) => Math.hypot(control.x - node.x, control.y - node.y) > 1));
+      if (hand !== undefined && x > 80 && x < 720) {
+        game.tap(hand);
+        game.run(20);
+        return;
+      }
+      game.holdButton('right', 50, 50);
+    }
+  }
+
+  beforeEach(() => { stubEnglishStorage(); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('finds the landmark surprise after taking the visitor stairs and turning the corner', () => {
+    const game = new FakeGame({ room: 'isani', from: 'firstTrain' }, { size: { width: 800, height: 600 }, player: { homeStop: 'samgori' } });
+    travel(game, 'leftDoor', 'isaniStreet');
+    travel(game, 'door', 'isaniSight');
+    revealAlongStreet(game, 400, 2010);
+    expect(game.shown().map(({ text }) => text)).toContainEqual(expect.stringMatching(/the window has a fish[.!]?$/i));
+  });
+
+  it('offers the playground surprise to a visitor without substituting it on the resident street', () => {
+    const size = { width: 800, height: 600 };
+    const visitor = new FakeGame({ room: 'varketili', from: 'firstTrainBack' }, { size, player: { homeStop: 'isani' } });
+    const resident = new FakeGame({ room: 'varketili', from: 'firstTrainBack' }, { size, player: { homeStop: 'varketili' } });
+    travel(visitor, 'leftDoor', 'varketiliStreet');
+    travel(resident, 'leftDoor', 'street');
+    revealAlongStreet(visitor, 1200, 1800);
+    revealAlongStreet(resident, 400, 1800);
+    const playground = expect.stringMatching(/a playground for ants[.!]?$/i);
+    expect(visitor.shown().map(({ text }) => text)).toContainEqual(playground);
+    expect(resident.shown().map(({ text }) => text)).not.toContainEqual(playground);
+  });
+});

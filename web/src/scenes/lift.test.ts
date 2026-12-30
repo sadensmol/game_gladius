@@ -92,6 +92,48 @@ describe('the street of the house', () => {
     game.run(10_000, 200);
     expect(game.room).toBe('corridor');
   });
+
+  it('finds the corridor surprise from the kitchen and still completes the one-floor ride', () => {
+    vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'gladius.language' ? 'en' : null });
+    try {
+      const game = new FakeGame({ room: 'kitchen', from: 'hall', kimonoOn: true }, { player: { floor: 1 } });
+      goThrough(game, 'right', 'corridor');
+      const center = game.window.width / 2;
+      for (let step = 0; step < 160 && game.bodyMiddle().x < center - 8; step += 1) game.holdButton('right', 20);
+      const hand = game.shown().find((node) => node.kind === 'circle' && node.interactive && Math.abs(node.x - center) < 55)
+        ?? expect.fail('the corridor discovery offers a hand after entry from the kitchen');
+      game.tap(hand);
+      game.run(20);
+      expect(game.shown().map(({ text }) => text)).toContainEqual(expect.stringMatching(/very small neighbors[.!]?$/i));
+      goThrough(game, 'right', 'lift');
+      expect(game.isHandShown('right')).toBe(false);
+      game.run(1_600, 20);
+      expect(game.opened).toEqual(['corridor', 'lift', 'ground']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('offers the corridor surprise on the short return trip without replaying it on arrival', () => {
+    vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'gladius.language' ? 'en' : null });
+    try {
+      const game = new FakeGame({ room: 'ground', from: 'street', kimonoOn: true }, { player: { floor: 1 } });
+      goThrough(game, 'right', 'lift');
+      game.run(1_600, 20);
+      expect(game.room).toBe('corridor');
+      const caption = expect.stringMatching(/very small neighbors[.!]?$/i);
+      expect(game.shown().map(({ text }) => text)).not.toContainEqual(caption);
+      const center = game.window.width / 2;
+      for (let step = 0; step < 160 && game.bodyMiddle().x > center + 8; step += 1) game.holdButton('left', 20);
+      const hand = game.shown().find((node) => node.kind === 'circle' && node.interactive && Math.abs(node.x - center) < 55)
+        ?? expect.fail('the corridor discovery offers a hand after automatic lift exit');
+      game.tap(hand);
+      game.run(20);
+      expect(game.shown().map(({ text }) => text)).toContainEqual(caption);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 });
 
