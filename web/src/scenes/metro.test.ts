@@ -1689,13 +1689,14 @@ describe('metro discoveries', () => {
     const controls = Object.values(buttonLayout(game.window.width, game.window.height));
     for (let step = 0; step < 300; step += 1) {
       const x = portalCenter(boxOf(portal(game, 'leftDoor'))).x + relativeX;
-      const hand = game.shown().find((node) => node.kind === 'circle' && node.interactive && Math.abs(node.x - x) < 45
+      const hand = game.shown().find((node) => node.kind === 'circle' && node.interactive && !isCombatButton(node) && Math.abs(node.x - x) < 45
         && controls.every((control) => Math.hypot(control.x - node.x, control.y - node.y) > 1));
       if (hand !== undefined && x > 80 && x < 720) {
         game.tap(hand);
         game.run(20);
         return;
       }
+      if (game.bodyMiddle().x >= x) return;
       game.holdButton('right', 50, 50);
     }
   }
