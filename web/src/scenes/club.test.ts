@@ -12,10 +12,10 @@ import { ClockScene } from './clock';
 import { GameSettingsScene } from './game-settings';
 import { buttonLayout, TrainingScene, type ButtonName, handPlace, type HandButton, type RoomPerson } from './training';
 import { clockStripHeight } from './clock-place';
-import { pushUpButtonPlace } from './club';
+import { addSpeech, pushUpButtonPlace } from './club';
 import { CHARACTER_SETUP_SCENE_KEY, TRAINING_SCENE_KEY, GAME_SETTINGS_SCENE_KEY } from './scene-keys';
 import { TEXTS } from '../texts';
-import { type Language } from '../language';
+import { type Language, LANGUAGES } from '../language';
 import { type Meeting, MEETING_KEY } from '../meet/meeting';
 import { BOY_PLAYER, FakeMeeting, meetIn, otherBody, otherHands } from '../test-support/meet-server';
 import { saveCharacterDraft } from '../character-memory';
@@ -4026,4 +4026,52 @@ describe('short-landscape lesson geometry (TECH-150 B2)', () => {
     lesson.destroy();
   });
 });
+});
+
+describe('the trainer speech bubble at every reference window', () => {
+  const WINDOWS = [[390, 844], [844, 390], [750, 331], [820, 1180], [1180, 820]] as const;
+
+  // a text as Phaser measures it: each line 0.6 em per character, 1.2 em high
+  function speechAt(width: number, height: number) {
+    const words = { text: '', fontSize: 16 };
+    const lines = (): string[] => words.text.split('\n');
+    const text: object = new Proxy({}, {
+      get: (_target, key) => {
+        if (key === 'width') return Math.max(...lines().map((line) => line.length * 0.6 * words.fontSize));
+        if (key === 'height') return lines().length * 1.2 * words.fontSize;
+        if (key === 'setText') return (value: string) => { words.text = value; return text; };
+        if (key === 'setFontSize') return (value: string | number) => { words.fontSize = Number.parseFloat(String(value)); return text; };
+        return () => text;
+      },
+    });
+    const bubbles: { x: number; y: number; width: number; height: number; border: number }[] = [];
+    let border = 0;
+    const graphics: object = new Proxy({}, {
+      get: (_target, key) => {
+        if (key === 'clear') return () => { bubbles.length = 0; return graphics; };
+        if (key === 'lineStyle') return (lineWidth: number) => { border = lineWidth; return graphics; };
+        if (key === 'fillRoundedRect') return (x: number, y: number, w: number, h: number) => { bubbles.push({ x, y, width: w, height: h, border }); return graphics; };
+        return () => graphics;
+      },
+    });
+    const scene = { add: { text: () => text, graphics: () => graphics } } as unknown as Phaser.Scene;
+    const speech = addSpeech(scene, 1);
+    return { speech, bubble: () => bubbles.at(-1) ?? expect.fail('no bubble drawn') };
+  }
+
+  it('keeps the whole bubble with its border below the clock strip for every trainer phrase in every language', () => {
+    for (const [width, height] of WINDOWS) {
+      for (const language of LANGUAGES) {
+        const texts = TEXTS[language];
+        for (const words of [texts.trainerHello, texts.trainerLate.girl, texts.trainerLate.boy, texts.trainerStart]) {
+          const view = speechAt(width, height);
+          view.speech.say(words);
+          view.speech.layOut(width, height);
+          const bubble = view.bubble();
+          const where = `"${words}" in ${language} at ${width}x${height}`;
+          expect(bubble.y - bubble.border / 2, `bubble border top below the clock strip: ${where}`).toBeGreaterThanOrEqual(clockStripHeight(width, height));
+        }
+      }
+    }
+  });
 });

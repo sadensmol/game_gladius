@@ -17,7 +17,7 @@ The upper three quarters are a navy wall that grows lighter downwards, with fain
 A gold line over an orange band, the colours of the Gladius emblem and the title fighter's kimono, marks the join of wall and floor.
 The floor is tatami: straw-green mats with darker seams, every other row shifted by half a mat.
 All controls keep their black text and sit on one white card with rounded corners, a soft shadow and a gold rim at the top.
-The card wraps the setup column, the settings column or the open online players list, stays inside the window and never reaches the clock strip.
+The card wraps the setup arrangement of the current orientation, the settings column or the open online players list, stays inside the window and never reaches the clock strip.
 Every resize and rotation redraws the backdrop and moves the card. The backdrop takes no tap.
 The intro screen keeps its white page; the rooms keep their own scenery.
 

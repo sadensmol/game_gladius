@@ -11,6 +11,9 @@ import { SchoolGame } from '../test-support/school-harness';
 import { ITEM_SOURCES, matchesItemSource } from '../item-sources';
 import { EATING_MS } from '../mcdonalds-order';
 import { pushUpButtonPlace } from './club';
+import { clockStripHeight } from './clock-place';
+import type { Box } from './room-geometry';
+import { SHOP_ITEMS, shoppingCatalogueLayout } from './shopping';
 import { boundsOf, FakeRunGame, FRAME_MS, type Shown, stubEnglishStorage } from '../test-support/run-game';
 
 const sceneRuntime = vi.hoisted(() => ({ scene: undefined as unknown, scenes: [] as object[] }));
@@ -920,4 +923,48 @@ describe('TECH-161 shopping inventory persistence and refusals (AC11)', () => {
     expect(loadInventory().slots[0], 'busy refusal preserves active item').toEqual({ item: 'apple' });
   });
 });
+});
+
+const REFERENCE_WINDOWS = [[390, 844], [844, 390], [750, 331], [820, 1180], [1180, 820]] as const;
+
+function expectTouchTargetsApart(buttons: readonly [string, Box][], width: number, height: number): void {
+  for (const [name, box] of buttons) {
+    expect(box.x, `${name} left at ${width}x${height}`).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, `${name} right at ${width}x${height}`).toBeLessThanOrEqual(width);
+    expect(box.y, `${name} below the clock at ${width}x${height}`).toBeGreaterThanOrEqual(clockStripHeight(width, height));
+    expect(box.y + box.height, `${name} bottom at ${width}x${height}`).toBeLessThanOrEqual(height);
+  }
+  for (const [index, [name, box]] of buttons.entries()) {
+    for (const [other, otherBox] of buttons.slice(index + 1)) {
+      const apart = box.x + box.width <= otherBox.x || otherBox.x + otherBox.width <= box.x
+        || box.y + box.height <= otherBox.y || otherBox.y + otherBox.height <= box.y;
+      expect(apart, `${name} and ${other} overlap at ${width}x${height}`).toBe(true);
+    }
+  }
+}
+
+describe('shopping catalogue in a portrait phone window', () => {
+  it('gives every card, Take and Close a touch target of at least 44 x 44 px inside the window', () => {
+    const { width, height } = { width: 390, height: 844 };
+    const layout = shoppingCatalogueLayout(width, height);
+    const buttons: readonly [string, Box][] = [...SHOP_ITEMS.map((item): [string, Box] => [item, layout.cards[item]]), ['take', layout.take], ['close', layout.close]];
+    for (const [name, box] of buttons) {
+      expect(box.width, `${name} touch width`).toBeGreaterThanOrEqual(44);
+      expect(box.height, `${name} touch height`).toBeGreaterThanOrEqual(44);
+      expect(box.x, `${name} left`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `${name} right`).toBeLessThanOrEqual(width);
+      expect(box.y, `${name} below the clock`).toBeGreaterThanOrEqual(clockStripHeight(width, height));
+      expect(box.y + box.height, `${name} bottom`).toBeLessThanOrEqual(height);
+    }
+  });
+});
+
+describe('shopping catalogue touch targets', () => {
+  it('keeps the card, Take and Close touch targets below the clock and apart at every reference window', () => {
+    for (const [width, height] of REFERENCE_WINDOWS) {
+      const layout = shoppingCatalogueLayout(width, height);
+      const buttons: readonly [string, Box][] = [...SHOP_ITEMS.map((item): [string, Box] => [item, layout.cards[item]]), ['take', layout.take], ['close', layout.close]];
+      expectTouchTargetsApart(buttons, width, height);
+    }
+  });
 });

@@ -11,6 +11,10 @@ import { pushUpButtonPlace } from './scenes/club';
 import { DISH_PICTURES } from './scenes/mcdonalds-dishes';
 import { menuLayout } from './scenes/mcdonalds-menu';
 import { buttonLayout, handPlace, TrainingScene } from './scenes/training';
+import type { GameSession } from './meet/meeting';
+import { clockStripHeight } from './scenes/clock-place';
+import { addRoster, rosterLayout } from './scenes/online-roster';
+import type { Rect } from './scenes/settings-backdrop';
 
 vi.mock('phaser', () => ({
   Core: { Events: { BLUR: 'blur' } },
@@ -607,4 +611,124 @@ describe('TECH-138 data-loss regressions', () => {
     expect(game.clock.totalMs()).toBeCloseTo(start + 61_000, 5);
   });
 });
+});
+
+describe('online players list per window orientation', () => {
+  const SIDEWAYS_PHONE = { width: 750, height: 331 } as const;
+  const NAMES = ['Nino', 'Luka', 'Mariam', 'Giorgi', 'Ana', 'Saba', 'Elene', 'Dato', 'Tamar', 'Levan'] as const;
+  type Shape = {
+    kind: 'container' | 'text' | 'rectangle'; text: string; x: number; y: number; width: number; height: number;
+    fontSize: number; originX: number; originY: number; scale: number; visible: boolean; parent?: Shape;
+  };
+
+  const right = (box: Rect): number => box.x + box.width;
+  const bottom = (box: Rect): number => box.y + box.height;
+  const overlaps = (a: Rect, b: Rect): boolean =>
+    a.x < right(b) - 0.01 && b.x < right(a) - 0.01 && a.y < bottom(b) - 0.01 && b.y < bottom(a) - 0.01;
+
+  function expectInsideWindow(box: Rect, what: string): void {
+    const { width, height } = SIDEWAYS_PHONE;
+    expect(box.width > 0 && box.height > 0, `${what} has a size`).toBe(true);
+    expect(box.x, `${what} left`).toBeGreaterThanOrEqual(-0.01);
+    expect(right(box), `${what} right`).toBeLessThanOrEqual(width + 0.01);
+    expect(box.y, `${what} below the clock`).toBeGreaterThanOrEqual(clockStripHeight(width, height) - 0.01);
+    expect(bottom(box), `${what} bottom`).toBeLessThanOrEqual(height + 0.01);
+  }
+
+  function rosterOnScreen() {
+    const shapes: Shape[] = [];
+    const make = (init: Partial<Shape> & Pick<Shape, 'kind'>): object => {
+      const shape: Shape = {
+        text: '', x: 0, y: 0, width: 0, height: 0, fontSize: 16, scale: 1, visible: true,
+        originX: init.kind === 'text' ? 0 : 0.5, originY: init.kind === 'text' ? 0 : 0.5, ...init,
+      };
+      shapes.push(shape);
+      const own: Record<string, unknown> = {
+        get width() { return shape.kind === 'text' ? [...shape.text].length * 0.6 * shape.fontSize : shape.width; },
+        add: (children: object | readonly object[]) => {
+          for (const child of Array.isArray(children) ? children : [children]) {
+            const target = owners.get(child);
+            if (target !== undefined) target.parent = shape;
+          }
+          return handle;
+        },
+        setPosition: (x: number, y: number) => { Object.assign(shape, { x, y }); return handle; },
+        setOrigin: (originX = 0.5, originY = originX) => { Object.assign(shape, { originX, originY }); return handle; },
+        setScale: (scale: number) => { shape.scale = scale; return handle; },
+        setDisplaySize: (width: number, height: number) => { Object.assign(shape, { width, height }); return handle; },
+        setSize: (width: number, height: number) => { Object.assign(shape, { width, height }); return handle; },
+        setText: (text: string) => { shape.text = text; return handle; },
+        setFontSize: (size: string | number) => { shape.fontSize = Number.parseFloat(String(size)); return handle; },
+        setVisible: (visible: boolean) => { shape.visible = visible; return handle; },
+        destroy: () => { shape.visible = false; },
+      };
+      const handle: object = new Proxy(own, { get: (target, key) => (key in target || key === 'then' ? Reflect.get(target, key) : () => handle) });
+      owners.set(handle, shape);
+      return handle;
+    };
+    const owners = new Map<object, Shape>();
+    const scene = {
+      scale: { ...SIDEWAYS_PHONE },
+      add: {
+        container: (x = 0, y = 0) => make({ kind: 'container', x, y }),
+        text: (x: number, y: number, text: string, style?: { fontSize?: string }) =>
+          make({ kind: 'text', x, y, text, fontSize: Number.parseFloat(style?.fontSize ?? '16') }),
+        rectangle: (x: number, y: number, width: number, height: number) => make({ kind: 'rectangle', x, y, width, height }),
+      },
+    };
+    const session = {
+      requestRoster: () => undefined,
+      roster: () => ({ players: NAMES.map((name, index) => ({ id: index + 1, name })) }),
+      rosterCursor: () => 0,
+      session: () => ({}),
+    };
+    const view = addRoster(scene as unknown as Parameters<typeof addRoster>[0], { session: session as unknown as GameSession, close: () => undefined, texts: TEXTS.en.online });
+    const shown = (shape: Shape): boolean => shape.visible && (shape.parent === undefined || shown(shape.parent));
+    const place = (shape: Shape): { x: number; y: number; scale: number } => {
+      if (shape.parent === undefined) return { x: shape.x, y: shape.y, scale: shape.scale };
+      const parent = place(shape.parent);
+      return { x: parent.x + parent.scale * shape.x, y: parent.y + parent.scale * shape.y, scale: parent.scale * shape.scale };
+    };
+    const box = (shape: Shape): Rect => {
+      const { x, y, scale } = place(shape);
+      const width = scale * (shape.kind === 'text' ? [...shape.text].length * 0.6 * shape.fontSize : shape.width);
+      const height = scale * (shape.kind === 'text' ? 1.2 * shape.fontSize : shape.height);
+      return { x: x - shape.originX * width, y: y - shape.originY * height, width, height };
+    };
+    return {
+      names: () => shapes.filter((shape) => shape.kind === 'text' && shown(shape) && (NAMES as readonly string[]).includes(shape.text)).map(box),
+      buttons: () => shapes.filter((shape) => shape.kind === 'rectangle' && shown(shape)).map(box),
+      destroy: view.destroy,
+    };
+  }
+
+  it('lays out at least three rows and touch-sized buttons that cover no row in a sideways phone window', () => {
+    const { width, height } = SIDEWAYS_PHONE;
+    const layout = rosterLayout(width, height);
+    expect(layout.rowsPerView).toBeGreaterThanOrEqual(3);
+    expect(layout.rows).toHaveLength(layout.rowsPerView);
+    for (const [index, row] of layout.rows.entries()) {
+      expectInsideWindow(row, `row ${index}`);
+      for (const other of layout.rows.slice(index + 1)) expect(overlaps(row, other), `row ${index} overlaps another row`).toBe(false);
+    }
+    for (const [name, button] of Object.entries(layout.buttons)) {
+      expectInsideWindow(button, name);
+      expect(button.width, `${name} touch width`).toBeGreaterThanOrEqual(44);
+      expect(button.height, `${name} touch height`).toBeGreaterThanOrEqual(44);
+      for (const [index, row] of layout.rows.entries()) expect(overlaps(button, row), `${name} covers row ${index}`).toBe(false);
+    }
+  });
+
+  it('shows at least three joined player names per page with no button over a name in a sideways phone window', () => {
+    const roster = rosterOnScreen();
+    const names = roster.names();
+    expect(names.length).toBeGreaterThanOrEqual(3);
+    const buttons = roster.buttons();
+    expect(buttons).toHaveLength(4);
+    for (const [index, name] of names.entries()) {
+      expectInsideWindow(name, `name ${index}`);
+      for (const [other, button] of buttons.entries()) expect(overlaps(name, button), `button ${other} covers name ${index}`).toBe(false);
+    }
+    roster.destroy();
+  });
 });

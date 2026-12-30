@@ -4,8 +4,10 @@ import { FIGHTER, FIGHTER_BACK_ARM_UP, FIGHTER_FRONT_ARM_UP, LOGO, TRAINER_WELCO
 import { type Language, LANGUAGES } from '../language';
 import { TEXTS } from '../texts';
 import { stubStorage } from '../test-support/storage';
+import { clockStripHeight } from './clock-place';
+import type { Box } from './room-geometry';
 import { CHARACTER_SETUP_SCENE_KEY } from './scene-keys';
-import { TitleScene } from './title';
+import { TitleScene, titleLayout } from './title';
 
 vi.mock('phaser', () => ({
   Scale: { Events: { RESIZE: 'resize' } },
@@ -25,6 +27,8 @@ type FakeNode = {
   scaleX: number;
   scaleY: number;
   fontSize: number;
+  originX: number;
+  originY: number;
   strokeWidth: number;
   visible: boolean;
   destroyed: boolean;
@@ -61,12 +65,13 @@ function openTitle(opts: {
   const makeNode = (init: Partial<FakeNode> & Pick<FakeNode, 'kind'>) => {
     const node: FakeNode = {
       key: '', text: '', x: 0, y: 0, width: 100, height: 40, scaleX: 1, scaleY: 1,
-      fontSize: 16, strokeWidth: 0, visible: true, destroyed: false, listeners: [], ...init,
+      fontSize: 16, originX: init.kind === 'text' ? 0 : 0.5, originY: init.kind === 'text' ? 0 : 0.5,
+      strokeWidth: 0, visible: true, destroyed: false, listeners: [], ...init,
     };
     nodes.push(node);
     const api: Record<string, unknown> = {
       get width() { return node.kind === 'text' ? node.text.length * node.fontSize * 0.6 : node.width; },
-      setOrigin: () => api,
+      setOrigin: (ox = 0.5, oy = ox) => { node.originX = ox; node.originY = oy; return api; },
       setPosition: (x: number, y: number) => { node.x = x; node.y = y; return api; },
       setScale: (s: number) => { node.scaleX = s; node.scaleY = s; return api; },
       setDisplaySize: (w: number, h: number) => { node.width = w; node.height = h; return api; },
@@ -111,7 +116,8 @@ function openTitle(opts: {
     },
     add: {
       rectangle: (x: number, y: number, w: number, h: number) => makeNode({ kind: 'rectangle', x, y, width: w, height: h }),
-      text: (x: number, y: number, text: string) => makeNode({ kind: 'text', x, y, text }),
+      text: (x: number, y: number, text: string, style?: { fontSize?: string }) =>
+        makeNode({ kind: 'text', x, y, text, fontSize: Number.parseFloat(style?.fontSize ?? '16') }),
       image: (x: number, y: number, key: string) => makeNode({ kind: 'image', x, y, key }),
     },
     time: {
@@ -264,5 +270,90 @@ describe('TitleScene', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(title.texts()).not.toContain('game_gladius late');
+  });
+});
+
+const LANDSCAPE_PHONES = [{ width: 844, height: 390 }, { width: 750, height: 331 }] as const;
+const MIN_TEXT_PX = 12;
+
+const right = (box: Box): number => box.x + box.width;
+const bottom = (box: Box): number => box.y + box.height;
+const overlaps = (a: Box, b: Box): boolean =>
+  a.x < right(b) - 0.01 && b.x < right(a) - 0.01 && a.y < bottom(b) - 0.01 && b.y < bottom(a) - 0.01;
+
+function expectInsideWindow(box: Box, width: number, height: number, what: string): void {
+  expect(box.width > 0 && box.height > 0, `${what} has a size at ${width}x${height}`).toBe(true);
+  expect(box.x, `${what} left at ${width}x${height}`).toBeGreaterThanOrEqual(-0.01);
+  expect(right(box), `${what} right at ${width}x${height}`).toBeLessThanOrEqual(width + 0.01);
+  expect(box.y, `${what} below the clock at ${width}x${height}`).toBeGreaterThanOrEqual(clockStripHeight(width, height) - 0.01);
+  expect(bottom(box), `${what} bottom at ${width}x${height}`).toBeLessThanOrEqual(height + 0.01);
+}
+
+function shownBox(node: FakeNode): Box {
+  const width = node.kind === 'text' ? [...node.text].length * node.fontSize * 0.6 : node.width * node.scaleX;
+  const height = node.kind === 'text' ? node.fontSize * 1.2 : node.height * node.scaleY;
+  return { x: node.x - node.originX * width, y: node.y - node.originY * height, width, height };
+}
+
+describe('intro layout per window orientation', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('puts the logo beside the language buttons, the title and the fighter in a landscape phone window', () => {
+    for (const { width, height } of LANDSCAPE_PHONES) {
+      const layout = titleLayout(width, height);
+      expect(layout.orientation, `${width}x${height}`).toBe('landscape');
+      expect(layout.languageButtons, `${width}x${height}`).toHaveLength(LANGUAGES.length);
+      expect(layout.languageFontSize, `language names at ${width}x${height}`).toBeGreaterThanOrEqual(MIN_TEXT_PX);
+      expect(layout.subtitleFontSize, `subtitle at ${width}x${height}`).toBeGreaterThanOrEqual(MIN_TEXT_PX);
+      const column = [...layout.languageButtons, layout.title, layout.subtitle, layout.fighter];
+      for (const [index, box] of [layout.logo, ...column].entries()) {
+        expectInsideWindow(box, width, height, `item ${index}`);
+      }
+      for (const [index, box] of column.entries()) {
+        expect(box.x, `item ${index + 1} stands right of the logo at ${width}x${height}`).toBeGreaterThanOrEqual(right(layout.logo) - 0.01);
+      }
+      for (const button of layout.languageButtons) {
+        expect(overlaps(button, layout.fighter), `a language button covers the fighter at ${width}x${height}`).toBe(false);
+      }
+    }
+  });
+
+  it('shows readable language names and subtitle, a tappable fighter and a version text that covers nothing in a landscape phone window in every language', async () => {
+    const { width, height } = { width: 750, height: 331 };
+    const layout = titleLayout(width, height);
+    for (const language of LANGUAGES) {
+      const title = openTitle({ width, height, language });
+      await vi.waitFor(() => expect(title.texts()).toContain('game_gladius sha-abc1234'));
+      const names = LANGUAGES.map((code) => TEXTS[code].languageName);
+      const labels = title.nodes.filter((n) => n.kind === 'text' && names.includes(n.text));
+      expect(labels).toHaveLength(LANGUAGES.length);
+      for (const label of labels) {
+        expect(label.fontSize, `"${label.text}" in ${language}`).toBeGreaterThanOrEqual(MIN_TEXT_PX);
+      }
+      const subtitle = title.nodes.find((n) => n.kind === 'text' && n.text === TEXTS[language].subtitle)!;
+      expect(subtitle.fontSize, `subtitle in ${language}`).toBeGreaterThanOrEqual(MIN_TEXT_PX);
+
+      const fighter = title.fighter();
+      expect(fighter.listeners.some(({ event }) => event === 'pointerdown'), 'the fighter answers a tap').toBe(true);
+      const fighterBox = shownBox(fighter);
+      expectInsideWindow(fighterBox, width, height, `fighter in ${language}`);
+      expect(fighter.x, `fighter in ${language}`).toBeCloseTo(layout.fighter.x + layout.fighter.width / 2, 1);
+      expect(fighter.y, `fighter in ${language}`).toBeCloseTo(layout.fighter.y + layout.fighter.height / 2, 1);
+
+      const version = shownBox(title.nodes.find((n) => n.kind === 'text' && n.text === 'game_gladius sha-abc1234')!);
+      const covered = [
+        fighterBox,
+        shownBox(subtitle),
+        ...LANGUAGES.map((code) => shownBox(title.languageBox(code))),
+        ...labels.map(shownBox),
+      ];
+      for (const [index, box] of covered.entries()) {
+        expect(overlaps(version, box), `the version covers item ${index} in ${language}`).toBe(false);
+      }
+      title.shutdown();
+    }
   });
 });

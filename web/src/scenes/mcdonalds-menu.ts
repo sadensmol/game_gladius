@@ -5,8 +5,11 @@ import { fitTextWidth, type McDonaldsTexts } from '../texts';
 import { clockStripHeight } from './clock-place';
 import { DISH_PICTURES } from './mcdonalds-dishes';
 import { type Box, roomScale } from './room-geometry';
+import { closeTouchBox, touchBox } from './touch-target';
+import { type Orientation, windowOrientation } from './window-orientation';
 
 export type MenuLayout = {
+  readonly scale: number;
   readonly board: Box;
   readonly dishes: Readonly<Record<Dish, Box>>;
   readonly order: Box;
@@ -20,13 +23,28 @@ export type Menu = {
 
 export type MenuUses = { readonly toggle: (dish: Dish) => void; readonly order: () => void; readonly close: () => void };
 
-// in the board
-const BOARD: Box = { x: 0, y: 0, width: 560, height: 470 };
-const CLOSE: Box = { x: 504, y: 8, width: 48, height: 48 };
-const ORDER: Box = { x: 140, y: 398, width: 280, height: 60 };
-const FIRST_DISH: Box = { x: 15, y: 64, width: 170, height: 155 };
+// in the board: three columns of dishes in a wide window, two in a tall one; the wide cards give the names the
+// room that the short wide window takes from the scale
+type Board = { readonly size: Box; readonly columns: number; readonly firstDish: Box; readonly order: Box; readonly close: Box };
+const BOARDS: Readonly<Record<Orientation, Board>> = {
+  landscape: {
+    size: { x: 0, y: 0, width: 1070, height: 470 },
+    columns: 3,
+    firstDish: { x: 15, y: 64, width: 340, height: 155 },
+    order: { x: 395, y: 398, width: 280, height: 60 },
+    close: { x: 1014, y: 8, width: 48, height: 48 },
+  },
+  portrait: {
+    size: { x: 0, y: 0, width: 380, height: 631 },
+    columns: 2,
+    firstDish: { x: 15, y: 64, width: 170, height: 155 },
+    order: { x: 50, y: 559, width: 280, height: 60 },
+    close: { x: 324, y: 8, width: 48, height: 48 },
+  },
+};
 const DISH_GAP = 10;
-const COLUMNS = 3;
+// the board keeps this much of the window free at its sides, in window pixels
+const SIDE_MARGIN = 24;
 
 const PICTURE_SIZE = 100;
 const NAME_HEIGHT = 40;
@@ -47,22 +65,28 @@ const BORDER_COLOR = 0xb9c6d2;
 const ORDER_COLOR = 0xffc72c;
 const TEXT_STYLE = { fontFamily: 'sans-serif', color: '#000000' };
 
-// in window pixels
+// in window pixels; the order and close boxes are their touch targets
 export function menuLayout(width: number, height: number): MenuLayout {
-  const scale = Math.min(roomScale(width, height), Math.max(0, height - clockStripHeight(width, height)) / BOARD.height);
-  const left = (width - scale * BOARD.width) / 2;
-  const top = Math.max(clockStripHeight(width, height), (height - scale * BOARD.height) / 2);
+  const orientation = windowOrientation(width, height);
+  const { size, columns, firstDish, order, close } = BOARDS[orientation];
+  const available = Math.max(0, height - clockStripHeight(width, height));
+  const scale = orientation === 'landscape'
+    ? Math.max(0, Math.min(roomScale(width, height), available / size.height, (width - SIDE_MARGIN) / size.width))
+    : Math.max(0, Math.min((width - SIDE_MARGIN) / size.width, available / size.height, Math.max(1, roomScale(width, height))));
+  const left = (width - scale * size.width) / 2;
+  const top = Math.max(clockStripHeight(width, height), (height - scale * size.height) / 2);
   const place = (box: Box): Box => ({ x: left + scale * box.x, y: top + scale * box.y, width: scale * box.width, height: scale * box.height });
   const dishBox = (dish: Dish): Box => {
     const index = DISHES.indexOf(dish);
     return place({
-      ...FIRST_DISH,
-      x: FIRST_DISH.x + (index % COLUMNS) * (FIRST_DISH.width + DISH_GAP),
-      y: FIRST_DISH.y + Math.floor(index / COLUMNS) * (FIRST_DISH.height + DISH_GAP),
+      ...firstDish,
+      x: firstDish.x + (index % columns) * (firstDish.width + DISH_GAP),
+      y: firstDish.y + Math.floor(index / columns) * (firstDish.height + DISH_GAP),
     });
   };
   return {
-    board: place(BOARD),
+    scale,
+    board: place(size),
     dishes: {
       burger: dishBox('burger'),
       fries: dishBox('fries'),
@@ -71,8 +95,8 @@ export function menuLayout(width: number, height: number): MenuLayout {
       iceCream: dishBox('iceCream'),
       applePie: dishBox('applePie'),
     },
-    order: place(ORDER),
-    close: place(CLOSE),
+    order: touchBox(place(order)),
+    close: closeTouchBox(place(close), place(size), width),
   };
 }
 
@@ -105,7 +129,7 @@ export function addMenu(scene: Phaser.Scene, texts: McDonaldsTexts, uses: MenuUs
 
   const show = (chosen: readonly Dish[], width: number, height: number): void => {
     const layout = menuLayout(width, height);
-    const scale = layout.board.width / BOARD.width;
+    const { scale } = layout;
     fill(backdrop, { x: 0, y: 0, width, height });
     fill(board, layout.board);
     for (const { dish, box, picture, name } of cards) {

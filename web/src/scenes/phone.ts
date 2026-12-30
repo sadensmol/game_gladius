@@ -6,6 +6,7 @@ import { fitTextWidth, type Texts } from '../texts';
 import { BUTTON_INSET, BUTTON_RADIUS } from './button-place';
 import { metroSignPlace } from './metro-rooms';
 import { type Box, roomScale } from './room-geometry';
+import { windowOrientation } from './window-orientation';
 
 export type PhoneLayout = {
   readonly panel: Box;
@@ -36,6 +37,9 @@ export function phoneLayout(width: number, height: number): PhoneLayout {
     height: 0,
   };
   panel.height = Math.max(0, Math.min(440, height - panel.y - 12));
+  if (windowOrientation(width, height) === 'landscape') {
+    return landscapePhoneLayout({ ...panel, x: Math.max(0, (width - Math.min(720, width - 24)) / 2), width: Math.max(0, Math.min(720, width - 24)) });
+  }
   const pictureWidth = Math.max(0, Math.min(panel.width - 32, (panel.height - 160) * 240 / 140));
   return {
     panel,
@@ -44,6 +48,24 @@ export function phoneLayout(width: number, height: number): PhoneLayout {
     caption: { x: panel.x + 12, y: panel.y + panel.height - 104, width: Math.max(0, panel.width - 24), height: 40 },
     next: { x: panel.x + 12, y: panel.y + panel.height - 56, width: Math.max(0, (panel.width - 36) / 2), height: 44 },
     close: { x: panel.x + panel.width / 2 + 6, y: panel.y + panel.height - 56, width: Math.max(0, (panel.width - 36) / 2), height: 44 },
+  };
+}
+
+// the picture on the left, as high as the panel allows; the caption and the buttons on the right
+function landscapePhoneLayout(panel: Box): PhoneLayout {
+  const pictureHeight = Math.max(0, Math.min(panel.height - 60, (panel.width * 0.6 * 140) / 240));
+  const picture = { x: panel.x + 12, y: panel.y + 48, width: (pictureHeight * 240) / 140, height: pictureHeight };
+  const sideX = picture.x + picture.width + 12;
+  const sideWidth = Math.max(0, panel.x + panel.width - 12 - sideX);
+  const buttonWidth = Math.max(0, (sideWidth - 12) / 2);
+  const buttonY = panel.y + panel.height - 56;
+  return {
+    panel,
+    title: { x: panel.x + 12, y: panel.y + 12, width: Math.max(0, panel.width - 24), height: 28 },
+    picture,
+    caption: { x: sideX, y: panel.y + 48, width: sideWidth, height: 40 },
+    next: { x: sideX, y: buttonY, width: buttonWidth, height: 44 },
+    close: { x: sideX + buttonWidth + 12, y: buttonY, width: buttonWidth, height: 44 },
   };
 }
 

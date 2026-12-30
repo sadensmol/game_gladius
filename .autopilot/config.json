@@ -1,5 +1,5 @@
 {
-  "priority": "highest",
+  "priority": "normal",
   "auto_merge": true,
   "auto_test": true,
   "auto_fix": true
