@@ -974,17 +974,19 @@ afterEach(() => { vi.restoreAllMocks(); });
 describe('Space on a peer hand', () => {
   it('uses an eligible peer once, celebrates, and preserves busy, cooldown and held-repeat guards', () => {
     const game = new FakeKeyboardGame({ room: 'passage', from: 'stationSquare' });
+    const highFiveHands = () => runtime.circles.filter((circle) => circle.visible && circle.interactive
+      && 'name' in circle && circle.name === 'high-five-hand');
     game.holdKey('ArrowRight', 600);
     const own = meeting.sent.at(-1)?.character;
     assert(own !== undefined);
     meeting.players = [{ ...BOY_PLAYER, x: own.x, busy: true }];
-    until(game, () => runtime.images.some((image) => image.visible && image.depth === -1.5) && peerHands().length === 0);
+    until(game, () => runtime.images.some((image) => image.visible && image.depth === -1.5) && highFiveHands().length === 0);
     game.tapKey('Space');
     expect(meeting.given, 'a busy peer cannot receive a high five').toEqual([]);
     expect(game.isPictureShown(STAR)).toBe(false);
 
     meeting.players = [{ ...BOY_PLAYER, x: own.x }];
-    until(game, () => peerHands().length === 1 && runtime.images.some((image) => image.visible && image.depth === -1.5));
+    until(game, () => highFiveHands().length === 1 && runtime.images.some((image) => image.visible && image.depth === -1.5));
     expect(game.isHandShown('leftDoor')).toBe(false);
     expect(game.isHandShown('door')).toBe(false);
     const remote = runtime.images.find((image) => image.visible && image.depth === -1.5);
@@ -1018,7 +1020,7 @@ describe('Space on a peer hand', () => {
     expect.soft(meeting.given, 'a fresh press after cooldown works again').toEqual([BOY_PLAYER.id, BOY_PLAYER.id]);
     game.run(1_400);
     const sentBeforePointer = meeting.given.length;
-    const hand = peerHands()[0];
+    const hand = highFiveHands()[0];
     assert(hand !== undefined);
     game.tap(hand);
     until(game, () => meeting.given.length === sentBeforePointer + 1 && game.isPictureShown(STAR));

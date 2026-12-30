@@ -1778,7 +1778,11 @@ export class TrainingScene extends Phaser.Scene {
         : addOthers(meeting, {
             loadPerson: this.otherPersonLoader(),
             addPerson: (look) => this.addPerson(look),
-            addHand: () => this.addHandButton(),
+            addHand: () => {
+              const hand = this.addHandButton();
+              hand.circle.setName('high-five-hand');
+              return hand;
+            },
             clearHand: (place) => clearOfCombat(place, allHands().filter(({ part }) => isHandShown(part)).map(({ part }) => shownHandPlace(part, this.scale.width, this.scale.height)), this.scale.width, this.scale.height),
             addStar: () => this.add.image(0, 0, STAR.key).setDepth(WASH_DEPTH),
             jump: managed === undefined ? jump : () => true,
