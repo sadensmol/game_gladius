@@ -134,6 +134,7 @@ import { clockStripHeight } from './clock-place';
 import { addSpeech, CLUB_SIZES, CLUB_TRAINING_X, CLUB_WORLD_WIDTH, clubLayout, type ClubPart, clubPictures, pushUpButtonPlace } from './club';
 import { type Cooking, COOKING_MS } from './cooking';
 import { CORRIDOR_SIZES, corridorLayout, type CorridorPart, corridorPictures, type LiftRoomName, signPlace } from './corridor';
+import { CAPTIONS, discoveryAt, drawDiscovery } from './discoveries';
 import { type Food, isFood, leftShare } from './eating';
 import { drawFoodIcon } from './food-icons';
 import { addInventoryBar, drawObject, type ContextualItemAction, inventoryLayout } from './inventory-bar';
@@ -1891,6 +1892,7 @@ export class TrainingScene extends Phaser.Scene {
         }
       }
       opened = mustKnock ? { door, ms: -KNOCK_MS, late: true } : { door, ms: 0 };
+      clearDiscovery();
       if (mustKnock) {
         audio?.playEffect(KNOCK);
       } else {
@@ -2510,8 +2512,102 @@ export class TrainingScene extends Phaser.Scene {
       );
       return nearest;
     };
+    let discovery = discoveryAt(room, homeStop, schoolArea);
+    const discoveryArt = this.add.graphics().setDepth(-1.9).setVisible(false);
+    drawDiscovery(discoveryArt, discovery.motif, discovery.finish);
+    const reveal = discovery.reveal;
+    const discoveryHand = reveal === undefined || person === undefined ? undefined : this.addHandButton();
+    discoveryHand?.circle.setName('discovery-hand').setVisible(false).disableInteractive();
+    discoveryHand?.drawing.setVisible(false);
+    const discoveryCaption = reveal === undefined || discoveryHand === undefined ? undefined :
+      this.add.text(0, 0, CAPTIONS[reveal.caption][language], {
+        fontFamily: 'sans-serif', fontSize: '15px', color: '#243c4d', backgroundColor: '#fff5dc',
+        align: 'center', padding: { x: 7, y: 4 }, wordWrap: { width: 150 },
+      }).setOrigin(0.5, 1).setDepth(BUTTON_DEPTH - 0.1).setVisible(false);
+    let discoveryMs = 0;
+    let discoveryActive = true;
+    const clearDiscovery = (): void => {
+      if (discoveryMs > 0) drawDiscovery(discoveryArt, discovery.motif, discovery.finish);
+      discoveryMs = 0;
+      discoveryCaption?.setVisible(false);
+      discoveryHand?.circle.setVisible(false).disableInteractive();
+      discoveryHand?.drawing.setVisible(false);
+    };
+    const discoveryPoint = (width: number, height: number): { readonly x: number; readonly y: number } => {
+      if (discovery.surface !== undefined) {
+        const image = imageOf(discovery.surface);
+        if (image !== undefined) return {
+          x: image.x + image.displayWidth * discovery.x, y: image.y + image.displayHeight * discovery.y,
+        };
+      }
+      const { x, y } = projectStreet({ x: discovery.x, y: discovery.y, width: 0, height: 0 }, {
+        width, height, offset: exterior || room === 'club' ? viewOffset : -roomLeft(width, height),
+      });
+      return { x, y };
+    };
+    const discoveryHandPlace = (width: number, height: number): ButtonPlace => {
+      const { x, y } = discoveryPoint(width, height);
+      const radius = handRadius(width, height);
+      return { x, y: y - radius - 12 * roomScale(width, height), radius };
+    };
+    const canUseDiscovery = (hand: ButtonPlace, width: number, height: number): boolean => {
+      const scale = roomScale(width, height);
+      if (scale <= 0 || !discoveryActive || !managedReady() || isBusy() || rest !== undefined || opened !== undefined ||
+        motion.jumpedMs !== undefined || wash !== undefined || inventory.using !== undefined || managedHousehold !== undefined ||
+        (room === 'club' && (pushUps !== undefined || greetingMs !== undefined || lesson?.shown))) return false;
+      if (hand.x < hand.radius || hand.x > width - hand.radius || hand.y < hand.radius || hand.y > height - hand.radius ||
+        Math.abs(personMiddle(personSpot()) - hand.x) >= HAND_REACH * scale) return false;
+      if (managed !== undefined) {
+        const owner = managed.owner();
+        if (owner === undefined || toLocalRoom(owner.place.room)?.room !== room || owner.entry !== managedOwner?.entry ||
+          owner.generation !== managedOwner.generation ||
+          owner.core.transition !== undefined || owner.core.rest.kind !== 'none' || owner.core.wash !== undefined ||
+          owner.actor.seat !== undefined || owner.actor.jumpMs !== 0 || ownerMotion?.motion.jumpedMs !== undefined ||
+          owner.inventory.using !== undefined || pendingActions.size > 0 ||
+          Math.abs(owner.actor.worldX - discovery.x) >= HAND_REACH) return false;
+        if (room === 'club' && owner.core.club.phase !== 'ready') return false;
+      }
+      return nearestTarget() === undefined
+        && !allHands().some(({ part }) => isHandShown(part))
+        && !buttons.some(({ name, circle }) => circle.visible && discsOverlap(hand, shownButtonPlace(name, width, height), HAND_GAP))
+        && !(combatControls?.targets() ?? []).some((target) => discsOverlap(hand, target, HAND_GAP));
+    };
+    const showDiscovery = (width: number, height: number, deltaMs = 0): void => {
+      if (discoveryHand === undefined || discoveryCaption === undefined) return;
+      const hand = discoveryHandPlace(width, height);
+      if (!canUseDiscovery(hand, width, height)) {
+        if (discoveryMs > 0 || discoveryHand.circle.visible) clearDiscovery();
+        return;
+      }
+      if (discoveryMs > 0) {
+        if (deltaMs >= discoveryMs) clearDiscovery();
+        else discoveryMs -= deltaMs;
+      }
+      if (discoveryMs > 0) {
+        const point = discoveryPoint(width, height);
+        const halfWidth = Math.min(85, width / 2);
+        discoveryCaption.setPosition(Math.max(halfWidth, Math.min(width - halfWidth, point.x)), hand.y + hand.radius - 4).setVisible(true);
+      } else {
+        if (!discoveryHand.circle.visible) discoveryHand.circle.setVisible(true).setInteractive();
+        discoveryHand.circle.setPosition(hand.x, hand.y).setDisplaySize(2 * hand.radius, 2 * hand.radius);
+        discoveryHand.drawing.setPosition(hand.x, hand.y).setScale(hand.radius / BUTTON_RADIUS).setVisible(true);
+      }
+    };
+    const useDiscovery = (): void => {
+      if (reveal === undefined || discoveryHand === undefined || discoveryMs > 0) return;
+      const { width, height } = this.scale;
+      if (!canUseDiscovery(discoveryHandPlace(width, height), width, height)) return;
+      discoveryMs = 2_000;
+      drawDiscovery(discoveryArt, reveal.motif, 'reveal');
+      discoveryHand.circle.setVisible(false).disableInteractive();
+      discoveryHand.drawing.setVisible(false);
+      showDiscovery(width, height);
+    };
+    discoveryHand?.circle.on('pointerdown', useDiscovery);
     const useNearest = (): void => {
-      nearestTarget()?.use();
+      const usual = nearestTarget();
+      if (usual !== undefined) usual.use();
+      else useDiscovery();
     };
     const slotsVisible = (): boolean => !combatActive() && !combatControls?.opened() && managedReady() && !meetingSuspended && !lesson?.active && !school?.shown && !(room === 'club' && hydration.phase === 'recovering') && (meal.order.step !== 'choosing') && !shopCatalogue?.isOpen() && !(room === 'varketiliShop' && shopBlocked()) && shop?.isOpen() !== true;
     // the menu covers the buttons
@@ -2599,6 +2695,7 @@ export class TrainingScene extends Phaser.Scene {
           if (managed === undefined) { synchronizeHydration(); saveInventory(inventory); }
           else { pendingResume = false; resumeRequest = undefined; pendingProfileEdit = undefined; editProfileRequest = undefined; managed.sendIntent({ kind: 'pause' }); }
           inSettings = true;
+          clearDiscovery();
           if (managed === undefined) meetOthers(0);
           meetingSuspended = true;
           ownerMotion = undefined;
@@ -3338,6 +3435,10 @@ export class TrainingScene extends Phaser.Scene {
       speech?.layOut(width, height, trainer === undefined ? 0 : trainer.x - clubLayout(width, height).trainer.x);
       speech?.setVisible(!lesson?.shown && trainer !== undefined && trainer.x + trainer.width > 0 && trainer.x < width);
       meetOthers(deltaMs);
+      const point = discoveryPoint(width, height);
+      const discoveryScale = roomScale(width, height);
+      discoveryArt.setPosition(point.x, point.y).setScale(discoveryScale).setVisible(discoveryScale > 0);
+      showDiscovery(width, height, deltaMs);
       imageOf('trainer')?.setVisible(!lesson?.active);
     };
     if (room === 'club' && character !== undefined) {
@@ -3542,6 +3643,7 @@ export class TrainingScene extends Phaser.Scene {
         }
         if (owner === undefined || authority.kind !== 'ready' || owner.generation !== authority.generation) { ownerMotion = undefined; layOut(this.scale.width, this.scale.height); return; }
         if (managedOwner?.generation !== owner.generation || managedOwner.entry !== owner.entry) {
+          clearDiscovery();
           pendingActions.clear();
           pendingIntents.clear();
           resumeRequest = undefined;
@@ -3567,7 +3669,7 @@ export class TrainingScene extends Phaser.Scene {
           }
         }
         const nextLocation = toLocalRoom(owner.place.room);
-        if (nextLocation === undefined) { showAuthorityUnavailable(); return; }
+        if (nextLocation === undefined) { clearDiscovery(); showAuthorityUnavailable(); return; }
         if (nextLocation.room !== room || (nextLocation.room === 'school98' && nextLocation.schoolArea !== schoolArea)) {
           this.scene.restart({ room: nextLocation.room, from: room, ...(nextLocation.schoolArea === undefined ? {} : { schoolArea: nextLocation.schoolArea, schoolEntry: schoolArea }) });
           return;
@@ -3878,6 +3980,7 @@ export class TrainingScene extends Phaser.Scene {
         placePerson(this.scale.width, this.scale.height);
         placeCombat(this.scale.width, this.scale.height);
         meetOthers(deltaMs);
+        showDiscovery(this.scale.width, this.scale.height, deltaMs);
         if (lesson !== undefined) {
           for (const { name, circle, icon } of buttons) {
             circle.setVisible(name === 'settings' || name === 'gameSettings' || (!lesson.active && !school?.shown));
@@ -3958,6 +4061,8 @@ export class TrainingScene extends Phaser.Scene {
       if (homeChanged && room === 'street') {
         streetDogs.destroy();
         streetDogs = addStreetDogs(this, homeStop);
+        discovery = discoveryAt(room, homeStop, schoolArea);
+        drawDiscovery(discoveryArt, discovery.motif, discovery.finish);
       }
       if (room === 'corridor') {
         trip = liftTrip(room, from, updated.floor);
@@ -4108,6 +4213,7 @@ export class TrainingScene extends Phaser.Scene {
     };
     this.scale.on('resize', onResize);
     this.events.once('shutdown', () => {
+      discoveryActive = false;
       retireCheckpoint();
       if (managed === undefined) saveInventory(inventory);
       clearPointerMotion();

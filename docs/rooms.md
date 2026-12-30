@@ -63,6 +63,10 @@ In connected play, shop entry, checkout, purchases and returns run through the a
 
 A round button with a hand and no text. It lies right on the thing that it uses.
 
+Small drawings reward a closer look. At some marks, a nearby hand or Space shows a short caption.
+Ordinary interactions take priority. Move away, leave the room or open settings to dismiss the caption.
+Discoveries give no items and do not change play. The lift has a wordless decoration, not an extra hand.
+
 - Size: 60 pixels wide. In a window smaller than 800x600 it shrinks with the room. It never grows with a big window.
 - The button, its border and the hand are half transparent, so the thing behind them shows.
 - It shows only when the character is at it: the middle of the character is less than half a door from the middle of
