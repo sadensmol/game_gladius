@@ -136,7 +136,7 @@ import { type Cooking, COOKING_MS } from './cooking';
 import { CORRIDOR_SIZES, corridorLayout, type CorridorPart, corridorPictures, type LiftRoomName, signPlace } from './corridor';
 import { type Food, isFood, leftShare } from './eating';
 import { drawFoodIcon } from './food-icons';
-import { addInventoryBar, drawObject, type ContextualItemAction, inventoryLayout } from './inventory-bar';
+import { addInventoryBar, drawObject, type ContextualItemAction, inventoryButtonPlace, inventoryLayout } from './inventory-bar';
 import { AUTHORITY_UNAVAILABLE, ITEM_CUE_TEXTS } from './item-cue-texts';
 import { gameKey, type GameKey, isControlKey, isGameKeyPress, isTypingTarget } from './game-keys';
 import { HALL_SIZES, HALL_WALKING_PETS, hallLayout, type HallPart, hallPictures, hallPetPose } from './hall';
@@ -346,6 +346,8 @@ const BEHIND_PET_DEPTH = -1;
 const WASH_DEPTH = 0.5;
 // in front of a thing that the character takes later
 const BUTTON_DEPTH = 1;
+// of the item action right of the phone inventory button, clear of the defense button in the smallest phone
+const PHONE_ACTION_WIDTH = 144;
 
 // the things with a hand in the picture of the furniture
 const FURNITURE_HANDS: Readonly<Partial<Record<RoomName, readonly HandName[]>>> = {
@@ -1631,18 +1633,18 @@ export class TrainingScene extends Phaser.Scene {
       onChange: () => layOut(this.scale.width, this.scale.height),
     }) : undefined;
     const bar = character === undefined ? undefined : addInventoryBar(this, TEXTS[language], (slot) => {
-      if (combatActive() || combatControls?.opened()) { showNotice('combatBusy'); return; }
-      if (shopCatalogue?.isOpen() || shop?.isOpen()) return;
+      if (combatActive() || combatControls?.opened()) { showNotice('combatBusy'); return false; }
+      if (shopCatalogue?.isOpen() || shop?.isOpen()) return false;
       if (managed !== undefined) {
-        if (!managedReady() || inSettings) return;
-        if (managedHousehold !== undefined) { showNotice('inventoryBusy'); return; }
+        if (!managedReady() || inSettings) return false;
+        if (managedHousehold !== undefined) { showNotice('inventoryBusy'); return false; }
         submit({ kind: 'select-slot', slot });
-        return;
+        return true;
       }
-      if (room === 'varketiliShop' && shopBlocked()) return;
-      if (meetingSuspended || opened !== undefined) return;
-      if (phoneMove !== undefined) { showNotice('closePhone'); return; }
-      if (inventory.using !== undefined) { showNotice('inventoryBusy'); return; }
+      if (room === 'varketiliShop' && shopBlocked()) return false;
+      if (meetingSuspended || opened !== undefined) return false;
+      if (phoneMove !== undefined) { showNotice('closePhone'); return false; }
+      if (inventory.using !== undefined) { showNotice('inventoryBusy'); return false; }
       if (inventory.selected === slot && inventory.slots[slot] !== undefined) {
         const { selected: _selected, ...retained } = inventory;
         changeInventory(retained);
@@ -1650,6 +1652,7 @@ export class TrainingScene extends Phaser.Scene {
         changeInventory(selectInventorySlot(inventory, slot));
       }
       layOut(this.scale.width, this.scale.height);
+      return true;
     });
     const outdoor = room === 'street' && character !== undefined ? {
       item: 'apple' as const,
@@ -2318,7 +2321,7 @@ export class TrainingScene extends Phaser.Scene {
       const scale = roomScale(width, height);
       const radius = handRadius(width, height);
       const shown = storedItems().filter(({ hand }) => isHandShown(hand.part) && (isStored(hand.part) || hand.part === 'bedsideCookies'));
-      const inventoryBox = inventoryLayout(width, height)[0];
+      const inventoryBox = inventoryButtonPlace(width, height) === undefined ? inventoryLayout(width, height)[0] : undefined;
       const topStart = Math.max(clockStripHeight(width, height) + 54, inventoryBox !== undefined && inventoryBox.y < height / 2 ? inventoryBox.y + inventoryBox.height + 24 : 0);
       const rows = Math.max(1, Math.floor((height - 170 - topStart) / 66));
       const columns = Math.max(1, Math.ceil(shown.length / rows));
@@ -2931,19 +2934,21 @@ export class TrainingScene extends Phaser.Scene {
         drawFoodIcon(foodButton.icon, food);
         shownFood = food;
       }
-      let actionX = width / 2;
-      let actionY = (inventoryLayout(width, height)[0]?.y ?? height) - 48;
+      const inventoryButton = inventoryButtonPlace(width, height);
+      let actionWidth: number | undefined = inventoryButton === undefined ? undefined : PHONE_ACTION_WIDTH;
+      let actionX = inventoryButton === undefined ? width / 2 : inventoryButton.x + inventoryButton.radius + 8 + PHONE_ACTION_WIDTH / 2;
+      let actionY = inventoryButton === undefined ? (inventoryLayout(width, height)[0]?.y ?? height) - 48 : inventoryButton.y;
       if (room === 'club') actionY = Math.min(actionY, bjjStage(width, height).commandY - 44 - 8);
       if (room === 'school98' && lesson?.itemActionPlace !== undefined) {
         actionX = lesson.itemActionPlace.x;
         actionY = lesson.itemActionPlace.y;
       }
-      let actionWidth: number | undefined;
       const slot = waterSlot();
       if (room === 'club' && lesson?.active) {
         const stage = bjjStage(width, height);
         const radius = Math.max(22, BUTTON_RADIUS * roomScale(width, height));
         const side = Math.max(BUTTON_INSET * roomScale(width, height), radius + 8) + radius + 8;
+        actionX = width / 2;
         actionY = stage.top + 22;
         actionWidth = Math.max(44, (width - 2 * side - 8) / 3 - 8);
       }
@@ -3022,9 +3027,6 @@ export class TrainingScene extends Phaser.Scene {
       if (combatActive() || combatControls?.opened()) action = undefined;
       bar?.show(inventory, {
         slotsVisible: slotsVisible(),
-        ...(inventoryRaise(width, height) === 0 ? {} : { raiseBy: inventoryRaise(width, height) }),
-        ...(room === 'school98' && schoolArea === 'cafe' && height < 420
-          ? { captionX: width / 2 - 2 * (inventoryLayout(width, height)[0]?.width ?? 0) } : {}),
         actionX, actionY, actionWidth, action,
       });
       phone?.show(inSettings || meetingSuspended ? undefined : phoneMove);
@@ -3165,14 +3167,11 @@ export class TrainingScene extends Phaser.Scene {
         sign.show(words, width, height);
       }
     };
-    // how far the school lifts the inventory bar in a narrow window
-    const inventoryRaise = (width: number, height: number): number => room === 'school98' && width < 600
-      ? (inventoryLayout(width, height)[0]?.y ?? 0) - (height < 420 ? height - 64 : clockStripHeight(width, height) + 76) : 0;
     const combatPlaces = (width: number, height: number): CombatButtonPlaces | undefined =>
       !buttons.some(({ name }) => name === 'up') ? undefined : combatButtonPlaces(width, height, {
         jump: shownButtonPlace('up', width, height),
         action: pushUpButtonPlace(width, height),
-        inventory: inventoryLayout(width, height).map((box) => ({ ...box, y: box.y - inventoryRaise(width, height) })),
+        inventory: inventoryLayout(width, height),
       });
     // the club and the school keep the buttons big and inside the window
     const shownButtonPlace = (name: RoomButtonName, width: number, height: number): ButtonPlace => {
