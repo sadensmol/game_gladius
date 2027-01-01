@@ -708,13 +708,23 @@ function expectEachOnlyInFront(doors: readonly DoorCase[]): void {
 
 describe('the city over a station on the way', () => {
   it('has two streets, the second one with its sight, and the way back to the platform (TECH-129 stops AC4)', () => {
+    const crossStreet = (game: FakeGame, end: End, destination: RoomName): void => {
+      const part = end === 'left' ? 'leftDoor' : 'door';
+      const direction = end === 'left' ? -1 : 1;
+      const frameMs = 100;
+      for (let elapsed = 0; elapsed < 5_000 &&
+        direction * (game.handAt(part).x - game.bodyMiddle().x) > 160; elapsed += frameMs) {
+        game.holdButton(end, frameMs, frameMs);
+      }
+      goThrough(game, end, destination, false);
+    };
     for (const station of WAY_STATIONS) {
       const game = new FakeGame({ room: station, from: station === 'tsereteli' ? 'secondTrain' : 'firstTrain' });
       goThrough(game, 'left', `${station}Street`, false);
-      goThrough(game, 'right', `${station}Sight`, false);
+      crossStreet(game, 'right', `${station}Sight`);
       expectPicture(game, SIGHTS[station]);
       goThrough(game, 'left', `${station}Street`, false);
-      goThrough(game, 'left', station, false);
+      crossStreet(game, 'left', station);
     }
   });
 
