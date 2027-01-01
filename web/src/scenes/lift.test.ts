@@ -36,8 +36,8 @@ describe('the street of the house', () => {
   it('leads down to the platform of the home stop, and its stairs lead up to the street, for each stop (TECH-129 home AC11)', () => {
     for (const homeStop of STOPS) {
       const game = new FakeGame({ room: 'street', from: 'ground' }, { player: { homeStop } });
-      goThrough(game, 'right', homeStop);
-      goThrough(game, 'left', 'street');
+      goThrough(game, 'right', homeStop, false);
+      goThrough(game, 'left', 'street', false);
     }
   });
 

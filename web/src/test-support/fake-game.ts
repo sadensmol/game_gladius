@@ -720,11 +720,11 @@ export function use(game: FakeGame, part: HandName): void {
 }
 
 // walks to the door at this end and through it
-export function goThrough(game: FakeGame, end: End, to: RoomName): void {
+export function goThrough(game: FakeGame, end: End, to: RoomName, settleBeforeTap = true): void {
   const from = game.room;
   const before = game.elapsedMs;
   game.approach(end);
-  game.run(Math.max(0, 40_000 - (game.elapsedMs - before)), 500);
+  if (settleBeforeTap) game.run(Math.max(0, 40_000 - (game.elapsedMs - before)), 500);
   expect(game.isHandShown(end), `${from}: the hand at the ${end} end`).toBe(true);
   game.tapHand(end);
   game.run(DOOR_TIME_MS);
