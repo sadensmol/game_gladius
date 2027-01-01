@@ -8,6 +8,7 @@ import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/p
 import { type BootstrapSeed } from './gameplay';
 import { ClientFrameSchema, Facing, ProfileSchema, RosterRequestSchema, ServerFrameSchema } from './gen/gladius/meet/v2/meet_pb';
 import { TRAIN_DOORS_OPEN } from '../assets';
+import { personGait, runningGait } from '../person-motion';
 import { TEXTS } from '../texts';
 import { FakeGame, goThroughTrainDoors } from '../test-support/fake-game';
 import { englishDevice } from '../test-support/school-harness';
@@ -238,13 +239,36 @@ describe('real Go binary sessions', () => {
   });
 
   it('bounds public peers to seven reciprocal edges and separates different places', async () => {
+    // Run the long private legs so nine legal arrivals do not exhaust the graph test's deadline.
+    const runNear = async (peer: Peer, id: string): Promise<void> => {
+      const { place, profile } = state(peer);
+      const target = place.targets?.find((value) => value.id === id);
+      assert(target !== undefined);
+      const goal = Math.max(place.minX ?? 0, Math.min(place.maxX ?? 0, target.centerX ?? 0));
+      const speed = runningGait(personGait('girl', profile.age)).walkSpeed;
+      for (let step = 0; step < 4; step += 1) {
+        const x = state(peer).actor.worldX;
+        const distance = goal - x;
+        if (Math.abs(distance) <= 200) return;
+        expect(await combatSubmit(peer, { body: { case: 'move', value: { direction: distance > 0 ? 1 : -1, running: true } } }))
+          .toMatchObject({ status: 1 });
+        await production.advance(Math.min(200, Math.floor(Math.abs(distance) * 1000 / speed)));
+        expect(await intent(peer, { move: { direction: 0 } }, 1)).toMatchObject({ status: 1 });
+        expect(Math.abs(state(peer).actor.worldX - goal)).toBeLessThan(Math.abs(distance));
+      }
+    };
     const enterCorridor = async (peer: Peer): Promise<void> => {
       await through(production, peer, 'toiletDoor', 'toilet');
+      await runNear(peer, 'wardrobe');
       await useTarget(production, peer, 'wardrobe');
       await useTarget(production, peer, 'kimono');
+      await runNear(peer, 'leftDoor');
       await through(production, peer, 'leftDoor', 'bedroom');
+      await runNear(peer, 'door');
       await through(production, peer, 'door', 'hall');
+      await runNear(peer, 'door');
       await through(production, peer, 'door', 'kitchen');
+      await runNear(peer, 'door');
       await through(production, peer, 'door', 'corridor');
     };
     const peers: Peer[] = [];
