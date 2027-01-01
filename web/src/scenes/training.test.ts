@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { describe, expect, it, afterEach, assert, beforeEach, vi } from 'vitest';
 import { ROOM_WIDTH, roomScale, sideTiles, wallAndFloorTiles } from './room-geometry';
 import { BED_BLANKET, GIRL, GIRL_MOVING_SIDE, GIRL_GI, GIRL_SITTING, KIMONO, KITCHEN_BASE_CABINET_OPEN, KITCHEN_WALL_CABINET_OPEN, WARDROBE_OPEN, STAR, STREET_CORNER, STREET_DOG_BUKHANKA, SIGHTS, CLUB_DOOR, WORN_BELT_GREY_WHITE, WORN_BELT_WHITE, PLATE, BELT_GREY_WHITE, BELT_WHITE, COOKED_PASTA, FRIDGE_OPEN } from '../assets';
@@ -3054,6 +3056,66 @@ describe('discovery interactions', () => {
       .toEqual(tapped.texts().filter(({ text }) => shortcut.test(text)).map(({ text }) => text));
   });
 
+  it('keeps the fox touch and Practice control usable at 750 by 331', () => {
+    // Fails when Practice intercepts a touch at the visible fox hand.
+    const require = createRequire(import.meta.url);
+    const phaserRoot = dirname(require.resolve('phaser/package.json'));
+    const Circle: typeof Phaser.Geom.Circle = require(join(phaserRoot, 'src/geom/circle/Circle.js'));
+    const circleContains: typeof Phaser.Geom.Circle.Contains = require(join(phaserRoot, 'src/geom/circle/Contains.js'));
+    const Rectangle: typeof Phaser.Geom.Rectangle = require(join(phaserRoot, 'src/geom/rectangle/Rectangle.js'));
+    const rectContains: typeof Phaser.Geom.Rectangle.Contains = require(join(phaserRoot, 'src/geom/rectangle/Contains.js'));
+    const InputPlugin: { prototype: {
+      sortGameObjects(objects: RunShown[], pointer: { camera: { renderList: readonly RunShown[] } }): RunShown[];
+    } } = require(join(phaserRoot, 'src/input/InputPlugin.js'));
+    const game = new FakeRunGame({ room: 'club', from: 'clubStreet', kimonoOn: true }, { size: { width: 750, height: 331 } });
+    const caption = 'The quiet fan club.';
+    const words = () => game.texts().map(({ text }) => text);
+    const foxHand = () => game.interactiveHands().find(({ name }) => name === 'discovery-hand');
+    const practiceButton = () => {
+      const label = game.texts().find(({ text }) => text === 'Practice');
+      return label && game.shown().find((node) =>
+        node.kind === 'rectangle' && node.interactive && node.x === label.x && node.y === label.y);
+    };
+    const topHit = (point: { x: number; y: number }) => {
+      const renderList = game.shown();
+      const hits = renderList.filter((node) => {
+        if (!node.interactive) return false;
+        if (node.kind === 'circle') return circleContains(new Circle(node.x, node.y, node.displayWidth / 2), point.x, point.y);
+        const { left, top, width, height } = boundsOf(node);
+        return rectContains(new Rectangle(left, top, width, height), point.x, point.y);
+      });
+      return InputPlugin.prototype.sortGameObjects(hits, { camera: { renderList } })[0];
+    };
+
+    for (let step = 0; step < 1200 && !practiceButton(); step += 1) game.run(100, 100);
+    const practice = practiceButton() ?? expect.fail('the warm-up offers the ordinary Practice control');
+    game.keyDown('ArrowLeft');
+    for (let step = 0; step < 900 && (foxHand()?.x ?? 0) < 262; step += 1) game.run(20);
+    game.keyUp('ArrowLeft');
+    expect(foxHand(), 'the fox hand is visible after the camera follows the player').toBeDefined();
+
+    game.tapKey('Space');
+    expect(words()).toContain(caption);
+    game.run(2_100);
+    expect(words()).not.toContain(caption);
+
+    const hand = foxHand() ?? expect.fail('the fox hand returns after the caption closes');
+    const handHit = topHit(hand);
+    game.tapPoint(hand);
+    expect(words(), handHit === practice ? 'Practice intercepted the fox touch' : 'a fox touch reveals the same caption')
+      .toContain(caption);
+    expect(handHit).toBe(hand);
+    expect(words()).toContain('Practice');
+    expect(words()).not.toContainEqual(expect.stringContaining('0 / 3'));
+
+    game.run(2_100);
+    expect(foxHand()).toBeDefined();
+    const ready = practiceButton() ?? expect.fail('Practice remains usable while the fox hand is visible');
+    expect(topHit(ready)).toBe(ready);
+    game.tapPoint(ready);
+    expect(words()).toContainEqual(expect.stringContaining('0 / 3'));
+  });
+
   it('rejects a stale hand from outside reach and accepts a fresh nearby press', () => {
     const game = new FakeRunGame(room);
     walkToMiddle(game);
@@ -3112,16 +3174,13 @@ describe('discovery interactions', () => {
   });
 
   it('shows the passage caption in English and Georgian', () => {
-    expect(textRevealedIn('en')).toContainEqual(expect.stringMatching(shortcut));
-    expect(textRevealedIn('ka')).toContainEqual(expect.stringMatching(/\p{Script=Georgian}/u));
+    expect(textRevealedIn('en')).toContain('A shortcut for birds.');
+    expect(textRevealedIn('ka')).toContain('მოკლე გზა ჩიტებისთვის.');
   });
 
   it('does not reuse one Cyrillic caption when the player switches between Russian and Ukrainian', () => {
-    const russian = textRevealedIn('ru').find((text) => /\p{Script=Cyrillic}/u.test(text));
-    const ukrainian = textRevealedIn('uk').find((text) => /\p{Script=Cyrillic}/u.test(text));
-    expect(russian).toEqual(expect.any(String));
-    expect(ukrainian).toEqual(expect.any(String));
-    expect(ukrainian).not.toBe(russian);
+    expect(textRevealedIn('ru')).toContain('Короткий путь для птиц.');
+    expect(textRevealedIn('uk')).toContain('Короткий шлях для птахів.');
   });
 
   it('keeps a managed discovery on the activating client without sending a gameplay intent', () => {

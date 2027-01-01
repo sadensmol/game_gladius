@@ -2,10 +2,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { SIGHTS } from '../assets';
 import type { Floor } from '../character';
 import { type Station } from '../metro';
-import { FakeGame, clockAtMinute, expectPicture, goThrough, goThroughTrainDoors, jump, jumpToMinute, LEG_MS, MINUTE_MS } from '../test-support/fake-game';
+import { FakeGame, clockAtMinute, expectPicture, goThrough, goThroughTrainDoors, jump, jumpToMinute, LEG_MS, MINUTE_MS, type Shown } from '../test-support/fake-game';
 import { PublicFixture } from '../test-support/meet-server';
 import { approach, attachBrowser, commonArea, frames, intent, onlyPeer, open, publicOpen, resume, SEED, send, snapshot, state, through, tick, until, useTarget } from '../test-support/authority-harness';
-import { buttonLayout } from './training';
+import { buttonLayout, TrainingScene } from './training';
 
 vi.mock('phaser', () => ({
   Core: { Events: { BLUR: 'blur' } },
@@ -95,6 +95,27 @@ describe('the street of the house', () => {
 
   it('finds the corridor surprise from the kitchen and still completes the one-floor ride', () => {
     vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'gladius.language' ? 'en' : null });
+    const strokes = new Map<Shown['listeners'], string[]>();
+    const create = TrainingScene.prototype.create;
+    const drawPaths = vi.spyOn(TrainingScene.prototype, 'create').mockImplementation(function (this: TrainingScene, ...args) {
+      const addGraphics = this.add.graphics.bind(this.add);
+      this.add.graphics = (...params) => {
+        const graphics = addGraphics(...params);
+        const { listeners } = graphics as unknown as Shown;
+        const clear = graphics.clear.bind(graphics);
+        let points: string[] = [];
+        graphics.clear = () => { strokes.delete(listeners); return clear(); };
+        graphics.beginPath = () => { points = []; return graphics; };
+        graphics.moveTo = (x, y) => { points.push(`${x},${y}`); return graphics; };
+        graphics.lineTo = graphics.moveTo;
+        graphics.strokePath = () => {
+          strokes.set(listeners, [...(strokes.get(listeners) ?? []), points.join(' ')]);
+          return graphics;
+        };
+        return graphics;
+      };
+      return create.apply(this, args);
+    });
     try {
       const game = new FakeGame({ room: 'kitchen', from: 'hall', kimonoOn: true }, { player: { floor: 1 } });
       goThrough(game, 'right', 'corridor');
@@ -105,11 +126,20 @@ describe('the street of the house', () => {
       game.tap(hand);
       game.run(20);
       expect(game.shown().map(({ text }) => text)).toContainEqual(expect.stringMatching(/very small neighbors[.!]?$/i));
-      goThrough(game, 'right', 'lift');
+      game.approach('right');
+      expect(game.isHandShown('right')).toBe(true);
+      game.tapHand('right');
+      for (let frame = 0; frame < 50 && game.room !== 'lift'; frame += 1) game.run(20, 20);
+      expect(game.room).toBe('lift');
+      const starOutline = '0,-11 3,-4 11,-3 5,2 7,10 0,5 -7,10 -5,2 -11,-3 -3,-4 0,-11';
+      expect(game.shown().flatMap(({ listeners }) => strokes.get(listeners) ?? []), 'the first occupied frame draws the cabin star')
+        .toContain(starOutline);
+      expect(game.shown().some(({ name }) => name === 'discovery-hand')).toBe(false);
       expect(game.isHandShown('right')).toBe(false);
       game.run(1_600, 20);
       expect(game.opened).toEqual(['corridor', 'lift', 'ground']);
     } finally {
+      drawPaths.mockRestore();
       vi.unstubAllGlobals();
     }
   });
