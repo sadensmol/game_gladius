@@ -206,14 +206,14 @@ describe('real Go binary sessions', () => {
     };
     const first = await publicOpen(production, { homeStop: 'technicalUniversity' }, 1_920_000);
     const second = await publicOpen(production, { homeStop: 'technicalUniversity' }, 1_920_000);
-    await platform(production, first, 'technicalUniversity');
+    await platform(production, first, 'technicalUniversity', { runLongApproaches: true });
     await through(production, first, 'door', 'universityStreet');
     await runNearStreetDoor(first, 'door');
     await through(production, first, 'door', 'clubStreet');
     await runNearStreetDoor(first, 'leftDoor');
     await through(production, first, 'leftDoor', 'club');
     await readyClub(production, first);
-    await platform(production, second, 'technicalUniversity');
+    await platform(production, second, 'technicalUniversity', { runLongApproaches: true });
     await through(production, second, 'door', 'universityStreet');
     await runNearStreetDoor(second, 'door');
     await through(production, second, 'door', 'clubStreet');
