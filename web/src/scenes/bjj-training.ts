@@ -46,6 +46,7 @@ export function bjjStage(width: number, height: number, showChoices = false): {
 export type BjjLesson = {
   readonly active: boolean;
   readonly shown: boolean;
+  readonly practiceBounds?: Box;
   readonly summaryTop?: number;
   readonly itemActionPlace?: { readonly x: number; readonly y: number };
   readonly state: BjjPractice;
@@ -231,6 +232,14 @@ export function startBjjLesson(scene: Phaser.Scene, { language, player, ready, o
   return {
     get active() { return state.phase !== 'idle' && state.phase !== 'complete'; },
     get shown() { return state.phase !== 'idle' && (onComplete === undefined || state.phase !== 'complete'); },
+    get practiceBounds() {
+      const { hit } = start;
+      if (!hit.visible) return undefined;
+      return {
+        x: hit.x - hit.displayWidth * hit.originX, y: hit.y - hit.displayHeight * hit.originY,
+        width: hit.displayWidth, height: hit.displayHeight,
+      };
+    },
     get state() { return state; },
     begin,
     passTime: (ms) => {

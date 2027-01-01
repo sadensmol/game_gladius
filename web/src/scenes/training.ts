@@ -2549,10 +2549,26 @@ export class TrainingScene extends Phaser.Scene {
       });
       return { x, y };
     };
-    const discoveryHandPlace = (width: number, height: number): ButtonPlace => {
+    const discoveryPlace = (width: number, height: number): ButtonPlace & { readonly captionX: number } => {
       const { x, y } = discoveryPoint(width, height);
       const radius = handRadius(width, height);
-      return { x, y: y - radius - 12 * roomScale(width, height), radius };
+      const halfWidth = Math.min(85, width / 2);
+      const captionX = Math.max(halfWidth, Math.min(width - halfWidth, x));
+      let handY = y - radius - 12 * roomScale(width, height);
+      const practice = room === 'club' ? lesson?.practiceBounds : undefined;
+      if (practice !== undefined && discoveryCaption !== undefined) {
+        const halfCaption = discoveryCaption.displayWidth / 2;
+        const top = Math.min(handY - radius, handY + radius - 4 - discoveryCaption.displayHeight);
+        const bottom = handY + radius;
+        const practiceBottom = practice.y + practice.height;
+        if (Math.min(x - radius, captionX - halfCaption) < practice.x + practice.width + HAND_GAP &&
+          Math.max(x + radius, captionX + halfCaption) > practice.x - HAND_GAP &&
+          top < practiceBottom + HAND_GAP && bottom > practice.y - HAND_GAP) {
+          const above = practice.y - HAND_GAP - bottom;
+          handY += top + above >= clockStripHeight(width, height) ? above : practiceBottom + HAND_GAP - top;
+        }
+      }
+      return { x, y: handY, radius, captionX };
     };
     const canUseDiscovery = (hand: ButtonPlace, width: number, height: number): boolean => {
       const scale = roomScale(width, height);
@@ -2578,7 +2594,7 @@ export class TrainingScene extends Phaser.Scene {
     };
     const showDiscovery = (width: number, height: number, deltaMs = 0): void => {
       if (discoveryHand === undefined || discoveryCaption === undefined) return;
-      const hand = discoveryHandPlace(width, height);
+      const hand = discoveryPlace(width, height);
       if (!canUseDiscovery(hand, width, height)) {
         if (discoveryMs > 0 || discoveryHand.circle.visible) clearDiscovery();
         return;
@@ -2588,9 +2604,7 @@ export class TrainingScene extends Phaser.Scene {
         else discoveryMs -= deltaMs;
       }
       if (discoveryMs > 0) {
-        const point = discoveryPoint(width, height);
-        const halfWidth = Math.min(85, width / 2);
-        discoveryCaption.setPosition(Math.max(halfWidth, Math.min(width - halfWidth, point.x)), hand.y + hand.radius - 4).setVisible(true);
+        discoveryCaption.setPosition(hand.captionX, hand.y + hand.radius - 4).setVisible(true);
       } else {
         if (!discoveryHand.circle.visible) discoveryHand.circle.setVisible(true).setInteractive();
         discoveryHand.circle.setPosition(hand.x, hand.y).setDisplaySize(2 * hand.radius, 2 * hand.radius);
@@ -2600,7 +2614,7 @@ export class TrainingScene extends Phaser.Scene {
     const useDiscovery = (): void => {
       if (reveal === undefined || discoveryHand === undefined || discoveryMs > 0) return;
       const { width, height } = this.scale;
-      if (!canUseDiscovery(discoveryHandPlace(width, height), width, height)) return;
+      if (!canUseDiscovery(discoveryPlace(width, height), width, height)) return;
       discoveryMs = 2_000;
       drawDiscovery(discoveryArt, reveal.motif, 'reveal');
       discoveryHand.circle.setVisible(false).disableInteractive();
