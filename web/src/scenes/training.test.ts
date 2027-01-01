@@ -3058,6 +3058,57 @@ describe('discovery interactions', () => {
       .toEqual(tapped.texts().filter(({ text }) => shortcut.test(text)).map(({ text }) => text));
   });
 
+  it('blocks passage discovery input while the phone inventory card is open', () => {
+    const size = { width: 390, height: 844 };
+    const game = new FakeRunGame(room, { size });
+    const button = inventoryButtonPlace(size.width, size.height) ?? expect.fail('the phone has an inventory button');
+    const cardIsOpen = () => game.texts().some(({ text }) => text === 'Inventory · Empty');
+    walkToMiddle(game);
+    const hand = handAtMiddle(game);
+    const point = { x: hand.x, y: hand.y };
+    const stalePress = hand.listeners.find(({ event }) => event === 'pointerdown')
+      ?? expect.fail('the discovery hand accepts touch before the card opens');
+    expect(cardIsOpen()).toBe(false);
+    game.tapPoint(button);
+    expect(cardIsOpen()).toBe(true);
+
+    game.tapKey('Space');
+    game.run(FRAME_MS);
+    expect(hasCaption(game), 'Space must not reveal behind the open inventory card').toBe(false);
+    expect(cardIsOpen()).toBe(true);
+
+    stalePress.handler.call(stalePress.context, { id: 1, wasTouch: true }, 0, 0, { stopPropagation: () => undefined });
+    expect(hasCaption(game), 'a captured hand press must not reveal behind the card').toBe(false);
+    expect(cardIsOpen()).toBe(true);
+
+    game.tapPoint(point);
+    expect(cardIsOpen(), 'the outside touch dismisses the card instead of reaching the old hand').toBe(false);
+    game.run(FRAME_MS);
+    expect(hasCaption(game), 'the touch that closed the card must not reveal').toBe(false);
+    game.tapKey('Space');
+    game.run(FRAME_MS);
+    expect(hasCaption(game), 'a fresh nearby Space press reveals after closing').toBe(true);
+  });
+
+  it('clears an active passage reveal when the phone inventory card opens without replaying on close', () => {
+    const size = { width: 390, height: 844 };
+    const game = new FakeRunGame(room, { size });
+    const button = inventoryButtonPlace(size.width, size.height) ?? expect.fail('the phone has an inventory button');
+    const cardIsOpen = () => game.texts().some(({ text }) => text === 'Inventory · Empty');
+    walkToMiddle(game);
+    game.tapKey('Space');
+    game.run(FRAME_MS);
+    expect(hasCaption(game)).toBe(true);
+
+    game.tapPoint(button);
+    expect(cardIsOpen()).toBe(true);
+    expect(hasCaption(game), 'opening the card clears the active reveal before the next frame').toBe(false);
+    game.tapPoint(button);
+    expect(cardIsOpen()).toBe(false);
+    game.run(FRAME_MS);
+    expect(hasCaption(game), 'closing the card must not replay the reveal').toBe(false);
+  });
+
   it('keeps the fox touch and Practice control usable at 750 by 331', () => {
     // Fails when Practice intercepts a touch at the visible fox hand.
     const require = createRequire(import.meta.url);
