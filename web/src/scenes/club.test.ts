@@ -342,8 +342,12 @@ describe('integrated warm-up and settings', () => {
   it('retains the actual BJJ demonstration and unfinished answer across both settings screens', () => {
     const control = runningClub();
     const game = runningClub();
+    const warmUpStepMs = 160;
+    const warmUpLimitMs = 90_000;
     for (const club of [control, game]) {
-      club.run(90_000);
+      for (let elapsed = 0; elapsed < warmUpLimitMs && !club.captions().includes('Practice'); elapsed += warmUpStepMs) {
+        club.run(Math.min(warmUpStepMs, warmUpLimitMs - elapsed));
+      }
       club.words('Practice');
       club.run(1_800);
     }
