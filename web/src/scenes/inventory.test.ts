@@ -1,9 +1,13 @@
 import { BJJ_COACH, DOOR } from '../assets';
-import { DOOR_BOX, FLOOR_BOX, ROOM_HEIGHT, ROOM_WIDTH } from './room-geometry';
+import { type Box, DOOR_BOX, FLOOR_BOX, ROOM_HEIGHT, ROOM_WIDTH, roomScale } from './room-geometry';
 import { schoolRoomBoxes } from './school-environment';
 import { afterEach, assert, describe, expect, it, vi, beforeEach } from 'vitest';
 import { openCombinedGame, BufferedSocket, EPOCH, installActualSessions, sessionFrame, socketForNewGame, startActualGame, type Node } from '../test-support/combined-game';
-import { inventoryLayout, addInventoryBar } from './inventory-bar';
+import { inventoryLayout, addInventoryBar, inventoryButtonPlace, inventoryPanelLayout, type InventoryPanelLayout } from './inventory-bar';
+import { BUTTON_PITCH, type ButtonPlace } from './button-place';
+import { clockStripHeight } from './clock-place';
+import { pushUpButtonPlace } from './club';
+import { combatButtonPlaces } from './combat-controls';
 import { handPlace, TrainingScene, type RoomName, buttonLayout } from './training';
 import { approachSchool, startSchoolDrill, useSchool } from '../test-support/school-harness';
 import { TEXTS } from '../texts';
@@ -19,7 +23,7 @@ import { DISH_PICTURES } from './mcdonalds-dishes';
 import { menuLayout } from './mcdonalds-menu';
 import { GameClock } from '../game-clock';
 import { loadInventory } from '../inventory-memory';
-import { approachDrawnSource, comeInWithSettings } from '../test-support/scene-helpers';
+import { approachDrawnSource, closeInventoryCard, comeInWithSettings, inventoryButton, openInventoryCard } from '../test-support/scene-helpers';
 import { type Language } from '../language';
 import { TRAINING_SCENE_KEY } from './scene-keys';
 import { gameKey, isGameKeyPress } from './game-keys';
@@ -107,6 +111,7 @@ function captionTarget(game: CombinedGame, text: string): { readonly label: Node
 }
 
 function displayedSlots(game: CombinedGame): readonly Node[] {
+  openInventoryCard(game);
   const expected = inventoryLayout(game.window.width, game.window.height);
   expect(expected).toHaveLength(4);
   return expected.map((box, index) => {
@@ -288,6 +293,7 @@ describe('contextual inventory pointer targets', () => {
     expect(game.controlsUsed.at(-1), 'a real topmost pointer dispatch chooses Eat, not the school command').toBe('Eat');
     expect(game.checkpoint()).toMatchObject({ slots: [APPLE, CAKE, PLATE, null], selected: 0, using: { slot: 0, elapsedMs: 0 } });
     game.run(1500);
+    openInventoryCard(game);
     const cakeSlot = inventoryLayout(width, height)[1];
     assert(cakeSlot !== undefined);
     const displayedCakeSlot = game.shown().find((node) => node.kind === 'rectangle' && node.interactive
@@ -748,6 +754,7 @@ function bothSettings(game: ReturnType<typeof start>): void {
 }
 
 function slotPoint(game: ReturnType<typeof start>, index: number) {
+  openInventoryCard(game);
   const boxes = inventoryLayout(game.window.width, game.window.height);
   expect(boxes).toHaveLength(4);
   const box = boxes[index]; assert(box !== undefined);
@@ -1763,7 +1770,18 @@ describe('localized free-hands hint and control separation', () => {
     for (const size of viewports) {
       game.resize(size);
       game.run(20);
-      const visibleHints = extraInventoryTexts(game, [selectedCaption, TEXTS.en.inventory.eat]);
+      closeInventoryCard(game);
+      const eatLabel = game.shown(TRAINING_SCENE_KEY).find((node) => node.kind === 'text' && node.text === TEXTS.en.inventory.eat);
+      assert(eatLabel !== undefined);
+      const eatHit = game.shown(TRAINING_SCENE_KEY).find((node) =>
+        node.kind === 'rectangle' && node.interactive && node.x === eatLabel.x && node.y === eatLabel.y,
+      );
+      assert(eatHit !== undefined);
+      expect(topmostInteractiveAt(game, eatHit.x, eatHit.y), `${size.width}x${size.height}: Eat remains independently tappable`).toBe(eatHit);
+      const eatRect = nodeRect(eatHit);
+
+      openInventoryCard(game);
+      const visibleHints = game.shown(TRAINING_SCENE_KEY).filter((node) => node.kind === 'text' && node.text.replace(/\s+/g, ' ').trim() === TEXTS.en.inventory.freeHandsHint);
       expect(visibleHints, `${size.width}x${size.height}: hint must be visible when apple is selected`).toHaveLength(1);
       const hint = visibleHints[0];
       assert(hint !== undefined);
@@ -1782,14 +1800,7 @@ describe('localized free-hands hint and control separation', () => {
         expect(topmostInteractiveAt(game, slot.x, slot.y), `${size.width}x${size.height}: slot ${index} stays independently tappable`).toBe(slot);
       }
 
-      const eatLabel = game.shown(TRAINING_SCENE_KEY).find((node) => node.kind === 'text' && node.text === TEXTS.en.inventory.eat);
-      assert(eatLabel !== undefined);
-      const eatHit = game.shown(TRAINING_SCENE_KEY).find((node) =>
-        node.kind === 'rectangle' && node.interactive && node.x === eatLabel.x && node.y === eatLabel.y,
-      );
-      assert(eatHit !== undefined);
-      expect(boxesOverlap(hintRect, nodeRect(eatHit)), `${size.width}x${size.height}: hint must not cover Eat action`).toBe(false);
-      expect(topmostInteractiveAt(game, eatHit.x, eatHit.y), `${size.width}x${size.height}: Eat remains independently tappable`).toBe(eatHit);
+      expect(boxesOverlap(hintRect, eatRect), `${size.width}x${size.height}: hint must not cover Eat action`).toBe(false);
 
       for (const control of ['left', 'right', 'up'] as const) {
         const point = buttonLayout(size.width, size.height)[control];
@@ -1812,11 +1823,14 @@ describe('localized free-hands hint and control separation', () => {
       { room: 'school98', from: 'avlabariStreet', schoolArea: 'cafe', kimonoOn: true, inventory },
       { size: { width: 390, height: 844 } },
     );
+    openInventoryCard(cafe);
     expect(cafe.words(), 'hint shows in school cafe when slots are visible and item is selected').toContain(hintText);
+    closeInventoryCard(cafe);
     walkToX(cafe, independentTargetRect(390, 844, 'counter').centerX);
     cafe.text(TEXTS.en.school.takeSnack);
     cafe.run(20);
     expect(cafe.words(), 'hint hides when school snack menu hides the inventory slots').not.toContain(hintText);
+    expect(inventoryButton(cafe), 'the school snack menu hides the inventory button').toBeUndefined();
   });
 });
 });
@@ -2201,7 +2215,7 @@ function overlaps(a: Rect, b: Rect): boolean {
 
 function hintNode(game: CombinedGame, language: Language): Node {
   const node = game.shown(TRAINING_SCENE_KEY).find((candidate) =>
-    candidate.kind === 'text' && candidate.text === TEXTS[language].inventory.freeHandsHint,
+    candidate.kind === 'text' && candidate.text.replace(/\s+/g, ' ').trim() === TEXTS[language].inventory.freeHandsHint,
   );
   expect(node, `${language}: free-hands hint must be visible`).toBeDefined();
   assert(node !== undefined);
@@ -2278,6 +2292,7 @@ describe('school and free-hands hint layout clearance regressions', () => {
       for (const size of viewports) {
         game.resize(size);
         game.run(20);
+        openInventoryCard(game);
         const hint = hintNode(game, language);
         const rect = nodeRect(hint);
         expect(rect.left, `${language} at ${size.width}x${size.height}: hint left edge inside viewport`).toBeGreaterThanOrEqual(0);
@@ -2302,9 +2317,11 @@ describe('school and free-hands hint layout clearance regressions', () => {
     ]) {
       bedroom.resize(size);
       bedroom.run(20);
+      closeInventoryCard(bedroom);
+      const eatRect = nodeRect(actionHitNode(bedroom, TEXTS.en.inventory.eat));
+      openInventoryCard(bedroom);
       const hintRect = nodeRect(hintNode(bedroom, 'en'));
       const captionRect = nodeRect(captionNode(bedroom, selectedCaption));
-      const eatRect = nodeRect(actionHitNode(bedroom, TEXTS.en.inventory.eat));
       expect(overlaps(hintRect, captionRect), `bedroom ${size.width}x${size.height}: hint clears inventory caption`).toBe(false);
       expect(overlaps(hintRect, eatRect), `bedroom ${size.width}x${size.height}: hint clears Eat`).toBe(false);
       for (const slot of displayedSlots(bedroom)) {
@@ -2316,9 +2333,11 @@ describe('school and free-hands hint layout clearance regressions', () => {
     for (const size of [{ width: 320, height: 568 }, { width: 360, height: 640 }, { width: 390, height: 844 }]) {
       hall.resize(size);
       hall.run(20);
+      closeInventoryCard(hall);
+      const eatRect = nodeRect(actionHitNode(hall, TEXTS.en.inventory.eat));
+      openInventoryCard(hall);
       const hintRect = nodeRect(hintNode(hall, 'en'));
       const captionRect = nodeRect(captionNode(hall, selectedCaption));
-      const eatRect = nodeRect(actionHitNode(hall, TEXTS.en.inventory.eat));
       const board = hall.shown(TRAINING_SCENE_KEY).find((node) => node.kind === 'text' && node.text.startsWith(TEXTS.en.school.timetable));
       assert(board !== undefined);
       const boardRect = wrappedTextRect(board);
@@ -2336,10 +2355,12 @@ describe('school and free-hands hint layout clearance regressions', () => {
     for (const size of [{ width: 320, height: 568 }, { width: 360, height: 640 }, { width: 390, height: 844 }]) {
       classroom.resize(size);
       classroom.run(20);
+      closeInventoryCard(classroom);
       walkToX(classroom, renderedTeacher(classroom).centerX);
-      const hintRect = nodeRect(hintNode(classroom, 'en'));
       const reviewRect = captionTarget(classroom, TEXTS.en.school.review).hitRect;
       const eatRect = nodeRect(actionHitNode(classroom, TEXTS.en.inventory.eat));
+      openInventoryCard(classroom);
+      const hintRect = nodeRect(hintNode(classroom, 'en'));
       expect(overlaps(hintRect, reviewRect), `classroom portrait ${size.width}x${size.height}: hint clears review button`).toBe(false);
       expect(boxGap(eatRect, reviewRect), `classroom portrait ${size.width}x${size.height}: Eat keeps 8px gap from review`).toBeGreaterThanOrEqual(8 - 0.5);
     }
@@ -2348,14 +2369,20 @@ describe('school and free-hands hint layout clearance regressions', () => {
     for (const size of [{ width: 568, height: 320 }, { width: 640, height: 360 }, { width: 844, height: 390 }]) {
       cafe.resize(size);
       cafe.run(20);
+      closeInventoryCard(cafe);
+      const seatRect = captionTarget(cafe, TEXTS.en.school.sit).hitRect;
+      const button = inventoryButton(cafe);
+      if (button !== undefined) expect(overlaps(seatRect, nodeRect(button)), `cafe ${size.width}x${size.height}: seat caption clears the inventory button`).toBe(false);
+      openInventoryCard(cafe);
       const hintRect = nodeRect(hintNode(cafe, 'en'));
       const captionRect = nodeRect(captionNode(cafe, selectedCaption));
-      const seatRect = captionTarget(cafe, TEXTS.en.school.sit).hitRect;
       expect(overlaps(hintRect, captionRect), `cafe ${size.width}x${size.height}: hint clears caption`).toBe(false);
-      expect(overlaps(seatRect, hintRect), `cafe ${size.width}x${size.height}: seat caption clears hint`).toBe(false);
-      expect(overlaps(seatRect, captionRect), `cafe ${size.width}x${size.height}: seat caption clears inventory caption`).toBe(false);
-      for (const slot of displayedSlots(cafe)) {
-        expect(overlaps(seatRect, nodeRect(slot)), `cafe ${size.width}x${size.height}: seat caption clears inventory slots`).toBe(false);
+      if (button === undefined) {
+        expect(overlaps(seatRect, hintRect), `cafe ${size.width}x${size.height}: seat caption clears hint`).toBe(false);
+        expect(overlaps(seatRect, captionRect), `cafe ${size.width}x${size.height}: seat caption clears inventory caption`).toBe(false);
+        for (const slot of displayedSlots(cafe)) {
+          expect(overlaps(seatRect, nodeRect(slot)), `cafe ${size.width}x${size.height}: seat caption clears inventory slots`).toBe(false);
+        }
       }
     }
   });
@@ -2377,12 +2404,16 @@ describe('school and free-hands hint layout clearance regressions', () => {
       const hand = schoolHandHitAt(game, seatBox.centerX);
       const handRect = nodeRect(hand);
       const sitRect = captionTarget(game, TEXTS.en.school.sit).hitRect;
-      const hintRect = nodeRect(hintNode(game, 'en'));
-      const slots = displayedSlots(game);
       expect(overlaps(handRect, sitRect), `${size.width}x${size.height}: seat handHit clears Sit caption`).toBe(false);
-      expect(overlaps(handRect, hintRect), `${size.width}x${size.height}: seat handHit clears hint`).toBe(false);
-      for (const [index, slot] of slots.entries()) {
-        expect(overlaps(handRect, nodeRect(slot)), `${size.width}x${size.height}: seat handHit clears slot ${index}`).toBe(false);
+      const button = inventoryButton(game);
+      if (button !== undefined) expect(overlaps(handRect, nodeRect(button)), `${size.width}x${size.height}: seat handHit clears the inventory button`).toBe(false);
+      const slots = displayedSlots(game);
+      if (button === undefined) {
+        const hintRect = nodeRect(hintNode(game, 'en'));
+        expect(overlaps(handRect, hintRect), `${size.width}x${size.height}: seat handHit clears hint`).toBe(false);
+        for (const [index, slot] of slots.entries()) {
+          expect(overlaps(handRect, nodeRect(slot)), `${size.width}x${size.height}: seat handHit clears slot ${index}`).toBe(false);
+        }
       }
 
       const slot3 = slots[3];
@@ -2402,8 +2433,10 @@ describe('school and free-hands hint layout clearance regressions', () => {
       game.tap({ x: seatedSlot3.x, y: seatedSlot3.y });
       expect(game.checkpoint()).toEqual({ slots: [APPLE, PLATE, MUG, BOTTLE], selected: 3 });
       const seatedHand = schoolHandHitAt(game, seatBox.centerX);
-      expect(overlaps(nodeRect(seatedHand), nodeRect(seatedSlot3)), `${size.width}x${size.height}: seated handHit clears slot 3`).toBe(false);
-      game.tap({ x: seatedSlot3.x, y: seatedSlot3.y });
+      if (button === undefined) expect(overlaps(nodeRect(seatedHand), nodeRect(seatedSlot3)), `${size.width}x${size.height}: seated handHit clears slot 3`).toBe(false);
+      const seatedSlot3Again = displayedSlots(game)[3];
+      assert(seatedSlot3Again !== undefined);
+      game.tap({ x: seatedSlot3Again.x, y: seatedSlot3Again.y });
       expect(game.checkpoint(), `${size.width}x${size.height}: second tap on slot 3 while seated frees hands`).toEqual({
         slots: [APPLE, PLATE, MUG, BOTTLE],
       });
@@ -2871,6 +2904,522 @@ describe('AC7 inert items and stale-target action refusals', () => {
     washHit.handlers.emit('pointerdown');
     washGame.run(100);
     expect(washGame.shown().filter((node) => node.kind === 'graphics' && !beforeGraphics.includes(node))).toEqual([]);
+  });
+});
+});
+
+describe('phone-inventory', () => {
+const APPLE = { item: 'apple', sourceId: 'kitchen.fridge.apple' } as const;
+const PLATE = { item: 'plate', sourceId: 'kitchen.wallCabinet.plate' } as const;
+const CARRYING: Inventory = { slots: [APPLE, PLATE, undefined, undefined], selected: 0 };
+const FREE_HANDS: Inventory = { slots: [APPLE, PLATE, undefined, undefined] };
+const PORTRAIT = { width: 390, height: 844 } as const;
+const LANDSCAPE = { width: 844, height: 390 } as const;
+const SMALL_PORTRAIT = { width: 320, height: 568 } as const;
+const SMALL_LANDSCAPE = { width: 568, height: 320 } as const;
+const TURNED_PHONES = [SMALL_PORTRAIT, SMALL_LANDSCAPE, PORTRAIT, LANDSCAPE] as const;
+const PHONES = [...TURNED_PHONES, { width: 844, height: 280 }] as const;
+const APPLE_RED = 0xd8423a;
+const TITLE = `${TEXTS.en.inventory.title} · `;
+const RECONNECT_EPOCH = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+type Size = { readonly width: number; readonly height: number };
+type PhoneGame = Pick<CombinedGame, 'window' | 'shown' | 'tap' | 'run' | 'words'>;
+
+const notices: Notice[] = [];
+onNotice((notice) => { if (notice !== undefined) notices.push(notice); });
+let network: ReturnType<typeof installActualSessions> | undefined;
+
+beforeEach(() => { notices.length = 0; vi.spyOn(console, 'warn').mockImplementation(() => undefined); });
+afterEach(() => { network?.destroy(); network = undefined; vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+function named({ width, height }: Size): string {
+  return `${width}x${height}`;
+}
+
+function buttonPlaceOf(size: Size): ButtonPlace {
+  const place = inventoryButtonPlace(size.width, size.height);
+  expect(place, `${named(size)}: a phone window has an inventory button`).toBeDefined();
+  assert(place !== undefined);
+  return place;
+}
+
+function panelOf(size: Size): InventoryPanelLayout {
+  const panel = inventoryPanelLayout(size.width, size.height);
+  expect(panel, `${named(size)}: a phone window has an inventory card`).toBeDefined();
+  assert(panel !== undefined);
+  return panel;
+}
+
+function isInside(inner: Box, outer: Box): boolean {
+  return inner.x >= outer.x - 0.5 && inner.y >= outer.y - 0.5
+    && inner.x + inner.width <= outer.x + outer.width + 0.5 && inner.y + inner.height <= outer.y + outer.height + 0.5;
+}
+
+function circleTouchesBox(circle: ButtonPlace, box: Box): boolean {
+  const nearestX = Math.min(Math.max(circle.x, box.x), box.x + box.width);
+  const nearestY = Math.min(Math.max(circle.y, box.y), box.y + box.height);
+  return Math.hypot(circle.x - nearestX, circle.y - nearestY) < circle.radius;
+}
+
+function boxesTouch(a: Box, b: Box): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+function circlesTouch(a: ButtonPlace, b: ButtonPlace): boolean {
+  return Math.hypot(a.x - b.x, a.y - b.y) < a.radius + b.radius;
+}
+
+function asBox({ left, top, width, height }: Rect): Box {
+  return { x: left, y: top, width, height };
+}
+
+function roomControls({ width, height }: Size): Readonly<Record<string, ButtonPlace>> {
+  const buttons = buttonLayout(width, height);
+  const action = pushUpButtonPlace(width, height);
+  const combat = combatButtonPlaces(width, height, { jump: buttons.up, action, inventory: inventoryLayout(width, height) });
+  return { left: buttons.left, right: buttons.right, jump: buttons.up, settings: buttons.settings, gameSettings: buttons.gameSettings, action, ...combat };
+}
+
+function phoneGame(inventory: Inventory, size: Size = PORTRAIT): CombinedGame {
+  return startGame({ room: 'bedroom', from: 'hall', inventory }, { size });
+}
+
+function onlinePhoneGame(inventory: Inventory) {
+  vi.useFakeTimers();
+  network = installActualSessions({ managed: true });
+  const game = startActualGame({ room: 'bedroom', from: 'hall', inventory });
+  game.resize(PORTRAIT);
+  game.run(20);
+  return game;
+}
+
+function joinOnline(game: PhoneGame, before: number): BufferedSocket {
+  const socket = socketForNewGame(before);
+  sessionFrame(socket, 900_000);
+  game.run(20);
+  return socket;
+}
+
+function cardSlots(game: PhoneGame): readonly Node[] {
+  return panelOf(game.window).slots.flatMap((box) => game.shown().filter((node) => node.kind === 'rectangle' && node.interactive
+    && Math.abs(node.x - (box.x + box.width / 2)) < 0.5 && Math.abs(node.y - (box.y + box.height / 2)) < 0.5
+    && Math.abs(node.displayWidth - box.width) < 0.5 && Math.abs(node.displayHeight - box.height) < 0.5).slice(-1));
+}
+
+function tapButton(game: PhoneGame): void {
+  const place = buttonPlaceOf(game.window);
+  game.tap({ x: place.x, y: place.y });
+  game.run(20);
+}
+
+function tapBox(game: PhoneGame, box: Box | undefined): void {
+  assert(box !== undefined);
+  game.tap({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  game.run(20);
+}
+
+function captions(game: PhoneGame): readonly string[] {
+  return game.words().filter((words) => words.startsWith(TITLE));
+}
+
+function shownText(game: PhoneGame, text: string): Node | undefined {
+  return game.shown().find((node) => node.kind === 'text' && node.text.replace(/\s+/g, ' ').trim() === text);
+}
+
+function expectInCard(game: PhoneGame, node: Node | undefined, what: string): void {
+  expect(node, `${what} shows`).toBeDefined();
+  assert(node !== undefined);
+  const { card } = panelOf(game.window);
+  const { centerX, centerY } = nodeRect(node);
+  expect(centerX >= card.x && centerX <= card.x + card.width && centerY >= card.y && centerY <= card.y + card.height, `${what} lies in the card`).toBe(true);
+}
+
+function actionHit(game: PhoneGame, text: string): Node {
+  const label = shownText(game, text);
+  expect(label, `the ${text} action shows`).toBeDefined();
+  assert(label !== undefined);
+  const hit = game.shown().find((node) => node.kind === 'rectangle' && node.interactive && node.x === label.x && node.y === label.y);
+  expect(hit, `the ${text} action takes taps`).toBeDefined();
+  assert(hit !== undefined);
+  return hit;
+}
+
+function expectBesideButton(game: PhoneGame, action: Node): void {
+  const size = game.window;
+  const at = named(size);
+  const button = buttonPlaceOf(size);
+  const rect = nodeRect(action);
+  expect(isInside(asBox(rect), { x: 0, y: 0, ...size }), `${at}: the action lies inside the window`).toBe(true);
+  const gap = boxGap(rect, { left: button.x - button.radius, top: button.y - button.radius, right: button.x + button.radius, bottom: button.y + button.radius,
+    width: 2 * button.radius, height: 2 * button.radius, centerX: button.x, centerY: button.y });
+  expect(gap, `${at}: the action stays clear of the inventory button`).toBeGreaterThanOrEqual(0);
+  expect(gap, `${at}: the action sits beside the inventory button`).toBeLessThanOrEqual(24);
+  for (const [name, control] of Object.entries(roomControls(size))) {
+    expect(circleTouchesBox(control, asBox(rect)), `${at}: the action leaves the ${name} button free`).toBe(false);
+  }
+}
+
+function buttonIconColors(game: FakeGame): readonly number[] {
+  const place = buttonPlaceOf(game.window);
+  return game.shown().filter((shown) => shown.kind === 'graphics' && Math.abs(shown.x - place.x) < 0.5 && Math.abs(shown.y - place.y) < 0.5)
+    .flatMap((shown) => shown.colors);
+}
+
+describe('phone inventory button and card', () => {
+  it('puts the inventory button right above the left movement button inside every phone window', () => {
+    for (const size of PHONES) {
+      const { width, height } = size;
+      const at = named(size);
+      const place = buttonPlaceOf(size);
+      const left = buttonLayout(width, height).left;
+      expect(place.radius, `${at}: a 44 px touch target`).toBeGreaterThanOrEqual(22);
+      expect(place.x - place.radius, `${at}: inside the left edge`).toBeGreaterThanOrEqual(0);
+      expect(place.y - place.radius, `${at}: below the clock strip`).toBeGreaterThanOrEqual(clockStripHeight(width, height));
+      expect(Math.abs(place.x - left.x), `${at}: over the left movement button`).toBeLessThanOrEqual(left.radius);
+      const gap = (left.y - left.radius) - (place.y + place.radius);
+      expect(gap, `${at}: clear of the left movement button`).toBeGreaterThanOrEqual(0);
+      expect(gap, `${at}: right above the left movement button`).toBeLessThanOrEqual(BUTTON_PITCH * roomScale(width, height));
+    }
+  });
+
+  it('gives the inventory button and card only to windows whose shorter side is under 600 px', () => {
+    for (const { width, height, phone } of [
+      { width: 599, height: 1000, phone: true }, { width: 1000, height: 599, phone: true }, { width: 599, height: 599, phone: true },
+      { width: 600, height: 1000, phone: false }, { width: 1000, height: 600, phone: false }, { width: 600, height: 600, phone: false },
+    ]) {
+      expect(inventoryButtonPlace(width, height) !== undefined, `${width}x${height}: the inventory button`).toBe(phone);
+      expect(inventoryPanelLayout(width, height) !== undefined, `${width}x${height}: the inventory card`).toBe(phone);
+    }
+  });
+
+  it('lays the card inside the window under the clock strip, clear of both settings buttons, with four slots in one row and the close mark inside', () => {
+    for (const size of PHONES) {
+      const { width, height } = size;
+      const at = named(size);
+      const { card, slots, close } = panelOf(size);
+      expect(isInside(card, { x: 0, y: 0, width, height }), `${at}: the card lies inside the window`).toBe(true);
+      expect(card.y, `${at}: the card starts below the clock and the reminder line`).toBeGreaterThanOrEqual(clockStripHeight(width, height));
+      for (const name of ['settings', 'gameSettings'] as const) {
+        expect(circleTouchesBox(buttonLayout(width, height)[name], card), `${at}: the card leaves the ${name} button free`).toBe(false);
+      }
+      expect(slots, `${at}: four slots`).toHaveLength(4);
+      slots.forEach((slot, index) => {
+        expect(isInside(slot, card), `${at}: slot ${index} lies in the card`).toBe(true);
+        expect(slot.y, `${at}: slot ${index} in the row`).toBeCloseTo(slots[0]?.y ?? Number.NaN, 5);
+        expect(Math.min(slot.width, slot.height), `${at}: slot ${index} is a 44 px touch target`).toBeGreaterThanOrEqual(44);
+        const previous = slots[index - 1];
+        if (previous !== undefined) expect(slot.x, `${at}: slot ${index} right of slot ${index - 1}`).toBeGreaterThanOrEqual(previous.x + previous.width);
+        expect(boxesTouch(close, slot), `${at}: the close mark leaves slot ${index} free`).toBe(false);
+      });
+      expect(Math.min(close.width, close.height), `${at}: the close mark is a 44 px touch target`).toBeGreaterThanOrEqual(44);
+      expect(isInside(close, card), `${at}: the close mark lies in the card`).toBe(true);
+      expect(inventoryLayout(width, height), `${at}: slot taps land on the card slots`).toEqual(slots);
+    }
+  });
+
+  it('keeps the button and the card clear of the movement, jump, action, attack, defense and settings buttons in every turned phone', () => {
+    for (const size of TURNED_PHONES) {
+      const at = named(size);
+      const button = buttonPlaceOf(size);
+      const { card } = panelOf(size);
+      for (const [name, control] of Object.entries(roomControls(size))) {
+        expect(circlesTouch(button, control), `${at}: the inventory button leaves the ${name} button free`).toBe(false);
+        expect(circleTouchesBox(control, card), `${at}: the card leaves the ${name} button free`).toBe(false);
+      }
+      expect(card.y, `${at}: the card stays below the clock strip`).toBeGreaterThanOrEqual(clockStripHeight(size.width, size.height));
+    }
+  });
+
+  it('hides the slots and the caption behind the round inventory button in portrait and landscape phone windows', () => {
+    const game = phoneGame(CARRYING);
+    for (const size of [PORTRAIT, LANDSCAPE]) {
+      game.resize(size);
+      game.run(20);
+      buttonPlaceOf(size);
+      expect(inventoryButton(game), `${named(size)}: the round inventory button shows`).toBeDefined();
+      expect(cardSlots(game), `${named(size)}: no slots`).toHaveLength(0);
+      expect(captions(game), `${named(size)}: no inventory caption`).toEqual([]);
+      expect(game.words(), `${named(size)}: no free-hands hint`).not.toContain(TEXTS.en.inventory.freeHandsHint);
+    }
+  });
+
+  it('opens a card with the title, the carried item, four slots and the free-hands hint on a tap of the button', () => {
+    const game = phoneGame(CARRYING);
+    tapButton(game);
+    const slots = cardSlots(game);
+    expect(slots, 'four slots in the card').toHaveLength(4);
+    for (const slot of slots) expectInCard(game, slot, 'a slot');
+    expectInCard(game, shownText(game, `${TITLE}${TEXTS.en.inventory.items.apple}`), 'the title with the carried apple');
+    expectInCard(game, shownText(game, TEXTS.en.inventory.freeHandsHint), 'the free-hands hint');
+  });
+
+  it('opens the card with the empty caption and no hint when the hands are free', () => {
+    const game = phoneGame(FREE_HANDS);
+    tapButton(game);
+    expect(cardSlots(game), 'four slots in the card').toHaveLength(4);
+    expectInCard(game, shownText(game, `${TITLE}${TEXTS.en.inventory.empty}`), 'the empty caption');
+    expect(game.words()).not.toContain(TEXTS.en.inventory.freeHandsHint);
+  });
+
+  // TECH-262 B2: the card gave its caption 164 px against the bar's 280 px, so a long translation shrank to an unreadable font
+  it('keeps the long Russian water bottle caption of the card at the font of the bar caption in portrait and landscape phones', () => {
+    const bottle = { item: 'waterBottle', sourceId: 'kitchen.fridge.waterBottle', remainingSips: 3 } as const;
+    const ru = TEXTS.ru.inventory;
+    const text = `${ru.title} · ${ru.items.waterBottle} · ${ru.remainingSips}: 3`;
+    const game = startGame({ room: 'bedroom', from: 'hall', inventory: { slots: [bottle, undefined, undefined, undefined], selected: 0 } },
+      { size: { width: 1180, height: 820 }, language: 'ru' });
+    const bar = shownText(game, text);
+    expect(bar, '1180x820: the bar caption shows').toBeDefined();
+    assert(bar !== undefined);
+    const barFont = bar.fontSize;
+    for (const size of [PORTRAIT, LANDSCAPE]) {
+      game.resize(size);
+      game.run(20);
+      tapButton(game);
+      const caption = shownText(game, text);
+      expectInCard(game, caption, `${named(size)}: the card caption`);
+      assert(caption !== undefined);
+      expect(caption.fontSize, `${named(size)}: the card caption font stays within one pixel step of the bar caption font`).toBeGreaterThan(barFont - 1);
+      tapButton(game);
+    }
+  });
+
+  it('selects a slot from the card, frees the hands on the selected slot, and closes the card each time', () => {
+    const game = phoneGame(CARRYING);
+    tapButton(game);
+    tapBox(game, panelOf(game.window).slots[1]);
+    expect(game.checkpoint()).toEqual({ slots: [APPLE, PLATE, null, null], selected: 1 });
+    expect(cardSlots(game), 'a selection closes the card').toHaveLength(0);
+    tapButton(game);
+    tapBox(game, panelOf(game.window).slots[1]);
+    expect(game.checkpoint()).toEqual({ slots: [APPLE, PLATE, null, null] });
+    expect(cardSlots(game), 'freeing the hands closes the card').toHaveLength(0);
+  });
+
+  it('keeps the card open with the busy notice when a slot tap comes during unfinished eating', () => {
+    const game = phoneGame({ ...CARRYING, using: { slot: 0, elapsedMs: 200 } });
+    tapButton(game);
+    tapBox(game, panelOf(game.window).slots[1]);
+    expect(notices).toContain('inventoryBusy');
+    expect(cardSlots(game), 'a refused tap leaves the card open').toHaveLength(4);
+    expect(game.checkpoint()).toMatchObject({ slots: [APPLE, PLATE, null, null], selected: 0, using: { slot: 0 } });
+  });
+
+  it('closes the card on a second tap of the button and on its close mark', () => {
+    const game = phoneGame(CARRYING);
+    tapButton(game);
+    expect(cardSlots(game), 'the first tap opens the card').toHaveLength(4);
+    tapButton(game);
+    expect(cardSlots(game), 'the second tap closes the card').toHaveLength(0);
+    tapButton(game);
+    expect(cardSlots(game), 'the card opens again').toHaveLength(4);
+    tapBox(game, panelOf(game.window).close);
+    expect(cardSlots(game), 'the close mark closes the card').toHaveLength(0);
+    expect(inventoryButton(game), 'the button stays').toBeDefined();
+  });
+
+  it('closes the card on an outside tap that neither walks, jumps nor uses a hand', () => {
+    const game = phoneGame(CARRYING);
+    const { width, height } = game.window;
+    const buttons = buttonLayout(width, height);
+    const door = handPlace('door', width, height);
+    game.holdKey('ArrowRight', 600);
+    expect(game.shown().some((node) => node.kind === 'circle' && node.interactive && Math.hypot(node.x - door.x, node.y - door.y) < 1), 'the door hand near the character').toBe(true);
+    const closedWords = game.words();
+    const transitions = game.transitions.length;
+    const start = { x: game.body().x, y: game.body().y };
+
+    tapButton(game);
+    game.tap(buttons.left);
+    game.run(300);
+    game.tap(buttons.left, 'pointerup');
+    game.run(20);
+    expect(cardSlots(game), 'the tap on the left arrow closes the card').toHaveLength(0);
+    expect(game.body().x, 'the character does not walk').toBeCloseTo(start.x, 5);
+
+    tapButton(game);
+    game.tap(buttons.up);
+    const heights: number[] = [];
+    for (let frame = 0; frame < 15; frame += 1) {
+      game.run(20);
+      heights.push(game.body().y);
+    }
+    game.tap(buttons.up, 'pointerup');
+    game.run(20);
+    expect(cardSlots(game), 'the tap on jump closes the card').toHaveLength(0);
+    expect(Math.min(...heights), 'the character does not jump').toBeCloseTo(start.y, 5);
+
+    tapButton(game);
+    expect(circleTouchesBox(door, panelOf(game.window).card), 'the door hand lies outside the card').toBe(false);
+    game.tap(door);
+    game.run(1500);
+    expect(cardSlots(game), 'the tap on the door hand closes the card').toHaveLength(0);
+    expect(game.room(), 'the door is not used').toBe('bedroom');
+    expect(game.transitions, 'no room change starts').toHaveLength(transitions);
+    expect(game.body().x, 'the character stays').toBeCloseTo(start.x, 5);
+    expect(game.words()).toEqual(closedWords);
+    expect(game.checkpoint()).toEqual({ slots: [APPLE, PLATE, null, null], selected: 0 });
+  });
+
+  it('draws the carried apple on the inventory button', () => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() });
+    const game = new FakeGame({ room: 'bedroom', from: 'hall', inventory: CARRYING }, { size: PORTRAIT });
+    expect(buttonIconColors(game), 'the apple picture on the button').toContain(APPLE_RED);
+  });
+
+  it('draws an empty bag instead of a slot item on the inventory button when the hands are free', () => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() });
+    const game = new FakeGame({ room: 'bedroom', from: 'hall', inventory: FREE_HANDS }, { size: PORTRAIT });
+    const colors = buttonIconColors(game);
+    expect(colors, 'a picture on the button').not.toEqual([]);
+    expect(colors, 'not the apple of slot 0').not.toContain(APPLE_RED);
+  });
+
+  it('keeps an open card open and inside the window when the phone turns', () => {
+    const game = phoneGame(CARRYING);
+    tapButton(game);
+    for (const size of [LANDSCAPE, PORTRAIT]) {
+      game.resize(size);
+      game.run(20);
+      const slots = cardSlots(game);
+      expect(slots, `${named(size)}: the card stays open`).toHaveLength(4);
+      for (const slot of slots) expect(isInside(asBox(nodeRect(slot)), { x: 0, y: 0, ...size }), `${named(size)}: the slot lies inside the window`).toBe(true);
+      expectInCard(game, shownText(game, `${TITLE}${TEXTS.en.inventory.items.apple}`), `${named(size)}: the title`);
+    }
+  });
+
+  it('keeps a closed card closed and moves the button when the small phone turns', () => {
+    const game = phoneGame(CARRYING, SMALL_PORTRAIT);
+    for (const size of [SMALL_LANDSCAPE, SMALL_PORTRAIT]) {
+      game.resize(size);
+      game.run(20);
+      expect(inventoryButton(game), `${named(size)}: the button at its place`).toBeDefined();
+      expect(cardSlots(game), `${named(size)}: the card stays closed`).toHaveLength(0);
+      expect(captions(game), `${named(size)}: no inventory caption`).toEqual([]);
+    }
+  });
+
+  it('shows Eat beside the closed button clear of the room buttons, eats from it, and hides it while the card is open', () => {
+    const game = phoneGame(CARRYING);
+    expectBesideButton(game, actionHit(game, TEXTS.en.inventory.eat));
+    tapButton(game);
+    expect(game.words(), 'the open card hides Eat').not.toContain(TEXTS.en.inventory.eat);
+    tapButton(game);
+    actionHit(game, TEXTS.en.inventory.eat);
+    game.text(TEXTS.en.inventory.eat);
+    game.run(400);
+    expect(game.checkpoint()).toMatchObject({ slots: [APPLE, PLATE, null, null], selected: 0, using: { slot: 0 } });
+  });
+
+  it('keeps Eat inside the window, beside the button and clear of the room buttons in the smallest portrait and landscape phones', () => {
+    for (const size of [SMALL_PORTRAIT, SMALL_LANDSCAPE]) {
+      const game = phoneGame(CARRYING, size);
+      expectBesideButton(game, actionHit(game, TEXTS.en.inventory.eat));
+    }
+  });
+
+  it('hides the button while the shop catalogue is open and shows it again after', () => {
+    const game = startGame({ room: 'isaniShopping', from: 'isaniSight', kimonoOn: true, inventory: CARRYING }, { size: PORTRAIT });
+    buttonPlaceOf(game.window);
+    expect(inventoryButton(game), 'the button before the catalogue').toBeDefined();
+    game.use('shopCounter');
+    expect(game.words(), 'the catalogue is open').toContain('×');
+    expect(inventoryButton(game), 'the catalogue hides the button').toBeUndefined();
+    game.text('×');
+    expect(inventoryButton(game), 'the button after the catalogue').toBeDefined();
+  });
+
+  it('hides the button until the online game connects and closes an open card when the connection drops', () => {
+    const game = onlinePhoneGame(CARRYING);
+    buttonPlaceOf(game.window);
+    expect(inventoryButton(game), 'not yet connected').toBeUndefined();
+    const socket = joinOnline(game, 0);
+    expect(inventoryButton(game), 'connected').toBeDefined();
+    tapButton(game);
+    expect(cardSlots(game), 'the card opens online').toHaveLength(4);
+    socket.close();
+    game.run(20);
+    expect(inventoryButton(game), 'the lost connection hides the button').toBeUndefined();
+    expect(cardSlots(game), 'the lost connection closes the card').toHaveLength(0);
+    vi.advanceTimersByTime(1000);
+    const reconnect = socketForNewGame(1);
+    sessionFrame(reconnect, 901_000, 1, RECONNECT_EPOCH);
+    game.run(20);
+    expect(inventoryButton(game), 'the button after the reconnect').toBeDefined();
+    expect(cardSlots(game), 'the card stays closed after the reconnect').toHaveLength(0);
+  });
+
+  it('selects by number key with the card closed and shows each key under its card slot on a desktop pointer', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: fine)' }));
+    const game = phoneGame(CARRYING);
+    buttonPlaceOf(game.window);
+    expect(cardSlots(game), 'the card is closed').toHaveLength(0);
+    game.key('Digit2');
+    game.run(20);
+    expect(game.checkpoint()).toEqual({ slots: [APPLE, PLATE, null, null], selected: 1 });
+    tapButton(game);
+    const { card, slots } = panelOf(game.window);
+    slots.forEach((box, index) => {
+      const key = game.shown().find((node) => node.kind === 'text' && node.text === String(index + 1) && Math.abs(node.x - (box.x + box.width / 2)) < 0.5);
+      expect(key, `key ${index + 1} under its slot`).toBeDefined();
+      assert(key !== undefined);
+      const rect = nodeRect(key);
+      expect(rect.top, `key ${index + 1} below its slot`).toBeGreaterThanOrEqual(box.y + box.height - 0.5);
+      expect(rect.bottom, `key ${index + 1} inside the card`).toBeLessThanOrEqual(card.y + card.height + 0.5);
+    });
+  });
+
+  it('keeps the always-visible bar at a 600 px shorter side and puts it behind the button just below', () => {
+    const game = phoneGame(CARRYING, { width: 600, height: 900 });
+    expect(inventoryButton(game), '600x900: no inventory button').toBeUndefined();
+    expect(captions(game), '600x900: the caption of the bar').toEqual([`${TITLE}${TEXTS.en.inventory.items.apple}`]);
+    const second = { x: 179 + 56 + 6, y: 820, width: 56, height: 56 };
+    expect(inventoryLayout(600, 900)[1], '600x900: the slot places of today').toEqual(second);
+    tapBox(game, second);
+    expect(game.checkpoint()).toEqual({ slots: [APPLE, PLATE, null, null], selected: 1 });
+    game.resize({ width: 599, height: 900 });
+    game.run(20);
+    expect(inventoryButton(game), '599x900: the button replaces the bar').toBeDefined();
+    expect(captions(game), '599x900: no inventory caption').toEqual([]);
+  });
+
+  it('changes no inventory, selection or save when the card opens and closes', () => {
+    const game = phoneGame(CARRYING);
+    const saved = game.device.localStorage.getItem('gladius.inventory');
+    const buttons = buttonLayout(game.window.width, game.window.height);
+    tapButton(game);
+    tapBox(game, panelOf(game.window).close);
+    tapButton(game);
+    game.tap(buttons.left);
+    game.tap(buttons.left, 'pointerup');
+    game.run(20);
+    tapButton(game);
+    tapButton(game);
+    expect(cardSlots(game), 'the card ends closed').toHaveLength(0);
+    expect(game.device.localStorage.getItem('gladius.inventory'), 'the save is the same').toBe(saved);
+    expect(game.checkpoint()).toEqual({ slots: [APPLE, PLATE, null, null], selected: 0 });
+  });
+
+  it('sends the same slot selection online from a card slot', () => {
+    const game = onlinePhoneGame(CARRYING);
+    const socket = joinOnline(game, 0);
+    tapButton(game);
+    tapBox(game, panelOf(game.window).slots[1]);
+    expect(socket.intents().map((intent) => intent.body)).toMatchObject([{ case: 'selectSlot', value: { slot: 1 } }]);
+  });
+
+  it('sends nothing to the server while the card opens and closes online', () => {
+    const game = onlinePhoneGame(CARRYING);
+    const socket = joinOnline(game, 0);
+    const sent = socket.sent.length;
+    tapButton(game);
+    expect(cardSlots(game), 'the card opens online').toHaveLength(4);
+    tapBox(game, panelOf(game.window).close);
+    tapButton(game);
+    tapButton(game);
+    game.run(200);
+    expect(socket.sent.length, 'no frame leaves for the card').toBe(sent);
   });
 });
 });

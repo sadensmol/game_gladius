@@ -276,10 +276,10 @@ describe('combat controls', () => {
   });
 
   // no pair in jump's row where two 44 px buttons do not fit there: the pair rises above jump and the action slot
-  // instead and never disappears; 568 x 320 still has room, so its pair stays in the row
+  // instead and never disappears; a phone window keeps its inventory in the card, so its pair stays in the row
   it('shows no pair in a wide window where two 44 px buttons do not fit between the inventory and the action slot', () => {
-    expectRowBesideJump({ width: 568, height: 320 });
-    for (const size of [{ width: 600, height: 560 }, { width: 667, height: 375 }, { width: 800, height: 600 }]) {
+    for (const size of [{ width: 568, height: 320 }, { width: 600, height: 560 }, { width: 667, height: 375 }]) expectRowBesideJump(size);
+    for (const size of [{ width: 640, height: 600 }, { width: 700, height: 600 }, { width: 800, height: 600 }]) {
       const { width, height } = size;
       const buttons = movementButtons(size);
       const action = pushUpButtonPlace(width, height);

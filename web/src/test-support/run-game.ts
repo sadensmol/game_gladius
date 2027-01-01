@@ -12,6 +12,7 @@ import {
 } from '../assets';
 import { type Character, CHARACTER_REGISTRY_KEY } from '../character';
 import { CHARACTER_SETUP_SCENE_KEY, GAME_SETTINGS_SCENE_KEY } from '../scenes/scene-keys';
+import { inventoryButtonPlace } from '../scenes/inventory-bar';
 import { buttonLayout, type RoomName, TrainingScene } from '../scenes/training';
 import { isCombatButton } from './combat-buttons';
 
@@ -549,7 +550,8 @@ export class FakeRunGame {
   }
 
   interactiveHands(): readonly Shown[] {
-    const controls = Object.values(buttonLayout(this.window.width, this.window.height));
+    const inventoryButton = inventoryButtonPlace(this.window.width, this.window.height);
+    const controls = [...Object.values(buttonLayout(this.window.width, this.window.height)), ...(inventoryButton === undefined ? [] : [inventoryButton])];
     return this.shown().filter(
       (shown) =>
         shown.kind === 'circle' &&

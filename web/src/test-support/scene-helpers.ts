@@ -11,11 +11,12 @@ import { loadInventory } from '../inventory-memory';
 import { CharacterSetupScene } from '../scenes/character-setup';
 import { ClockScene } from '../scenes/clock';
 import { GameSettingsScene } from '../scenes/game-settings';
-import { inventoryLayout } from '../scenes/inventory-bar';
+import { type Box } from '../scenes/room-geometry';
+import { inventoryButtonPlace, inventoryLayout } from '../scenes/inventory-bar';
 import { CHARACTER_SETUP_SCENE_KEY } from '../scenes/scene-keys';
 import { type ButtonName, buttonLayout, handButtonName, handPlace, type RoomName, TrainingScene } from '../scenes/training';
 import { TEXTS } from '../texts';
-import { startActualGame } from './combined-game';
+import { type Node, startActualGame } from './combined-game';
 import { boxOf, expectPicture, FakeGame, type HandName, type Picture, type Point, type Shown, tapHand, TOLERANCE, use, type WindowSize } from './fake-game';
 import { clockAt, nativeHud } from './native-hud';
 
@@ -799,7 +800,37 @@ export function ride(data: Parameters<typeof startActualGame>[0] = {}) {
   return startActualGame({ room: 'firstTrain', from: 'varketili', inventory, ...data });
 }
 
+type InventoryView = { readonly window: { readonly width: number; readonly height: number }; readonly shown: () => readonly Node[] };
+
+function isSlotShown(game: InventoryView, box: Box): boolean {
+  return game.shown().some((node) => node.kind === 'rectangle' && node.interactive
+    && Math.abs(node.x - (box.x + box.width / 2)) < 0.5 && Math.abs(node.y - (box.y + box.height / 2)) < 0.5
+    && Math.abs(node.displayWidth - box.width) < 0.5);
+}
+
+export function inventoryButton(game: InventoryView): Node | undefined {
+  const place = inventoryButtonPlace(game.window.width, game.window.height);
+  if (place === undefined) return undefined;
+  return game.shown().find((node) => node.kind === 'circle' && node.interactive
+    && Math.abs(node.x - place.x) < 0.5 && Math.abs(node.y - place.y) < 0.5);
+}
+
+export function openInventoryCard(game: InventoryView & { readonly tap: (point: Point) => void }): void {
+  const first = inventoryLayout(game.window.width, game.window.height)[0];
+  const button = inventoryButton(game);
+  if (first === undefined || button === undefined || isSlotShown(game, first)) return;
+  game.tap({ x: button.x, y: button.y });
+}
+
+export function closeInventoryCard(game: InventoryView & { readonly tap: (point: Point) => void }): void {
+  const first = inventoryLayout(game.window.width, game.window.height)[0];
+  const button = inventoryButton(game);
+  if (first === undefined || button === undefined || !isSlotShown(game, first)) return;
+  game.tap({ x: button.x, y: button.y });
+}
+
 export function slot(game: Game, index: InventorySlot): void {
+  openInventoryCard(game);
   const box = inventoryLayout(game.window.width, game.window.height)[index];
   assert(box !== undefined);
   game.tap({ x: box.x + box.width / 2, y: box.y + box.height / 2 });

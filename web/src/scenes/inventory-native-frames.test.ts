@@ -54,7 +54,7 @@ function nativeScene(width: number, height: number) {
         shapes.push(shape);
         return shape;
       },
-      text: unmeasured, graphics: unmeasured, image: unmeasured,
+      text: unmeasured, graphics: unmeasured, image: unmeasured, circle: unmeasured,
     },
   });
   return { scene, shapes, size };
