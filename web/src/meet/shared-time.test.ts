@@ -188,16 +188,36 @@ describe('real Go binary sessions', () => {
   });
 
   it('preserves reciprocal movement repetition progress and snapshot-before-five ordering', async () => {
+    const runNearStreetDoor = async (peer: Peer, id: string): Promise<void> => {
+      const { place, profile } = state(peer);
+      const target = place.targets?.find((candidate) => candidate.id === id);
+      assert(target !== undefined);
+      const goal = Math.max(place.minX ?? 0, Math.min(place.maxX ?? 0, target.centerX ?? 0));
+      const speed = runningGait(personGait('girl', profile.age)).walkSpeed;
+      for (let step = 0; step < 8; step += 1) {
+        const distance = goal - state(peer).actor.worldX;
+        if (Math.abs(distance) <= 200) return;
+        expect(await combatSubmit(peer, { body: { case: 'move', value: { direction: distance > 0 ? 1 : -1, running: true } } }))
+          .toMatchObject({ status: 1 });
+        await production.advance(Math.min(200, Math.floor(Math.abs(distance) * 1000 / speed)));
+        expect(await intent(peer, { move: { direction: 0 } }, 1)).toMatchObject({ status: 1 });
+        expect(Math.abs(state(peer).actor.worldX - goal)).toBeLessThan(Math.abs(distance));
+      }
+    };
     const first = await publicOpen(production, { homeStop: 'technicalUniversity' }, 1_920_000);
     const second = await publicOpen(production, { homeStop: 'technicalUniversity' }, 1_920_000);
     await platform(production, first, 'technicalUniversity');
     await through(production, first, 'door', 'universityStreet');
+    await runNearStreetDoor(first, 'door');
     await through(production, first, 'door', 'clubStreet');
+    await runNearStreetDoor(first, 'leftDoor');
     await through(production, first, 'leftDoor', 'club');
     await readyClub(production, first);
     await platform(production, second, 'technicalUniversity');
     await through(production, second, 'door', 'universityStreet');
+    await runNearStreetDoor(second, 'door');
     await through(production, second, 'door', 'clubStreet');
+    await runNearStreetDoor(second, 'leftDoor');
     await approach(production, second, 'leftDoor');
     for (let span = 0; span < 10 && state(second).gameTimeMs < 2_041_000; span += 1) {
       await tick(production, [first, second], Math.max(1000, Math.min(60_000, Math.ceil((2_041_000 - state(second).gameTimeMs) * 3))));

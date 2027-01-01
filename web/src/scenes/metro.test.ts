@@ -1482,6 +1482,11 @@ describe('review scenery composition regressions', () => {
         return Math.min(box.left + box.width, 800) > Math.max(0, box.left, rightSight.left + rightSight.width);
       }), `${room}: right-side frontage is drawn in the explored view`).toBe(true);
       expect(game.room).toBe(room);
+      const returnFrameMs = 100;
+      for (let elapsed = 0; elapsed < 12_000 &&
+        game.bodyMiddle().x - game.handAt('leftDoor').x > 160; elapsed += returnFrameMs) {
+        game.holdButton('left', returnFrameMs, returnFrameMs);
+      }
       game.approach('left');
       game.tapDoor('left');
       for (let elapsed = 0; elapsed < 1_000 && game.room !== `${station}Street`; elapsed += 20) game.run(20);
