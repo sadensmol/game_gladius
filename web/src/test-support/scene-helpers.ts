@@ -396,6 +396,7 @@ export type Place = { readonly x: number; readonly y: number; readonly angle: nu
 
 type KbShown = {
   readonly kind: 'image' | 'circle' | 'rectangle' | 'other';
+  name?: string;
   key: string;
   text: string;
   fontSize: number;
@@ -464,6 +465,7 @@ function kbGameObject(shown: KbShown): object {
       setDepth: (depth = 0) => set({ depth }),
       setVisible: (visible: boolean) => set({ visible }),
       setInteractive: () => set({ interactive: true }),
+      setName: (name: string) => set({ name }),
       setText: (text: string | number) => set({ text: String(text) }),
       setFontSize: (size: string | number) => set({ fontSize: Number.parseFloat(String(size)) }),
       setTexture: (key: string) => set({ key }),

@@ -708,13 +708,23 @@ function expectEachOnlyInFront(doors: readonly DoorCase[]): void {
 
 describe('the city over a station on the way', () => {
   it('has two streets, the second one with its sight, and the way back to the platform (TECH-129 stops AC4)', () => {
+    const crossStreet = (game: FakeGame, end: End, destination: RoomName): void => {
+      const part = end === 'left' ? 'leftDoor' : 'door';
+      const direction = end === 'left' ? -1 : 1;
+      const frameMs = 100;
+      for (let elapsed = 0; elapsed < 5_000 &&
+        direction * (game.handAt(part).x - game.bodyMiddle().x) > 160; elapsed += frameMs) {
+        game.holdButton(end, frameMs, frameMs);
+      }
+      goThrough(game, end, destination, false);
+    };
     for (const station of WAY_STATIONS) {
       const game = new FakeGame({ room: station, from: station === 'tsereteli' ? 'secondTrain' : 'firstTrain' });
-      goThrough(game, 'left', `${station}Street`);
-      goThrough(game, 'right', `${station}Sight`);
+      goThrough(game, 'left', `${station}Street`, false);
+      crossStreet(game, 'right', `${station}Sight`);
       expectPicture(game, SIGHTS[station]);
-      goThrough(game, 'left', `${station}Street`);
-      goThrough(game, 'left', station);
+      goThrough(game, 'left', `${station}Street`, false);
+      crossStreet(game, 'left', station);
     }
   });
 
@@ -1482,6 +1492,11 @@ describe('review scenery composition regressions', () => {
         return Math.min(box.left + box.width, 800) > Math.max(0, box.left, rightSight.left + rightSight.width);
       }), `${room}: right-side frontage is drawn in the explored view`).toBe(true);
       expect(game.room).toBe(room);
+      const returnFrameMs = 100;
+      for (let elapsed = 0; elapsed < 12_000 &&
+        game.bodyMiddle().x - game.handAt('leftDoor').x > 160; elapsed += returnFrameMs) {
+        game.holdButton('left', returnFrameMs, returnFrameMs);
+      }
       game.approach('left');
       game.tapDoor('left');
       for (let elapsed = 0; elapsed < 1_000 && game.room !== `${station}Street`; elapsed += 20) game.run(20);
@@ -1680,5 +1695,48 @@ describe('city street viewport scrolling', () => {
     scroll.keyUp('ArrowRight');
     expect(sight?.x ?? initialX).toBeLessThan(initialX - 400);
     expect(scroll.room).toBe('isaniSight');
+  });
+});
+
+describe('metro discoveries', () => {
+  function revealAlongStreet(game: FakeGame, leftPortalWorldX: number, discoveryWorldX: number): void {
+    const relativeX = discoveryWorldX - leftPortalWorldX;
+    const controls = Object.values(buttonLayout(game.window.width, game.window.height));
+    for (let step = 0; step < 300; step += 1) {
+      const x = portalCenter(boxOf(portal(game, 'leftDoor'))).x + relativeX;
+      const hand = game.shown().find((node) => node.kind === 'circle' && node.interactive && !isCombatButton(node) && Math.abs(node.x - x) < 45
+        && controls.every((control) => Math.hypot(control.x - node.x, control.y - node.y) > 1));
+      if (hand !== undefined && x > 80 && x < 720) {
+        game.tap(hand);
+        game.run(20);
+        return;
+      }
+      if (game.bodyMiddle().x >= x) return;
+      game.holdButton('right', 50, 50);
+    }
+  }
+
+  beforeEach(() => { stubEnglishStorage(); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('finds the landmark surprise after taking the visitor stairs and turning the corner', () => {
+    const game = new FakeGame({ room: 'isani', from: 'firstTrain' }, { size: { width: 800, height: 600 }, player: { homeStop: 'samgori' } });
+    travel(game, 'leftDoor', 'isaniStreet');
+    travel(game, 'door', 'isaniSight');
+    revealAlongStreet(game, 400, 2010);
+    expect(game.shown().map(({ text }) => text)).toContainEqual(expect.stringMatching(/the window has a fish[.!]?$/i));
+  });
+
+  it('offers the playground surprise to a visitor without substituting it on the resident street', () => {
+    const size = { width: 800, height: 600 };
+    const visitor = new FakeGame({ room: 'varketili', from: 'firstTrainBack' }, { size, player: { homeStop: 'isani' } });
+    const resident = new FakeGame({ room: 'varketili', from: 'firstTrainBack' }, { size, player: { homeStop: 'varketili' } });
+    travel(visitor, 'leftDoor', 'varketiliStreet');
+    travel(resident, 'leftDoor', 'street');
+    revealAlongStreet(visitor, 1200, 1800);
+    revealAlongStreet(resident, 400, 1800);
+    const playground = expect.stringMatching(/a playground for ants[.!]?$/i);
+    expect(visitor.shown().map(({ text }) => text)).toContainEqual(playground);
+    expect(resident.shown().map(({ text }) => text)).not.toContainEqual(playground);
   });
 });

@@ -5,6 +5,7 @@ import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/p
 import { ClientFrameSchema, GameplayIntentSchema, ServerFrameSchema, type ServerFrame } from '../meet/gen/gladius/meet/v2/meet_pb';
 
 import { GameClock } from '../game-clock';
+import { personGait, runningGait } from '../person-motion';
 import { serverMeeting } from '../meet/meeting';
 import { CLIENT as V1_CLIENT, SERVER as V1_SERVER, type Peer, type PublicFixture } from './meet-server';
 
@@ -485,8 +486,11 @@ export async function until(fixture: PublicFixture, peers: readonly Observation[
   expect(params.ready(), params.why).toBe(true);
 }
 
+const runningPlatformPeers = new WeakSet<Peer>();
+
 export async function walk(fixture: PublicFixture, peer: Peer, point: { x: number; reach: number }): Promise<void> {
   expect(Number.isFinite(point.x) && point.reach > 0).toBe(true);
+  const runLongApproaches = runningPlatformPeers.has(peer);
   for (let step = 0; step < 400; step += 1) {
     const before = state(peer);
     const goal = Math.max(before.place.minX ?? 0, Math.min(before.place.maxX ?? 0, point.x));
@@ -498,8 +502,15 @@ export async function walk(fixture: PublicFixture, peer: Peer, point: { x: numbe
       return;
     }
     const direction = distance > 0 ? 1 : -1;
-    expect(await intent(peer, { move: { direction } }, 1)).toMatchObject({ status: 1 });
-    const speed = before.profile.age === 50 && before.profile.gender === 2 ? 60 : before.profile.age === 8 && before.profile.gender === 1 ? 184 : 276;
+    const running = runLongApproaches && Math.abs(distance) > 200;
+    if (running) {
+      expect(await combatSubmit(peer, { body: { case: 'move', value: { direction, running: true } } })).toMatchObject({ status: 1 });
+    } else {
+      expect(await intent(peer, { move: { direction } }, 1)).toMatchObject({ status: 1 });
+    }
+    const speed = running
+      ? runningGait(personGait(before.profile.gender === 2 ? 'boy' : 'girl', before.profile.age)).walkSpeed
+      : before.profile.age === 50 && before.profile.gender === 2 ? 60 : before.profile.age === 8 && before.profile.gender === 1 ? 184 : 276;
     await fixture.advance(Math.max(1, Math.min(200, Math.floor(Math.abs(distance) * 1000 / speed))));
     expect(await intent(peer, { move: { direction } }, 1)).toMatchObject({ status: 1 });
     expect(Math.abs(state(peer).actor.worldX - before.actor.worldX), 'an eligible legal approach must make actual server progress').toBeGreaterThan(0);
@@ -555,10 +566,15 @@ export async function commonArea(fixture: PublicFixture, peer: Peer): Promise<vo
   expect(state(peer).actor.kimonoOn).toBe(true);
 }
 
-export async function platform(fixture: PublicFixture, peer: Peer, station: string): Promise<void> {
-  await commonArea(fixture, peer);
-  await through(fixture, peer, 'leftDoor', 'street');
-  await through(fixture, peer, 'door', station);
+export async function platform(fixture: PublicFixture, peer: Peer, station: string, { runLongApproaches = false } = {}): Promise<void> {
+  if (runLongApproaches) runningPlatformPeers.add(peer);
+  try {
+    await commonArea(fixture, peer);
+    await through(fixture, peer, 'leftDoor', 'street');
+    await through(fixture, peer, 'door', station);
+  } finally {
+    if (runLongApproaches) runningPlatformPeers.delete(peer);
+  }
 }
 
 export async function board(fixture: PublicFixture, peers: readonly Peer[], room: string, instance?: string): Promise<void> {

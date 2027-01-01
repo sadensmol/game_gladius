@@ -25,6 +25,8 @@ The game speaks Georgian, Russian, Ukrainian or English.
   [notices.md](notices.md), *Plate*.
 - BJJ lesson command labels, instructions and movement-card names can wrap inside their reserved areas:
   [bjj-training.md](bjj-training.md), *Demonstration space*. Command labels can also shrink to fit their button width.
+- Discovery captions use all four languages and can wrap beside their drawing. The other discovery details use no words.
+  The [discovery catalogue](../web/src/scenes/discoveries.ts) lists the six captions and their translations.
 - The name "GLADIUS", the "Ø" mark, the numbers and the version text are the same in every language.
 
 ## Texts

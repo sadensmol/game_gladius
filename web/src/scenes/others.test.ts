@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi, assert, describe } from 'vitest'
 import { STAR, BOY, BOY_GI, BOY_MOVING_SIDE, PASSENGERS, TRAINER_HELLO, TRAINER_LATE, TRAINER_START } from '../assets';
 import type { Language } from '../language';
 import { FakeGame, boxOf, TOLERANCE, clockAtMinute, goThrough, jump, LEG_MS, MINUTE_MS } from '../test-support/fake-game';
-import { BOY_PLAYER, FakeMeeting, live, meetIn, otherBody, otherHands, otherBodies } from '../test-support/meet-server';
+import { BOY_PLAYER, FakeMeeting, live, meetIn, otherBody, otherBodies } from '../test-support/meet-server';
 import { CHARACTER_REGISTRY_KEY } from '../character';
 import { type Meeting, MEETING_KEY, serverMeeting, type GameSession } from '../meet/meeting';
 import { buttonLayout, TrainingScene, type RoomName, handPlace, type HandButton, type RoomPerson } from './training';
@@ -29,6 +29,10 @@ import { personBox, type StandingPerson } from './person-place';
 import { client, ready } from '../test-support/authority-harness';
 import { combatButtonPlaces } from './combat-controls';
 import { pushUpButtonPlace } from './club';
+
+function otherHands(game: FakeGame): ReturnType<FakeGame['shown']> {
+  return game.shown().filter((shown) => shown.kind === 'circle' && shown.interactive && shown.name === 'high-five-hand');
+}
 
 const sceneRuntime = vi.hoisted(() => ({
   scene: undefined as unknown,

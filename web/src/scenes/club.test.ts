@@ -342,8 +342,12 @@ describe('integrated warm-up and settings', () => {
   it('retains the actual BJJ demonstration and unfinished answer across both settings screens', () => {
     const control = runningClub();
     const game = runningClub();
+    const warmUpStepMs = 160;
+    const warmUpLimitMs = 90_000;
     for (const club of [control, game]) {
-      club.run(90_000);
+      for (let elapsed = 0; elapsed < warmUpLimitMs && !club.captions().includes('Practice'); elapsed += warmUpStepMs) {
+        club.run(Math.min(warmUpStepMs, warmUpLimitMs - elapsed));
+      }
       club.words('Practice');
       club.run(1_800);
     }
@@ -1915,10 +1919,16 @@ describe('BJJ scene lifecycle', () => {
   it('selects distinct lesson commands and speech for each saved locale after preparation', () => {
     const labels: string[] = [];
     const lessonSounds: string[] = [];
+    const preparationFrameMs = 100;
     for (const language of ['en', 'ka', 'ru', 'uk'] as const) {
       const game = inClub(language);
       expect(commands(game)).toHaveLength(0);
-      until(game, () => commands(game).length === 1, { timeoutMs: PREPARATION_TIMEOUT_MS });
+      const prepared = () => commands(game).length === 1;
+      for (let elapsedMs = 0; elapsedMs < PREPARATION_TIMEOUT_MS && !prepared(); elapsedMs += preparationFrameMs) {
+        for (const voice of [...audio.voices]) voice.finish();
+        game.run(preparationFrameMs, preparationFrameMs);
+      }
+      expect(prepared(), 'the requested business state must become observable').toBe(true);
       const command = commands(game)[0];
       assert(command !== undefined);
       expect(command.text).toMatch(SCRIPTS[language]);
