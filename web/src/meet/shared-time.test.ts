@@ -561,9 +561,9 @@ describe('accepted train poses', () => {
   it('retains the fourth seat for a later observer even when the rider omits busy', async () => {
     const rider = await publicOpen(production, { age: 50, gender: 2, homeStop: 'technicalUniversity' });
     const prepared = await publicOpen(production, { homeStop: 'tsereteli' });
-    await platform(production, prepared, 'tsereteli');
+    await platform(production, prepared, 'tsereteli', { runLongApproaches: true });
     expect(await intent(prepared, { pause: {} }, 1)).toMatchObject({ status: 1 });
-    await platform(production, rider, 'technicalUniversity');
+    await platform(production, rider, 'technicalUniversity', { runLongApproaches: true });
     await board(production, [rider], 'secondTrainBack');
     const run = state(rider).place.instance;
     await sit(production, rider, 4);
@@ -642,8 +642,8 @@ describe('shared world and domain server authority', () => {
   it('refuses a competing claim on an occupied train seat without displacing its owner or diverging projections', async () => {
     const first = await publicOpen(production);
     const second = await publicOpen(production);
-    await platform(production, first, 'varketili');
-    await platform(production, second, 'varketili');
+    await platform(production, first, 'varketili', { runLongApproaches: true });
+    await platform(production, second, 'varketili', { runLongApproaches: true });
     await board(production, [first, second], 'firstTrain');
     await reciprocal(first, second);
 
