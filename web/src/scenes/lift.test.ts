@@ -2,10 +2,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { SIGHTS } from '../assets';
 import type { Floor } from '../character';
 import { type Station } from '../metro';
-import { FakeGame, clockAtMinute, expectPicture, goThrough, goThroughTrainDoors, jump, jumpToMinute, LEG_MS, MINUTE_MS, type Shown } from '../test-support/fake-game';
+import { FakeGame, clockAtMinute, expectPicture, goThrough, goThroughTrainDoors, jump, jumpToMinute, LEG_MS, MINUTE_MS } from '../test-support/fake-game';
 import { PublicFixture } from '../test-support/meet-server';
 import { approach, attachBrowser, commonArea, frames, intent, onlyPeer, open, publicOpen, resume, SEED, send, snapshot, state, through, tick, until, useTarget } from '../test-support/authority-harness';
-import { buttonLayout, TrainingScene } from './training';
+import { buttonLayout } from './training';
 
 vi.mock('phaser', () => ({
   Core: { Events: { BLUR: 'blur' } },
@@ -93,30 +93,33 @@ describe('the street of the house', () => {
     expect(game.room).toBe('corridor');
   });
 
-  it('finds the corridor surprise from the kitchen and still completes the one-floor ride', () => {
-    vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'gladius.language' ? 'en' : null });
+  it('finds the corridor surprise from the kitchen and still completes the one-floor ride', async () => {
+    const { TrainingScene } = await import('./training');
+    type Shown = ReturnType<FakeGame['shown']>[number];
     const strokes = new Map<Shown['listeners'], string[]>();
     const create = TrainingScene.prototype.create;
-    const drawPaths = vi.spyOn(TrainingScene.prototype, 'create').mockImplementation(function (this: TrainingScene, ...args) {
-      const addGraphics = this.add.graphics.bind(this.add);
-      this.add.graphics = (...params) => {
-        const graphics = addGraphics(...params);
-        const { listeners } = graphics as unknown as Shown;
-        const clear = graphics.clear.bind(graphics);
-        let points: string[] = [];
-        graphics.clear = () => { strokes.delete(listeners); return clear(); };
-        graphics.beginPath = () => { points = []; return graphics; };
-        graphics.moveTo = (x, y) => { points.push(`${x},${y}`); return graphics; };
-        graphics.lineTo = graphics.moveTo;
-        graphics.strokePath = () => {
-          strokes.set(listeners, [...(strokes.get(listeners) ?? []), points.join(' ')]);
+    const drawPaths = vi.spyOn(TrainingScene.prototype, 'create');
+    try {
+      drawPaths.mockImplementation(function (this: InstanceType<typeof TrainingScene>, ...args) {
+        const addGraphics = this.add.graphics.bind(this.add);
+        this.add.graphics = (...params) => {
+          const graphics = addGraphics(...params);
+          const { listeners } = graphics as unknown as Shown;
+          const clear = graphics.clear.bind(graphics);
+          let points: string[] = [];
+          graphics.clear = () => { strokes.delete(listeners); return clear(); };
+          graphics.beginPath = () => { points = []; return graphics; };
+          graphics.moveTo = (x, y) => { points.push(`${x},${y}`); return graphics; };
+          graphics.lineTo = graphics.moveTo;
+          graphics.strokePath = () => {
+            strokes.set(listeners, [...(strokes.get(listeners) ?? []), points.join(' ')]);
+            return graphics;
+          };
           return graphics;
         };
-        return graphics;
-      };
-      return create.apply(this, args);
-    });
-    try {
+        return create.apply(this, args);
+      });
+      vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'gladius.language' ? 'en' : null });
       const game = new FakeGame({ room: 'kitchen', from: 'hall', kimonoOn: true }, { player: { floor: 1 } });
       goThrough(game, 'right', 'corridor');
       const center = game.window.width / 2;
