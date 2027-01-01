@@ -72,17 +72,29 @@ export function inventoryPanelLayout(width: number, height: number): InventoryPa
 
 export type ContextualItemAction = { readonly label: string; readonly use: () => void };
 
-type InventoryView = { readonly slotsVisible: boolean; readonly actionX?: number; readonly actionY?: number; readonly actionWidth?: number; readonly action?: ContextualItemAction };
+type InventoryView = {
+  readonly slotsVisible: boolean;
+  readonly actionX?: number;
+  readonly actionY?: number;
+  readonly actionWidth?: number;
+  readonly action?: ContextualItemAction;
+  readonly onCardOpen?: () => void;
+};
 
 // select tells whether it applied the tap; an applied tap closes the phone card
 export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot: InventorySlot) => boolean): {
   readonly show: (inventory: Inventory, view: InventoryView) => void;
   readonly targets: () => readonly ButtonPlace[];
+  readonly cardOpen: boolean;
 } {
   let isCardOpen = false;
   let shown: { readonly inventory: Inventory; readonly view: InventoryView } | undefined;
   const redraw = (): void => { if (shown !== undefined) draw(shown.inventory, shown.view); };
-  const setCardOpen = (open: boolean): void => { isCardOpen = open; redraw(); };
+  const setCardOpen = (open: boolean): void => {
+    isCardOpen = open;
+    redraw();
+    if (isCardOpen) shown?.view.onCardOpen?.();
+  };
   const slots = ([0, 1, 2, 3] as const).map((slot) => ({
     hit: scene.add.rectangle(0, 0, 1, 1, 0xffffff, 0.9).setDepth(BAR_DEPTH).setInteractive().on('pointerdown', () => {
       if (select(slot) && isCardOpen) setCardOpen(false);
@@ -232,6 +244,7 @@ export function addInventoryBar(scene: Phaser.Scene, texts: Texts, select: (slot
     hint.setOrigin(0.5, originY).setPosition(captionX, hintY);
   };
   return {
+    get cardOpen() { return isCardOpen; },
     show: (inventory, view) => {
       shown = { inventory, view };
       draw(inventory, view);

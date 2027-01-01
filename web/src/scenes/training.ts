@@ -2575,7 +2575,7 @@ export class TrainingScene extends Phaser.Scene {
     };
     const canUseDiscovery = (hand: ButtonPlace, width: number, height: number): boolean => {
       const scale = roomScale(width, height);
-      if (scale <= 0 || !discoveryActive || !managedReady() || isBusy() || rest !== undefined || opened !== undefined ||
+      if (scale <= 0 || !discoveryActive || !managedReady() || isBusy() || bar?.cardOpen || rest !== undefined || opened !== undefined ||
         motion.jumpedMs !== undefined || wash !== undefined || inventory.using !== undefined || managedHousehold !== undefined ||
         (room === 'club' && (pushUps !== undefined || greetingMs !== undefined || lesson?.shown))) return false;
       if (hand.x < hand.radius || hand.x > width - hand.radius || hand.y < hand.radius || hand.y > height - hand.radius ||
@@ -3143,6 +3143,7 @@ export class TrainingScene extends Phaser.Scene {
       bar?.show(inventory, {
         slotsVisible: slotsVisible(),
         actionX, actionY, actionWidth, action,
+        onCardOpen: clearDiscovery,
       });
       phone?.show(inSettings || meetingSuspended ? undefined : phoneMove);
     };
